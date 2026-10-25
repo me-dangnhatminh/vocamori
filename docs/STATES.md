@@ -8,6 +8,7 @@ Cập nhật: 2026-10-25. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Việc tiếp theo
 
+- [-] Chuyển cấu trúc sang pnpm workspace theo [đặc tả](specs/monorepo.md); giữ nguyên hành vi của bản WXT đang chạy.
 - [ ] Củng cố kiến trúc module của extension theo [đặc tả cũ](specs/extension-modularization.md); các phần còn lại được gộp vào migration WXT.
 - [-] Chuyển extension sang dự án build WXT + React + TypeScript theo [đặc tả](specs/wxt-extension-migration.md).
 - [ ] Cấu hình Supabase hosted và Vercel; xác minh đăng nhập, đồng bộ trên môi trường triển khai.
