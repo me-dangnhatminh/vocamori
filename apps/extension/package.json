@@ -9,6 +9,8 @@
     "typecheck": "wxt prepare && tsc --noEmit"
   },
   "dependencies": {
+    "@lingora/shared": "workspace:*",
+    "@lingora/design-tokens": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

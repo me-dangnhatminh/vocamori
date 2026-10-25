@@ -200,6 +200,12 @@ importers:
 
   apps/extension:
     dependencies:
+      '@lingora/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
+      '@lingora/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -225,6 +231,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@lingora/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
+      '@lingora/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@supabase/supabase-js':
         specifier: ^2.118.0
         version: 2.118.0

@@ -50,7 +50,7 @@ export async function handleSessionRequest(request: Request): Promise<Response> 
   }
 }
 
-function publicSession(session: { access_token: string; refresh_token: string; expires_at?: number; user: { id: string; email?: string } }) {
+function publicSession(session: { access_token: string; refresh_token: string; expires_at?: number; user: { id: string; email?: string } }): import("@lingora/shared").Session {
   return {
     accessToken: session.access_token,
     refreshToken: session.refresh_token,

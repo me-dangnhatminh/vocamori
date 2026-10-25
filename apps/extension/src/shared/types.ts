@@ -2,23 +2,8 @@ export type DataRecord = Record<string, unknown>;
 
 export type TranslationEngine = "google" | "mymemory";
 
-export interface Session {
-  accessToken: string;
-  refreshToken: string;
-  expiresAt?: number;
-  email?: string;
-  userId: string;
-}
-
-export interface SavedWord {
-  id?: string;
-  word: string;
-  context: string;
-  url: string;
-  savedAt: number;
-  book: string;
-  ownerId?: string | null;
-}
+import type { SavedWord } from "@lingora/shared";
+export type { SavedWord, Session } from "@lingora/shared";
 
 export interface WordCache {
   userId: string;

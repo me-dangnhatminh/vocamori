@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "../styles/tokens.css";
+import "@lingora/design-tokens/tokens.css";
 import "../styles/global.css";
 
 export const metadata: Metadata = {

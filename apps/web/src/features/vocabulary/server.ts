@@ -1,6 +1,6 @@
 import { userClient } from "../../lib/supabase/server";
 
-type WordInput = { word: string; context: string; url: string; savedAt: number; book: string };
+type WordInput = Pick<import("@lingora/shared").SavedWord, "word" | "context" | "url" | "savedAt" | "book">;
 
 function parseWord(value: unknown): WordInput | null {
   if (!value || typeof value !== "object") return null;
