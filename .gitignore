@@ -40,7 +40,7 @@ next-env.d.ts
 
 # generated extension packages
 /*.crx
-**/public/*.zip
+/apps/web/public/lingora-extension.zip
 
 # Extension build output
 **/.wxt/

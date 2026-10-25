@@ -4,19 +4,21 @@ Lingora là nguyên mẫu học ngoại ngữ gồm trang Next.js và tiện íc
 
 Phạm vi hiện tại chỉ gồm YouTube và dịch phần văn bản được chọn trên trang HTTP(S). Trang giới thiệu dùng dữ liệu mẫu riêng trong trình duyệt. Xem [trạng thái và giới hạn](docs/STATES.md) để biết việc chưa hoàn tất.
 
+Workspace gồm `apps/web` (Next.js), `apps/extension` (WXT), `packages/shared` (type hợp đồng API) và `packages/design-tokens` (CSS token). Extension khai báo các entrypoint mỏng trong `entrypoints/`; logic nằm trong `src/features/`, helper dùng chung trong `src/shared/`, controller và stylesheet giao diện trong `src/ui/`. Package không import từ app, app không import trực tiếp từ app khác.
+
 ## Chạy tại máy
 
 Cần Node.js 20.9+, phiên bản pnpm khai báo trong [`package.json`](package.json), Docker và Chrome.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm supabase:start
 pnpm dev:web
 ```
 
 `pnpm dev:web` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local`. Để thử tiện ích:
 
-1. Chạy `pnpm build:ext`.
+1. Chạy `pnpm build:ext` (WXT tạo `.output/chrome-mv3/` rồi copy sang `dist/` cho Chrome và bước đóng gói).
 2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/dist/`](apps/extension/dist/).
 3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
 

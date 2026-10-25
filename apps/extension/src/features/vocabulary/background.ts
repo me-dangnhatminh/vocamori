@@ -11,7 +11,7 @@ type AuthHandler = { handle(message: DataRecord): Promise<DataRecord | null> };
 const WORD_ID = /^[0-9a-f-]{36}$/i;
 const SINGLE_WORD = /^\p{L}[\p{L}\p{M}'’\-]*$/u;
 
-export async function pendingWords(): Promise<SavedWord[]> {
+async function pendingWords(): Promise<SavedWord[]> {
   const { savedWords = [] } = await readLocal<{ savedWords?: SavedWord[] }>(STORAGE_KEYS.savedWords);
   const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
   return Array.isArray(savedWords)
@@ -19,7 +19,7 @@ export async function pendingWords(): Promise<SavedWord[]> {
     : [];
 }
 
-export async function queueWord(item: SavedWord, ownerId?: string): Promise<void> {
+async function queueWord(item: SavedWord, ownerId?: string): Promise<void> {
   const { savedWords = [] } = await readLocal<{ savedWords?: SavedWord[] }>({ [STORAGE_KEYS.savedWords]: [] });
   const entries = Array.isArray(savedWords) ? savedWords : [];
   item.ownerId = ownerId || null;
@@ -84,7 +84,7 @@ export async function highlightVocabulary(sender: Sender): Promise<{ words: stri
   }
 }
 
-export async function updateWordCache(action: "save" | "remove", word: string, patch: Partial<SavedWord> = {}): Promise<void> {
+async function updateWordCache(action: "save" | "remove", word: string, patch: Partial<SavedWord> = {}): Promise<void> {
   const { session, wordCache } = await readLocal<{ session?: Session; wordCache?: WordCache }>(
     [STORAGE_KEYS.session, STORAGE_KEYS.wordCache],
   );

@@ -1,4 +1,4 @@
-export type SiteMode = "blacklist" | "whitelist";
+type SiteMode = "blacklist" | "whitelist";
 export type SiteRules = { blacklist?: string[]; whitelist?: string[] };
 
 export function normalizeDomain(value: string): string {

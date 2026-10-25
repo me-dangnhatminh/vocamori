@@ -1,7 +1,5 @@
 export type DataRecord = Record<string, unknown>;
 
-export type TranslationEngine = "google" | "mymemory";
-
 import type { SavedWord } from "@lingora/shared";
 export type { SavedWord, Session } from "@lingora/shared";
 

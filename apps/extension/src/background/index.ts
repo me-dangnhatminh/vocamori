@@ -22,7 +22,6 @@ const auth = createAuthService({
 });
 
 type Sender = { url?: string; tab?: { id?: number; url?: string } };
-type ResponseCallback = (response: DataRecord) => void;
 
 chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
   if (!isRecord(rawMessage)) return;

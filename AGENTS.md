@@ -11,3 +11,5 @@
 ## Quy ước
 
 Theo [bản đồ và quy ước tài liệu](docs/README.md); mỗi thông tin có một nơi cập nhật.
+
+Khi thay đổi import hoặc package boundary, đọc [kiến trúc hiện tại](docs/ARCHITECTURE.md) và giữ test `apps/extension/tests/workspace-boundaries.test.cjs` qua. Các lệnh build, test và cấu hình triển khai nằm trong [`package.json`](package.json) và [`README.md`](README.md).

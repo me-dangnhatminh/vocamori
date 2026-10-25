@@ -1,13 +1,13 @@
 import { API_BASE_URL, apiRequest } from "../../shared/api";
 import type { DataRecord } from "../../shared/types";
 
-export interface DictionaryDefinition {
+interface DictionaryDefinition {
   partOfSpeech: string;
   definition: string;
   example: string;
 }
 
-export interface Pronunciation {
+interface Pronunciation {
   phonetic: string;
   audio: string;
   accent: "US" | "UK";
