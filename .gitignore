@@ -42,7 +42,7 @@ next-env.d.ts
 /*.crx
 **/public/*.zip
 
-# WXT extension build output
-/extension/.wxt/
-/extension/.output/
-/extension/node_modules/
+# Extension build output
+**/.wxt/
+**/.output/
+**/dist/

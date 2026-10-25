@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wxt -b chrome --mv3",
-    "build": "wxt build -b chrome --mv3",
+    "build": "wxt build -b chrome --mv3 && node scripts/copy-output.mjs",
     "typecheck": "wxt prepare && tsc --noEmit"
   },
   "dependencies": {

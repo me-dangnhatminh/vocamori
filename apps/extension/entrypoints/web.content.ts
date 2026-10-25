@@ -1,5 +1,5 @@
 import "../tokens.css";
-import "../web-content.css";
+import "../static/web-content.css";
 import { startWebContent } from "../src/content/web";
 
 export default defineContentScript({

@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "../../tokens.css";
-import "../../popup.css";
+import "../../static/popup.css";
 import markup from "../../src/ui/popup-markup.html?raw";
 import { mountPopup } from "../../src/ui/popup";
 
