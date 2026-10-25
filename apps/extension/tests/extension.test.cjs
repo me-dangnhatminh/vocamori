@@ -255,6 +255,7 @@ test("web selection does not throw when extension context was invalidated", () =
   const document = {
     documentElement: root,
     createElement: () => new Element(),
+    createElementNS: (_namespace, name) => { const element = new Element(); element.tagName = name; return element; },
     createTextNode: text => ({ textContent: text }),
     querySelectorAll: () => [],
     addEventListener: (name, callback) => { documentListeners[name] = callback; }
@@ -289,7 +290,7 @@ test("web selection does not throw when extension context was invalidated", () =
   invalidated = true;
   assert.doesNotThrow(() => documentListeners.mouseup());
   const bubble = root.children[0].shadowRoot.children[1];
-  assert.equal(bubble.children[1].textContent, "The extension was updated. Reload this page to continue.");
+  assert.equal(bubble.children[1].children[1].textContent, "The extension was updated. Reload this page to continue.");
 });
 
 test("selected word card saves with the heart and toggles known status separately", () => {
@@ -353,6 +354,7 @@ test("selected word card saves with the heart and toggles known status separatel
     documentElement: root,
     body,
     createElement: () => new Element(),
+    createElementNS: (_namespace, name) => { const element = new Element(); element.tagName = name; return element; },
     createTextNode: text => ({ textContent: text }),
     querySelectorAll: () => [],
     createTreeWalker: () => ({ nextNode: () => false }),
@@ -514,7 +516,8 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   const document = {
     documentElement: root,
     body: paragraph,
-    createElement: () => new Element(),
+    createElement: name => { const element = new Element(); element.tagName = name; return element; },
+    createElementNS: (_namespace, name) => { const element = new Element(); element.tagName = name; return element; },
     createTextNode: text => ({ textContent: text }),
     querySelectorAll: () => [],
     createTreeWalker: () => ({ nextNode: () => false }),
@@ -538,10 +541,15 @@ test("manual selection mode shows a Lingora button before opening the lookup car
         });
         else if (message.type === "record-word-lookup") callback({ count: 1 });
         else if (message.type === "get-word-lookup-count") callback({ count: 1 });
+        else if (message.type === "save-selection-sentence") callback({ saved: true, pending: true });
       }
     }
   };
-  const window = { getSelection: () => selection };
+  const windowListeners = {};
+  const window = {
+    getSelection: () => selection,
+    addEventListener: (name, callback) => { windowListeners[name] = callback; },
+  };
   window.top = window;
 
   runInNewContext(readExtension("web-content.js"), {
@@ -557,9 +565,14 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   const host = root.children[0];
   const shadow = host.shadowRoot;
   const bubble = shadow.children[1];
+  assert.equal(messages.filter(message => message.type === "sync-pending-sentences").length, 1);
+  windowListeners.online();
+  assert.equal(messages.filter(message => message.type === "sync-pending-sentences").length, 2);
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   const trigger = shadow.children.find(child => child.classList.contains("selection-trigger"));
   assert.ok(trigger, "manual mode should provide the Lingora selection button");
+  assert.equal(trigger.children[0].tagName, "img", "selection action uses the Lingora brand icon");
+  assert.equal(trigger.children[0].src, "chrome-extension://test/lingora-app-icon.png");
   assert.equal(trigger.classList.contains("open"), true);
   assert.equal(bubble.classList.contains("open"), false, "selecting text alone should not open its lookup card");
   assert.equal(messages.some(message => message.type === "translate-selection"), false);
@@ -605,6 +618,29 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   trigger.listeners.click();
   bubble.querySelector(".close").listeners.click();
   assert.equal(bubble.classList.contains("open"), false, "the close button should close the card");
+
+  selectedText = "A subtle difference";
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  trigger.listeners.click();
+  assert.equal(bubble.classList.contains("long"), true, "all multiword selections use the sentence card");
+  const translate = bubble.querySelector(".long-tool");
+  assert.equal(translate["aria-label"], "Translate selected text");
+  assert.equal(translate.children[0].tagName, "img", "translation button uses the Lingora brand icon");
+  assert.equal(translate.children[0].src, "chrome-extension://test/lingora-app-icon.png");
+  const saveSentence = bubble.querySelector(".sentence-save");
+  assert.ok(saveSentence, "a successful sentence translation offers Save sentence");
+  saveSentence.listeners.click();
+  const saveRequest = messages.at(-1);
+  assert.equal(saveRequest.type, "save-selection-sentence");
+  assert.equal(saveRequest.sourceText, "A subtle difference");
+  assert.equal(saveRequest.translatedText, "tinh tế");
+  assert.equal(saveSentence.textContent, "Saved locally");
+
+  selectedText = "This longer sentence keeps every selected sentence on the same translation card style.";
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  trigger.listeners.click();
+  assert.equal(bubble.classList.contains("long"), true, "long sentences keep using the same sentence card");
+  assert.ok(bubble.querySelector(".long-translation"));
 });
 
 test("background translates only valid YouTube caption requests", async () => {
@@ -863,10 +899,16 @@ test("web vocabulary heart removes the signed-in user's cloud word", async () =>
   assert.equal(storage.wordCache.words.length, 0);
 });
 
-test("offline words sync after sign-in without importing another account's queue", async () => {
+test("offline words and sentences sync after sign-in without importing another account's queue", async () => {
   let onMessage;
-  const storage = { savedWords: [{ word: "foreign", context: "other account", url: "https://www.youtube.com/watch?v=1", savedAt: 1, ownerId: "other" }] };
+  const storage = {
+    savedWords: [{ word: "foreign", context: "other account", url: "https://www.youtube.com/watch?v=1", savedAt: 1, ownerId: "other" }],
+    pendingSentences: [{ sourceText: "Foreign sentence", translatedText: "Câu người khác", sourceLanguage: "en",
+      targetLanguage: "vi", sourceUrl: "https://other.test/", timestampMs: null,
+      clientMutationId: "00000000-0000-4000-8000-000000000010", savedAt: 1, ownerId: "other" }],
+  };
   const uploads = [];
+  const sentenceUploads = [];
   const chrome = {
     runtime: {
       getURL: path => `chrome-extension://test/${path}`,
@@ -890,17 +932,31 @@ test("offline words sync after sign-in without importing another account's queue
         uploads.push(JSON.parse(options.body));
         return { ok: true, json: async () => ({ saved: 1 }) };
       }
+      if (String(url).endsWith("/api/sentences") && options.method === "POST") {
+        sentenceUploads.push(JSON.parse(options.body));
+        return { ok: true, json: async () => ({ sentence: { id: "saved" } }) };
+      }
       return { ok: true, json: async () => ({ words: [] }) };
-    }
+    },
+    crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000011" },
   });
   const send = (message, sender) => new Promise(resolve => onMessage(message, sender, resolve));
   const youtube = { tab: { url: "https://www.youtube.com/watch?v=123" } };
+  const lesson = { tab: { url: "https://example.com/lesson" } };
   const popup = { url: "chrome-extension://test/popup.html" };
   assert.equal((await send({ type: "save-word", item: { word: "subtle", context: "A subtle difference" } }, youtube)).pending, true);
+  assert.equal((await send({ type: "save-selection-sentence", sourceText: "We learn together.",
+    translatedText: "Chúng ta học cùng nhau.", sourceLanguage: "en", targetLanguage: "vi" }, lesson)).pending, true);
   assert.equal(storage.savedWords.length, 2);
+  assert.equal(storage.pendingSentences.length, 2);
   assert.equal((await send({ type: "sign-in", email: "reader@example.com", password: "password" }, popup)).email, "reader@example.com");
   assert.equal(uploads.length, 1);
   assert.equal(uploads[0].words[0].word, "subtle");
+  assert.equal(sentenceUploads.length, 1);
+  assert.equal(sentenceUploads[0].sourceText, "We learn together.");
+  assert.equal(sentenceUploads[0].sourceUrl, "https://example.com/lesson");
+  assert.equal(storage.pendingSentences.length, 1);
+  assert.equal(storage.pendingSentences[0].ownerId, "other");
   assert.equal(storage.savedWords.length, 1);
   assert.equal(storage.savedWords[0].word, "foreign");
 });
@@ -944,7 +1000,9 @@ test("page vocabulary lists exact saved terms even when highlighting is disabled
   const root = new Element();
   const document = {
     documentElement: root, body: { innerText: "The minutes reveal a subtle change, not a system." },
-    createElement: () => new Element(), createTextNode: text => ({ textContent: text }),
+    createElement: () => new Element(),
+    createElementNS: (_namespace, name) => { const element = new Element(); element.tagName = name; return element; },
+    createTextNode: text => ({ textContent: text }),
     querySelectorAll: () => [], createTreeWalker: () => ({ nextNode: () => false }), addEventListener: () => {}
   };
   const chrome = {

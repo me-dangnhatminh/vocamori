@@ -82,12 +82,21 @@ test("subtitle preferences accept only modes, languages and speeds the player su
 test("caption sentence saving uses the YouTube sender URL and validates the cue", async () => {
   const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
   const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
+  const storage = { session: { userId: "reader" }, pendingSentences: [] };
   const calls = [];
   const shim = { exports: {} };
   runInNewContext(compiled, {
     module: shim, exports: shim.exports,
-    require: () => ({ apiRequest: async (...args) => { calls.push(args); return { sentence: { id: "saved" } }; } }),
+    require: name => name === "../../shared/api"
+      ? { apiRequest: async (...args) => { calls.push(args); return { sentence: { id: "saved" } }; } }
+      : {
+          STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences" },
+          readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
+            : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+          writeLocal: async values => Object.assign(storage, values),
+        },
     crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000001" },
+    URL, Date,
   });
   const message = { sourceText: "  A useful sentence. ", translatedText: "Một câu hữu ích.",
     sourceLanguage: "en", targetLanguage: "vi", timestampMs: 12000 };
@@ -97,6 +106,69 @@ test("caption sentence saving uses the YouTube sender URL and validates the cue"
   assert.equal(calls[0][0], "/api/sentences");
   assert.equal(calls[0][2], true);
   assert.equal(JSON.parse(calls[0][1].body).sourceUrl, "https://www.youtube.com/watch?v=abcdefghijk");
+});
+
+test("selected sentence saving uses the sending tab URL and requires a real translation", async () => {
+  const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
+  const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
+  const calls = [];
+  const storage = { pendingSentences: [] };
+  let failUploads = true;
+  const shim = { exports: {} };
+  runInNewContext(compiled, {
+    module: shim, exports: shim.exports,
+    require: name => name === "../../shared/api"
+      ? { apiRequest: async (...args) => {
+          calls.push(args);
+          if (failUploads) throw new Error("Network unavailable");
+          return { sentence: { id: "saved" } };
+        } }
+      : {
+          STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences" },
+          readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
+            : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+          writeLocal: async values => Object.assign(storage, values),
+        },
+    crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000002" }, URL, Date,
+  });
+  const message = { sourceText: "  We learn together. ", translatedText: " Chúng ta học cùng nhau. ",
+    sourceLanguage: "en", targetLanguage: "vi", sourceUrl: "https://evil.test/forged" };
+  await assert.rejects(
+    shim.exports.saveSelectionSentence(message, { tab: { url: "javascript:alert(1)" } }),
+    /Invalid sentence page/,
+  );
+  await assert.rejects(
+    shim.exports.saveSelectionSentence({ ...message, translatedText: " " }, { tab: { url: "https://example.com/lesson" } }),
+    /Invalid sentence/,
+  );
+  const saved = await shim.exports.saveSelectionSentence(message, { tab: { url: "https://example.com/lesson" } });
+  assert.equal(saved.saved, true);
+  assert.equal(saved.pending, true);
+  assert.equal(calls.length, 0, "signed-out saves are kept locally without an API call");
+  assert.equal(storage.pendingSentences.length, 1);
+  assert.equal(storage.pendingSentences[0].ownerId, null);
+  assert.equal(storage.pendingSentences[0].sourceUrl, "https://example.com/lesson");
+  storage.session = { userId: "reader" };
+  storage.pendingSentences.push({
+    sourceText: "Foreign sentence", translatedText: "Câu của người khác", sourceLanguage: "en",
+    targetLanguage: "vi", sourceUrl: "https://other.test/", timestampMs: null,
+    clientMutationId: "00000000-0000-4000-8000-000000000003", savedAt: 1, ownerId: "another-user",
+  });
+  await assert.rejects(shim.exports.syncPendingSentences(), /Network unavailable/);
+  assert.equal(storage.pendingSentences.length, 2, "a failed upload keeps both queues intact");
+  failUploads = false;
+  assert.equal(await shim.exports.syncPendingSentences(), 1);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][0], "/api/sentences");
+  assert.equal(calls[0][2], true);
+  assert.deepEqual(JSON.parse(calls[0][1].body), {
+    sourceText: "We learn together.", translatedText: "Chúng ta học cùng nhau.",
+    sourceLanguage: "en", targetLanguage: "vi", sourceUrl: "https://example.com/lesson",
+    timestampMs: null, clientMutationId: "00000000-0000-4000-8000-000000000002",
+  });
+  assert.equal(storage.pendingSentences.length, 1);
+  assert.equal(storage.pendingSentences[0].ownerId, "another-user", "one account cannot sync another account's queue");
+  assert.equal(await shim.exports.syncPendingSentences(), 0);
 });
 
 test("dictation rejects extra words and keeps alignment after an insertion", () => {
@@ -172,7 +244,9 @@ function startCaptionFixture() {
     runtime: {
       sendMessage: (message, callback) => {
         messages.push(message);
-        if (callback) callback({ translation: message.language === "ja" ? "一緒に学びます" : "Chúng ta học cùng nhau" });
+        if (callback) callback(message.type === "save-caption-sentence"
+          ? { saved: true, pending: true }
+          : { translation: message.language === "ja" ? "一緒に学びます" : "Chúng ta học cùng nhau" });
       },
     },
   };
@@ -215,9 +289,11 @@ test("dictation hides both subtitle answers until the learner leaves practice", 
 
 test("saving a visible YouTube caption sends its context and timestamp", () => {
   const { host, messages } = startCaptionFixture();
-  host.shadowRoot.children[2].children[10].listeners.click();
+  const saveButton = host.shadowRoot.children[2].children[10];
+  saveButton.listeners.click();
   const save = messages.at(-1);
   assert.equal(save.type, "save-caption-sentence");
   assert.equal(save.sourceText, "We learn together");
   assert.equal(save.timestampMs, 12000);
+  assert.equal(saveButton.textContent, "✓ Saved locally");
 });

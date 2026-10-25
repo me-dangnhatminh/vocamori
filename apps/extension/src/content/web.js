@@ -60,6 +60,10 @@ export function startWebContent() {
     ":host{all:initial;--color-bg-surface:#fbfbfb;--color-text-primary:#202124;--color-text-muted:#8b888f;--color-border-default:#eeeeee;--color-action-primary:#096de8;--font-fallback:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif}.bubble{position:fixed;display:none;pointer-events:auto;width:min(340px,calc(100vw - 24px));max-height:min(420px,65vh);overflow:auto;padding:14px 16px;background:var(--color-bg-surface);color:var(--color-text-primary);border:1px solid var(--color-border-default);border-radius:var(--radius-control,14px);box-shadow:var(--shadow-menu,0 12px 32px #0002);font:13px/1.45 var(--font-fallback);text-align:left}.bubble.open{display:block}.selection-trigger{position:fixed;display:none;place-items:center;pointer-events:auto;width:34px;height:34px;padding:4px;border:1px solid #e8e8e8;border-radius:10px;background:#fff;box-shadow:0 3px 12px #0002;cursor:pointer;z-index:1}.selection-trigger.open{display:grid}.selection-trigger img{display:block;width:25px;height:25px;object-fit:contain}.bubble.long{width:min(680px,calc(100vw - 24px));max-height:min(560px,80vh);padding:0;background:#fff;border-color:#eee;border-radius:20px;box-shadow:0 12px 34px #0002;font:15px/1.6 var(--font-fallback)}.long-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:10px 14px;background:#f6f8fc;border-bottom:1px solid #f0eef5}.long-brand{display:flex;align-items:center;gap:8px;flex:1;padding:0;border:0;background:transparent;color:#4e4a53;font:600 15px var(--font-fallback);text-align:left;cursor:pointer}.long-mark{display:block;width:24px;height:24px;object-fit:contain;flex:none}.long-tools{display:flex;align-items:center;gap:6px}.long-tool{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#716e78;font-size:16px;cursor:pointer}.long-tool:hover{background:#eeebf4}.long-tabs{display:flex;gap:6px;padding:8px 20px 0;background:#faf9fd;border-bottom:1px solid #f0eef5}.long-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:#777282;padding:6px 10px;font:600 12px var(--font-fallback);cursor:pointer}.long-tab.active{color:#6336f5;border-bottom-color:#6336f5}.long-content{padding:14px 22px 20px}.long-source{margin:0 0 10px;color:#45434a;font-size:15px;line-height:1.65;overflow-wrap:anywhere}.long-translation{margin:0;color:#161519;font-size:16.5px;font-weight:650;line-height:1.65;overflow-wrap:anywhere}.long-status{margin:0;color:#88848e;font-size:13px}.long-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #f0eef5;font-size:11.5px;color:#7a7585}.engine-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#efeaff;color:#6336f5;font-weight:700;font-size:11px;text-transform:uppercase}.analysis-box{margin-top:12px;padding:12px;border-radius:12px;background:#f8f7fc;border:1px solid #ece8f6}.analysis-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:12px;font-weight:700;color:#453f54}.term-chips{display:flex;flex-wrap:wrap;gap:6px}.term-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;border:1px solid #e2dcf5;background:#fff;color:#2c2738;font-size:12px;cursor:pointer}.term-chip:hover{border-color:#6336f5;background:#f4f0ff}.hover-tip{position:fixed;display:none;pointer-events:auto;width:min(388px,calc(100vw - 24px));max-height:min(420px,70vh);overflow:auto;padding:20px 24px;background:#fbfbfb;color:#202124;border:1px solid #eeeeee;border-radius:20px;box-shadow:0 12px 32px #0002;font:14px/1.45 var(--font-fallback);text-align:left}.hover-tip.open{display:block}.hover-header{display:flex;align-items:center;gap:10px}.hover-word{font-size:23px;font-weight:600;letter-spacing:-.03em;flex:1;overflow-wrap:anywhere}.hover-actions,.word-state-actions{display:flex;align-items:center;gap:10px}.known-status,.saved-word-button{position:relative;border:0;background:transparent;color:#68666d;font:22px/1 var(--font-fallback);padding:3px;cursor:pointer;border-radius:6px}.known-status.active{color:#66636b;background:#eeeaf4}.saved-word-button.active{color:#ff3039}.known-status:hover,.saved-word-button:hover{background:#eeeaf4}.query-count{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:14px;background:#e8f2ff;color:var(--color-action-primary);font-size:12px;font-weight:600}.lookup-footer{display:flex;align-items:center;justify-content:space-between;margin-top:13px}.pronunciation{display:flex;align-items:center;gap:8px;color:var(--color-text-muted);font-size:13px;margin:11px 0 20px}.pronunciation button{border:0;background:none;color:#77747b;padding:2px;cursor:pointer;font-size:15px}.accent-chip{border:0;border-radius:5px;background:#e9e9e9;color:#777;padding:3px 6px;font:10px var(--font-fallback);cursor:pointer}.accent-chip.static{cursor:default}.hover-translation{color:var(--color-text-primary);font-size:16px;margin:0 0 13px}.hover-sense{display:grid;grid-template-columns:50px 1fr;gap:9px;margin:8px 0}.hover-pos{display:inline-flex;align-items:center;justify-content:center;align-self:start;padding:3px 7px;border-radius:6px;background:#e8f2ff;color:var(--color-action-primary);font-size:12px;font-weight:700}.hover-definition{font-size:14px}.hover-source{color:var(--color-text-muted);font-size:10px;margin-top:13px}.hover-error{color:var(--color-text-muted);font-size:12px}.head{display:flex;align-items:center;gap:8px}.head strong{font-size:17px;overflow-wrap:anywhere;flex:1}.translate-logo{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--color-text-primary);font:600 13px var(--font-fallback);cursor:pointer;padding:4px;white-space:nowrap}.translate-logo img{width:18px;height:18px;object-fit:contain}.close{border:0;background:transparent;color:#6b625e;font-size:18px;cursor:pointer}.translation{margin:6px 0;color:var(--color-action-primary);font-size:16px}.phonetic,.part,.source,.error{color:var(--color-text-muted);font-size:11px}.definition{margin:7px 0 0}.example{color:var(--color-text-muted);font-size:12px;margin:3px 0 0}.source{display:block;margin-top:8px}.actions{display:flex;justify-content:flex-end;margin-top:11px}.actions button{border:1px solid var(--color-action-primary);background:var(--color-action-primary);color:white;padding:7px 11px;border-radius:6px;cursor:pointer;font:600 12px var(--font-fallback)}.actions button:disabled{opacity:.65}.bubble.word-card{width:min(388px,calc(100vw - 24px));max-height:min(420px,70vh);overflow:auto;padding:20px 24px;background:var(--color-bg-surface);color:var(--color-text-primary);border:1px solid var(--color-border-default);border-radius:20px;box-shadow:0 12px 32px #0002;font:14px/1.45 var(--font-fallback)}.word-card .close{font-size:20px;padding:0 3px;color:var(--color-text-muted)}.word-context{margin:12px 0 0;padding-top:10px;border-top:1px solid #ededed;color:#77747b;font-size:12px;line-height:1.4}.word-retry{border:0;background:transparent;color:var(--color-action-primary);font:600 12px var(--font-fallback);cursor:pointer}";
   style.textContent +=
     ".bubble .long-head,.bubble .head,.bubble .hover-header{cursor:grab;touch-action:none;user-select:none}.bubble .long-head:active,.bubble .head:active,.bubble .hover-header:active{cursor:grabbing}.bubble button{cursor:pointer}.long-brand{cursor:grab}.drag-hint{color:#77747b;font:11px Arial,sans-serif;white-space:nowrap}@media(max-width:480px){.drag-hint{display:none}}";
+  style.textContent +=
+    ".translate-logo{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #ddd5f2;border-radius:10px;background:#f6f2ff;color:#5635b5;font:650 12px var(--font-fallback);transition:background .16s,border-color .16s,transform .16s}.translate-logo:hover{border-color:#bca8ed;background:#eee7ff}.translate-logo:active{transform:scale(.97)}.translate-logo:focus-visible,.long-tool:focus-visible,.sentence-save:focus-visible{outline:2px solid #6945ce;outline-offset:2px}.translate-logo svg,.long-tool svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}.long-tool{width:32px;height:32px}.sentence-save-row{display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid #f0eef5}.sentence-save-action{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}.sentence-save-feedback{color:#77717d;font-size:11px}.sentence-save{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 12px;border:1px solid #6336f5;border-radius:9px;background:#6336f5;color:#fff;font:650 12px var(--font-fallback);cursor:pointer;transition:background .16s,border-color .16s,transform .16s}.sentence-save:hover{border-color:#5429de;background:#5429de}.sentence-save:active{transform:scale(.98)}.sentence-save:disabled{opacity:.72;cursor:default}.sentence-save svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.actions{gap:7px;flex-wrap:wrap}.actions .sentence-save-action{justify-content:flex-end}.actions .sentence-save{min-height:32px;border-color:#6336f5;background:#6336f5;color:#fff}";
+  style.textContent +=
+    ".selection-trigger{width:36px;height:36px;padding:4px;border-color:#ddd5f2;border-radius:11px;background:#f6f2ff;color:#5635b5;transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}.selection-trigger:hover{border-color:#bca8ed;background:#eee7ff;box-shadow:0 5px 15px #6845ce35;transform:translateY(-1px)}.selection-trigger img{display:block;width:25px;height:25px;object-fit:contain;border-radius:6px}.long-tool.translate-tool{width:36px;height:36px;padding:5px;border:1px solid #e1d8f4;border-radius:10px;background:#f0eafe;color:#5635b5;transition:background .16s,border-color .16s,box-shadow .16s,transform .16s}.long-tool.translate-tool:hover{border-color:#cbb9ee;background:#e8defb;box-shadow:0 3px 9px #6845ce24;transform:translateY(-1px)}.long-tool.translate-tool img{display:block;width:24px;height:24px;object-fit:contain;border-radius:6px}.long-tool.translate-tool:focus-visible{outline:2px solid #6945ce;outline-offset:2px}";
   style.textContent += `.hover-tip.word-card,.bubble.word-card{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:min(440px,78vh);padding:18px 20px 16px;border:1px solid #ece9f0;border-radius:19px;background:#fbfafc;box-shadow:0 12px 34px #30294024;font:14px/1.5 var(--font-fallback)}.word-card .hover-header{min-height:32px;gap:8px}.word-card .hover-word{min-width:0;color:#24212a;font-size:25px;font-weight:650;line-height:1.2;letter-spacing:-.035em}.word-card .hover-actions{flex:none;gap:4px}.word-card .known-status,.word-card .saved-word-button,.word-card .close{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:#75717b;line-height:1;transition:background .18s,color .18s,transform .18s}.word-card .known-status:hover,.word-card .saved-word-button:hover,.word-card .close:hover{background:#efebf5;color:#4c4559}.word-card .known-status:active,.word-card .saved-word-button:active,.word-card .close:active{transform:scale(.94)}.word-card .known-status.active{background:#eee9ff;color:#6945ce}.word-card .saved-word-button.active{background:#fff0f2;color:#e94159}.word-card button:focus-visible,.word-card summary:focus-visible{outline:2px solid #6945ce;outline-offset:2px}.word-card svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.word-card .saved-word-button.active svg{fill:currentColor}.word-card .pronunciation{gap:7px;margin:6px 0 16px;color:#817d88;font-size:12px}.word-card .pronunciation button{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:7px;color:#817d88}.word-card .pronunciation button:hover{background:#efebf5;color:#4c4559}.word-card .pronunciation svg{width:17px;height:17px}.word-card .accent-chip{padding:2px 5px;background:#eeeef0;color:#79757f;font-size:10px;font-weight:650}.word-card .translation-row{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;gap:10px;margin:0 0 12px}.word-card .translation-label{display:inline-grid;place-items:center;min-height:24px;padding:0 4px;border-radius:6px;background:#eae3ff;color:#6540d0;font-size:11px;font-weight:700;line-height:1}.word-card .hover-translation{margin:0;color:#25212b;font-size:16px;line-height:1.5;overflow-wrap:anywhere}.word-card .hover-error{margin:12px 0;color:#77717d;font-size:13px}.word-card .word-details{margin-top:5px;border-top:1px solid #eeebf1}.word-card .word-details summary{position:relative;display:block;padding:11px 22px 10px 0;color:#77717e;font-size:12px;font-weight:600;list-style:none;cursor:pointer}.word-card .word-details summary::-webkit-details-marker{display:none}.word-card .word-details summary::after{content:'';position:absolute;right:5px;top:15px;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .18s}.word-card .word-details[open] summary::after{transform:translateY(3px) rotate(225deg)}.word-card .hover-sense{grid-template-columns:42px minmax(0,1fr);gap:9px;margin:4px 0 10px}.word-card .hover-pos{min-height:23px;padding:1px 4px;background:#eae3ff;color:#6540d0;font-size:11px}.word-card .hover-definition{color:#39343d;font-size:13px;line-height:1.45;overflow-wrap:anywhere}.word-card .hover-source{display:block;margin:3px 0 0;color:#94909a;font-size:10px}.word-card .word-context{margin:11px 0 0;padding-top:10px;border-top:1px solid #eeebf1;color:#85808b;font-size:11px;line-height:1.5;overflow-wrap:anywhere}.word-card .lookup-footer{min-height:24px;margin-top:13px;padding-top:11px;border-top:1px solid #eeebf1}.word-card .query-count{min-height:23px;padding:2px 8px;border-radius:12px;background:#eee8fc;color:#6848b5;font-size:11px}.word-card .word-retry{padding:3px 6px;border-radius:6px;color:#6945ce}.word-card .word-retry:hover{background:#eee8fc}@media(max-width:380px){.hover-tip.word-card,.bubble.word-card{padding:16px}.word-card .hover-word{font-size:22px}}`;
   style.textContent +=
     ".word-card .query-count svg{width:13px;height:13px}.word-card .query-count>span{display:inline-flex;align-items:center}";
@@ -78,12 +82,9 @@ export function startWebContent() {
   const selectionButton = document.createElement("button");
   selectionButton.className = "selection-trigger";
   selectionButton.type = "button";
-  selectionButton.title = "Translate selection with Lingora";
-  selectionButton.setAttribute("aria-label", "Translate selection with Lingora");
-  const selectionIcon = document.createElement("img");
-  selectionIcon.alt = "";
-  if (lingoraIconUrl) selectionIcon.src = lingoraIconUrl;
-  selectionButton.append(selectionIcon);
+  selectionButton.title = "Translate selected text";
+  selectionButton.setAttribute("aria-label", "Translate selected text");
+  selectionButton.append(createLingoraIcon("selection-icon"));
   selectionButton.addEventListener("click", () => {
     if (!pendingSelection) return;
     const selected = pendingSelection;
@@ -100,6 +101,12 @@ export function startWebContent() {
     if (!hoverTip.classList.contains("word-detail-open")) hideHoverTip();
   });
   document.documentElement.append(host);
+
+  function syncQueuedSentences() {
+    sendRuntimeMessage({ type: "sync-pending-sentences" });
+  }
+  window.addEventListener?.("online", syncQueuedSentences);
+  syncQueuedSentences();
 
   readSyncWithCallback(
     {
@@ -442,8 +449,9 @@ export function startWebContent() {
       .slice(0, 2000);
     hideHoverTip();
     const rect = range.getBoundingClientRect();
-    if (autoTranslateSelection && !isSingleWord(text)) showBubble(text, context, rect);
-    else showSelectionTrigger(text, context, rect);
+    const word = selectedWordToken(text);
+    if (autoTranslateSelection && !word) showBubble(text, context, rect);
+    else showSelectionTrigger(word || text, context, rect);
   }
 
   function showSelectionTrigger(text, context, rect) {
@@ -976,30 +984,26 @@ export function startWebContent() {
     selectionButton.classList.remove("open");
     bubble.replaceChildren();
     bubble.classList.remove("word-detail-open");
-    const longText = isLongText(text);
+    const sentenceCard = usesSentenceCard(text);
     const shouldTranslate = autoTranslateSelection || translateImmediately;
-    bubble.classList.toggle("word-card", isSingleWord(text));
-    bubble.classList.toggle("long", longText);
+    bubble.classList.toggle("word-card", !sentenceCard);
+    bubble.classList.toggle("long", sentenceCard);
     bubble.classList.add("open");
-    const width = longText
+    const width = sentenceCard
       ? Math.min(680, innerWidth - 24)
-      : isSingleWord(text)
-      ? Math.min(380, innerWidth - 24)
-      : 340;
+      : Math.min(380, innerWidth - 24);
     bubble.style.left =
       Math.max(12, Math.min(innerWidth - width - 12, rect.left + rect.width / 2 - width / 2)) +
       "px";
-    const popupHeight = longText
+    const popupHeight = sentenceCard
       ? Math.min(560, innerHeight * 0.8)
-      : isSingleWord(text)
-      ? Math.min(250, innerHeight * 0.7)
-      : 130;
+      : Math.min(250, innerHeight * 0.7);
     const below = rect.bottom + 10;
     bubble.style.top =
       (below + popupHeight < innerHeight - 12
         ? below
         : Math.max(12, rect.top - popupHeight - 10)) + "px";
-    if (isSingleWord(text)) {
+    if (!sentenceCard) {
       renderWordCard(
         bubble,
         text,
@@ -1012,86 +1016,57 @@ export function startWebContent() {
       return;
     }
     const head = document.createElement("div");
-    head.className = longText ? "long-head" : "head";
-    if (longText) {
-      const brand = document.createElement("div");
-      brand.className = "long-brand";
-      brand.title = "Drag to move this card";
-      const mark = document.createElement("img");
-      mark.className = "long-mark";
-      mark.alt = "";
-      if (lingoraIconUrl) mark.src = lingoraIconUrl;
-      brand.append(mark, document.createTextNode("Lingora"));
-      const dragHint = document.createElement("span");
-      dragHint.className = "drag-hint";
-      dragHint.textContent = "Drag to move";
-      brand.append(dragHint);
-      const tools = document.createElement("div");
-      tools.className = "long-tools";
-      const translate = makeLongTool("Translate selection", "↻", () =>
-        translateSelection(text, context, status),
-      );
-      const speak = makeLongTool("Read selected text", "◖", () =>
-        speakText(text, sourceLanguage),
-      );
-      const copy = makeLongTool("Copy translation", "▤", () => {
-        const translated = bubble.querySelector(".long-translation")?.textContent;
-        if (!translated) return;
-        const result = navigator.clipboard?.writeText(translated);
-        result
-          ?.then?.(() => {
-            const copyStatus = bubble.querySelector(".long-status");
-            if (copyStatus) copyStatus.textContent = "Translation copied.";
-          })
-          .catch?.(() => {
-            const copyStatus = bubble.querySelector(".long-status");
-            if (copyStatus) copyStatus.textContent = "Copy failed. Check clipboard permissions.";
-          });
-      });
-      const close = makeLongTool("Close translation", "×", closeBubble);
-      tools.append(translate, speak, copy, close);
-      head.append(brand, tools);
-      bubble.append(head);
-      const content = document.createElement("div");
-      content.className = "long-content";
-      const source = document.createElement("p");
-      source.className = "long-source";
-      source.textContent = text;
-      const status = document.createElement("p");
-      status.className = "long-status";
-      status.textContent = shouldTranslate
-        ? "Translating…"
-        : "Use the translate button above.";
-      content.append(source, status);
-      bubble.append(content);
-      if (shouldTranslate) translateSelection(text, context, status);
-      return;
-    }
-    const title = document.createElement("strong");
-    title.textContent = text;
-    const translate = document.createElement("button");
-    translate.className = "translate-logo";
-    translate.type = "button";
-    translate.setAttribute("aria-label", "Translate selected text");
-    translate.title = "Translate selected text";
-    const logo = document.createElement("img");
-    logo.alt = "";
-    if (lingoraIconUrl) logo.src = lingoraIconUrl;
-    translate.append(logo, document.createTextNode("Lingora"));
+    head.className = "long-head";
+    const brand = document.createElement("div");
+    brand.className = "long-brand";
+    brand.title = "Drag to move this card";
+    const mark = document.createElement("img");
+    mark.className = "long-mark";
+    mark.alt = "";
+    if (lingoraIconUrl) mark.src = lingoraIconUrl;
+    brand.append(mark, document.createTextNode("Lingora"));
+    const dragHint = document.createElement("span");
+    dragHint.className = "drag-hint";
+    dragHint.textContent = "Drag to move";
+    brand.append(dragHint);
+    const tools = document.createElement("div");
+    tools.className = "long-tools";
+    const translate = makeLongTool("Translate selected text", "lingora", () =>
+      translateSelection(text, context, status),
+    );
+    const speak = makeLongTool("Read selected text", "◖", () =>
+      speakText(text, sourceLanguage),
+    );
+    const copy = makeLongTool("Copy translation", "▤", () => {
+      const translated = bubble.querySelector(".long-translation")?.textContent;
+      if (!translated) return;
+      const result = navigator.clipboard?.writeText(translated);
+      result
+        ?.then?.(() => {
+          const copyStatus = bubble.querySelector(".long-status");
+          if (copyStatus) copyStatus.textContent = "Translation copied.";
+        })
+        .catch?.(() => {
+          const copyStatus = bubble.querySelector(".long-status");
+          if (copyStatus) copyStatus.textContent = "Copy failed. Check clipboard permissions.";
+        });
+    });
+    const close = makeLongTool("Close translation", "×", closeBubble);
+    tools.append(translate, speak, copy, close);
+    head.append(brand, tools);
+    bubble.append(head);
+    const content = document.createElement("div");
+    content.className = "long-content";
+    const source = document.createElement("p");
+    source.className = "long-source";
+    source.textContent = text;
     const status = document.createElement("p");
-    status.className = "error";
+    status.className = "long-status";
     status.textContent = shouldTranslate
-      ? "Translating selection…"
-      : "Click the Lingora logo to translate.";
-    translate.addEventListener("click", () => translateSelection(text, context, status));
-    const close = document.createElement("button");
-    close.className = "close";
-    close.type = "button";
-    close.textContent = "×";
-    close.setAttribute("aria-label", "Close lookup");
-    close.addEventListener("click", closeBubble);
-    head.append(title, translate, close);
-    bubble.append(head, status);
+      ? "Translating…"
+      : "Use the translate button above.";
+    content.append(source, status);
+    bubble.append(content);
     if (shouldTranslate) translateSelection(text, context, status);
   }
 
@@ -1118,9 +1093,8 @@ export function startWebContent() {
           }
           return;
         }
-        if (isLongText(text)) renderLongTranslation(resultWithDefaults(response, text), context);
-        else if (isSingleWord(text)) renderWordCard(bubble, text, context, response || {}, "", true);
-        else renderLookup(text, context, response || {});
+        if (usesSentenceCard(text)) renderLongTranslation(resultWithDefaults(response, text), context);
+        else renderWordCard(bubble, text, context, response || {}, "", true);
       },
     );
   }
@@ -1132,23 +1106,94 @@ export function startWebContent() {
     };
   }
 
-  function isLongText(text) {
-    return text.length > 100 || text.split(/\s+/).length >= 12;
+  function usesSentenceCard(text) {
+    return !isSingleWord(text);
   }
 
   function isSingleWord(text) {
-    return /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(text);
+    return selectedWordToken(text) !== null;
+  }
+
+  function selectedWordToken(text) {
+    const matches = [...text.matchAll(/[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*/gu)];
+    if (matches.length !== 1) return null;
+    const match = matches[0];
+    const index = match.index ?? 0;
+    const before = text.slice(0, index);
+    const after = text.slice(index + match[0].length);
+    if (!/^[\s\p{P}]*$/u.test(before) || !/^[\s\p{P}]*$/u.test(after)) return null;
+    return match[0];
   }
 
   function makeLongTool(label, icon, onClick) {
     const button = document.createElement("button");
-    button.className = "long-tool";
+    button.className = icon === "lingora" ? "long-tool translate-tool" : "long-tool";
     button.type = "button";
-    button.textContent = icon;
+    if (icon === "lingora") button.append(createLingoraIcon("translate-icon"));
+    else button.textContent = icon;
     button.title = label;
     button.setAttribute("aria-label", label);
     button.addEventListener("click", onClick);
     return button;
+  }
+
+  function createLingoraIcon(className) {
+    const icon = document.createElement("img");
+    icon.className = className;
+    icon.alt = "";
+    if (lingoraIconUrl) icon.src = lingoraIconUrl;
+    return icon;
+  }
+
+  function createSentenceSaveButton(sourceText, translatedText) {
+    const action = document.createElement("div");
+    action.className = "sentence-save-action";
+    const button = document.createElement("button");
+    button.className = "sentence-save";
+    button.type = "button";
+    button.textContent = "Save sentence";
+    button.setAttribute("aria-label", "Save sentence to Learning Center");
+    const feedback = document.createElement("span");
+    feedback.className = "sentence-save-feedback";
+    feedback.setAttribute("role", "status");
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      button.textContent = "Saving…";
+      feedback.textContent = "";
+      sendRuntimeMessage(
+        {
+          type: "save-selection-sentence",
+          sourceText,
+          translatedText,
+          sourceLanguage,
+          targetLanguage,
+        },
+        response => {
+          if (response?.error) {
+            button.disabled = false;
+            button.textContent = "Try again";
+            button.title = response.error;
+            feedback.textContent = response.error;
+            return;
+          }
+          if (response?.pending) {
+            button.textContent = "Saved locally";
+            button.setAttribute("aria-label", "Sentence saved locally and waiting to sync");
+            feedback.textContent = "Will sync after sign in or when online.";
+          } else {
+            button.textContent = "Saved sentence";
+            button.setAttribute("aria-label", "Sentence saved to Learning Center");
+          }
+        },
+      );
+    });
+    action.append(button, feedback);
+    return action;
+  }
+
+  function canSaveSentence(sourceText, translatedText) {
+    return typeof sourceText === "string" && sourceText.trim().length > 0 && sourceText.trim().length <= 2000 &&
+      typeof translatedText === "string" && translatedText.trim().length > 0 && translatedText.trim().length <= 2000;
   }
 
   function renderLongTranslation(result, context = "") {
@@ -1219,6 +1264,13 @@ export function startWebContent() {
     } else {
       content.append(metaBar);
     }
+    const sourceText = result.sourceText || source?.textContent || "";
+    if (canSaveSentence(sourceText, result.translation)) {
+      const saveRow = document.createElement("div");
+      saveRow.className = "sentence-save-row";
+      saveRow.append(createSentenceSaveButton(sourceText, result.translation));
+      content.append(saveRow);
+    }
   }
 
   function speakText(text, language) {
@@ -1226,79 +1278,6 @@ export function startWebContent() {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = language === "en" ? "en-US" : language;
     window.speechSynthesis.speak(utterance);
-  }
-
-  function renderLookup(text, context, result) {
-    const head = bubble.querySelector(".head");
-    bubble.replaceChildren(head);
-    if (result.phonetic || Object.keys(result.pronunciations || {}).length) {
-      renderPronunciation(text, result, bubble);
-    }
-    if (result.translation) {
-      const translation = document.createElement("p");
-      translation.className = "translation";
-      translation.textContent = result.translation;
-      bubble.append(translation);
-    }
-    for (const item of (result.definitions || []).slice(0, 2)) {
-      const definition = document.createElement("p");
-      definition.className = "definition";
-      if (item.partOfSpeech) {
-        const part = document.createElement("span");
-        part.className = "part";
-        part.textContent = item.partOfSpeech + " · ";
-        definition.append(part);
-      }
-      definition.append(document.createTextNode(item.definition));
-      bubble.append(definition);
-      if (item.example) {
-        const example = document.createElement("p");
-        example.className = "example";
-        example.textContent = "“" + item.example + "”";
-        bubble.append(example);
-      }
-    }
-    if (result.definitions?.length) {
-      const source = document.createElement("small");
-      source.className = "source";
-      source.textContent = "Definitions: Free Dictionary API";
-      bubble.append(source);
-    } else if (
-      result.dictionaryUnavailable !== null &&
-      result.dictionaryUnavailable !== undefined
-    ) {
-      const note = document.createElement("p");
-      note.className = "error";
-      note.textContent = result.dictionaryUnavailable
-        ? "Dictionary unavailable right now."
-        : "No dictionary entry found.";
-      bubble.append(note);
-    }
-    if (text.length <= 100) {
-      const actions = document.createElement("div");
-      actions.className = "actions";
-      const save = document.createElement("button");
-      save.type = "button";
-      save.textContent = "＋ Save to vocabulary";
-      save.addEventListener("click", () => {
-        save.disabled = true;
-        save.textContent = "Saving…";
-        sendRuntimeMessage(
-          { type: "save-word", item: { word: text, context, book: activeBook } },
-          response => {
-            if (response?.error) {
-              save.disabled = false;
-              save.textContent = "Try saving again";
-              return;
-            }
-            save.textContent = "Saved";
-            setTerms([...terms, text]);
-          },
-        );
-      });
-      actions.append(save);
-      bubble.append(actions);
-    }
   }
 
   function closeBubble() {

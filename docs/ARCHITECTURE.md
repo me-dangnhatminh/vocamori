@@ -18,7 +18,7 @@ Route API gọi feature module; feature module dùng `apps/web/src/lib/` và `ap
 
 ## Dữ liệu và quyền truy cập
 
-Extension gọi `/api/*` qua background service worker. API dùng token người dùng với Supabase và RLS; lời gọi provider cũng đi qua API. Extension giữ cài đặt, cache và hàng đợi offline trong Chrome Storage. Trang preview dùng dữ liệu mẫu riêng trong trình duyệt, không đọc từ vựng của extension.
+Extension gọi `/api/*` qua background service worker. API dùng token người dùng với Supabase và RLS; lời gọi provider cũng đi qua API. Extension giữ cài đặt, cache và hàng đợi offline trong Chrome Storage. Vocab chờ đồng bộ nằm trong `savedWords`; câu chờ đồng bộ nằm trong `pendingSentences`, gắn owner ID và giữ mutation ID để retry idempotent. Hàng đợi được thử đồng bộ sau đăng nhập, khi trang tải và khi kết nối mạng trở lại. Trang preview dùng dữ liệu mẫu riêng trong trình duyệt, không đọc từ vựng của extension.
 
 Hai migration v1/v2 tạo `user_preferences`, `vocabs`, `books`, `sentences`, `reviews`. V2 đổi tên các bảng cũ tại chỗ và đưa sách từ vocab/preferences sang `books`; trigger đồng bộ tên sách khi lưu/chuyển vocab và khi extension sửa danh sách sách trong preferences. `review_vocab` lưu lịch ôn có mutation ID chống gửi lặp; `learning_overview` tổng hợp dữ liệu tài khoản cho `/home`. Cả bảng và RPC đều ràng buộc người dùng hiện tại. Thuật ngữ domain nằm trong [`../GLOSSARY.md`](../GLOSSARY.md).
 

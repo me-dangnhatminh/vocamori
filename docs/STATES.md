@@ -19,6 +19,12 @@ Cập nhật: 2026-10-26. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 - [x] Hoàn thiện Learning Center: `/home` activity/progress, `/learning/youtube` Shadowing/Dictation, `/vocabs` ôn cách quãng, `/sentences`, `/books`, navigation, schema hai phiên bản và sửa lỗi diff. Xem [đặc tả](specs/learning-center.md) và [báo cáo](reports/learning-center.md).
 - [x] Chuẩn hóa Word highlights: `highlightColor` dùng được với mọi kiểu, thêm kiểu chỉ đổi màu chữ và đồng bộ preview với trang. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
 
+- [x] Tách auto-translate cụm khỏi tra cứu từ đơn, nhận diện từ đơn có dấu câu và làm rõ hành vi setting. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
+- [x] Làm rõ biểu tượng dịch câu và thêm nút lưu câu đã dịch vào `/sentences`. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
+- [x] Dùng một kiểu card rộng cho mọi câu nhiều từ, không phụ thuộc độ dài lựa chọn. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
+- [x] Cho phép lưu câu vào hàng đợi local khi chưa đăng nhập/offline và đồng bộ an toàn sau đó. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
+- [x] Dùng icon thương hiệu Lingora cho thao tác dịch và làm rõ nút dịch trong toolbar card. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
+
 ## Tiếp theo
 
 - [ ] Kiểm tra tương tác player YouTube trên Chrome/Chromium với video và transcript thật.

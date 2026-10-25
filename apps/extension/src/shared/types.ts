@@ -1,7 +1,12 @@
 export type DataRecord = Record<string, unknown>;
 
-import type { SavedWord } from "@lingora/shared";
-export type { SavedWord, Session } from "@lingora/shared";
+import type { SavedWord, SavedSentence } from "@lingora/shared";
+export type { SavedWord, SavedSentence, Session } from "@lingora/shared";
+
+export interface PendingSentence extends Omit<SavedSentence, "id"> {
+  clientMutationId: string;
+  ownerId?: string | null;
+}
 
 export interface WordCache {
   userId: string;

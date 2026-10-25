@@ -8,7 +8,11 @@ import {
   syncPending,
 } from "../features/vocabulary/background";
 import { createTranslationService } from "../features/translation/background";
-import { saveCaptionSentence } from "../features/learning-center/background";
+import {
+  saveCaptionSentence,
+  saveSelectionSentence,
+  syncPendingSentences,
+} from "../features/learning-center/background";
 import { syncPreferences } from "../features/preferences/background";
 import { errorMessage, isRecord, type DataRecord } from "../shared/types";
 
@@ -31,6 +35,7 @@ export function startBackground() {
   const translation = createTranslationService();
   const auth = createAuthService({
     syncPending,
+    syncPendingSentences,
     syncPreferences,
     broadcastHighlights,
   });
@@ -81,6 +86,11 @@ export function startBackground() {
       if (message.type === "get-word-lookup-count") return getWordLookupCount(message, sender as Sender);
       if (message.type === "translate-caption") return translation.translateCaption(message, sender as Sender);
       if (message.type === "save-caption-sentence") return saveCaptionSentence(message, sender as Sender);
+      if (message.type === "save-selection-sentence") return saveSelectionSentence(message, sender as Sender);
+      if (message.type === "sync-pending-sentences") {
+        if (!sender.tab?.url || !/^https?:\/\//i.test(sender.tab.url)) throw new Error("Unsupported page");
+        return { synced: await syncPendingSentences() };
+      }
       if (VOCABULARY_MESSAGES.includes(String(message.type))) {
         return handleVocabulary(message, sender as Sender, auth);
       }
@@ -109,6 +119,8 @@ export function startBackground() {
         "record-word-lookup",
         "get-word-lookup-count",
         "save-caption-sentence",
+        "save-selection-sentence",
+        "sync-pending-sentences",
         ...VOCABULARY_MESSAGES,
       ].includes(String(message.type))
     ) {

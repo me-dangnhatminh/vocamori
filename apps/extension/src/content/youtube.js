@@ -323,7 +323,11 @@ export function startYoutubeContent() {
       translatedText: lastTranslation === "Translation unavailable" ? "" : lastTranslation,
       sourceLanguage, targetLanguage, timestampMs: Math.round(currentCueStart * 1000),
     }, response => {
-      btnSaveSentence.textContent = chrome.runtime.lastError || response?.error ? "Save failed" : "✓ Saved";
+      btnSaveSentence.textContent = chrome.runtime.lastError || response?.error
+        ? "Save failed"
+        : response?.pending
+        ? "✓ Saved locally"
+        : "✓ Saved";
       setTimeout(() => { btnSaveSentence.textContent = "☆ Save line"; }, 2500);
     });
   });

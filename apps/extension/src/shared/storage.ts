@@ -1,8 +1,9 @@
-import type { Session, SavedWord, WordCache } from "./types";
+import type { Session, SavedWord, PendingSentence, WordCache } from "./types";
 
 export const STORAGE_KEYS = {
   session: "session",
   savedWords: "savedWords",
+  pendingSentences: "pendingSentences",
   pendingPreferences: "pendingPreferences",
   preferencesCache: "preferencesCache",
   wordCache: "wordCache",
@@ -23,6 +24,7 @@ export interface SrsRecord {
 export interface LocalStorageShape extends Record<string, unknown> {
   session?: Session;
   savedWords?: SavedWord[];
+  pendingSentences?: PendingSentence[];
   pendingPreferences?: Record<string, unknown>;
   preferencesCache?: { userId: string; settings: Record<string, unknown>; updatedAt?: string | null };
   wordCache?: WordCache;

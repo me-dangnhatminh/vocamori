@@ -4,6 +4,7 @@ import type { DataRecord, Session } from "../../shared/types";
 
 interface AuthDependencies {
   syncPending(): Promise<void>;
+  syncPendingSentences(): Promise<number>;
   syncPreferences(): Promise<unknown>;
   broadcastHighlights(): Promise<void>;
 }
@@ -27,7 +28,7 @@ export function createAuthService(dependencies: AuthDependencies) {
       if (session) {
         await writeLocal({ [STORAGE_KEYS.session]: session });
         try {
-          await dependencies.syncPending();
+          await Promise.all([dependencies.syncPending(), dependencies.syncPendingSentences()]);
           await dependencies.syncPreferences();
           const vocabulary = await apiRequest<DataRecord>("/api/words", {}, true);
           await writeLocal({
