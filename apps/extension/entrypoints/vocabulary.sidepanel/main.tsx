@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@lingora/design-tokens/tokens.css";
-import "../../static/vocabulary.css";
+import "../../src/ui/vocabulary.css";
 import markup from "../../src/ui/vocabulary-markup.html?raw";
 import { mountVocabulary } from "../../src/ui/vocabulary";
 
