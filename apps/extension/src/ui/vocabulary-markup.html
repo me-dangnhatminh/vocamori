@@ -25,7 +25,12 @@
           <img src="lingora-logo-horizontal.svg" alt="Lingora" class="brand" />
         </div>
         <div class="masthead-actions">
-          <button type="button" id="export-words-btn" class="text-button" title="Export vocabulary as CSV">
+          <button
+            type="button"
+            id="export-words-btn"
+            class="text-button"
+            title="Export vocabulary as CSV"
+          >
             Export CSV
           </button>
           <span class="plan-pill" id="sync-badge-pill">Free</span>
@@ -113,7 +118,11 @@
 
       <!-- Purposeful Sub-Navigation Pills: Library vs Page Context vs Due Review -->
       <nav class="sub-scope-bar" aria-label="Vocabulary view filter">
-        <button type="button" class="scope-pill active" data-vocab-scope="library">
+        <button
+          type="button"
+          class="scope-pill active"
+          data-vocab-scope="library"
+        >
           <span>All Library</span>
           <span id="library-count" class="scope-count">0 words</span>
         </button>
@@ -193,7 +202,11 @@
       </div>
 
       <!-- Scope View B: Saved Words Library -->
-      <section class="library" id="library-section" aria-labelledby="library-title">
+      <section
+        class="library"
+        id="library-section"
+        aria-labelledby="library-title"
+      >
         <div class="list-section-header visually-hidden">
           <h2 id="library-title">All saved words</h2>
         </div>
@@ -239,13 +252,19 @@
       <header class="masthead">
         <div>
           <h1 class="panel-heading">Flashcard &amp; Active Recall</h1>
-          <small class="muted">SM-2 Spaced Repetition &amp; Contextual Recall</small>
+          <small class="muted"
+            >SM-2 Spaced Repetition &amp; Contextual Recall</small
+          >
         </div>
         <span class="plan-pill" id="practice-due-pill">0 due</span>
       </header>
 
       <div class="practice-mode-bar" role="tablist" aria-label="Practice modes">
-        <button type="button" class="mode-chip active" data-practice-mode="flashcard">
+        <button
+          type="button"
+          class="mode-chip active"
+          data-practice-mode="flashcard"
+        >
           3D Flashcard
         </button>
         <button type="button" class="mode-chip" data-practice-mode="cloze">
@@ -292,7 +311,9 @@
             </div>
           </div>
 
-          <p class="menu-section-caption">Translation &amp; YouTube Subtitles</p>
+          <p class="menu-section-caption">
+            Translation &amp; YouTube Subtitles
+          </p>
           <div class="menu-group">
             <button
               type="button"
@@ -312,7 +333,9 @@
               class="menu-row menu-row-btn"
               data-open-subview="highlights"
             >
-              <span class="menu-icon icon-purple" aria-hidden="true"><u>A</u></span>
+              <span class="menu-icon icon-purple" aria-hidden="true"
+                ><u>A</u></span
+              >
               <span class="menu-label">Word highlights</span>
               <span class="menu-value">
                 <span id="menu-highlight-summary">Color</span>
@@ -355,7 +378,8 @@
           </header>
 
           <p class="subview-desc">
-            Configure translation engines, YouTube subtitle speed (0.5x–1.5x), and 1-language or multilingual display modes.
+            Configure translation engines, YouTube subtitle speed (0.5x–1.5x),
+            and 1-language or multilingual display modes.
           </p>
 
           <div class="subview-card">
@@ -391,7 +415,9 @@
               </span>
               <select id="panel-subtitle-mode" class="subview-select">
                 <option value="bilingual">Song ngữ (2 dòng: Gốc + Dịch)</option>
-                <option value="multilingual">Đa ngôn ngữ (3 dòng: Gốc + 2 Ngôn ngữ)</option>
+                <option value="multilingual">
+                  Đa ngôn ngữ (3 dòng: Gốc + 2 Ngôn ngữ)
+                </option>
                 <option value="original">1 Ngôn ngữ (Chỉ phụ đề gốc)</option>
                 <option value="target">1 Ngôn ngữ (Chỉ bản dịch)</option>
                 <option value="blur">Blur (Làm mờ dịch để luyện nghe)</option>
@@ -415,7 +441,10 @@
               <span class="subview-row-left">
                 <strong>Additional subtitle language</strong>
               </span>
-              <select id="panel-subtitle-secondary-language" class="subview-select">
+              <select
+                id="panel-subtitle-secondary-language"
+                class="subview-select"
+              >
                 <option value="ja">Japanese</option>
                 <option value="ko">Korean</option>
                 <option value="fr">French</option>
@@ -449,13 +478,16 @@
           </header>
 
           <p class="subview-desc">
-            Automatically spot unfamiliar words and customize how saved words appear on webpages.
+            Automatically spot unfamiliar words and customize how saved words
+            appear on webpages.
           </p>
 
           <div class="subview-card">
             <label class="subview-row" for="new-words-enabled">
               <span class="subview-row-left">
-                <span class="menu-icon icon-purple" aria-hidden="true"><u>A</u></span>
+                <span class="menu-icon icon-purple" aria-hidden="true"
+                  ><u>A</u></span
+                >
                 <strong>Suggest new words</strong>
               </span>
               <input id="new-words-enabled" type="checkbox" role="switch" />
@@ -477,7 +509,10 @@
           <!-- Synchronized Live Preview Box -->
           <div class="preview-card preview" aria-live="polite">
             <span class="eyebrow">LIVE PREVIEW</span>
-            <p>A <mark id="style-preview" data-style="color">subtle</mark> change in meaning.</p>
+            <p>
+              A <mark id="style-preview" data-style="color">subtle</mark> change
+              in meaning.
+            </p>
           </div>
 
           <fieldset class="style-options">
@@ -493,43 +528,23 @@
                 <span>Marker</span>
               </label>
               <label class="chip-option radio-option">
-                <input
-                  type="radio"
-                  name="highlight-style"
-                  value="color"
-                />
+                <input type="radio" name="highlight-style" value="color" />
                 <span>Color</span>
               </label>
               <label class="chip-option radio-option">
-                <input
-                  type="radio"
-                  name="highlight-style"
-                  value="text-color"
-                />
+                <input type="radio" name="highlight-style" value="text-color" />
                 <span>Text color</span>
               </label>
               <label class="chip-option radio-option">
-                <input
-                  type="radio"
-                  name="highlight-style"
-                  value="opacity"
-                />
+                <input type="radio" name="highlight-style" value="opacity" />
                 <span>Soft</span>
               </label>
               <label class="chip-option radio-option">
-                <input
-                  type="radio"
-                  name="highlight-style"
-                  value="underline"
-                />
+                <input type="radio" name="highlight-style" value="underline" />
                 <span>Underline</span>
               </label>
               <label class="chip-option radio-option">
-                <input
-                  type="radio"
-                  name="highlight-style"
-                  value="bold"
-                />
+                <input type="radio" name="highlight-style" value="bold" />
                 <span>Bold</span>
               </label>
             </div>
@@ -556,7 +571,8 @@
           </header>
 
           <p class="subview-desc">
-            Control which websites highlight saved words and vocabulary suggestions.
+            Control which websites highlight saved words and vocabulary
+            suggestions.
           </p>
 
           <fieldset class="rule-mode">
@@ -567,7 +583,12 @@
                   <strong id="blacklist-label">Blacklist (0)</strong>
                   <small>Works on all sites except blocked domains</small>
                 </span>
-                <input type="radio" name="site-mode" value="blacklist" checked />
+                <input
+                  type="radio"
+                  name="site-mode"
+                  value="blacklist"
+                  checked
+                />
               </label>
 
               <label class="trancy-radio-row">
@@ -581,7 +602,9 @@
           </fieldset>
 
           <form id="domain-form" class="domain-form">
-            <label for="domain-input" class="visually-hidden">Website domain</label>
+            <label for="domain-input" class="visually-hidden"
+              >Website domain</label
+            >
             <div class="inline-form">
               <input
                 id="domain-input"
@@ -610,15 +633,6 @@
 
   <!-- RIGHT COLUMN: Compact Vertical Side Rail (includes class="top-nav" for contract compatibility) -->
   <aside class="side-rail top-nav" aria-label="Sidebar navigation">
-    <button
-      class="rail-close"
-      type="button"
-      aria-label="Close panel"
-      title="Close panel"
-    >
-      <span data-lucide="x" aria-hidden="true"></span>
-    </button>
-
     <div class="rail-nav" role="tablist" aria-orientation="vertical">
       <button
         class="rail-button active"
