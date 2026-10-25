@@ -11,20 +11,22 @@ Cần Node.js 20.9+, phiên bản pnpm khai báo trong [`package.json`](package.
 ```sh
 pnpm install
 pnpm supabase:start
-pnpm dev
+pnpm dev:web
 ```
 
-`pnpm dev` ghi URL và khóa publishable của Supabase cục bộ vào `.env.local`. Để thử tiện ích:
+`pnpm dev:web` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local`. Để thử tiện ích:
 
-1. Chạy `pnpm build:extension`.
-2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`extension/`](extension/).
+1. Chạy `pnpm build:ext`.
+2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/dist/`](apps/extension/dist/).
 3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
 
 ## Kiểm tra và đóng gói
 
 ```sh
-pnpm test               # Kiểm tra web và extension
-pnpm build              # Đóng gói extension và build Next.js
+pnpm typecheck         # Kiểm tra kiểu toàn workspace
+pnpm test              # Kiểm tra web và extension
+pnpm build:web         # Đóng gói extension và build Next.js
+pnpm build:ext         # Chỉ build extension
 pnpm package:extension  # Chỉ tạo gói extension
 ```
 
@@ -34,7 +36,9 @@ Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm sup
 
 1. Áp dụng các migration trong [`supabase/migrations/`](supabase/migrations/) theo thứ tự tên tệp và bật đăng nhập email/password trong dự án Supabase.
 2. Đặt `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` cho ứng dụng Next.js theo [`.env.example`](.env.example).
-3. Khi đóng gói cho domain riêng, đặt `EXTENSION_API_ORIGIN` thành origin HTTPS của API rồi chạy `pnpm build`. Gói extension tải từ trang sản phẩm.
+3. Khi đóng gói cho domain riêng, đặt `EXTENSION_API_ORIGIN` thành origin HTTPS của API rồi chạy `pnpm build:web`. Gói extension tải từ trang sản phẩm.
+
+Trên Vercel, đặt **Root Directory** là `apps/web`. Bản build web gọi lệnh ở gốc workspace để tạo `apps/web/public/lingora-extension.zip` trước khi chạy Next.js.
 
 Lệnh build trên Vercel sẽ từ chối gói extension nếu API vẫn trỏ về localhost. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
 

@@ -24,8 +24,8 @@ for (const [name, file] of Object.entries(names)) {
   icons[name] = module.default;
 }
 
-mkdirSync(dirname(resolve(root, "extension/public/icons.js")), { recursive: true });
-const runtime = `/* Generated from lucide. Run: pnpm sync:icons */
+mkdirSync(dirname(resolve(root, "public/icons.js")), { recursive: true });
+const runtime = `/* Generated from lucide. Run: pnpm build:ext */
 const LUCIDE_ICONS = ${JSON.stringify(icons)};
 function lucideIcon(name, label = "") {
   const nodes = LUCIDE_ICONS[name];
@@ -42,4 +42,4 @@ function renderLucideIcons(root = document) {
   });
 }
 `;
-writeFileSync(resolve(root, "extension/public/icons.js"), runtime);
+writeFileSync(resolve(root, "public/icons.js"), runtime);

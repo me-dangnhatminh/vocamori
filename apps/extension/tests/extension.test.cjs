@@ -18,7 +18,7 @@ function readExtension(name) {
     if (!fixtures.has(name)) {
       const [file, start] = fixtureEntrypoints[name];
       const { outputFiles } = buildSync({
-        stdin: { contents: `import { ${start} } from "./extension/${file}"; ${start}();`, resolveDir: root },
+        stdin: { contents: `import { ${start} } from "./${file}"; ${start}();`, resolveDir: root },
         bundle: true, write: false, format: "iife", platform: "browser", target: "chrome116",
         define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
       });
@@ -26,17 +26,17 @@ function readExtension(name) {
     }
     return fixtures.get(name);
   }
-  if (name === "manifest.json") return readFileSync(`${root}/extension/.output/chrome-mv3/manifest.json`, "utf8");
+  if (name === "manifest.json") return readFileSync(`${root}/dist/manifest.json`, "utf8");
   if (name === "popup.html" || name === "vocabulary.html") {
     const entry = name === "popup.html" ? "popup" : "vocabulary.sidepanel";
     const base = name.replace(".html", "");
-    return readFileSync(`${root}/extension/entrypoints/${entry}/index.html`, "utf8") +
-      readFileSync(`${root}/extension/src/ui/${base}-markup.html`, "utf8");
+    return readFileSync(`${root}/entrypoints/${entry}/index.html`, "utf8") +
+      readFileSync(`${root}/src/ui/${base}-markup.html`, "utf8");
   }
   if (name === "popup.js" || name === "vocabulary.js") {
-    return readFileSync(`${root}/extension/src/ui/${name}`, "utf8");
+    return readFileSync(`${root}/src/ui/${name}`, "utf8");
   }
-  return readFileSync(`${root}/extension/${name}`, "utf8");
+  return readFileSync(`${root}/${name}`, "utf8");
 }
 
 test("Lingora branding and supplied assets are used on product surfaces", () => {
@@ -44,8 +44,8 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   const popup = readExtension("popup.html");
   const vocabulary = readExtension("vocabulary.html");
   const webContent = readExtension("web-content.js");
-  const page = readFileSync(`${__dirname}/../src/app/page.tsx`, "utf8");
-  const layout = readFileSync(`${__dirname}/../src/app/layout.tsx`, "utf8");
+  const page = readFileSync(`${__dirname}/../../web/src/app/page.tsx`, "utf8");
+  const layout = readFileSync(`${__dirname}/../../web/src/app/layout.tsx`, "utf8");
   const packageScript = readFileSync(`${__dirname}/../scripts/package_extension.py`, "utf8");
 
   assert.match(manifest.name, /^Lingora/);
@@ -65,13 +65,13 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   assert.match(packageScript, /lingora-extension\.zip/);
 
   for (const path of [
-    "../extension/public/lingora-app-icon.svg",
-    "../extension/public/lingora-horizontal.svg",
-    "../extension/public/lingora-icon.png",
-    "../public/assets/lingora-app-icon.svg",
-    "../public/assets/lingora-app-icon.png",
-    "../public/assets/lingora-horizontal.svg",
-    "../public/assets/lingora-logo.svg"
+    "../public/lingora-app-icon.svg",
+    "../public/lingora-horizontal.svg",
+    "../public/lingora-icon.png",
+    "../../web/public/assets/lingora-app-icon.svg",
+    "../../web/public/assets/lingora-app-icon.png",
+    "../../web/public/assets/lingora-horizontal.svg",
+    "../../web/public/assets/lingora-logo.svg"
   ]) assert.equal(existsSync(`${__dirname}/${path}`), true, `${path} should exist`);
 });
 

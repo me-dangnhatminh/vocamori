@@ -165,32 +165,7 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@supabase/supabase-js':
-        specifier: ^2.118.0
-        version: 2.118.0
-      lucide:
-        specifier: ^1.61.0
-        version: 1.61.0
-      next:
-        specifier: ^15.5.0
-        version: 15.5.28(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react:
-        specifier: ^19.1.0
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.1.0
-        version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@types/node':
-        specifier: ^22.0.0
-        version: 22.20.5
-      '@types/react':
-        specifier: ^19.0.0
-        version: 19.3.0
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
       supabase:
         specifier: ^2.122.0
         version: 2.122.0
@@ -222,6 +197,12 @@ importers:
       '@wxt-dev/module-react':
         specifier: ^1.2.2
         version: 1.2.2(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0))(wxt@0.21.4(esbuild@0.28.2)(rolldown@1.2.15)(typescript@5.9.3)(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)))
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      lucide:
+        specifier: ^1.61.0
+        version: 1.61.0
       typescript:
         specifier: ^5.8.0
         version: 5.9.3
@@ -262,7 +243,11 @@ importers:
 
   packages/design-tokens: {}
 
-  packages/shared: {}
+  packages/shared:
+    devDependencies:
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
 
 packages:
 

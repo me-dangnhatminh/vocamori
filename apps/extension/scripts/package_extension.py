@@ -8,8 +8,8 @@ from urllib.parse import urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parents[1]
-source = root / "extension" / ".output" / "chrome-mv3"
-destination = root / "public" / "lingora-extension.zip"
+source = root / "dist"
+destination = root.parent / "web" / "public" / "lingora-extension.zip"
 origin = (os.environ.get("EXTENSION_API_ORIGIN") or
           (f"https://{os.environ['VERCEL_URL']}" if os.environ.get("VERCEL_URL") else "http://localhost:3000")).rstrip("/")
 parsed = urlparse(origin)
@@ -23,7 +23,7 @@ if os.environ.get("VERCEL") in {"1", "true"} and parsed.netloc == "localhost:300
 
 manifest_path = source / "manifest.json"
 if not manifest_path.is_file():
-    raise SystemExit("Missing WXT build; run pnpm build:extension first")
+    raise SystemExit("Missing extension build; run pnpm build:ext first")
 manifest = json.loads(manifest_path.read_text())
 if manifest.get("manifest_version") != 3 or manifest.get("background", {}).get("service_worker") != "background.js":
     raise SystemExit("Expected the Lingora Manifest V3 service worker")

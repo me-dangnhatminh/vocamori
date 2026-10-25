@@ -7,7 +7,7 @@ const { runInNewContext } = require("node:vm");
 const { transformSync } = require("esbuild");
 
 function loadFeature(path) {
-  const source = readFileSync(resolve(__dirname, "..", "extension/src/features", path), "utf8");
+  const source = readFileSync(resolve(__dirname, "..", "src/features", path), "utf8");
   const { code } = transformSync(source, { loader: "ts", format: "cjs" });
   const module = { exports: {} };
   runInNewContext(code, { module, exports: module.exports, URL, Map, String, Array, RegExp });

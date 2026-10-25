@@ -2,7 +2,7 @@
 
 ## Mục tiêu
 
-`extension/` là dự án build riêng trong pnpm workspace. WXT tạo extension Chrome MV3 và gói ZIP dùng trên trang sản phẩm; React dựng popup và Side Panel; TypeScript quản lý config và entrypoints. Module tính năng hiện có được dùng lại để giữ hành vi.
+`apps/extension/` là dự án build riêng trong pnpm workspace. WXT tạo extension Chrome MV3 và gói ZIP dùng trên trang sản phẩm; React dựng popup và Side Panel; TypeScript quản lý config và entrypoints. Module tính năng hiện có được dùng lại để giữ hành vi.
 
 ## Hợp đồng tương thích
 
@@ -13,6 +13,6 @@
 
 ## Tiêu chí chấp nhận
 
-- `pnpm build:extension` dùng WXT, tạo manifest MV3 và đủ background, hai content scripts, popup, Side Panel.
+- `pnpm build:ext` dùng WXT, tạo manifest MV3 và đủ background, hai content scripts, popup, Side Panel trong `apps/extension/dist/`.
 - `pnpm package:extension` đóng gói từ WXT output; kiểm tra manifest, quyền, API origin, không chứa source/secret.
 - Test chức năng cốt lõi và test hợp đồng WXT output chạy; typecheck extension và `pnpm build` thành công.

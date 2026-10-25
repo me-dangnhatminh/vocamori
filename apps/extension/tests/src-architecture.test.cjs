@@ -3,23 +3,23 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 
-const root = resolve(__dirname, "..");
+const root = resolve(__dirname, "../../web");
 const read = path => readFileSync(resolve(root, path), "utf8");
 
 test("existing extension API paths keep their methods and delegate to feature modules", () => {
   const routes = [
-    ["src/app/api/auth/session/route.ts", ["POST"], "@/features/auth/server", ["handleSessionRequest"]],
-    ["src/app/api/words/route.ts", ["GET", "POST"], "@/features/vocabulary/server", ["handleListWordsRequest", "handleSaveWordsRequest"]],
-    ["src/app/api/words/[id]/route.ts", ["PATCH", "DELETE"], "@/features/vocabulary/server", ["handleMoveWordRequest", "handleDeleteWordRequest"]],
-    ["src/app/api/preferences/route.ts", ["GET", "PATCH"], "@/features/preferences/server", ["handleGetPreferencesRequest", "handlePatchPreferencesRequest"]],
-    ["src/app/api/translate/route.ts", ["POST"], "@/features/translation/server", ["handleTranslationRequest"]],
-    ["src/app/api/dictionary/route.ts", ["POST"], "@/features/dictionary/server", ["handleDictionaryLookupRequest"]],
-    ["src/app/api/dictionary/audio/route.ts", ["GET"], "@/features/dictionary/server", ["handleDictionaryAudioRequest"]],
+    ["src/app/api/auth/session/route.ts", ["POST"], "features/auth/server", ["handleSessionRequest"]],
+    ["src/app/api/words/route.ts", ["GET", "POST"], "features/vocabulary/server", ["handleListWordsRequest", "handleSaveWordsRequest"]],
+    ["src/app/api/words/[id]/route.ts", ["PATCH", "DELETE"], "features/vocabulary/server", ["handleMoveWordRequest", "handleDeleteWordRequest"]],
+    ["src/app/api/preferences/route.ts", ["GET", "PATCH"], "features/preferences/server", ["handleGetPreferencesRequest", "handlePatchPreferencesRequest"]],
+    ["src/app/api/translate/route.ts", ["POST"], "features/translation/server", ["handleTranslationRequest"]],
+    ["src/app/api/dictionary/route.ts", ["POST"], "features/dictionary/server", ["handleDictionaryLookupRequest"]],
+    ["src/app/api/dictionary/audio/route.ts", ["GET"], "features/dictionary/server", ["handleDictionaryAudioRequest"]],
   ];
 
   for (const [path, methods, featureModule, handlers] of routes) {
     const source = read(path);
-    assert.ok(source.includes(`from "${featureModule}"`), `${path} should delegate to its feature module`);
+    assert.ok(source.includes(`/${featureModule}"`), `${path} should delegate to its feature module`);
     for (const method of methods) assert.match(source, new RegExp(`export async function ${method}\\(`), `${path} should retain ${method}`);
     for (const handler of handlers) assert.ok(source.includes(handler), `${path} should call ${handler}`);
     assert.match(source, /export const runtime = "nodejs"/);
@@ -40,13 +40,14 @@ test("dynamic vocabulary IDs remain asynchronous and the account check stays ser
   assert.doesNotMatch(supabase, /SERVICE_ROLE|service_role/i);
 });
 
-test("design tokens still sync from the website source into the extension", () => {
+test("web and extension consume the shared design tokens", () => {
   const packageJson = JSON.parse(read("package.json"));
-  const syncScript = read("scripts/sync-design-tokens.mjs");
+  const tokens = readFileSync(resolve(__dirname, "../../../packages/design-tokens/tokens.css"), "utf8");
+  const webLayout = read("src/app/layout.tsx");
+  const popup = readFileSync(resolve(__dirname, "../entrypoints/popup/main.tsx"), "utf8");
 
-  assert.match(packageJson.scripts["sync:tokens"], /sync-design-tokens\.mjs/);
-  assert.match(packageJson.scripts.build, /package:extension/);
-  assert.match(packageJson.scripts["build:extension"], /sync:tokens/);
-  assert.match(syncScript, /src\/styles\/tokens\.css/);
-  assert.match(syncScript, /extension\/tokens\.css/);
+  assert.equal(packageJson.dependencies["@lingora/design-tokens"], "workspace:*");
+  assert.match(tokens, /--color-bg-surface/);
+  assert.match(webLayout, /@lingora\/design-tokens\/tokens\.css/);
+  assert.match(popup, /@lingora\/design-tokens\/tokens\.css/);
 });

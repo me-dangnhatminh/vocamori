@@ -11,7 +11,7 @@ const result = spawnSync("pnpm", ["exec", "supabase", "status", "--output", "jso
 });
 
 if (result.error || result.status !== 0) {
-  console.error("Local Supabase is not running. Start it with `pnpm supabase:start`, then run `pnpm dev`.");
+  console.error("Local Supabase is not running. Start it with `pnpm supabase:start`, then run `pnpm dev:web`.");
   process.exit(1);
 }
 
@@ -39,11 +39,11 @@ if (!url || !key) {
   process.exit(1);
 }
 
-const envPath = resolve(root, ".env.local");
+const envPath = resolve(root, "apps/web/.env.local");
 const existing = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
 const preserved = existing.split(/\r?\n/).filter(line => !/^\s*(SUPABASE_URL|SUPABASE_PUBLISHABLE_KEY)\s*=/.test(line));
 while (preserved.length && preserved[preserved.length - 1] === "") preserved.pop();
 preserved.push(`SUPABASE_URL=${url}`, `SUPABASE_PUBLISHABLE_KEY=${key}`, "");
 writeFileSync(envPath, preserved.join("\n"), { mode: 0o600 });
 chmodSync(envPath, 0o600);
-console.log("Wrote local Supabase URL and publishable key to .env.local (values hidden).");
+console.log("Wrote local Supabase URL and publishable key to apps/web/.env.local (values hidden).");
