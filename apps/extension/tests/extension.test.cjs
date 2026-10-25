@@ -51,7 +51,7 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   assert.match(manifest.name, /^Lingora/);
   assert.equal(manifest.action.default_title, "Lingora");
   assert.match(popup, /<title>Lingora<\/title>/);
-  assert.match(popup, /src="lingora-horizontal\.svg"/);
+  assert.match(popup, /src="lingora-logo-horizontal\.svg"/);
   assert.match(vocabulary, /data-panel="vocabulary"/);
   assert.match(vocabulary, /data-panel="settings"/);
   assert.match(vocabulary, /class="top-nav"/);
@@ -65,13 +65,14 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   assert.match(packageScript, /lingora-extension\.zip/);
 
   for (const path of [
+    "../public/lingora-app-icon.png",
     "../public/lingora-app-icon.svg",
-    "../public/lingora-horizontal.svg",
-    "../public/lingora-icon.png",
-    "../../web/public/assets/lingora-app-icon.svg",
+    "../public/lingora-logo-horizontal.svg",
+    "../public/lingora-logo-stacked-with-tagline.svg",
     "../../web/public/assets/lingora-app-icon.png",
-    "../../web/public/assets/lingora-horizontal.svg",
-    "../../web/public/assets/lingora-logo.svg"
+    "../../web/public/assets/lingora-app-icon.svg",
+    "../../web/public/assets/lingora-logo-horizontal.svg",
+    "../../web/public/assets/lingora-logo-stacked-with-tagline.svg"
   ]) assert.equal(existsSync(`${__dirname}/${path}`), true, `${path} should exist`);
 });
 

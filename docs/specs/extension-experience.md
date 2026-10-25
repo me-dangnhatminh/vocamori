@@ -6,7 +6,14 @@ Các trường hợp trong ảnh người dùng ngày 2026-10-25: highlight trê
 
 ## Hành vi dự định
 
-- Một lựa chọn `highlightStyle` và `highlightColor` áp dụng như nhau cho từ đã lưu và từ gợi ý trên trang; preview settings dùng cùng quy tắc hiển thị. Đổi lựa chọn cập nhật highlight hiện có.
+- Một lựa chọn `highlightStyle` và `highlightColor` áp dụng như nhau cho từ đã lưu và từ gợi ý trên trang; preview settings dùng cùng quy tắc hiển thị.
+  - `annotation` (Marker): nền tint, gạch chân và dấu annotation theo màu đã chọn.
+  - `color` (Color): chữ màu, nền tint và trọng lượng chữ vừa đậm.
+  - `opacity` (Soft): nền wash nhẹ theo màu đã chọn, với độ mờ hiện tại.
+  - `underline` (Underline): gạch chân theo màu đã chọn.
+  - `bold` (Bold): chữ đậm theo màu đã chọn.
+  - `text-color` (Text color): chỉ đổi màu chữ, không thêm nền hay độ đậm.
+  - Color picker luôn khả dụng. Đổi kiểu hoặc màu cập nhật cùng giá trị trong preview và các highlight hiện có.
 - Highlight của người đã đăng nhập lấy **toàn bộ từ gốc** từ API qua các lô chỉ chọn cột `word`, không lấy context hay nghĩa. Danh sách từ này có cache theo tài khoản và được cập nhật sau save/delete; khi hover/mở từ mới gọi dịch và từ điển. Tìm từ trên trang phải xét cả từ sau mốc 500. Danh sách chi tiết trong Side Panel vẫn dùng luồng riêng; thiết kế cursor, xóa offline và giải quyết xung đột thuộc đặc tả đồng bộ tin cậy.
 - Xóa từ đã lưu trực tiếp trên trang gửi từ gốc đã chuẩn hóa tới API để xóa đúng bản ghi của người dùng, kể cả khi bản ghi nằm sau trang 500 của danh sách chi tiết.
 - Nếu API origin không kết nối được, card dịch báo rõ origin cần chạy/kiểm tra thay vì thông báo lỗi provider chung. Lỗi provider giữ lời nhắc thử lại. Thời hạn request từ extension đủ cho hai provider chạy fallback theo timeout server; không thêm provider hoặc khóa API.
@@ -18,6 +25,7 @@ Các trường hợp trong ảnh người dùng ngày 2026-10-25: highlight trê
 ## Tiêu chí chấp nhận
 
 - Test tái hiện lỗi API không kết nối, ngân sách timeout fallback, truy xuất >500 từ gốc, style highlight và kéo card qua; `pnpm typecheck`, `pnpm test`, `pnpm build:ext`, `pnpm build:web` qua.
+- Color picker luôn khả dụng với sáu kiểu; preview Settings và highlight DOM hiển thị cùng một kết quả cho từng kiểu.
 - Kiểm tra trực quan popup và Side Panel ở kích thước hẹp; manifest và quyền không đổi.
 - Kiểm tra Side Panel ở chiều rộng 360–500 px: ba tab, thanh biểu tượng, nút đóng, danh sách từ dài, hàng cài đặt mở/đóng và điều hướng bàn phím; không có tràn ngang hoặc điều khiển bị che.
 - Kiểm tra card tra từ ở viewport hẹp với bản dịch, nhiều định nghĩa và ngữ cảnh dài; card ngắn không chứa định nghĩa/ngữ cảnh; bấm Chi tiết, quay lại, phát âm, lưu/đánh dấu từ và kéo card vẫn hoạt động.

@@ -2,7 +2,7 @@
 
 Lingora là nguyên mẫu học ngoại ngữ gồm trang Next.js và tiện ích Chrome Manifest V3. Tiện ích hiển thị phụ đề song ngữ trên YouTube, dịch văn bản được chọn, tra từ và lưu từ vựng theo ngữ cảnh. Người dùng đăng nhập có thể đồng bộ từ vựng và tùy chọn qua API Next.js và Supabase.
 
-Phạm vi hiện tại chỉ gồm YouTube và dịch phần văn bản được chọn trên trang HTTP(S). Trang giới thiệu dùng dữ liệu mẫu riêng trong trình duyệt. Xem [trạng thái và giới hạn](docs/STATES.md) để biết việc chưa hoàn tất.
+Learning Center có `/home` với số liệu thật, `/learning/youtube` để luyện từ transcript SRT/VTT, `/vocabs` để ôn từ, `/sentences` và `/books`. Phạm vi nguồn học hiện tại chỉ gồm YouTube và dịch phần văn bản được chọn trên trang HTTP(S). Trang giới thiệu dùng dữ liệu mẫu riêng trong trình duyệt. Xem [trạng thái và giới hạn](docs/STATES.md) để biết việc chưa hoàn tất.
 
 Workspace gồm `apps/web` (Next.js), `apps/extension` (WXT), `packages/shared` (type hợp đồng API) và `packages/design-tokens` (CSS token). Extension khai báo các entrypoint mỏng trong `entrypoints/`; logic nằm trong `src/features/`, helper dùng chung trong `src/shared/`, controller và stylesheet giao diện trong `src/ui/`. Package không import từ app, app không import trực tiếp từ app khác.
 
@@ -43,6 +43,8 @@ Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm sup
 Trên Vercel, đặt **Root Directory** là `apps/web`. Bản build web gọi lệnh ở gốc workspace để tạo `apps/web/public/lingora-extension.zip` trước khi chạy Next.js.
 
 Lệnh build trên Vercel sẽ từ chối gói extension nếu API vẫn trỏ về localhost. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
+
+Schema mới có hai phiên bản: `20261025000000_core_v1.sql` và `20261026000000_learning_center.sql`. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Database cục bộ của repo đã được nâng cấp và kiểm tra giữ nguyên dữ liệu. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
 
 ## Tài liệu
 

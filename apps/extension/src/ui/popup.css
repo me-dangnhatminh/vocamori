@@ -1,32 +1,3 @@
-:root {
-  --color-bg-page: #f6f5fa;
-  --color-bg-surface: #ffffff;
-  --color-bg-subtle: #efedf7;
-  --color-text-primary: #1e1b2e;
-  --color-text-muted: #76728a;
-  --color-border-default: #ebe8f4;
-  --color-focus: #6336f5;
-  --color-focus-soft: #f0ebff;
-  --color-action-on-dark: #ffffff;
-  --color-danger: #ef4444;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg-page: #13121a;
-    --color-bg-surface: #1d1b27;
-    --color-bg-subtle: #282536;
-    --color-text-primary: #f4f2fc;
-    --color-text-muted: #9b96b0;
-    --color-border-default: #2e2b3d;
-    --color-focus: #7c56ff;
-    --color-focus-soft: #2b224a;
-    --color-action-on-dark: #ffffff;
-    --color-danger: #f87171;
-  }
-}
-
 * {
   box-sizing: border-box;
 }
@@ -115,12 +86,12 @@ a:focus-visible {
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: var(--color-focus);
-  color: var(--color-action-on-dark);
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
   font-size: 12px;
   font-weight: 600;
   transition: opacity 0.15s ease, transform 0.12s ease;
-  box-shadow: 0 3px 10px rgba(99, 54, 245, 0.22);
+  box-shadow: var(--shadow-soft);
 }
 
 .open-vocabulary-pill:hover,
@@ -206,8 +177,8 @@ a:focus-visible {
   padding: 0 12px;
   border: 0;
   border-radius: 8px;
-  background: var(--color-focus);
-  color: var(--color-action-on-dark);
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
   font-size: 12px;
   font-weight: 600;
 }
@@ -342,8 +313,8 @@ a:focus-visible {
 }
 
 .icon-purple {
-  background: #f0ebff;
-  color: #6336f5;
+  background: var(--color-bg-accent-soft);
+  color: var(--color-text-primary);
 }
 
 .icon-blue {
@@ -622,8 +593,8 @@ a:focus-visible {
   padding: 0 12px;
   border: 0;
   border-radius: 8px;
-  background: var(--color-focus);
-  color: var(--color-action-on-dark);
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
   font-size: 12px;
   font-weight: 600;
 }

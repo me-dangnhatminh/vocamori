@@ -37,7 +37,7 @@ if manifest.get("host_permissions") != expected_host_permissions:
 
 required = {
     "manifest.json", "background.js", "popup.html", "vocabulary.html", "icons.js",
-    "lingora-icon.png", "lingora-app-icon.svg", "lingora-horizontal.svg",
+    "lingora-app-icon.png", "lingora-logo-horizontal.svg",
 }
 for script in manifest.get("content_scripts", []):
     required.update(script.get("js", []))

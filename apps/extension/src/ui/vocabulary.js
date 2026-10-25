@@ -1,5 +1,12 @@
 import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSync, writeSync } from "../shared/storage";
+import {
+  DEFAULT_HIGHLIGHT_COLOR,
+  DEFAULT_HIGHLIGHT_STYLE,
+  HIGHLIGHT_STYLE_LABELS,
+  normalizeHighlightColor,
+  normalizeHighlightStyle,
+} from "../features/preferences/highlight-style";
 import { normalizeDomain, siteAllowed as domainAllowed } from "../features/preferences/site-rules";
 import { wordKey as key, bookOf, libraryBooks as collectBooks } from "../features/vocabulary/books";
 
@@ -25,12 +32,14 @@ export function mountVocabulary() {
     translationEngine: "google",
     captionEngine: "google",
     subtitleMode: "bilingual",
+    subtitleSpeed: 1.0,
+    subtitleSecondaryLanguage: "ja",
     pronunciationAccent: "US",
     newWordsEnabled: false,
     siteMode: "blacklist",
     siteRules: { blacklist: [], whitelist: [] },
-    highlightStyle: "color",
-    highlightColor: "#e7853d",
+    highlightStyle: DEFAULT_HIGHLIGHT_STYLE,
+    highlightColor: DEFAULT_HIGHLIGHT_COLOR,
   };
   const $ = selector => document.querySelector(selector);
   let settings = { ...defaults };
@@ -40,7 +49,7 @@ export function mountVocabulary() {
   let currentBook = "all";
   let currentScope = "library"; // "library" | "page" | "due"
   let bookAction = "create";
-  let practiceMode = "flashcard"; // "flashcard" | "cloze" | "dictation"
+  let practiceMode = "flashcard"; // "flashcard" | "cloze" | "dictation" | "reverse"
   let practiceIndex = 0;
   let practiceRevealed = false;
   const lookupCache = new Map();
@@ -94,7 +103,7 @@ export function mountVocabulary() {
     });
   });
 
-  // Practice Mode Switcher
+  // Practice Mode Switcher (Flashcard | Cloze | Audio Dictation | Reverse Recall)
   document.querySelectorAll("[data-practice-mode]").forEach(btn => {
     btn.addEventListener("click", () => {
       practiceMode = btn.dataset.practiceMode || "flashcard";
@@ -266,11 +275,17 @@ export function mountVocabulary() {
     if (panelCap) panelCap.value = capEngine;
     const panelSubMode = $("#panel-subtitle-mode");
     if (panelSubMode && settings.subtitleMode) panelSubMode.value = settings.subtitleMode;
+    const panelSubSpeed = $("#panel-subtitle-speed");
+    if (panelSubSpeed && settings.subtitleSpeed) {
+      panelSubSpeed.value = String(settings.subtitleSpeed);
+    }
+    const panelSecondary = $("#panel-subtitle-secondary-language");
+    if (panelSecondary) panelSecondary.value = settings.subtitleSecondaryLanguage || "ja";
     const menuEngineSummary = $("#menu-engine-summary");
     if (menuEngineSummary) {
       menuEngineSummary.textContent =
         txEngine === capEngine
-          ? ENGINE_LABELS[txEngine]
+          ? `${ENGINE_LABELS[txEngine]} · ${settings.subtitleSpeed || 1}x`
           : `${ENGINE_LABELS[txEngine]} · ${ENGINE_LABELS[capEngine]}`;
     }
 
@@ -278,19 +293,12 @@ export function mountVocabulary() {
     const modeInput = $(`input[name="site-mode"][value="${mode}"]`);
     if (modeInput) modeInput.checked = true;
 
-    const style = ["annotation", "color", "opacity", "underline", "bold"].includes(
-      settings.highlightStyle,
-    )
-      ? settings.highlightStyle
-      : "color";
+    const style = normalizeHighlightStyle(settings.highlightStyle);
     const styleInput = $(`input[name="highlight-style"][value="${style}"]`);
     if (styleInput) styleInput.checked = true;
 
-    const color = /^#[0-9a-f]{6}$/i.test(settings.highlightColor)
-      ? settings.highlightColor
-      : "#e7853d";
+    const color = normalizeHighlightColor(settings.highlightColor);
     $("#highlight-color").value = color;
-    $("#highlight-color-row").hidden = !["annotation", "color", "underline"].includes(style);
 
     const preview = $("#style-preview");
     preview.dataset.style = style;
@@ -311,16 +319,9 @@ export function mountVocabulary() {
     const menuAccessSummary = $("#menu-access-summary");
     if (menuAccessSummary) menuAccessSummary.textContent = modeSummaryText;
 
-    const styleNames = {
-      annotation: "Marker",
-      color: "Color",
-      opacity: "Soft",
-      underline: "Underline",
-      bold: "Bold",
-    };
     const menuHighlightSummary = $("#menu-highlight-summary");
     if (menuHighlightSummary) {
-      menuHighlightSummary.textContent = styleNames[style] || "Color";
+      menuHighlightSummary.textContent = HIGHLIGHT_STYLE_LABELS[style] || "Color";
     }
 
     const list = $("#domain-list");
@@ -647,7 +648,7 @@ export function mountVocabulary() {
       const empty = document.createElement("div");
       empty.className = "empty-state";
       empty.innerHTML =
-        '<p class="empty-title">Save words to start practicing</p><p class="empty-hint">Select words on YouTube captions or webpages to unlock Flashcards, Cloze Context, and Audio Dictation.</p>';
+        '<p class="empty-title">Save words to start practicing</p><p class="empty-hint">Select words on YouTube captions or webpages to unlock 3D Flashcards, Cloze Context, Audio Dictation, and Reverse Recall.</p>';
       stage.append(empty);
       return;
     }
@@ -690,7 +691,7 @@ export function mountVocabulary() {
         const revealBtn = document.createElement("button");
         revealBtn.type = "button";
         revealBtn.className = "srs-reveal-btn";
-        revealBtn.textContent = "Show Meaning & Answer";
+        revealBtn.textContent = "Flip Card (Show Meaning & Answer)";
         revealBtn.addEventListener("click", async () => {
           practiceRevealed = true;
           if (!lookupCache.has(key(current.word))) {
@@ -743,10 +744,64 @@ export function mountVocabulary() {
       form.append(input, checkBtn);
       form.addEventListener("submit", e => {
         e.preventDefault();
+        if (practiceRevealed) return;
         const ok = key(input.value.trim()) === key(current.word);
         feedback.textContent = ok
           ? `✓ Correct! "${current.word}"`
           : `✗ Expected "${current.word}"`;
+        practiceRevealed = true;
+        card.append(buildGradeBar(current));
+      });
+      card.append(prompt, form, feedback);
+    } else if (practiceMode === "reverse") {
+      const hintMeaning = cached?.translation || current.translation;
+      const prompt = document.createElement("p");
+      prompt.className = "srs-context";
+      prompt.textContent = hintMeaning
+        ? `Active Reverse Recall — Produce the target word:\n${hintMeaning}`
+        : "Load the meaning before starting reverse recall.";
+      if (!hintMeaning) {
+        const loadButton = document.createElement("button");
+        loadButton.type = "button";
+        loadButton.className = "srs-reveal-btn";
+        loadButton.textContent = "Load meaning";
+        loadButton.addEventListener("click", async () => {
+          loadButton.disabled = true;
+          try {
+            const res = await send({
+              type: "lookup-word", word: current.word,
+              sourceLanguage: settings.sourceLanguage, language: settings.targetLanguage,
+              engine: settings.translationEngine,
+            });
+            if (!res?.translation) throw new Error("Meaning unavailable");
+            lookupCache.set(key(current.word), res);
+            if (practiceMode === "reverse") renderPracticeStage();
+          } catch {
+            prompt.textContent = "Meaning unavailable. Try again later.";
+            loadButton.disabled = false;
+          }
+        });
+        card.append(prompt, loadButton);
+        stage.append(card);
+        return;
+      }
+      const form = document.createElement("form");
+      form.className = "inline-form";
+      const input = document.createElement("input");
+      input.placeholder = "Type the target word…";
+      const checkBtn = document.createElement("button");
+      checkBtn.type = "submit";
+      checkBtn.textContent = "Recall";
+      const feedback = document.createElement("p");
+      feedback.className = "srs-feedback";
+      form.append(input, checkBtn);
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        if (practiceRevealed) return;
+        const ok = key(input.value.trim()) === key(current.word);
+        feedback.textContent = ok
+          ? `✓ Active recall success: "${current.word}"`
+          : `✗ Target word: "${current.word}"`;
         practiceRevealed = true;
         card.append(buildGradeBar(current));
       });
@@ -770,10 +825,12 @@ export function mountVocabulary() {
       form.append(input, checkBtn);
       form.addEventListener("submit", e => {
         e.preventDefault();
+        if (practiceRevealed) return;
         const ok = key(input.value.trim()) === key(current.word);
         feedback.textContent = ok
           ? `✓ Spot on! "${current.word}"`
           : `✗ Answer: "${current.word}"`;
+        practiceRevealed = true;
         card.append(buildGradeBar(current));
       });
       card.append(playPrompt, form, feedback);
@@ -785,6 +842,7 @@ export function mountVocabulary() {
   function buildGradeBar(entry) {
     const bar = document.createElement("div");
     bar.className = "srs-grade-bar";
+    let submitted = false;
     const grades = [
       ["again", "Again · 10m"],
       ["hard", "Hard · 1d"],
@@ -797,10 +855,19 @@ export function mountVocabulary() {
       btn.className = `srs-grade-btn grade-${grade}`;
       btn.textContent = label;
       btn.addEventListener("click", async () => {
+        if (submitted) return;
+        submitted = true;
+        for (const button of bar.children) button.disabled = true;
         try {
           const res = await send({ type: "review-word", word: entry.word, grade });
+          if (!res?.ok) throw new Error(res?.error || "Review unavailable");
           if (res?.srs) entry.srs = res.srs;
-        } catch {}
+        } catch (error) {
+          submitted = false;
+          for (const button of bar.children) button.disabled = false;
+          setStatus(error instanceof Error ? error.message : "Review unavailable");
+          return;
+        }
         practiceRevealed = false;
         practiceIndex++;
         renderWords();
@@ -937,6 +1004,18 @@ export function mountVocabulary() {
   if (panelSubMode) {
     panelSubMode.addEventListener("change", event =>
       saveSettings({ subtitleMode: event.target.value }),
+    );
+  }
+  const panelSubSpeed = $("#panel-subtitle-speed");
+  if (panelSubSpeed) {
+    panelSubSpeed.addEventListener("change", event =>
+      saveSettings({ subtitleSpeed: Number(event.target.value) || 1.0 }),
+    );
+  }
+  const panelSecondary = $("#panel-subtitle-secondary-language");
+  if (panelSecondary) {
+    panelSecondary.addEventListener("change", event =>
+      saveSettings({ subtitleSecondaryLanguage: event.target.value }),
     );
   }
   document.querySelectorAll('input[name="site-mode"]').forEach(input =>

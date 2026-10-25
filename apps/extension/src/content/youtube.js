@@ -1,6 +1,8 @@
-import { onStorageChanged, readSyncWithCallback } from "../shared/storage";
+import { evaluateDictationAttempt, evaluateShadowingAttempt, SUBTITLE_SPEED_OPTIONS } from "@lingora/shared";
+import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 
 const VALID_ENGINES = new Set(["google", "siliconflow", "mymemory", "libretranslate", "microsoft"]);
+const SPEEDS = SUBTITLE_SPEED_OPTIONS;
 
 function normalizeEngine(value) {
   return typeof value === "string" && VALID_ENGINES.has(value.toLowerCase())
@@ -20,11 +22,16 @@ export function startYoutubeContent() {
   let enabled = true;
   let sourceLanguage = "en";
   let targetLanguage = "vi";
+  let secondaryLanguage = "ja";
   let captionEngine = "google";
-  let subtitleMode = "bilingual"; // "bilingual" | "blur" | "original"
+  let subtitleMode = "bilingual"; // "bilingual" | "multilingual" | "original" | "target" | "blur"
+  let subtitleSpeed = 1.0;
   let autoPauseSubtitle = false;
   let loopSubtitle = false;
+  let activeDrawerTab = "none"; // "none" | "shadowing" | "dictation" | "transcript"
   let lastSource = "";
+  let lastTranslation = "";
+  let lastSecondaryTranslation = "";
   let requestId = 0;
   let scanScheduled = false;
   let currentCueStart = 0;
@@ -33,10 +40,11 @@ export function startYoutubeContent() {
   const host = document.createElement("div");
   host.id = "trancy-extension-root";
   host.style.cssText =
-    "all:initial;position:fixed;z-index:2147483646;left:50%;bottom:15%;transform:translateX(-50%);pointer-events:none";
+    "all:initial;position:fixed;z-index:2147483646;left:50%;bottom:14%;transform:translateX(-50%);pointer-events:none";
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  style.textContent = `:host{all:initial;--color-text-primary:#fff;--color-bg-surface:#101014d8;--radius-control:12px;--font-fallback:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif}.caption{font:600 19px/1.4 var(--font-fallback);text-align:center;color:var(--color-text-primary);text-shadow:0 1px 3px #000,0 2px 7px #000;max-width:min(86vw,980px);padding:8px 16px;background:var(--color-bg-surface);border:1px solid #ffffff1f;border-radius:var(--radius-control);backdrop-filter:blur(10px);box-shadow:0 10px 28px #0006}.original{pointer-events:auto}.word{display:inline;border:0;padding:1px 2px;border-radius:4px;background:none;color:inherit;font:inherit;text-shadow:inherit;cursor:pointer;transition:background .15s,color .15s}.word:hover,.word:focus-visible{background:#ffffff24;color:#ffd580;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;outline:none}.translation{font-size:16px;font-weight:500;color:#ffeac2;margin-top:4px;transition:filter .2s,opacity .2s;pointer-events:auto}.translation.blurred{filter:blur(5px);opacity:.78;cursor:pointer}.translation.blurred:hover{filter:none;opacity:1}.translation.hidden-line{display:none}.off{display:none}.hud{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;pointer-events:auto;opacity:.85;transition:opacity .18s}.hud:hover{opacity:1}.hud.off{display:none}.hud-btn{border:1px solid #ffffff26;border-radius:999px;background:#16161de6;color:#eceaf6;padding:3px 9px;font:600 11px/1.2 var(--font-fallback);cursor:pointer;transition:background .15s,border-color .15s,color .15s}.hud-btn:hover{background:#2a2738;border-color:#ffffff45}.hud-btn.active{background:#6336f5;border-color:#7c56ff;color:#fff}.drawer{position:fixed;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:10px;width:min(520px,88vw);max-height:240px;overflow-y:auto;padding:10px 12px;background:#14131cf2;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 12px 32px #0008;pointer-events:auto;text-align:left;font:13px/1.45 var(--font-fallback);color:#f3f1fb}.drawer.off{display:none}.drawer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #ffffff1a;font-weight:700;font-size:12px;color:#b8b2cc}.cue-row{padding:6px 8px;border-radius:8px;cursor:pointer;transition:background .15s}.cue-row:hover{background:#ffffff12}.cue-orig{font-weight:600;color:#fff}.cue-trans{font-size:12px;color:#ffdca8;margin-top:2px}@media(max-width:700px){.caption{font-size:15px;padding:6px 12px}.translation{font-size:13px}.hud-btn{padding:2px 7px;font-size:10px}}`;
+  style.textContent = `:host{all:initial;--color-text-primary:#fff;--color-bg-surface:#101014d8;--radius-control:12px;--font-fallback:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif}.caption{font:600 19px/1.4 var(--font-fallback);text-align:center;color:var(--color-text-primary);text-shadow:0 1px 3px #000,0 2px 7px #000;max-width:min(86vw,980px);padding:8px 16px;background:var(--color-bg-surface);border:1px solid #ffffff1f;border-radius:var(--radius-control);backdrop-filter:blur(10px);box-shadow:0 10px 28px #0006}.original{pointer-events:auto}.original.hidden-line{display:none}.word{display:inline;border:0;padding:1px 2px;border-radius:4px;background:none;color:inherit;font:inherit;text-shadow:inherit;cursor:pointer;transition:background .15s,color .15s}.word:hover,.word:focus-visible{background:#ffffff24;color:#ffd580;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;outline:none}.translation{font-size:16px;font-weight:500;color:#ffeac2;margin-top:4px;transition:filter .2s,opacity .2s;pointer-events:auto;white-space:pre-line}.translation.blurred{filter:blur(5px);opacity:.78;cursor:pointer}.translation.blurred:hover{filter:none;opacity:1}.translation.hidden-line{display:none}.off{display:none}.hud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;margin-top:6px;pointer-events:auto;opacity:.88;transition:opacity .18s}.hud:hover{opacity:1}.hud.off{display:none}.hud-btn{border:1px solid #ffffff26;border-radius:999px;background:#16161de6;color:#eceaf6;padding:3px 9px;font:600 11px/1.2 var(--font-fallback);cursor:pointer;transition:background .15s,border-color .15s,color .15s}.hud-btn:hover{background:#2a2738;border-color:#ffffff45}.hud-btn.active{background:#6336f5;border-color:#7c56ff;color:#fff}.drawer{position:fixed;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:10px;width:min(540px,90vw);max-height:270px;overflow-y:auto;padding:12px 14px;background:#14131cf5;border:1px solid #ffffff26;border-radius:15px;box-shadow:0 12px 32px #0008;pointer-events:auto;text-align:left;font:13px/1.45 var(--font-fallback);color:#f3f1fb}.drawer.off{display:none}.drawer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid #ffffff1a;font-weight:700;font-size:12px;color:#b8b2cc}.cue-row{padding:6px 8px;border-radius:8px;cursor:pointer;transition:background .15s}.cue-row:hover{background:#ffffff12}.cue-orig{font-weight:600;color:#fff}.cue-trans{font-size:12px;color:#ffdca8;margin-top:2px}.practice-input-row{display:flex;gap:6px;margin:8px 0}.practice-input{flex:1;height:32px;padding:0 10px;border:1px solid #ffffff2e;border-radius:8px;background:#1e1c2a;color:#fff;font:12.5px var(--font-fallback)}.diff-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.diff-chip{padding:2px 7px;border-radius:6px;font-size:12px;font-weight:600}.diff-correct{background:#14532d;color:#bbf7d0}.diff-close{background:#78350f;color:#fde68a}.diff-wrong,.diff-missing{background:#7f1d1d;color:#fecaca}@media(max-width:700px){.caption{font-size:15px;padding:6px 12px}.translation{font-size:13px}.hud-btn{padding:2px 7px;font-size:10px}}`;
+  style.textContent += ".diff-extra{background:#7f1d1d;color:#fecaca}";
 
   // IMPORTANT: box MUST remain shadow.children[1] with exactly 2 children (original, translated)
   const box = document.createElement("div");
@@ -47,7 +55,7 @@ export function startYoutubeContent() {
   translated.className = "translation";
   box.append(original, translated);
 
-  // Deep Learning HUD & Transcript History Drawer (appended after box on shadow root)
+  // Deep Learning HUD & Practice/Transcript Drawer (appended after box on shadow root)
   const hud = document.createElement("div");
   hud.className = "hud off";
 
@@ -57,6 +65,18 @@ export function startYoutubeContent() {
 
   function getVideoElement() {
     return typeof document.querySelector === "function" ? document.querySelector("video") : null;
+  }
+
+  function applyPlaybackSpeed(rate, persist = false) {
+    if (!SPEEDS.includes(rate)) return;
+    subtitleSpeed = rate;
+    const video = getVideoElement();
+    if (video) {
+      try {
+        video.playbackRate = rate;
+      } catch {}
+    }
+    if (persist) void writeSync({ subtitleSpeed: rate }).catch(() => {});
   }
 
   function seekRelative(deltaSeconds) {
@@ -75,40 +95,141 @@ export function startYoutubeContent() {
   }
 
   function applySubtitleMode() {
+    setClassFlag(original, "hidden-line", subtitleMode === "target" || activeDrawerTab === "dictation");
     setClassFlag(translated, "blurred", subtitleMode === "blur");
-    setClassFlag(translated, "hidden-line", subtitleMode === "original");
+    setClassFlag(translated, "hidden-line", subtitleMode === "original" || activeDrawerTab === "dictation");
+    updateTranslatedDisplay();
+    if (subtitleMode === "multilingual" && lastSource) requestSecondaryTranslation(requestId, lastSource);
+  }
+
+  function updateTranslatedDisplay() {
+    if (!lastTranslation) return;
+    if (subtitleMode === "multilingual" && lastSecondaryTranslation) {
+      translated.textContent = `${lastTranslation}\n[${secondaryLanguage.toUpperCase()}] ${lastSecondaryTranslation}`;
+    } else {
+      translated.textContent = lastTranslation;
+    }
   }
 
   function renderDrawer() {
     if (!drawer.replaceChildren) return;
+    if (activeDrawerTab === "none") {
+      setClassFlag(drawer, "off", true);
+      return;
+    }
+    setClassFlag(drawer, "off", false);
+
     const head = document.createElement("div");
     head.className = "drawer-head";
     const title = document.createElement("span");
-    title.textContent = `Subtitle History (${cueHistory.length})`;
-    head.append(title);
-    const rows = cueHistory
-      .slice(-12)
-      .reverse()
-      .map(item => {
-        const row = document.createElement("div");
-        row.className = "cue-row";
-        const o = document.createElement("div");
-        o.className = "cue-orig";
-        o.textContent = item.source;
-        const t = document.createElement("div");
-        t.className = "cue-trans";
-        t.textContent = item.translation || "…";
-        row.append(o, t);
-        row.addEventListener("click", () => {
-          const video = getVideoElement();
-          if (video && typeof item.time === "number") {
-            video.currentTime = Math.max(0, item.time);
-            video.play?.();
-          }
+    title.textContent =
+      activeDrawerTab === "shadowing"
+        ? "🎙 Shadowing transcript check"
+        : activeDrawerTab === "dictation"
+        ? "⌨ Dictation Mode (Listen & Type)"
+        : `☰ Subtitle History (${cueHistory.length})`;
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "hud-btn";
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => {
+      activeDrawerTab = "none";
+      setClassFlag(drawer, "off", true);
+      applySubtitleMode();
+      refreshHudState();
+    });
+    head.append(title, closeBtn);
+
+    if (activeDrawerTab === "transcript") {
+      const rows = cueHistory
+        .slice(-12)
+        .reverse()
+        .map(item => {
+          const row = document.createElement("div");
+          row.className = "cue-row";
+          const o = document.createElement("div");
+          o.className = "cue-orig";
+          o.textContent = item.source;
+          const t = document.createElement("div");
+          t.className = "cue-trans";
+          t.textContent = item.translation || "…";
+          row.append(o, t);
+          row.addEventListener("click", () => {
+            const video = getVideoElement();
+            if (video && typeof item.time === "number") {
+              video.currentTime = Math.max(0, item.time);
+              video.play?.();
+            }
+          });
+          return row;
         });
-        return row;
-      });
-    drawer.replaceChildren(head, ...rows);
+      drawer.replaceChildren(head, ...rows);
+      return;
+    }
+
+    // Shadowing or Dictation interactive box inside YouTube player
+    const body = document.createElement("div");
+    const promptLine = document.createElement("div");
+    promptLine.className = "cue-orig";
+    promptLine.textContent =
+      activeDrawerTab === "shadowing"
+        ? `Cue: “${lastSource}”`
+        : `Listen to current cue and type the ${lastSource.split(/\s+/).filter(Boolean).length} words:`;
+
+    const inputRow = document.createElement("div");
+    inputRow.className = "practice-input-row";
+    const input = document.createElement("input");
+    input.className = "practice-input";
+    input.placeholder =
+      activeDrawerTab === "shadowing"
+        ? "Type the words you said, or use a speech transcript…"
+        : "Type the sentence you hear…";
+    const actionBtn = document.createElement("button");
+    actionBtn.type = "button";
+    actionBtn.className = "hud-btn active";
+    actionBtn.textContent = activeDrawerTab === "shadowing" ? "Evaluate" : "Check";
+
+    const resultBox = document.createElement("div");
+    actionBtn.addEventListener("click", () => {
+      const val = input.value.trim();
+      if (!val) return;
+      if (activeDrawerTab === "shadowing") {
+        const res = evaluateShadowingAttempt(lastSource, val);
+        resultBox.replaceChildren();
+        const scoreLine = document.createElement("div");
+        scoreLine.className = "cue-trans";
+        scoreLine.textContent = `Transcript match: ${res.accuracyScore}% · ${res.feedback}`;
+        const diffWrap = document.createElement("div");
+        diffWrap.className = "diff-wrap";
+        for (const tok of res.tokens) {
+          const chip = document.createElement("span");
+          chip.className = `diff-chip diff-${tok.status}`;
+          chip.textContent = `${tok.expected || tok.actual} (${Math.round(tok.similarity * 100)}%)`;
+          diffWrap.append(chip);
+        }
+        resultBox.append(scoreLine, diffWrap);
+      } else {
+        const res = evaluateDictationAttempt(lastSource, val);
+        resultBox.replaceChildren();
+        const scoreLine = document.createElement("div");
+        scoreLine.className = "cue-trans";
+        scoreLine.textContent = `Dictation Accuracy: ${res.accuracyScore}% (${res.correctCount}/${res.totalCount} words)`;
+        const diffWrap = document.createElement("div");
+        diffWrap.className = "diff-wrap";
+        for (const tok of res.tokens) {
+          const chip = document.createElement("span");
+          chip.className = `diff-chip diff-${tok.status}`;
+          chip.textContent = tok.status === "correct" ? tok.expected
+            : tok.status === "extra" ? `+ ${tok.actual}` : `${tok.actual || "___"} → ${tok.expected}`;
+          diffWrap.append(chip);
+        }
+        resultBox.append(scoreLine, diffWrap);
+      }
+    });
+
+    inputRow.append(input, actionBtn);
+    body.append(promptLine, inputRow, resultBox);
+    drawer.replaceChildren(head, body);
   }
 
   function makeHudBtn(label, titleText, onClick, isActive = () => false) {
@@ -127,49 +248,118 @@ export function startYoutubeContent() {
   const btnPrev = makeHudBtn("⏮ A", "Previous sentence (A)", () => seekRelative(-4));
   const btnReplay = makeHudBtn("↻ S", "Replay sentence (S)", () => replayCurrentCue());
   const btnNext = makeHudBtn("⏭ D", "Next sentence (D)", () => seekRelative(4));
+  const btnSpeed = makeHudBtn(
+    "1x",
+    "Cycle subtitle & video playback speed (0.5x – 1.5x)",
+    () => {
+      const idx = SPEEDS.indexOf(subtitleSpeed);
+      const next = SPEEDS[(idx + 1) % SPEEDS.length] || 1.0;
+      applyPlaybackSpeed(next, true);
+    },
+    () => subtitleSpeed !== 1.0,
+  );
+  const btnLangMode = makeHudBtn(
+    "2-Lang",
+    "Cycle 1-Language / Bilingual / Multilingual / Blur mode (B)",
+    () => {
+      const order = ["bilingual", "multilingual", "original", "target", "blur"];
+      const next = order[(order.indexOf(subtitleMode) + 1) % order.length] || "bilingual";
+      subtitleMode = next;
+      applySubtitleMode();
+      void writeSync({ subtitleMode }).catch(() => {});
+    },
+    () => subtitleMode !== "bilingual",
+  );
   const btnAutoPause = makeHudBtn(
-    "⏸ Auto-Pause",
-    "Pause after each caption (Q)",
+    "⏸ Q",
+    "Auto-pause after each caption (Q)",
     () => {
       autoPauseSubtitle = !autoPauseSubtitle;
     },
     () => autoPauseSubtitle,
   );
   const btnLoop = makeHudBtn(
-    "🔁 Loop",
+    "🔁 R",
     "Loop current caption (R)",
     () => {
       loopSubtitle = !loopSubtitle;
     },
     () => loopSubtitle,
   );
-  const btnBlur = makeHudBtn(
-    "👁 Blur",
-    "Blur translation for listening practice (B)",
+  const btnShadow = makeHudBtn(
+    "🎙 Shadow",
+    "Check a shadowing transcript against this cue",
     () => {
-      subtitleMode = subtitleMode === "blur" ? "bilingual" : "blur";
+      activeDrawerTab = activeDrawerTab === "shadowing" ? "none" : "shadowing";
       applySubtitleMode();
+      renderDrawer();
     },
-    () => subtitleMode === "blur",
+    () => activeDrawerTab === "shadowing",
+  );
+  const btnDictate = makeHudBtn(
+    "⌨ Dictate",
+    "Toggle Dictation listening & typing mode",
+    () => {
+      activeDrawerTab = activeDrawerTab === "dictation" ? "none" : "dictation";
+      applySubtitleMode();
+      renderDrawer();
+    },
+    () => activeDrawerTab === "dictation",
   );
   const btnDrawer = makeHudBtn(
-    "☰ Transcript",
+    "☰ History",
     "Toggle bilingual subtitle history",
     () => {
-      setClassFlag(drawer, "off", !drawer.classList.contains("off"));
-      if (!drawer.classList.contains("off")) renderDrawer();
+      activeDrawerTab = activeDrawerTab === "transcript" ? "none" : "transcript";
+      applySubtitleMode();
+      renderDrawer();
     },
-    () => !drawer.classList.contains("off"),
+    () => activeDrawerTab === "transcript",
   );
+  const btnSaveSentence = makeHudBtn("☆ Save line", "Save this caption to Sentences", () => {
+    if (!lastSource) return;
+    chrome.runtime.sendMessage({
+      type: "save-caption-sentence", sourceText: lastSource,
+      translatedText: lastTranslation === "Translation unavailable" ? "" : lastTranslation,
+      sourceLanguage, targetLanguage, timestampMs: Math.round(currentCueStart * 1000),
+    }, response => {
+      btnSaveSentence.textContent = chrome.runtime.lastError || response?.error ? "Save failed" : "✓ Saved";
+      setTimeout(() => { btnSaveSentence.textContent = "☆ Save line"; }, 2500);
+    });
+  });
 
   function refreshHudState() {
+    const modeLabels = {
+      bilingual: "2-Lang",
+      multilingual: "Multi-Lang",
+      original: "1-Lang (Orig)",
+      target: "1-Lang (Trans)",
+      blur: "Blur",
+    };
+    btnSpeed.textContent = `${subtitleSpeed}x`;
+    btnSpeed.className = "hud-btn" + (subtitleSpeed !== 1.0 ? " active" : "");
+    btnLangMode.textContent = modeLabels[subtitleMode] || "2-Lang";
+    btnLangMode.className = "hud-btn" + (subtitleMode !== "bilingual" ? " active" : "");
     btnAutoPause.className = "hud-btn" + (autoPauseSubtitle ? " active" : "");
     btnLoop.className = "hud-btn" + (loopSubtitle ? " active" : "");
-    btnBlur.className = "hud-btn" + (subtitleMode === "blur" ? " active" : "");
-    btnDrawer.className = "hud-btn" + (!drawer.classList.contains("off") ? " active" : "");
+    btnShadow.className = "hud-btn" + (activeDrawerTab === "shadowing" ? " active" : "");
+    btnDictate.className = "hud-btn" + (activeDrawerTab === "dictation" ? " active" : "");
+    btnDrawer.className = "hud-btn" + (activeDrawerTab === "transcript" ? " active" : "");
   }
 
-  hud.append(btnPrev, btnReplay, btnNext, btnAutoPause, btnLoop, btnBlur, btnDrawer);
+  hud.append(
+    btnPrev,
+    btnReplay,
+    btnNext,
+    btnSpeed,
+    btnLangMode,
+    btnAutoPause,
+    btnLoop,
+    btnShadow,
+    btnDictate,
+    btnDrawer,
+    btnSaveSentence,
+  );
   shadow.append(style, box, hud, drawer);
 
   const nativeStyle = document.createElement("style");
@@ -182,16 +372,24 @@ export function startYoutubeContent() {
       enabled: true,
       sourceLanguage: "en",
       targetLanguage: "vi",
+      subtitleSecondaryLanguage: "ja",
       captionEngine: "google",
       subtitleMode: "bilingual",
+      subtitleSpeed: 1.0,
       autoPauseSubtitle: false,
     },
     settings => {
       enabled = settings.enabled;
       sourceLanguage = settings.sourceLanguage;
       targetLanguage = settings.targetLanguage;
+      if (typeof settings.subtitleSecondaryLanguage === "string") {
+        secondaryLanguage = settings.subtitleSecondaryLanguage;
+      }
       captionEngine = normalizeEngine(settings.captionEngine);
       if (typeof settings.subtitleMode === "string") subtitleMode = settings.subtitleMode;
+      if (typeof settings.subtitleSpeed === "number") {
+        applyPlaybackSpeed(settings.subtitleSpeed);
+      }
       if (typeof settings.autoPauseSubtitle === "boolean") {
         autoPauseSubtitle = settings.autoPauseSubtitle;
       }
@@ -230,9 +428,11 @@ export function startYoutubeContent() {
       loopSubtitle = !loopSubtitle;
       refreshHudState();
     } else if (key === "b") {
-      subtitleMode = subtitleMode === "blur" ? "bilingual" : "blur";
+      const order = ["bilingual", "multilingual", "original", "target", "blur"];
+      subtitleMode = order[(order.indexOf(subtitleMode) + 1) % order.length] || "bilingual";
       applySubtitleMode();
       refreshHudState();
+      void writeSync({ subtitleMode }).catch(() => {});
     }
   });
 
@@ -242,13 +442,24 @@ export function startYoutubeContent() {
 
   onStorageChanged((changes, area) => {
     if (area !== "sync") return;
+    const mustTranslate = Boolean(changes.sourceLanguage || changes.targetLanguage ||
+      changes.subtitleSecondaryLanguage || changes.captionEngine);
+    const mustRescan = Boolean(changes.enabled || mustTranslate);
     if (changes.enabled) enabled = changes.enabled.newValue;
     if (changes.sourceLanguage) sourceLanguage = changes.sourceLanguage.newValue;
     if (changes.targetLanguage) targetLanguage = changes.targetLanguage.newValue;
+    if (changes.subtitleSecondaryLanguage) {
+      secondaryLanguage = changes.subtitleSecondaryLanguage.newValue || "ja";
+      lastSecondaryTranslation = "";
+    }
     if (changes.captionEngine) captionEngine = normalizeEngine(changes.captionEngine.newValue);
     if (changes.subtitleMode && typeof changes.subtitleMode.newValue === "string") {
       subtitleMode = changes.subtitleMode.newValue;
       applySubtitleMode();
+      refreshHudState();
+    }
+    if (changes.subtitleSpeed && typeof changes.subtitleSpeed.newValue === "number") {
+      applyPlaybackSpeed(changes.subtitleSpeed.newValue);
       refreshHudState();
     }
     if (
@@ -258,10 +469,27 @@ export function startYoutubeContent() {
       autoPauseSubtitle = changes.autoPauseSubtitle.newValue;
       refreshHudState();
     }
-    requestId++;
-    lastSource = "";
-    scanCaptions();
+    if (mustTranslate) {
+      requestId++;
+      lastSource = "";
+    }
+    if (mustRescan) scanCaptions();
   });
+
+  function requestSecondaryTranslation(currentRequest, source) {
+    if (!secondaryLanguage || secondaryLanguage === targetLanguage ||
+        secondaryLanguage === sourceLanguage || lastSecondaryTranslation) return;
+    const language = secondaryLanguage;
+    chrome.runtime.sendMessage({
+      type: "translate-caption", source, sourceLanguage, language, engine: captionEngine,
+    }, response => {
+      if (currentRequest !== requestId || source !== lastSource || language !== secondaryLanguage) return;
+      if (!chrome.runtime.lastError && response?.translation) {
+        lastSecondaryTranslation = response.translation;
+        updateTranslatedDisplay();
+      }
+    });
+  }
 
   function scheduleScan() {
     if (scanScheduled) return;
@@ -292,6 +520,7 @@ export function startYoutubeContent() {
     if (source === lastSource) return;
 
     const video = getVideoElement();
+    if (video && video.playbackRate !== subtitleSpeed) applyPlaybackSpeed(subtitleSpeed);
     if (lastSource && video) {
       if (loopSubtitle && currentCueStart > 0) {
         video.currentTime = currentCueStart;
@@ -306,6 +535,8 @@ export function startYoutubeContent() {
     }
 
     lastSource = source;
+    lastTranslation = "";
+    lastSecondaryTranslation = "";
     const currentRequest = ++requestId;
     renderWords(source);
     translated.textContent = "…";
@@ -316,7 +547,7 @@ export function startYoutubeContent() {
     const historyEntry = { source, translation: "…", time: currentCueStart };
     cueHistory.push(historyEntry);
     if (cueHistory.length > 30) cueHistory.shift();
-    if (!drawer.classList.contains("off")) renderDrawer();
+    if (activeDrawerTab !== "none") renderDrawer();
 
     chrome.runtime.sendMessage(
       {
@@ -331,11 +562,14 @@ export function startYoutubeContent() {
         const text = chrome.runtime.lastError
           ? "Translation unavailable"
           : response?.translation || response?.error || "Translation unavailable";
-        translated.textContent = text;
+        lastTranslation = text;
         historyEntry.translation = text;
-        if (!drawer.classList.contains("off")) renderDrawer();
+        updateTranslatedDisplay();
+        if (activeDrawerTab === "transcript") renderDrawer();
       },
     );
+
+    if (subtitleMode === "multilingual") requestSecondaryTranslation(currentRequest, source);
   }
 
   function renderWords(sentence) {

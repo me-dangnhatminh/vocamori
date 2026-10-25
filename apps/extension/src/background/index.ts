@@ -8,6 +8,7 @@ import {
   syncPending,
 } from "../features/vocabulary/background";
 import { createTranslationService } from "../features/translation/background";
+import { saveCaptionSentence } from "../features/learning-center/background";
 import { syncPreferences } from "../features/preferences/background";
 import { errorMessage, isRecord, type DataRecord } from "../shared/types";
 
@@ -79,6 +80,7 @@ export function startBackground() {
       if (message.type === "record-word-lookup") return recordWordLookup(message, sender as Sender);
       if (message.type === "get-word-lookup-count") return getWordLookupCount(message, sender as Sender);
       if (message.type === "translate-caption") return translation.translateCaption(message, sender as Sender);
+      if (message.type === "save-caption-sentence") return saveCaptionSentence(message, sender as Sender);
       if (VOCABULARY_MESSAGES.includes(String(message.type))) {
         return handleVocabulary(message, sender as Sender, auth);
       }
@@ -106,6 +108,7 @@ export function startBackground() {
         "lookup-word",
         "record-word-lookup",
         "get-word-lookup-count",
+        "save-caption-sentence",
         ...VOCABULARY_MESSAGES,
       ].includes(String(message.type))
     ) {

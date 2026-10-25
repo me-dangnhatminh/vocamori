@@ -14,11 +14,15 @@
 | `packages/design-tokens/` | Nguồn token CSS dùng chung |
 | `supabase/migrations/` | Lược đồ Postgres và chính sách RLS |
 
-Route API gọi feature module; feature module dùng `apps/web/src/lib/` và `apps/web/src/types/`. `packages/shared` chứa type `Session`, `SavedWord` được cả hai app dùng, không phụ thuộc Chrome, Next hoặc React DOM. Package không import app; app không import app khác. `apps/web/src/types/database.ts` chỉ phục vụ web và phản ánh migrations; migration là nguồn chuẩn của lược đồ. Test `workspace-boundaries.test.cjs` kiểm ranh giới import.
+Route API gọi feature module; feature module dùng `apps/web/src/lib/` và `apps/web/src/types/`. `packages/shared` chứa hợp đồng `Session`, `SavedWord`, `SavedSentence` và kiểu cue luyện tập được cả hai app dùng, không phụ thuộc Chrome, Next hoặc React DOM. Package không import app; app không import app khác. `apps/web/src/types/database.ts` chỉ phục vụ web và phản ánh migrations; migration là nguồn chuẩn của lược đồ. Test `workspace-boundaries.test.cjs` kiểm ranh giới import.
 
 ## Dữ liệu và quyền truy cập
 
 Extension gọi `/api/*` qua background service worker. API dùng token người dùng với Supabase và RLS; lời gọi provider cũng đi qua API. Extension giữ cài đặt, cache và hàng đợi offline trong Chrome Storage. Trang preview dùng dữ liệu mẫu riêng trong trình duyệt, không đọc từ vựng của extension.
+
+Hai migration v1/v2 tạo `user_preferences`, `vocabs`, `books`, `sentences`, `reviews`. V2 đổi tên các bảng cũ tại chỗ và đưa sách từ vocab/preferences sang `books`; trigger đồng bộ tên sách khi lưu/chuyển vocab và khi extension sửa danh sách sách trong preferences. `review_vocab` lưu lịch ôn có mutation ID chống gửi lặp; `learning_overview` tổng hợp dữ liệu tài khoản cho `/home`. Cả bảng và RPC đều ràng buộc người dùng hiện tại. Thuật ngữ domain nằm trong [`../GLOSSARY.md`](../GLOSSARY.md).
+
+Navigation Learning Center dùng chung cho `/home`, `/learning/youtube`, `/vocabs`, `/sentences`, `/books`. Trang YouTube điều khiển IFrame player và đồng bộ với cue SRT/VTT người dùng cung cấp; extension đọc cue hiện hữu trên trang YouTube. Hai luồng dùng chung các kiểu hợp đồng và phép chấm trong `packages/shared`, không dùng chung DOM controller.
 
 ## Bản dựng extension
 

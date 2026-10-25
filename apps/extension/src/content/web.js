@@ -1,5 +1,11 @@
 import { sendRuntimeMessageWithCallback as sendRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSyncWithCallback } from "../shared/storage";
+import {
+  DEFAULT_HIGHLIGHT_COLOR,
+  DEFAULT_HIGHLIGHT_STYLE,
+  normalizeHighlightColor,
+  normalizeHighlightStyle,
+} from "../features/preferences/highlight-style";
 import { siteAllowed as domainAllowed } from "../features/preferences/site-rules";
 import { escapeRegExp, wordsOnPage as matchingWordsOnPage } from "../features/vocabulary/page-terms";
 import { makeDraggableCard } from "./drag-card";
@@ -24,8 +30,8 @@ export function startWebContent() {
   let newWordsEnabled = false,
     siteMode = "blacklist",
     siteRules = { blacklist: [], whitelist: [] },
-    highlightStyle = "color",
-    highlightColor = "#e7853d";
+    highlightStyle = DEFAULT_HIGHLIGHT_STYLE,
+    highlightColor = DEFAULT_HIGHLIGHT_COLOR;
   let knownWords = new Set(),
     pendingSelection = null;
   let terms = [],
@@ -39,7 +45,7 @@ export function startWebContent() {
   const hoverCache = new Map();
   const lingoraIconUrl = (() => {
     try {
-      return chrome.runtime.getURL("lingora-app-icon.svg");
+      return chrome.runtime.getURL("lingora-app-icon.png");
     } catch {
       return "";
     }
@@ -108,8 +114,8 @@ export function startWebContent() {
       newWordsEnabled: false,
       siteMode: "blacklist",
       siteRules: { blacklist: [], whitelist: [] },
-      highlightStyle: "color",
-      highlightColor: "#e7853d",
+      highlightStyle: DEFAULT_HIGHLIGHT_STYLE,
+      highlightColor: DEFAULT_HIGHLIGHT_COLOR,
     },
     settings => {
       sourceLanguage = settings.sourceLanguage;
@@ -122,8 +128,8 @@ export function startWebContent() {
       newWordsEnabled = Boolean(settings.newWordsEnabled);
       siteMode = settings.siteMode === "whitelist" ? "whitelist" : "blacklist";
       siteRules = settings.siteRules || { blacklist: [], whitelist: [] };
-      highlightStyle = settings.highlightStyle || "color";
-      highlightColor = settings.highlightColor || "#e7853d";
+      highlightStyle = normalizeHighlightStyle(settings.highlightStyle);
+      highlightColor = normalizeHighlightColor(settings.highlightColor);
       knownWords = new Set(
         (settings.knownWords || [])
           .filter(word => typeof word === "string")
@@ -161,8 +167,12 @@ export function startWebContent() {
       if (changes.siteRules) {
         siteRules = changes.siteRules.newValue || { blacklist: [], whitelist: [] };
       }
-      if (changes.highlightStyle) highlightStyle = changes.highlightStyle.newValue || "color";
-      if (changes.highlightColor) highlightColor = changes.highlightColor.newValue || "#e7853d";
+      if (changes.highlightStyle) {
+        highlightStyle = normalizeHighlightStyle(changes.highlightStyle.newValue);
+      }
+      if (changes.highlightColor) {
+        highlightColor = normalizeHighlightColor(changes.highlightColor.newValue);
+      }
       if (changes.knownWords) {
         knownWords = new Set(
           (changes.knownWords.newValue || [])
@@ -383,7 +393,7 @@ export function startWebContent() {
         mark.dataset.style = highlightStyle;
         mark.style.setProperty(
           "--lingora-highlight-color",
-          /^#[0-9a-f]{6}$/i.test(highlightColor) ? highlightColor : "#e7853d",
+          normalizeHighlightColor(highlightColor),
         );
         if (kind === "new") mark.title = "Suggested word · click to look up";
         mark.textContent = value.slice(start, end);

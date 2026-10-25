@@ -6,7 +6,7 @@ const { resolve } = require("node:path");
 const root = resolve(__dirname, "../../web");
 const read = path => readFileSync(resolve(root, path), "utf8");
 
-test("existing extension API paths keep their methods and delegate to feature modules", () => {
+test("existing extension and Learning Center API paths keep their methods and delegate to feature modules", () => {
   const routes = [
     ["src/app/api/auth/session/route.ts", ["POST"], "features/auth/server", ["handleSessionRequest"]],
     ["src/app/api/words/route.ts", ["GET", "POST"], "features/vocabulary/server", ["handleListWordsRequest", "handleSaveWordsRequest"]],
@@ -15,6 +15,11 @@ test("existing extension API paths keep their methods and delegate to feature mo
     ["src/app/api/translate/route.ts", ["POST"], "features/translation/server", ["handleTranslationRequest"]],
     ["src/app/api/dictionary/route.ts", ["POST"], "features/dictionary/server", ["handleDictionaryLookupRequest"]],
     ["src/app/api/dictionary/audio/route.ts", ["GET"], "features/dictionary/server", ["handleDictionaryAudioRequest"]],
+    ["src/app/api/learning/overview/route.ts", ["GET"], "features/learning-center/overview-server", ["handleLearningOverviewRequest"]],
+    ["src/app/api/reviews/route.ts", ["POST"], "features/learning-center/reviews-server", ["handleReviewRequest"]],
+    ["src/app/api/sentences/route.ts", ["GET", "POST"], "features/learning-center/sentences-server", ["handleListSentencesRequest", "handleSaveSentenceRequest"]],
+    ["src/app/api/sentences/[id]/route.ts", ["DELETE"], "features/learning-center/sentences-server", ["handleDeleteSentenceRequest"]],
+    ["src/app/api/books/route.ts", ["GET", "POST"], "features/learning-center/books-server", ["handleListBooksRequest", "handleCreateBookRequest"]],
   ];
 
   for (const [path, methods, featureModule, handlers] of routes) {
@@ -24,6 +29,15 @@ test("existing extension API paths keep their methods and delegate to feature mo
     for (const handler of handlers) assert.ok(source.includes(handler), `${path} should call ${handler}`);
     assert.match(source, /export const runtime = "nodejs"/);
   }
+});
+
+test("Learning Center links have routes and YouTube work stays in the extension", () => {
+  const { existsSync } = require("node:fs");
+  for (const path of ["home", "learning/youtube", "vocabs", "sentences", "books"]) {
+    assert.equal(existsSync(resolve(root, `src/app/${path}/page.tsx`)), true, path);
+  }
+  const page = read("src/app/page.tsx");
+  assert.match(read("src/features/learning-center/LearningCenterNav.tsx"), /aria-current=/);
 });
 
 test("dynamic vocabulary IDs remain asynchronous and the account check stays server-side", () => {

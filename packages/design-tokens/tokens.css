@@ -8,6 +8,8 @@
   --primitive-lilac-soft: #e6e6fa;
   --primitive-ink: #292524;
   --primitive-muted: #78716c;
+  --primitive-danger: #b42318;
+  --primitive-danger-dark: #f87171;
   --primitive-border: #e9e5df;
   --primitive-stone-hover: #4a4441;
   --primitive-coral-hover: #ffaaa4;
@@ -33,7 +35,9 @@
   --color-border-default: var(--primitive-border);
   --color-action-primary: var(--primitive-coral);
   --color-action-primary-hover: var(--primitive-coral-hover);
+  --color-action-on-primary: var(--primitive-ink);
   --color-action-on-dark: var(--primitive-cream);
+  --color-danger: var(--primitive-danger);
   --color-focus: var(--primitive-focus);
   --color-stone-hover: var(--primitive-stone-hover);
   --color-sage-dark: var(--primitive-sage-dark);
@@ -107,6 +111,7 @@
     --color-text-muted: #c4bdb7;
     --color-border-default: #57504b;
     --color-action-on-dark: #292524;
+    --color-danger: var(--primitive-danger-dark);
   }
 }
 
@@ -120,4 +125,5 @@
   --color-text-muted: #c4bdb7;
   --color-border-default: #57504b;
   --color-action-on-dark: #292524;
+  --color-danger: var(--primitive-danger-dark);
 }

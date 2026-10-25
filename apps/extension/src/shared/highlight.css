@@ -33,7 +33,7 @@
 
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="opacity"] {
   opacity: 0.58;
-  background: color-mix(in srgb, currentColor 10%, transparent) !important;
+  background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 18%, transparent) !important;
 }
 
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="underline"] {
@@ -42,5 +42,10 @@
 }
 
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="bold"] {
+  color: var(--lingora-highlight-color, #e7853d) !important;
   font-weight: 800 !important;
+}
+
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="text-color"] {
+  color: var(--lingora-highlight-color, #e7853d) !important;
 }

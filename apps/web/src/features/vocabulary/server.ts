@@ -32,7 +32,7 @@ export async function handleListWordsRequest(request: Request): Promise<Response
       const words: string[] = [];
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
-        const { data, error } = await account.database.from("vocabulary")
+        const { data, error } = await account.database.from("vocabs")
           .select("word")
           .eq("user_id", account.userId)
           .order("word", { ascending: true })
@@ -43,13 +43,20 @@ export async function handleListWordsRequest(request: Request): Promise<Response
       }
       return Response.json({ words });
     }
-    const { data, error } = await account.database.from("vocabulary")
-      .select("id,word,context,url,saved_at,book")
+    const { data, error } = await account.database.from("vocabs")
+      .select("id,word,context,url,saved_at,book,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at")
       .eq("user_id", account.userId)
       .order("saved_at", { ascending: false })
       .limit(500);
     if (error) return unavailable();
-    return Response.json({ words: data.map(row => ({ id: row.id, word: row.word, context: row.context, url: row.url, savedAt: new Date(row.saved_at).getTime(), book: row.book })) });
+    return Response.json({ words: data.map(row => ({
+      id: row.id, word: row.word, context: row.context, url: row.url,
+      savedAt: new Date(row.saved_at).getTime(), book: row.book,
+      srs: { stage: row.review_stage, intervalDays: row.interval_days,
+        easeFactor: row.ease_factor, reps: row.reps, lapses: row.lapses,
+        dueAt: new Date(row.due_at).getTime(),
+        lastReviewedAt: row.last_reviewed_at ? new Date(row.last_reviewed_at).getTime() : undefined },
+    })) });
   } catch { return unavailable(); }
 }
 
@@ -61,7 +68,7 @@ export async function handleDeleteWordByNameRequest(request: Request): Promise<R
     const word = body && typeof body === "object" && "word" in body && typeof body.word === "string"
       ? body.word.trim().normalize("NFC") : "";
     if (!word || word.length > 100) return Response.json({ error: "Invalid word" }, { status: 400 });
-    const { error } = await account.database.from("vocabulary").delete()
+    const { error } = await account.database.from("vocabs").delete()
       .eq("user_id", account.userId).eq("normalized_word", word.toLocaleLowerCase());
     if (error) return unavailable();
     return Response.json({ ok: true });
@@ -87,7 +94,7 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
       user_id: account.userId, word: item.word, context: item.context,
       url: item.url, saved_at: new Date(item.savedAt).toISOString(), book: item.book,
     }));
-    const { error } = await account.database.from("vocabulary").upsert(rows, { onConflict: "user_id,normalized_word" });
+    const { error } = await account.database.from("vocabs").upsert(rows, { onConflict: "user_id,normalized_word" });
     if (error) return unavailable();
     return Response.json({ saved: rows.length });
   } catch (error) {
@@ -106,7 +113,7 @@ export async function handleMoveWordRequest(request: Request, params: Promise<{ 
     const book = body && typeof body === "object" && "book" in body && typeof body.book === "string"
       ? body.book.trim().normalize("NFC") : "";
     if (!book || book.length > 60) return Response.json({ error: "Invalid book" }, { status: 400 });
-    const { data, error } = await account.database.from("vocabulary")
+    const { data, error } = await account.database.from("vocabs")
       .update({ book }).eq("id", id).eq("user_id", account.userId)
       .select("id").maybeSingle();
     if (error) throw error;
@@ -124,7 +131,7 @@ export async function handleDeleteWordRequest(request: Request, params: Promise<
     if (!account) return unauthorized();
     const { id } = await params;
     if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
-    const { error } = await account.database.from("vocabulary").delete().eq("id", id).eq("user_id", account.userId);
+    const { error } = await account.database.from("vocabs").delete().eq("id", id).eq("user_id", account.userId);
     if (error) throw error;
     return Response.json({ ok: true });
   } catch { return Response.json({ error: "Vocabulary service unavailable" }, { status: 503 }); }
