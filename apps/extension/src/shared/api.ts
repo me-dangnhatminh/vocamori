@@ -9,6 +9,7 @@ export async function apiRequest<T extends DataRecord = DataRecord>(
   path: string,
   options: RequestInit = {},
   authenticated = false,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (authenticated) {
@@ -32,7 +33,7 @@ export async function apiRequest<T extends DataRecord = DataRecord>(
   }
 
   const controller = typeof AbortController === "function" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {

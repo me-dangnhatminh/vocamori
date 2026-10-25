@@ -8,6 +8,8 @@ Cập nhật: 2026-10-25. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Việc tiếp theo
 
+- [-] Sửa trải nghiệm extension: highlight nhất quán, chẩn đoán lỗi dịch, card dịch kéo được và giao diện popup/settings gọn hơn theo [đặc tả](specs/extension-experience.md).
+- [-] Làm gọn card tra một từ trên trang theo ảnh đối chiếu và [đặc tả trải nghiệm](specs/extension-experience.md).
 - [x] Dọn dẹp monorepo không đổi hành vi; xem [audit](reports/cleanup-audit.md) và [báo cáo kiểm chứng](reports/cleanup.md).
 - [x] Chuyển cấu trúc sang pnpm workspace theo [đặc tả](specs/monorepo.md); giữ nguyên hành vi của bản WXT đang chạy. Xem [báo cáo kiểm chứng](reports/monorepo.md).
 - [ ] Củng cố kiến trúc module của extension theo [đặc tả cũ](specs/extension-modularization.md); các phần còn lại được gộp vào migration WXT.

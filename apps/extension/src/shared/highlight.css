@@ -1,0 +1,27 @@
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style]) {
+  color: inherit !important;
+  background: transparent !important;
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word]) { cursor: pointer; }
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="annotation"]::after {
+  content: "↗";
+  color: var(--lingora-highlight-color, #e7853d);
+  font: 10px Arial, sans-serif;
+  vertical-align: super;
+}
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="color"] {
+  background: var(--lingora-highlight-color, #e7853d) !important;
+}
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="opacity"] {
+  opacity: .52;
+}
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="underline"] {
+  text-decoration: underline 2px var(--lingora-highlight-color, #e7853d) !important;
+  text-underline-offset: 3px;
+}
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="bold"] {
+  font-weight: 800 !important;
+}

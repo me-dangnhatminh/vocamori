@@ -1,4 +1,4 @@
-import { handleListWordsRequest, handleSaveWordsRequest } from "../../../features/vocabulary/server";
+import { handleDeleteWordByNameRequest, handleListWordsRequest, handleSaveWordsRequest } from "../../../features/vocabulary/server";
 
 export const runtime = "nodejs";
 
@@ -8,4 +8,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return handleSaveWordsRequest(request);
+}
+
+export async function DELETE(request: Request) {
+  return handleDeleteWordByNameRequest(request);
 }

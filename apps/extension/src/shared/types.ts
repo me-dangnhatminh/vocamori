@@ -7,6 +7,8 @@ export interface WordCache {
   userId: string;
   words: SavedWord[];
   cachedAt: number;
+  terms?: string[];
+  termsCachedAt?: number;
 }
 
 export function isRecord(value: unknown): value is DataRecord {

@@ -1,4 +1,4 @@
-import { apiRequest } from "../../shared/api";
+import { API_BASE_URL, apiRequest } from "../../shared/api";
 import type { DataRecord } from "../../shared/types";
 import { fetchDictionaryEntry } from "../dictionary/background";
 
@@ -25,15 +25,25 @@ export function createTranslationService() {
     preferredEngine: unknown = "google",
   ): Promise<string> => {
     if (sourceLanguage === language) return source;
-    const result = await apiRequest<DataRecord>("/api/translate", {
-      method: "POST",
-      body: JSON.stringify({
-        text: source,
-        sourceLanguage,
-        targetLanguage: language,
-        engine: normalizeTranslationEngine(preferredEngine),
-      }),
-    });
+    let result: DataRecord;
+    try {
+      result = await apiRequest<DataRecord>("/api/translate", {
+        method: "POST",
+        body: JSON.stringify({
+          text: source,
+          sourceLanguage,
+          targetLanguage: language,
+          engine: normalizeTranslationEngine(preferredEngine),
+        }),
+      }, false, 18000);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        const localHint = API_BASE_URL === "http://localhost:3000" ? " Start pnpm dev:web or rebuild with EXTENSION_API_ORIGIN." : " Check the API origin and your connection.";
+        throw new Error(`Cannot reach Lingora API at ${API_BASE_URL}.${localHint}`);
+      }
+      if (error instanceof Error && error.name === "AbortError") throw new Error("Lingora API timed out. Try again.");
+      throw error;
+    }
     if (!result.translation) throw new Error("Translation unavailable");
     return String(result.translation);
   };
@@ -58,7 +68,7 @@ export function createTranslationService() {
     ]);
     const entry = dictionaryResult.status === "fulfilled" ? dictionaryResult.value : null;
     const translation = translationResult.status === "fulfilled" ? translationResult.value : "";
-    if (!entry && !translation) throw new Error("Lookup unavailable. Check your connection and try again.");
+    if (!entry && !translation) throw translationFailure(translationResult, "Lookup unavailable. Check your connection and try again.");
     return {
       translation,
       phonetic: entry?.phonetic || "",
@@ -85,7 +95,7 @@ export function createTranslationService() {
     ]);
     const entry = dictionaryResult.status === "fulfilled" ? dictionaryResult.value : null;
     const translation = translationResult.status === "fulfilled" ? translationResult.value : "";
-    if (!entry && !translation) throw new Error("Translation unavailable. Check your connection and try again.");
+    if (!entry && !translation) throw translationFailure(translationResult, "Translation unavailable. Check your connection and try again.");
     return {
       translation,
       phonetic: entry?.phonetic || "",
@@ -119,6 +129,12 @@ export function createTranslationService() {
 
 function normalizeTranslationEngine(engine: unknown): string {
   return typeof engine === "string" && TRANSLATION_ENGINES.has(engine) ? engine : "google";
+}
+
+function translationFailure(result: PromiseSettledResult<string>, fallback: string): Error {
+  if (result.status === "rejected" && result.reason instanceof Error &&
+    /^(Cannot reach Lingora API|Lingora API timed out)/.test(result.reason.message)) return result.reason;
+  return new Error(fallback);
 }
 
 function isPopup(url: string | undefined): boolean {

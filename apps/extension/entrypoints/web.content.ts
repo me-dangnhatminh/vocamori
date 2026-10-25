@@ -1,5 +1,5 @@
 import "@lingora/design-tokens/tokens.css";
-import "../src/content/web-content.css";
+import "../src/shared/highlight.css";
 import { startWebContent } from "../src/content/web";
 
 export default defineContentScript({

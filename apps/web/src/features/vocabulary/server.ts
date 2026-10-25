@@ -28,6 +28,21 @@ export async function handleListWordsRequest(request: Request): Promise<Response
   try {
     const account = await userClient(request);
     if (!account) return unauthorized();
+    if (new URL(request.url).searchParams.get("view") === "terms") {
+      const words: string[] = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await account.database.from("vocabulary")
+          .select("word")
+          .eq("user_id", account.userId)
+          .order("word", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) return unavailable();
+        words.push(...data.map(row => row.word));
+        if (data.length < pageSize) break;
+      }
+      return Response.json({ words });
+    }
     const { data, error } = await account.database.from("vocabulary")
       .select("id,word,context,url,saved_at,book")
       .eq("user_id", account.userId)
@@ -36,6 +51,24 @@ export async function handleListWordsRequest(request: Request): Promise<Response
     if (error) return unavailable();
     return Response.json({ words: data.map(row => ({ id: row.id, word: row.word, context: row.context, url: row.url, savedAt: new Date(row.saved_at).getTime(), book: row.book })) });
   } catch { return unavailable(); }
+}
+
+export async function handleDeleteWordByNameRequest(request: Request): Promise<Response> {
+  try {
+    const account = await userClient(request);
+    if (!account) return unauthorized();
+    const body: unknown = await request.json();
+    const word = body && typeof body === "object" && "word" in body && typeof body.word === "string"
+      ? body.word.trim().normalize("NFC") : "";
+    if (!word || word.length > 100) return Response.json({ error: "Invalid word" }, { status: 400 });
+    const { error } = await account.database.from("vocabulary").delete()
+      .eq("user_id", account.userId).eq("normalized_word", word.toLocaleLowerCase());
+    if (error) return unavailable();
+    return Response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof SyntaxError) return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    return unavailable();
+  }
 }
 
 export async function handleSaveWordsRequest(request: Request): Promise<Response> {

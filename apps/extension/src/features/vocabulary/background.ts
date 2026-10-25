@@ -43,13 +43,28 @@ export async function syncPending(): Promise<void> {
   });
 }
 
-function uniqueWords(groups: SavedWord[][]): SavedWord[] {
-  const unique = new Map<string, SavedWord>();
-  for (const entry of groups.flat()) {
-    const key = typeof entry?.word === "string" ? entry.word.trim().toLocaleLowerCase() : "";
-    if (key && !unique.has(key)) unique.set(key, entry);
+function uniqueTerms(groups: string[][]): string[] {
+  const unique = new Map<string, string>();
+  for (const term of groups.flat()) {
+    const key = typeof term === "string" ? term.trim().toLocaleLowerCase() : "";
+    if (key && !unique.has(key)) unique.set(key, term);
   }
   return [...unique.values()];
+}
+
+let activeTermsRequest: Promise<string[]> | null = null;
+let activeTermsUserId = "";
+async function remoteTerms(userId: string): Promise<string[]> {
+  if (activeTermsRequest && activeTermsUserId === userId) return activeTermsRequest;
+  activeTermsUserId = userId;
+  const request = (async () => {
+    await syncPending();
+    const result = await apiRequest<DataRecord>("/api/words?view=terms", {}, true);
+    return Array.isArray(result.words) ? result.words.filter((word): word is string => typeof word === "string") : [];
+  })();
+  activeTermsRequest = request;
+  try { return await request; }
+  finally { if (activeTermsRequest === request) activeTermsRequest = null; }
 }
 
 export async function highlightVocabulary(sender: Sender): Promise<{ words: string[] }> {
@@ -59,28 +74,29 @@ export async function highlightVocabulary(sender: Sender): Promise<{ words: stri
     session?: Session;
     wordCache?: WordCache;
   }>([STORAGE_KEYS.session, STORAGE_KEYS.wordCache]);
-  if (!session) return { words: uniqueWords([pending]).map(item => item.word) };
-  if (wordCache?.userId === session.userId && Date.now() - wordCache.cachedAt < 300000) {
-    return { words: uniqueWords([wordCache.words || [], pending]).map(item => item.word) };
+  if (!session) return { words: uniqueTerms([pending.map(item => item.word)]) };
+  if (wordCache?.userId === session.userId && Array.isArray(wordCache.terms) &&
+    Date.now() - (wordCache.termsCachedAt || 0) < 300000) {
+    return { words: uniqueTerms([wordCache.terms, pending.map(item => item.word)]) };
   }
   try {
-    await syncPending();
-    const result = await apiRequest<DataRecord>("/api/words", {}, true);
-    const words = Array.isArray(result.words) ? result.words as SavedWord[] : [];
+    const terms = await remoteTerms(session.userId);
+    const { wordCache: latestCache } = await readLocal<{ wordCache?: WordCache }>(STORAGE_KEYS.wordCache);
+    const currentCache = latestCache?.userId === session.userId ? latestCache : null;
     await writeLocal({
-      [STORAGE_KEYS.wordCache]: { userId: session.userId, words, cachedAt: Date.now() },
+      [STORAGE_KEYS.wordCache]: { userId: session.userId, words: currentCache?.words || [],
+        cachedAt: currentCache?.cachedAt || 0, terms, termsCachedAt: Date.now() },
     });
-    return { words: uniqueWords([words, pending]).map(item => item.word) };
+    return { words: uniqueTerms([terms, pending.map(item => item.word)]) };
   } catch {
     const { session: currentSession, wordCache: currentCache } = await readLocal<{
       session?: Session;
       wordCache?: WordCache;
     }>([STORAGE_KEYS.session, STORAGE_KEYS.wordCache]);
     const cached = currentSession?.userId === session.userId && currentCache?.userId === session.userId &&
-      Array.isArray(currentCache.words) && Date.now() - currentCache.cachedAt < 86400000
-      ? currentCache.words
-      : [];
-    return { words: uniqueWords([cached, await pendingWords()]).map(item => item.word) };
+      Array.isArray(currentCache.terms) && Date.now() - (currentCache.termsCachedAt || 0) < 86400000
+      ? currentCache.terms : [];
+    return { words: uniqueTerms([cached, (await pendingWords()).map(item => item.word)]) };
   }
 }
 
@@ -101,7 +117,11 @@ async function updateWordCache(action: "save" | "remove", word: string, patch: P
         },
         ...words.filter(item => item.word?.toLocaleLowerCase() !== key),
       ];
-  await writeLocal({ [STORAGE_KEYS.wordCache]: { userId: session.userId, words: next, cachedAt: Date.now() } });
+  const terms = wordCache?.userId === session.userId && Array.isArray(wordCache.terms)
+    ? uniqueTerms([wordCache.terms.filter(item => item.toLocaleLowerCase() !== key), ...(action === "save" ? [[word]] : [])])
+    : undefined;
+  await writeLocal({ [STORAGE_KEYS.wordCache]: { userId: session.userId, words: next, cachedAt: Date.now(),
+    terms, termsCachedAt: terms ? wordCache?.termsCachedAt : undefined } });
 }
 
 export async function broadcastHighlights(): Promise<void> {
@@ -110,10 +130,10 @@ export async function broadcastHighlights(): Promise<void> {
   const { session, wordCache } = await readLocal<{ session?: Session; wordCache?: WordCache }>(
     [STORAGE_KEYS.session, STORAGE_KEYS.wordCache],
   );
-  const cached = session && wordCache?.userId === session.userId && Array.isArray(wordCache.words)
-    ? wordCache.words
+  const cached = session && wordCache?.userId === session.userId
+    ? Array.isArray(wordCache.terms) ? wordCache.terms : (wordCache.words || []).map(item => item.word)
     : [];
-  const words = uniqueWords([cached, pending]).map(item => item.word);
+  const words = uniqueTerms([cached, pending.map(item => item.word)]);
   chrome.tabs.query({ url: ["http://*/*", "https://*/*"] }, tabs => {
     for (const tab of tabs || []) {
       if (typeof tab.id !== "number") continue;
@@ -206,8 +226,11 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       await syncPending();
       const result = await apiRequest<DataRecord>("/api/words", {}, true);
       const words = result.words as SavedWord[];
+      const { wordCache: previousCache } = await readLocal<{ wordCache?: WordCache }>(STORAGE_KEYS.wordCache);
+      const previous = previousCache?.userId === session.userId ? previousCache : null;
       await writeLocal({
-        [STORAGE_KEYS.wordCache]: { userId: session.userId, words, cachedAt: Date.now() },
+        [STORAGE_KEYS.wordCache]: { userId: session.userId, words, cachedAt: Date.now(),
+          terms: previous?.terms, termsCachedAt: previous?.termsCachedAt },
       });
       await broadcastHighlights();
       return { words, online: true };
@@ -267,13 +290,7 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
       if (session) {
         await syncPending();
-        const result = await apiRequest<DataRecord>("/api/words", {}, true);
-        const matches = ((result.words || []) as SavedWord[])
-          .filter(item => item.word?.normalize("NFC").toLocaleLowerCase() === key);
-        for (const item of matches) {
-          if (!item.id || !WORD_ID.test(item.id)) throw new Error("Invalid word ID");
-          await apiRequest(`/api/words/${item.id}`, { method: "DELETE" }, true);
-        }
+        await apiRequest("/api/words", { method: "DELETE", body: JSON.stringify({ word }) }, true);
         await updateWordCache("remove", word);
       }
       const { savedWords = [] } = await readLocal<{ savedWords?: SavedWord[] }>(

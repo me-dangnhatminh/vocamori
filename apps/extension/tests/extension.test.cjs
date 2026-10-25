@@ -54,7 +54,7 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   assert.match(popup, /src="lingora-horizontal\.svg"/);
   assert.match(vocabulary, /data-panel="vocabulary"/);
   assert.match(vocabulary, /data-panel="settings"/);
-  assert.match(vocabulary, /class="side-rail"/);
+  assert.match(vocabulary, /class="top-nav"/);
   assert.doesNotMatch(popup, /Trancy/);
   assert.match(webContent, /document\.createTextNode\("Lingora"\)/);
   assert.doesNotMatch(webContent, /Trancy/);
@@ -409,11 +409,23 @@ test("selected word card saves with the heart and toggles known status separatel
   assert.equal(trigger.classList.contains("open"), true);
   assert.equal(messages.some(message => message.type === "translate-selection"), false);
   trigger.listeners.click();
-  const known = bubble.querySelector(".known-status");
-  const saved = bubble.querySelector(".saved-word-button");
+  let known = bubble.querySelector(".known-status");
+  let saved = bubble.querySelector(".saved-word-button");
   assert.equal(known.title, "Đánh dấu là đã biết");
   assert.equal(saved.title, "Lưu từ");
-  assert.equal(bubble.querySelector(".query-count").textContent, "◴ 1");
+  assert.equal(bubble.querySelector(".query-count").textContent, "1");
+  assert.equal(bubble.querySelector(".hover-sense"), null, "compact card omits definitions");
+  assert.equal(bubble.querySelector(".word-context"), null, "compact card omits context");
+  assert.equal(bubble.querySelector(".translation-label").textContent, "VI");
+  bubble.querySelector(".word-detail-button").listeners.click();
+  assert.equal(bubble.classList.contains("word-detail-open"), true);
+  assert.equal(bubble.querySelector(".hover-sense").textContent, "n.A period of sixty seconds.");
+  assert.match(bubble.querySelector(".word-context").textContent, /Take three minutes/);
+  bubble.querySelector(".word-back").listeners.click();
+  assert.equal(bubble.classList.contains("word-detail-open"), false);
+  assert.equal(bubble.querySelector(".hover-sense"), null);
+  known = bubble.querySelector(".known-status");
+  saved = bubble.querySelector(".saved-word-button");
   const pronunciation = bubble.querySelector(".pronunciation");
   const accent = pronunciation.children[0];
   const phonetic = pronunciation.children[1];
@@ -554,7 +566,10 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   trigger.listeners.click();
   assert.equal(bubble.classList.contains("open"), true);
   assert.equal(messages.some(message => message.type === "translate-selection" && message.text === "subtle"), true);
+  assert.equal(bubble.querySelector(".hover-sense"), null);
+  bubble.querySelector(".word-detail-button").listeners.click();
   assert.equal(bubble.querySelector(".hover-sense").textContent, "adj.Not obvious or easy to notice.");
+  bubble.querySelector(".word-back").listeners.click();
   const mark = {
     textContent: "subtle", parentElement: paragraph,
     getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 120 }),
@@ -563,9 +578,17 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   documentListeners.pointerover({ target: mark });
   const hoverCard = shadow.children[2];
   assert.equal(hoverCard.querySelector(".hover-word").textContent, bubble.querySelector(".hover-word").textContent);
-  assert.equal(hoverCard.querySelector(".hover-sense").textContent, bubble.querySelector(".hover-sense").textContent);
+  assert.equal(hoverCard.querySelector(".hover-sense"), null);
   assert.equal(hoverCard.querySelector(".query-count").textContent, bubble.querySelector(".query-count").textContent);
   assert.ok(hoverCard.querySelector(".known-status") && hoverCard.querySelector(".saved-word-button"));
+  hoverCard.querySelector(".word-detail-button").listeners.click();
+  assert.equal(hoverCard.classList.contains("word-detail-open"), true);
+  assert.equal(hoverCard.querySelector(".hover-sense").textContent, "adj.Not obvious or easy to notice.");
+  documentListeners.scroll({ composedPath: () => [hoverCard, shadow, host] });
+  assert.equal(hoverCard.classList.contains("open"), true, "scrolling definitions inside the card keeps it open");
+  hoverCard.listeners.pointerleave();
+  assert.equal(hoverCard.classList.contains("open"), true, "detail view stays open after pointer leaves hover card");
+  hoverCard.querySelector(".word-back").listeners.click();
 
   const known = bubble.querySelector(".known-status");
   known.listeners.click();
@@ -635,6 +658,40 @@ test("background translates only valid YouTube caption requests", async () => {
   assert.equal(fetches, 1);
   assert.equal((await send(message, "https://example.com/")).error, "Unsupported page");
   assert.equal((await send({ ...message, language: "invalid" })).error, "Invalid caption or language");
+});
+
+test("selection explains when the configured Lingora API cannot be reached", async () => {
+  let onMessage;
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder, TypeError,
+    fetch: async () => { throw new TypeError("Failed to fetch"); }
+  });
+  const response = await new Promise(resolve => onMessage(
+    { type: "translate-selection", text: "A selected sentence", sourceLanguage: "en", language: "vi" },
+    { tab: { url: "https://example.com/" } }, resolve
+  ));
+  assert.match(response.error, /localhost:3000/);
+  assert.match(response.error, /pnpm dev:web/);
+});
+
+test("translation request allows time for both providers before aborting", async () => {
+  let onMessage;
+  const delays = [];
+  class Controller { constructor() { this.signal = {}; } abort() {} }
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder, AbortController: Controller,
+    setTimeout: (_callback, delay) => { delays.push(delay); return 1; },
+    clearTimeout: () => {},
+    fetch: async () => ({ ok: true, json: async () => ({ translation: "Bản dịch" }) })
+  });
+  const response = await new Promise(resolve => onMessage(
+    { type: "translate-selection", text: "A selected sentence", sourceLanguage: "en", language: "vi" },
+    { tab: { url: "https://example.com/" } }, resolve
+  ));
+  assert.equal(response.translation, "Bản dịch");
+  assert.ok(delays.some(delay => delay >= 17000), `translation timeout was ${delays.join(", ")} ms`);
 });
 
 test("caption word opens the shared web card only for a valid YouTube tab", async () => {
@@ -801,7 +858,7 @@ test("web vocabulary heart removes the signed-in user's cloud word", async () =>
   ));
 
   assert.equal(response.ok, true);
-  assert.ok(requests.some(request => request.method === "DELETE" && request.url.endsWith(`/api/words/${wordId}`)));
+  assert.ok(requests.some(request => request.method === "DELETE" && request.url.endsWith("/api/words")));
   assert.equal(storage.wordCache.words.length, 0);
 });
 
@@ -904,4 +961,35 @@ test("page vocabulary lists exact saved terms even when highlighting is disabled
   let result;
   onPageMessage({ type: "get-page-vocabulary" }, {}, value => { result = value; });
   assert.deepEqual(Array.from(result.words), ["minutes", "subtle"]);
+});
+
+test("highlight fetches all source terms without loading word details", async () => {
+  let onMessage;
+  const storage = { session: { accessToken: "token", refreshToken: "refresh", expiresAt: Math.floor(Date.now() / 1000) + 3600, userId: "reader" }, savedWords: [] };
+  const requests = [];
+  const terms = Array.from({ length: 1203 }, (_, index) => `word${index}`);
+  const chrome = {
+    runtime: { onMessage: { addListener: callback => { onMessage = callback; } } },
+    storage: { local: {
+      get: async keys => typeof keys === "string" ? { [keys]: storage[keys] }
+        : Array.isArray(keys) ? Object.fromEntries(keys.map(key => [key, storage[key]]))
+        : Object.fromEntries(Object.entries(keys).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+      set: async values => Object.assign(storage, values),
+    } },
+  };
+  runInNewContext(readExtension("background.js"), {
+    chrome, URL, TextEncoder, Date,
+    fetch: async url => { requests.push(String(url)); return { ok: true, json: async () => ({ words: terms }) }; },
+  });
+  const send = () => new Promise(resolve => onMessage(
+    { type: "get-highlight-words" }, { tab: { url: "https://example.com/" } }, resolve
+  ));
+  const first = await send();
+  assert.equal(first.words.length, 1203);
+  assert.equal(first.words.at(-1), "word1202");
+  assert.equal(storage.wordCache.terms.length, 1203);
+  assert.deepEqual(Array.from(storage.wordCache.words), []);
+  assert.deepEqual(requests, ["http://localhost:3000/api/words?view=terms"]);
+  assert.equal((await send()).words.length, 1203);
+  assert.equal(requests.length, 1, "fresh term cache should avoid another API call");
 });
