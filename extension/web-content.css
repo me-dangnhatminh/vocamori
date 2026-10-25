@@ -1,0 +1,12 @@
+mark[data-trancy-highlight] {
+  background: var(--color-legacy-highlight) !important;
+  color: inherit !important;
+  border-radius: 5px !important;
+}
+
+mark[data-lingora-new-word] { color: inherit !important; background: transparent !important; cursor: pointer; border-radius: 2px; }
+mark[data-lingora-new-word][data-style="annotation"]::after { content: "↗"; color: var(--color-legacy-orange); font: 10px var(--font-fallback); vertical-align: super; }
+mark[data-lingora-new-word][data-style="color"] { background: var(--lingora-highlight-color, #ffb7b2) !important; border-radius: 5px; }
+mark[data-lingora-new-word][data-style="opacity"] { opacity: .52; }
+mark[data-lingora-new-word][data-style="underline"] { text-decoration: underline 2px var(--lingora-highlight-color, #ffb7b2) !important; text-underline-offset: 3px; }
+mark[data-lingora-new-word][data-style="bold"] { font-weight: 800 !important; }

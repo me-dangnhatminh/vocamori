@@ -1,1 +1,43 @@
-# trancy-rea
+# Lingora
+
+Lingora là nguyên mẫu học ngoại ngữ gồm trang Next.js và tiện ích Chrome Manifest V3. Tiện ích hiển thị phụ đề song ngữ trên YouTube, dịch văn bản được chọn, tra từ và lưu từ vựng theo ngữ cảnh. Người dùng đăng nhập có thể đồng bộ từ vựng và tùy chọn qua API Next.js và Supabase.
+
+Phạm vi hiện tại chỉ gồm YouTube và dịch phần văn bản được chọn trên trang HTTP(S). Trang giới thiệu dùng dữ liệu mẫu riêng trong trình duyệt. Xem [trạng thái và giới hạn](docs/STATES.md) để biết việc chưa hoàn tất.
+
+## Chạy tại máy
+
+Cần Node.js 20.9+, phiên bản pnpm khai báo trong [`package.json`](package.json), Docker và Chrome.
+
+```sh
+pnpm install
+pnpm supabase:start
+pnpm dev
+```
+
+`pnpm dev` ghi URL và khóa publishable của Supabase cục bộ vào `.env.local`. Để thử tiện ích:
+
+1. Chạy `pnpm build:extension`.
+2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`extension/`](extension/).
+3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
+
+## Kiểm tra và đóng gói
+
+```sh
+pnpm test               # Kiểm tra web và extension
+pnpm build              # Đóng gói extension và build Next.js
+pnpm package:extension  # Chỉ tạo gói extension
+```
+
+Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm supabase:reset` xóa dữ liệu cục bộ.
+
+## Triển khai
+
+1. Áp dụng các migration trong [`supabase/migrations/`](supabase/migrations/) theo thứ tự tên tệp và bật đăng nhập email/password trong dự án Supabase.
+2. Đặt `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` cho ứng dụng Next.js theo [`.env.example`](.env.example).
+3. Khi đóng gói cho domain riêng, đặt `EXTENSION_API_ORIGIN` thành origin HTTPS của API rồi chạy `pnpm build`. Gói extension tải từ trang sản phẩm.
+
+Lệnh build trên Vercel sẽ từ chối gói extension nếu API vẫn trỏ về localhost. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
+
+## Tài liệu
+
+Xem [bản đồ tài liệu và quy ước](docs/README.md). Lingora là dự án độc lập, không liên kết với Trancy hoặc các nhà cung cấp dịch vụ nêu trên.

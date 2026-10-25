@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lingora vocabulary</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="vocabulary.css">
+</head>
+<body>
+  <div class="panel-shell">
+    <main>
+      <header class="masthead">
+        <img src="lingora-horizontal.svg" alt="Lingora" class="brand">
+        <span class="eyebrow">LEARNING SPACE</span>
+      </header>
+
+      <div class="tab-panel" id="vocabulary-tab" data-panel="vocabulary">
+      <section class="intro" aria-labelledby="vocabulary-title">
+      <p class="eyebrow">VOCABULARY</p>
+      <h1 id="vocabulary-title">Your words.</h1>
+      <div class="library-total"><strong id="total-count">0</strong><span>saved</span></div>
+      </section>
+
+      <p id="status" role="status" aria-live="polite"></p>
+
+      <section class="book-section" aria-labelledby="book-title">
+      <div class="section-heading"><h2 id="book-title">Book</h2><button id="new-book" type="button" class="text-button">+ New</button></div>
+      <select id="book-select" aria-label="Choose vocabulary book"><option value="all">All books</option></select>
+      <form id="book-form" hidden><label for="book-name">Book name</label><div class="inline-form"><input id="book-name" maxlength="60" required><button type="submit">Save</button><button id="cancel-book" type="button" class="quiet-button">Cancel</button></div></form>
+      <div class="book-actions"><button id="rename-book" type="button" class="text-button">Rename</button><button id="delete-book" type="button" class="text-button">Delete</button></div>
+      </section>
+
+      <section class="site-card" aria-labelledby="site-title">
+      <div class="section-heading"><div><p class="eyebrow">THIS PAGE</p><h2 id="site-title">Words on this page</h2></div><span id="page-count" class="count-pill">0</span></div>
+      <p id="page-domain" class="muted">Open an HTTP(S) page to scan.</p>
+      <label class="toggle-row"><span>Highlight words</span><input id="site-toggle" type="checkbox"></label>
+      <button id="refresh-page" type="button" class="text-button">Refresh <span data-lucide="refreshCw"></span></button>
+      <ul id="page-words" class="word-list"></ul>
+      <p id="page-empty" class="empty">No saved words here.</p>
+      </section>
+
+      <section class="library" aria-labelledby="library-title">
+      <div class="section-heading"><h2 id="library-title">All words</h2><span id="library-count" class="muted">0 words</span></div>
+      <label class="search-label" for="word-search">Search</label>
+      <input id="word-search" type="search" placeholder="Search saved words">
+      <ul id="all-words" class="word-list"></ul>
+      <p id="library-empty" class="empty">No saved words yet.</p>
+      </section>
+      </div>
+
+      <div class="tab-panel" id="settings-tab" data-panel="settings" hidden>
+        <section class="settings-page">
+          <div class="settings-title"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1></div>
+          <details class="settings" id="highlight-settings" open>
+            <summary><span>Highlight settings</span><span data-lucide="chevronDown"></span></summary>
+            <div class="settings-content">
+        <label class="toggle-row"><span><strong>Suggest new words</strong><small>Find unfamiliar words while browsing.</small></span><input id="new-words-enabled" type="checkbox"></label>
+        <p class="setting-note">Suggestions are local and can be saved or marked known.</p>
+        <fieldset class="rule-mode"><legend>Website access</legend><label><input type="radio" name="site-mode" value="blacklist"> Allow all except blocked</label><label><input type="radio" name="site-mode" value="whitelist"> Allow only listed sites</label></fieldset>
+        <form id="domain-form"><label for="domain-input">Website</label><div class="inline-form"><input id="domain-input" placeholder="example.com" required><button type="submit">Add</button></div></form>
+        <ul id="domain-list" class="domain-list"></ul>
+        <fieldset class="style-options"><legend>Highlight style</legend>
+          <label><input type="radio" name="highlight-style" value="annotation"> Annotation</label>
+          <label><input type="radio" name="highlight-style" value="color"> Color</label>
+          <label><input type="radio" name="highlight-style" value="opacity"> Opacity</label>
+          <label><input type="radio" name="highlight-style" value="underline"> Underline</label>
+          <label><input type="radio" name="highlight-style" value="bold"> Bold</label>
+        </fieldset>
+        <label class="color-row" for="highlight-color"><span>Highlight color</span><input id="highlight-color" type="color" value="#e7853d"></label>
+        <div class="preview"><span class="eyebrow">LIVE PREVIEW</span><p>A <mark id="style-preview">subtle</mark> change in meaning.</p></div>
+            </div>
+          </details>
+        </section>
+      </div>
+      <footer>Saved locally. Sign in to sync across devices.</footer>
+    </main>
+    <nav class="side-rail" aria-label="Extension sections">
+      <button class="rail-close" type="button" aria-label="Close panel" data-lucide="x"></button>
+      <button class="rail-button active" type="button" data-tab="vocabulary" aria-label="Vocabulary" aria-selected="true" data-lucide="bookOpen"></button>
+      <button class="rail-button" type="button" data-tab="settings" aria-label="Settings" aria-selected="false" data-lucide="settings"></button>
+    </nav>
+  </div>
+  <script src="icons.js"></script>
+  <script src="vocabulary.js"></script>
+</body>
+</html>

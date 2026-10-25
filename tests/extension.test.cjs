@@ -1,0 +1,907 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { existsSync, readFileSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const { runInNewContext } = require("node:vm");
+const { buildSync } = require("esbuild");
+const { resolve } = require("node:path");
+
+const root = resolve(__dirname, "..");
+const fixtureEntrypoints = {
+  "background.js": ["src/background/index.ts", "startBackground"],
+  "content.js": ["src/content/youtube.js", "startYoutubeContent"],
+  "web-content.js": ["src/content/web.js", "startWebContent"],
+};
+const fixtures = new Map();
+function readExtension(name) {
+  if (fixtureEntrypoints[name]) {
+    if (!fixtures.has(name)) {
+      const [file, start] = fixtureEntrypoints[name];
+      const { outputFiles } = buildSync({
+        stdin: { contents: `import { ${start} } from "./extension/${file}"; ${start}();`, resolveDir: root },
+        bundle: true, write: false, format: "iife", platform: "browser", target: "chrome116",
+        define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
+      });
+      fixtures.set(name, outputFiles[0].text);
+    }
+    return fixtures.get(name);
+  }
+  if (name === "manifest.json") return readFileSync(`${root}/extension/.output/chrome-mv3/manifest.json`, "utf8");
+  if (name === "popup.html" || name === "vocabulary.html") {
+    const entry = name === "popup.html" ? "popup" : "vocabulary.sidepanel";
+    const base = name.replace(".html", "");
+    return readFileSync(`${root}/extension/entrypoints/${entry}/index.html`, "utf8") +
+      readFileSync(`${root}/extension/src/ui/${base}-markup.html`, "utf8");
+  }
+  if (name === "popup.js" || name === "vocabulary.js") {
+    return readFileSync(`${root}/extension/src/ui/${name}`, "utf8");
+  }
+  return readFileSync(`${root}/extension/${name}`, "utf8");
+}
+
+test("Lingora branding and supplied assets are used on product surfaces", () => {
+  const manifest = JSON.parse(readExtension("manifest.json"));
+  const popup = readExtension("popup.html");
+  const vocabulary = readExtension("vocabulary.html");
+  const webContent = readExtension("web-content.js");
+  const page = readFileSync(`${__dirname}/../src/app/page.tsx`, "utf8");
+  const layout = readFileSync(`${__dirname}/../src/app/layout.tsx`, "utf8");
+  const packageScript = readFileSync(`${__dirname}/../scripts/package_extension.py`, "utf8");
+
+  assert.match(manifest.name, /^Lingora/);
+  assert.equal(manifest.action.default_title, "Lingora");
+  assert.match(popup, /<title>Lingora<\/title>/);
+  assert.match(popup, /src="lingora-horizontal\.svg"/);
+  assert.match(vocabulary, /data-panel="vocabulary"/);
+  assert.match(vocabulary, /data-panel="settings"/);
+  assert.match(vocabulary, /class="side-rail"/);
+  assert.doesNotMatch(popup, /Trancy/);
+  assert.match(webContent, /document\.createTextNode\("Lingora"\)/);
+  assert.doesNotMatch(webContent, /Trancy/);
+  assert.match(page, /lingora-extension\.zip/);
+  assert.match(page, /aria-label="Lingora home"/);
+  assert.doesNotMatch(page, /Trancy/);
+  assert.match(layout, /Lingora — Learn from what you watch/);
+  assert.match(packageScript, /lingora-extension\.zip/);
+
+  for (const path of [
+    "../extension/public/lingora-app-icon.svg",
+    "../extension/public/lingora-horizontal.svg",
+    "../extension/public/lingora-icon.png",
+    "../public/assets/lingora-app-icon.svg",
+    "../public/assets/lingora-app-icon.png",
+    "../public/assets/lingora-horizontal.svg",
+    "../public/assets/lingora-logo.svg"
+  ]) assert.equal(existsSync(`${__dirname}/${path}`), true, `${path} should exist`);
+});
+
+test("free translation engines can be configured separately for web text and captions", () => {
+  const popup = readExtension("popup.html");
+  const popupScript = readExtension("popup.js");
+  const webContent = readExtension("web-content.js");
+  const captions = readExtension("content.js");
+
+  assert.match(popup, /id="translation-engine"/);
+  assert.match(popup, /id="caption-engine"/);
+  assert.match(popup, /Google Translate/);
+  assert.match(popup, /MyMemory/);
+  assert.match(popupScript, /translationEngine/);
+  assert.match(popupScript, /captionEngine/);
+  assert.match(webContent, /engine: translationEngine/);
+  assert.match(captions, /engine: captionEngine/);
+});
+
+test("Vercel packaging requires a deployed Next.js API origin", () => {
+  const script = `${__dirname}/../scripts/package_extension.py`;
+  assert.throws(
+    () => execFileSync("python3", [script], {
+      env: { ...process.env, VERCEL: "1", EXTENSION_API_ORIGIN: "", VERCEL_URL: "" },
+      stdio: "pipe"
+    }),
+    /Vercel builds require EXTENSION_API_ORIGIN or VERCEL_URL/
+  );
+});
+
+test("packaging keeps the WXT API origin and runtime assets", () => {
+  const script = `${__dirname}/../scripts/package_extension.py`;
+  const output = execFileSync("python3", [script], {
+    env: { ...process.env, EXTENSION_API_ORIGIN: "http://localhost:3000" },
+    encoding: "utf8"
+  });
+  const zipPath = output.trim();
+  assert.equal(zipPath.endsWith("public/lingora-extension.zip"), true);
+  const listing = execFileSync("unzip", ["-p", zipPath, "background.js"], { encoding: "utf8" });
+  const manifest = JSON.parse(execFileSync("unzip", ["-p", zipPath, "manifest.json"], { encoding: "utf8" }));
+  const members = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).trim().split("\n");
+  assert.match(listing, /http:\/\/localhost:3000/);
+  assert.ok(manifest.host_permissions.includes("http://localhost:3000/*"));
+  const sourceManifest = JSON.parse(readExtension("manifest.json"));
+  assert.deepEqual(manifest, sourceManifest);
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.background.service_worker, "background.js");
+  assert.equal(manifest.background.type, undefined);
+  assert.deepEqual(manifest.permissions, ["storage", "tabs", "sidePanel"]);
+  assert.ok(members.includes("background.js"));
+  for (const entry of manifest.content_scripts) {
+    for (const asset of [...entry.js, ...(entry.css || [])]) assert.ok(members.includes(asset), asset);
+  }
+  assert.ok(members.includes("popup.html"));
+  assert.ok(members.includes("vocabulary.html"));
+  assert.ok(members.some(path => path.startsWith("chunks/")));
+  assert.ok(!members.some(path => path.startsWith("src/") || path.endsWith(".ts") || path.endsWith(".map")));
+});
+
+class Element {
+  constructor() {
+    this.children = [];
+    this.listeners = {};
+    this.style = {};
+    this.classes = new Set();
+    this.classList = {
+      add: name => this.classes.add(name),
+      remove: name => this.classes.delete(name),
+      contains: name => this.classes.has(name)
+    };
+  }
+  append(...children) { this.children.push(...children); }
+  attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
+  replaceChildren(...children) { this.children = children; }
+  addEventListener(name, callback) { this.listeners[name] = callback; }
+  setAttribute(name, value) { this[name] = value; }
+  set textContent(value) { this._text = value; this.children = []; }
+  get textContent() { return this._text ?? this.children.map(child => child.textContent).join(""); }
+}
+
+test("caption translation, saving with context, and caption removal", () => {
+  const root = new Element();
+  const document = {
+    documentElement: root,
+    caption: "A subtle difference",
+    createElement: () => new Element(),
+    createTextNode: text => ({ textContent: text }),
+    querySelectorAll: () => document.caption ? [{ textContent: document.caption }] : [],
+    addEventListener: () => {}
+  };
+  const messages = [];
+  let observer;
+  let onStorageChange;
+  const chrome = {
+    storage: {
+      sync: { get: (_defaults, callback) => callback({ enabled: true, sourceLanguage: "en", targetLanguage: "vi" }) },
+      onChanged: { addListener: callback => { onStorageChange = callback; } }
+    },
+    runtime: {
+      sendMessage: (message, callback) => {
+        messages.push(message);
+        if (callback) callback({ translation: "Một sự khác biệt tinh tế" });
+      }
+    }
+  };
+  const window = {}; window.top = window;
+  runInNewContext(readExtension("content.js"), {
+    window, document, chrome, location: { href: "https://www.youtube.com/watch?v=123" },
+    MutationObserver: class { constructor(callback) { observer = callback; } observe() {} },
+    requestAnimationFrame: callback => callback()
+  });
+
+  const host = root.children.find(child => child.id === "trancy-extension-root");
+  const box = host.shadowRoot.children[1];
+  const original = box.children[0];
+  assert.equal(messages[0].source, "A subtle difference");
+  assert.equal(messages[0].sourceLanguage, "en");
+  assert.equal(messages[0].language, "vi");
+  assert.equal(box.children[1].textContent, "Một sự khác biệt tinh tế");
+  assert.equal(root.classList.contains("trancy-captions-active"), true);
+  original.children.find(child => child.textContent === "subtle").listeners.click();
+  assert.equal(messages[1].type, "open-caption-word");
+  assert.equal(messages[1].word, "subtle");
+  assert.equal(messages[1].context, "A subtle difference");
+  assert.equal(box.children.length, 2, "caption clicks should use the shared web word card");
+
+  document.caption = "";
+  observer();
+  assert.equal(box.classList.contains("off"), true);
+  assert.equal(root.classList.contains("trancy-captions-active"), false);
+
+  document.caption = "A new line";
+  observer();
+  onStorageChange({ enabled: { newValue: false } }, "sync");
+  assert.equal(box.classList.contains("off"), true);
+  assert.equal(root.classList.contains("trancy-captions-active"), false);
+  onStorageChange({ enabled: { newValue: true }, sourceLanguage: { newValue: "fr" } }, "sync");
+  assert.equal(messages.at(-1).sourceLanguage, "fr");
+  assert.equal(box.classList.contains("off"), false);
+});
+
+test("web selection does not throw when extension context was invalidated", () => {
+  class Element {
+    constructor() {
+      this.children = [];
+      this.listeners = {};
+      this.style = {};
+      this.classes = new Set();
+      this.classList = {
+        add: name => this.classes.add(name),
+        remove: name => this.classes.delete(name),
+        toggle: (name, force) => force ? this.classes.add(name) : this.classes.delete(name),
+        contains: name => this.classes.has(name)
+      };
+    }
+    append(...children) { this.children.push(...children); }
+    attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
+    replaceChildren(...children) { this.children = children; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    setAttribute(name, value) { this[name] = value; }
+    closest() { return null; }
+    set textContent(value) { this._text = value; this.children = []; }
+    get textContent() { return this._text ?? this.children.map(child => child.textContent || "").join(""); }
+  }
+
+  const root = new Element();
+  const paragraph = new Element();
+  paragraph.nodeType = 1;
+  paragraph.innerText = "A selected sentence.";
+  const selection = {
+    toString: () => "selected sentence",
+    rangeCount: 1,
+    anchorNode: { parentElement: new Element() },
+    getRangeAt: () => ({
+      commonAncestorContainer: paragraph,
+      getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 120, width: 120 })
+    })
+  };
+  const documentListeners = {};
+  const document = {
+    documentElement: root,
+    createElement: () => new Element(),
+    createTextNode: text => ({ textContent: text }),
+    querySelectorAll: () => [],
+    addEventListener: (name, callback) => { documentListeners[name] = callback; }
+  };
+  let invalidated = false;
+  const chrome = {
+    storage: {
+      sync: { get: (defaults, callback) => callback(defaults) },
+      onChanged: { addListener: () => {} }
+    },
+    runtime: {
+      onMessage: { addListener: () => {} },
+      sendMessage: (message, callback) => {
+        if (invalidated) throw new Error("Extension context invalidated.");
+        if (message.type === "get-highlight-words") callback({ words: [] });
+      }
+    }
+  };
+  const window = { getSelection: () => selection };
+  window.top = window;
+
+  runInNewContext(readExtension("web-content.js"), {
+    window, document, chrome,
+    Node: { TEXT_NODE: 3, ELEMENT_NODE: 1, DOCUMENT_NODE: 9 },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} },
+    requestAnimationFrame: callback => callback(),
+    setTimeout: callback => callback(),
+    innerWidth: 1200, innerHeight: 800
+  });
+
+  invalidated = true;
+  assert.doesNotThrow(() => documentListeners.mouseup());
+  const bubble = root.children[0].shadowRoot.children[1];
+  assert.equal(bubble.children[1].textContent, "The extension was updated. Reload this page to continue.");
+});
+
+test("selected word card saves with the heart and toggles known status separately", () => {
+  class Element {
+    constructor() {
+      this.children = [];
+      this.listeners = {};
+      this.style = {};
+      this.dataset = {};
+      this.classes = new Set();
+      this.classList = {
+        add: name => this.classes.add(name),
+        remove: name => this.classes.delete(name),
+        toggle: (name, force) => force ? this.classes.add(name) : this.classes.delete(name),
+        contains: name => this.classes.has(name)
+      };
+    }
+    set className(value) { this._className = value; this.classes = new Set(value.split(/\s+/).filter(Boolean)); }
+    get className() { return this._className || ""; }
+    append(...children) { this.children.push(...children); }
+    attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
+    replaceChildren(...children) { this.children = children; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    setAttribute(name, value) { this[name] = value; }
+    closest() { return null; }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    querySelectorAll(selector) {
+      const className = selector.split(/\s+/).at(-1).replace(/^\./, "");
+      const found = [];
+      const visit = element => {
+        for (const child of element.children || []) {
+          if (!(child instanceof Element)) continue;
+          if (selector.startsWith(".") && child.classList.contains(className)) found.push(child);
+          visit(child);
+        }
+      };
+      visit(this);
+      return found;
+    }
+    set textContent(value) { this._text = value; this.children = []; }
+    get textContent() { return this._text ?? this.children.map(child => child.textContent || "").join(""); }
+  }
+
+  const root = new Element();
+  const body = new Element();
+  const paragraph = new Element();
+  paragraph.nodeType = 1;
+  paragraph.innerText = "Take three minutes.";
+  let selectedText = "minutes";
+  const selection = {
+    toString: () => selectedText,
+    rangeCount: 1,
+    anchorNode: { parentElement: new Element() },
+    getRangeAt: () => ({
+      commonAncestorContainer: paragraph,
+      getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 120, width: 60 })
+    })
+  };
+  const documentListeners = {};
+  const document = {
+    documentElement: root,
+    body,
+    createElement: () => new Element(),
+    createTextNode: text => ({ textContent: text }),
+    querySelectorAll: () => [],
+    createTreeWalker: () => ({ nextNode: () => false }),
+    addEventListener: (name, callback) => { documentListeners[name] = callback; }
+  };
+  const messages = [];
+  const storageChanges = [];
+  const playedAudio = [];
+  const chrome = {
+    storage: {
+      sync: {
+        get: (defaults, callback) => callback({ ...defaults }),
+        set: values => { storageChanges.push(values); return Promise.resolve(); }
+      },
+      onChanged: { addListener: () => {} }
+    },
+    runtime: {
+      onMessage: { addListener: () => {} },
+      sendMessage: (message, callback) => {
+        messages.push(message);
+        if (message.type === "get-highlight-words") callback({ words: [] });
+        else if (message.type === "translate-selection") callback({
+          translation: "phút", phonetic: "ˈmɪnɪts",
+          pronunciations: {
+            US: { phonetic: "ˈmɪnɪt", audio: "https://api.dictionaryapi.dev/media/pronunciations/en/minutes-us.mp3" },
+            UK: { phonetic: "ˈmɪnɪts", audio: "https://ssl.gstatic.com/dictionary/static/sounds/minutes--_gb_1.mp3" }
+          },
+          definitions: [{ partOfSpeech: "noun", definition: "A period of sixty seconds." }]
+        });
+        else if (message.type === "record-word-lookup") callback({ count: 1 });
+        else if (message.type === "get-word-lookup-count") callback({ count: 1 });
+        else if (message.type === "save-word") callback({ saved: true });
+        else if (message.type === "delete-word") callback({ ok: true });
+      }
+    }
+  };
+  const window = { getSelection: () => selection };
+  window.top = window;
+
+  runInNewContext(readExtension("web-content.js"), {
+    window, document, chrome,
+    Node: { TEXT_NODE: 3, ELEMENT_NODE: 1, DOCUMENT_NODE: 9 },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} },
+    Audio: class { constructor(src) { this.src = src; } play() { playedAudio.push(this.src); return Promise.resolve(); } },
+    requestAnimationFrame: callback => callback(),
+    setTimeout: callback => callback(),
+    innerWidth: 1200, innerHeight: 800
+  });
+  documentListeners.mouseup();
+
+  const shadow = root.children[0].shadowRoot;
+  const bubble = shadow.children[1];
+  const trigger = shadow.children.find(child => child.classList.contains("selection-trigger"));
+  assert.equal(trigger.classList.contains("open"), true);
+  assert.equal(messages.some(message => message.type === "translate-selection"), false);
+  trigger.listeners.click();
+  const known = bubble.querySelector(".known-status");
+  const saved = bubble.querySelector(".saved-word-button");
+  assert.equal(known.title, "Đánh dấu là đã biết");
+  assert.equal(saved.title, "Lưu từ");
+  assert.equal(bubble.querySelector(".query-count").textContent, "◴ 1");
+  const pronunciation = bubble.querySelector(".pronunciation");
+  const accent = pronunciation.children[0];
+  const phonetic = pronunciation.children[1];
+  const speaker = pronunciation.children[2];
+  assert.equal(accent.textContent, "US");
+  assert.equal(phonetic.textContent, "/ˈmɪnɪt/");
+  accent.listeners.click();
+  assert.equal(accent.textContent, "UK");
+  assert.equal(phonetic.textContent, "/ˈmɪnɪts/");
+  assert.equal(storageChanges.at(-1).pronunciationAccent, "UK");
+  selectedText = "";
+  documentListeners.mouseup({ composedPath: () => [accent, bubble, root.children[0]] });
+  assert.equal(bubble.classList.contains("open"), true, "mouse-up inside the popup should not close it");
+  speaker.listeners.click();
+  assert.equal(playedAudio[0], "https://ssl.gstatic.com/dictionary/static/sounds/minutes--_gb_1.mp3");
+
+  known.listeners.click();
+  assert.equal(storageChanges.at(-1).knownWords[0], "minutes");
+  assert.equal(known.title, "Đã biết");
+  saved.listeners.click();
+  assert.equal(messages.at(-1).type, "save-word");
+  assert.equal(messages.at(-1).item.context, "Take three minutes.");
+  assert.equal(saved.title, "Xóa từ");
+  saved.listeners.click();
+  assert.equal(messages.at(-1).type, "delete-word");
+  assert.equal(saved.title, "Lưu từ");
+});
+
+test("manual selection mode shows a Lingora button before opening the lookup card", () => {
+  class Element {
+    constructor() {
+      this.children = [];
+      this.listeners = {};
+      this.style = {};
+      this.dataset = {};
+      this.classes = new Set();
+      this.classList = {
+        add: name => this.classes.add(name),
+        remove: name => this.classes.delete(name),
+        toggle: (name, force) => force ? this.classes.add(name) : this.classes.delete(name),
+        contains: name => this.classes.has(name)
+      };
+    }
+    set className(value) { this._className = value; this.classes = new Set(value.split(/\s+/).filter(Boolean)); }
+    get className() { return this._className || ""; }
+    append(...children) { this.children.push(...children); }
+    attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
+    replaceChildren(...children) { this.children = children; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    setAttribute(name, value) { this[name] = value; }
+    closest() { return null; }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    querySelectorAll(selector) {
+      const className = selector.split(/\s+/).at(-1).replace(/^\./, "");
+      const found = [];
+      const visit = element => {
+        for (const child of element.children || []) {
+          if (!(child instanceof Element)) continue;
+          if (child.classList.contains(className)) found.push(child);
+          visit(child);
+        }
+      };
+      visit(this);
+      return found;
+    }
+    set textContent(value) { this._text = value; this.children = []; }
+    get textContent() { return this._text ?? this.children.map(child => child.textContent || "").join(""); }
+  }
+
+  const root = new Element();
+  const paragraph = new Element();
+  paragraph.nodeType = 1;
+  paragraph.innerText = "A subtle difference.";
+  let selectedText = "subtle";
+  const selection = {
+    toString: () => selectedText,
+    rangeCount: 1,
+    anchorNode: { parentElement: new Element() },
+    getRangeAt: () => ({
+      commonAncestorContainer: paragraph,
+      getBoundingClientRect: () => ({ left: 100, top: 100, right: 150, bottom: 120, width: 50 })
+    })
+  };
+  const documentListeners = {};
+  const document = {
+    documentElement: root,
+    body: paragraph,
+    createElement: () => new Element(),
+    createTextNode: text => ({ textContent: text }),
+    querySelectorAll: () => [],
+    createTreeWalker: () => ({ nextNode: () => false }),
+    addEventListener: (name, callback) => { documentListeners[name] = callback; }
+  };
+  const messages = [];
+  const chrome = {
+    storage: {
+      sync: { get: (defaults, callback) => callback({ ...defaults, autoTranslateSelection: false }) },
+      onChanged: { addListener: () => {} }
+    },
+    runtime: {
+      getURL: path => `chrome-extension://test/${path}`,
+      onMessage: { addListener: () => {} },
+      sendMessage: (message, callback) => {
+        messages.push(message);
+        if (message.type === "get-highlight-words") callback({ words: [] });
+        else if (message.type === "translate-selection") callback({
+          translation: "tinh tế",
+          definitions: [{ partOfSpeech: "adjective", definition: "Not obvious or easy to notice." }]
+        });
+        else if (message.type === "record-word-lookup") callback({ count: 1 });
+        else if (message.type === "get-word-lookup-count") callback({ count: 1 });
+      }
+    }
+  };
+  const window = { getSelection: () => selection };
+  window.top = window;
+
+  runInNewContext(readExtension("web-content.js"), {
+    window, document, chrome,
+    Node: { TEXT_NODE: 3, ELEMENT_NODE: 1, DOCUMENT_NODE: 9 },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} },
+    requestAnimationFrame: callback => callback(),
+    setTimeout: callback => callback(),
+    innerWidth: 1200, innerHeight: 800
+  });
+
+  const host = root.children[0];
+  const shadow = host.shadowRoot;
+  const bubble = shadow.children[1];
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  const trigger = shadow.children.find(child => child.classList.contains("selection-trigger"));
+  assert.ok(trigger, "manual mode should provide the Lingora selection button");
+  assert.equal(trigger.classList.contains("open"), true);
+  assert.equal(bubble.classList.contains("open"), false, "selecting text alone should not open its lookup card");
+  assert.equal(messages.some(message => message.type === "translate-selection"), false);
+
+  trigger.listeners.click();
+  assert.equal(bubble.classList.contains("open"), true);
+  assert.equal(messages.some(message => message.type === "translate-selection" && message.text === "subtle"), true);
+  assert.equal(bubble.querySelector(".hover-sense").textContent, "adj.Not obvious or easy to notice.");
+  const mark = {
+    textContent: "subtle", parentElement: paragraph,
+    getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 120 }),
+    closest: () => mark
+  };
+  documentListeners.pointerover({ target: mark });
+  const hoverCard = shadow.children[2];
+  assert.equal(hoverCard.querySelector(".hover-word").textContent, bubble.querySelector(".hover-word").textContent);
+  assert.equal(hoverCard.querySelector(".hover-sense").textContent, bubble.querySelector(".hover-sense").textContent);
+  assert.equal(hoverCard.querySelector(".query-count").textContent, bubble.querySelector(".query-count").textContent);
+  assert.ok(hoverCard.querySelector(".known-status") && hoverCard.querySelector(".saved-word-button"));
+
+  const known = bubble.querySelector(".known-status");
+  known.listeners.click();
+  selectedText = "";
+  documentListeners.mouseup({ composedPath: () => [known, bubble, shadow, host] });
+  assert.equal(bubble.classList.contains("open"), true, "interacting inside the card should keep it open");
+
+  documentListeners.mousedown({ composedPath: () => [paragraph, document] });
+  assert.equal(bubble.classList.contains("open"), false, "clicking outside should close the card");
+
+  selectedText = "subtle";
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  trigger.listeners.click();
+  bubble.querySelector(".close").listeners.click();
+  assert.equal(bubble.classList.contains("open"), false, "the close button should close the card");
+});
+
+test("background translates only valid YouTube caption requests", async () => {
+  let onMessage;
+  let fetches = 0;
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL,
+    TextEncoder,
+    fetch: async () => {
+      fetches++;
+      return { ok: true, json: async () => ({ translation: "Xin chào" }) };
+    }
+  });
+
+  test("translation requests include a timeout signal when AbortController is available", async () => {
+    let onMessage;
+    let signal;
+    class Controller {
+      constructor() { this.signal = { aborted: false }; }
+      abort() { this.signal.aborted = true; }
+    }
+    runInNewContext(readExtension("background.js"), {
+      chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+      URL,
+      TextEncoder,
+      AbortController: Controller,
+      setTimeout,
+      clearTimeout,
+      Date,
+      fetch: async (_url, options) => {
+        signal = options.signal;
+        return { ok: true, json: async () => ({ translation: "Xin chào" }) };
+      }
+    });
+    const response = await new Promise(resolve => onMessage(
+      { type: "translate-caption", source: "Timeout check", sourceLanguage: "en", language: "vi" },
+      { tab: { url: "https://www.youtube.com/watch?v=123" } },
+      resolve
+    ));
+    assert.equal(response.translation, "Xin chào");
+    assert.equal(typeof signal, "object");
+    assert.equal(signal.aborted, false);
+  });
+
+  const send = (message, url = "https://www.youtube.com/watch?v=123") => new Promise(resolve => {
+    onMessage(message, { tab: { url } }, resolve);
+  });
+  const message = { type: "translate-caption", source: "Hello", sourceLanguage: "en", language: "vi" };
+  assert.equal((await send(message)).translation, "Xin chào");
+  assert.equal((await send(message)).translation, "Xin chào");
+  assert.equal(fetches, 1);
+  assert.equal((await send(message, "https://example.com/")).error, "Unsupported page");
+  assert.equal((await send({ ...message, language: "invalid" })).error, "Invalid caption or language");
+});
+
+test("caption word opens the shared web card only for a valid YouTube tab", async () => {
+  let onMessage;
+  const relayed = [];
+  const chrome = {
+    runtime: { onMessage: { addListener: callback => { onMessage = callback; } } },
+    tabs: { sendMessage: (tabId, message, callback) => { relayed.push({ tabId, message }); callback({ ok: true }); } }
+  };
+  runInNewContext(readExtension("background.js"), { chrome, URL, TextEncoder });
+  const send = (message, url) => new Promise(resolve => onMessage(message, { tab: { id: 9, url } }, resolve));
+  const message = { type: "open-caption-word", word: "subtle", context: "A subtle difference.", rect: { left: 20, top: 40, bottom: 60, width: 50 } };
+  assert.equal((await send(message, "https://www.youtube.com/watch?v=1")).ok, true);
+  assert.equal(relayed.length, 1);
+  assert.equal(relayed[0].message.type, "open-word-card");
+  assert.equal(relayed[0].message.context, "A subtle difference.");
+  assert.equal((await send(message, "https://example.com/")).error, "Invalid caption word");
+  assert.equal(relayed.length, 1);
+});
+
+test("web lookup keeps available US and UK pronunciation variants", async () => {
+  let onMessage;
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder,
+    fetch: async url => String(url).endsWith("/api/dictionary")
+      ? { ok: true, json: async () => ({ entry: {
+        phonetic: "/ˈmɪnɪts/",
+        phonetics: [
+          { text: "/ˈmɪnɪt/", audio: "https://localhost:3000/api/dictionary/audio/us/minutes.mp3" },
+          { text: "/ˈmɪnɪts/", audio: "https://localhost:3000/api/dictionary/audio/gb/minutes.mp3" }
+        ],
+        meanings: [{ partOfSpeech: "noun", definitions: [{ definition: "A period of sixty seconds." }] }]
+      } }) }
+      : { ok: true, json: async () => ({ translation: "phút" }) }
+  });
+
+  const response = await new Promise(resolve => onMessage(
+    { type: "translate-selection", text: "minutes", sourceLanguage: "en", language: "vi" },
+    { tab: { url: "https://example.com/" } }, resolve
+  ));
+  assert.equal(response.phonetic, "ˈmɪnɪts");
+  assert.equal(response.pronunciations.US.phonetic, "ˈmɪnɪt");
+  assert.equal(response.pronunciations.UK.phonetic, "ˈmɪnɪts");
+  assert.equal(response.translation, "phút");
+});
+
+test("vocabulary panel translates saved phrases without dictionary lookup", async () => {
+  let onMessage;
+  const requests = [];
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { getURL: path => `chrome-extension://test/${path}`, onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder,
+    fetch: async url => { requests.push(String(url)); return { ok: true, json: async () => ({ translation: "một chút" }) }; }
+  });
+  const response = await new Promise(resolve => onMessage(
+    { type: "lookup-word", word: "a little", sourceLanguage: "en", language: "vi" },
+    { url: "chrome-extension://test/vocabulary.html" }, resolve
+  ));
+  assert.equal(response.translation, "một chút");
+  assert.equal(requests.some(url => url.endsWith("/api/dictionary")), false);
+});
+
+test("background falls back when the primary provider rate limits", async () => {
+  let onMessage;
+  const requests = [];
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder,
+    fetch: async url => {
+      requests.push(String(url));
+      return { ok: true, json: async () => ({ translation: "Xin chào", engine: "mymemory", fallback: true }) };
+    }
+  });
+  const response = await new Promise(resolve => onMessage(
+    { type: "translate-caption", source: "Hello", sourceLanguage: "en", language: "vi" },
+    { tab: { url: "https://www.youtube.com/watch?v=123" } }, resolve
+  ));
+  assert.equal(response.translation, "Xin chào");
+  assert.equal(requests.length, 1);
+  assert.match(requests[0], /\/api\/translate$/);
+});
+
+test("background tries the selected free engine first", async () => {
+  let onMessage;
+  const requests = [];
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder,
+    fetch: async url => {
+      requests.push(String(url));
+      return { ok: true, json: async () => ({ translation: "Xin chào từ MyMemory", engine: "mymemory" }) };
+    }
+  });
+  const response = await new Promise(resolve => onMessage(
+    { type: "translate-caption", source: "Hello", sourceLanguage: "en", language: "vi", engine: "mymemory" },
+    { tab: { url: "https://www.youtube.com/watch?v=123" } }, resolve
+  ));
+  assert.equal(response.translation, "Xin chào từ MyMemory");
+  assert.equal(requests.length, 1);
+  assert.match(requests[0], /\/api\/translate$/);
+});
+
+test("web vocabulary can be removed by heart and lookup counts are per word", async () => {
+  let onMessage;
+  const storage = { savedWords: [], wordLookupCounts: {} };
+  const chrome = {
+    runtime: {
+      getURL: path => `chrome-extension://test/${path}`,
+      onMessage: { addListener: callback => { onMessage = callback; } }
+    },
+    storage: { local: {
+      get: async query => typeof query === "string" ? { [query]: storage[query] }
+        : Array.isArray(query) ? Object.fromEntries(query.map(key => [key, storage[key]]))
+        : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+      set: async values => Object.assign(storage, values)
+    } },
+    tabs: { query: (_query, callback) => callback([]) }
+  };
+  runInNewContext(readExtension("background.js"), { chrome, URL, TextEncoder, Date });
+  const send = (message, sender = { url: "https://example.com/", tab: { url: "https://example.com/" } }) =>
+    new Promise(resolve => {
+      const keepAlive = onMessage(message, sender, resolve);
+      if (keepAlive !== true) resolve(undefined);
+    });
+
+  await send({ type: "save-word", item: { word: "minutes", context: "Take three minutes." } });
+  assert.equal(storage.savedWords.length, 1);
+  assert.equal((await send({ type: "record-word-lookup", word: "minutes" })).count, 1);
+  assert.equal((await send({ type: "record-word-lookup", word: "MINUTES" })).count, 2);
+  assert.equal((await send({ type: "delete-word", word: "minutes" })).ok, true);
+  assert.equal(storage.savedWords.length, 0);
+});
+
+test("web vocabulary heart removes the signed-in user's cloud word", async () => {
+  let onMessage;
+  const wordId = "123e4567-e89b-12d3-a456-426614174000";
+  const session = { accessToken: "token", refreshToken: "refresh", expiresAt: Math.floor(Date.now() / 1000) + 3600, userId: "reader" };
+  const storage = { session, savedWords: [], wordCache: { userId: "reader", cachedAt: Date.now(), words: [{ id: wordId, word: "minutes" }] } };
+  const requests = [];
+  const chrome = {
+    runtime: {
+      getURL: path => `chrome-extension://test/${path}`,
+      onMessage: { addListener: callback => { onMessage = callback; } }
+    },
+    storage: { local: {
+      get: async query => typeof query === "string" ? { [query]: storage[query] }
+        : Array.isArray(query) ? Object.fromEntries(query.map(key => [key, storage[key]]))
+        : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+      set: async values => Object.assign(storage, values)
+    } },
+    tabs: { query: (_query, callback) => callback([]) }
+  };
+  runInNewContext(readExtension("background.js"), {
+    chrome, URL, TextEncoder, Date,
+    fetch: async (url, options = {}) => {
+      requests.push({ url: String(url), method: options.method || "GET" });
+      return { ok: true, json: async () => options.method === "DELETE" ? {} : { words: [{ id: wordId, word: "minutes" }] } };
+    }
+  });
+  const response = await new Promise(resolve => onMessage(
+    { type: "delete-word", word: "minutes" },
+    { url: "https://example.com/", tab: { url: "https://example.com/" } }, resolve
+  ));
+
+  assert.equal(response.ok, true);
+  assert.ok(requests.some(request => request.method === "DELETE" && request.url.endsWith(`/api/words/${wordId}`)));
+  assert.equal(storage.wordCache.words.length, 0);
+});
+
+test("offline words sync after sign-in without importing another account's queue", async () => {
+  let onMessage;
+  const storage = { savedWords: [{ word: "foreign", context: "other account", url: "https://www.youtube.com/watch?v=1", savedAt: 1, ownerId: "other" }] };
+  const uploads = [];
+  const chrome = {
+    runtime: {
+      getURL: path => `chrome-extension://test/${path}`,
+      onMessage: { addListener: callback => { onMessage = callback; } }
+    },
+    storage: { local: {
+      get: async query => typeof query === "string" ? { [query]: storage[query] }
+        : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+      set: async values => Object.assign(storage, values),
+      remove: async key => { delete storage[key]; }
+    } }
+  };
+  runInNewContext(readExtension("background.js"), {
+    chrome, URL, TextEncoder, Date,
+    fetch: async (url, options) => {
+      if (String(url).endsWith("/api/auth/session")) return { ok: true, json: async () => ({ session: {
+        accessToken: "token", refreshToken: "refresh", expiresAt: Math.floor(Date.now() / 1000) + 3600,
+        email: "reader@example.com", userId: "reader"
+      } }) };
+      if (String(url).endsWith("/api/words") && options.method === "POST") {
+        uploads.push(JSON.parse(options.body));
+        return { ok: true, json: async () => ({ saved: 1 }) };
+      }
+      return { ok: true, json: async () => ({ words: [] }) };
+    }
+  });
+  const send = (message, sender) => new Promise(resolve => onMessage(message, sender, resolve));
+  const youtube = { tab: { url: "https://www.youtube.com/watch?v=123" } };
+  const popup = { url: "chrome-extension://test/popup.html" };
+  assert.equal((await send({ type: "save-word", item: { word: "subtle", context: "A subtle difference" } }, youtube)).pending, true);
+  assert.equal(storage.savedWords.length, 2);
+  assert.equal((await send({ type: "sign-in", email: "reader@example.com", password: "password" }, popup)).email, "reader@example.com");
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0].words[0].word, "subtle");
+  assert.equal(storage.savedWords.length, 1);
+  assert.equal(storage.savedWords[0].word, "foreign");
+});
+
+test("vocabulary books follow saved words through local save, move, and listing", async () => {
+  let onMessage;
+  const storage = { savedWords: [] };
+  const chrome = {
+    runtime: { getURL: path => `chrome-extension://test/${path}`, onMessage: { addListener: callback => { onMessage = callback; } } },
+    storage: { local: {
+      get: async query => typeof query === "string" ? { [query]: storage[query] }
+        : Object.fromEntries(Object.entries(query).map(([name, fallback]) => [name, storage[name] ?? fallback])),
+      set: async values => Object.assign(storage, values)
+    } },
+    tabs: { query: (_query, callback) => callback([]) }
+  };
+  runInNewContext(readExtension("background.js"), { chrome, URL, TextEncoder, Date });
+  const send = (message, sender) => new Promise(resolve => onMessage(message, sender, resolve));
+  const page = { tab: { url: "https://example.com/lesson" } };
+  const panel = { url: "chrome-extension://test/vocabulary.html" };
+
+  await send({ type: "save-word", item: { word: "subtle", context: "A subtle difference.", book: "Lesson one" } }, page);
+  assert.equal(storage.savedWords[0].book, "Lesson one");
+  assert.equal((await send({ type: "list-words" }, panel)).words[0].context, "A subtle difference.");
+  assert.equal((await send({ type: "move-word", word: "subtle", book: "My words" }, panel)).ok, true);
+  assert.equal(storage.savedWords[0].book, "My words");
+  assert.equal(storage.savedWords[0].context, "A subtle difference.");
+});
+
+test("page vocabulary lists exact saved terms even when highlighting is disabled", () => {
+  let onPageMessage;
+  class Element {
+    constructor() { this.children = []; this.listeners = {}; this.style = {}; this.classes = new Set(); this.classList = { add: value => this.classes.add(value), remove: value => this.classes.delete(value), contains: value => this.classes.has(value) }; }
+    append(...children) { this.children.push(...children); }
+    attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    setAttribute() {}
+    set textContent(value) { this._text = value; this.children = []; }
+    get textContent() { return this._text || ""; }
+  }
+  const root = new Element();
+  const document = {
+    documentElement: root, body: { innerText: "The minutes reveal a subtle change, not a system." },
+    createElement: () => new Element(), createTextNode: text => ({ textContent: text }),
+    querySelectorAll: () => [], createTreeWalker: () => ({ nextNode: () => false }), addEventListener: () => {}
+  };
+  const chrome = {
+    storage: { sync: { get: (defaults, callback) => callback({ ...defaults, siteMode: "whitelist" }) }, onChanged: { addListener: () => {} } },
+    runtime: { getURL: path => `chrome-extension://test/${path}`, onMessage: { addListener: callback => { onPageMessage = callback; } },
+      sendMessage: (message, callback) => { if (message.type === "get-highlight-words") callback({ words: ["minutes", "subtle", "minute", "absent"] }); } }
+  };
+  const window = {}; window.top = window;
+  runInNewContext(readExtension("web-content.js"), {
+    window, document, chrome, location: { hostname: "example.com" },
+    Node: { TEXT_NODE: 3, ELEMENT_NODE: 1, DOCUMENT_NODE: 9 }, NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} }, requestAnimationFrame: callback => callback(),
+    setTimeout: callback => callback(), innerWidth: 1000, innerHeight: 800
+  });
+  let result;
+  onPageMessage({ type: "get-page-vocabulary" }, {}, value => { result = value; });
+  assert.deepEqual(Array.from(result.words), ["minutes", "subtle"]);
+});

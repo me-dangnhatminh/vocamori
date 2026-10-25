@@ -21,6 +21,7 @@
 
 # debug
 npm-debug.log*
+pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
@@ -34,3 +35,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.tmp
+
+# generated extension packages
+/*.crx
+/public/*.zip
+
+# WXT extension build output
+/extension/.wxt/
+/extension/.output/
+/extension/node_modules/
