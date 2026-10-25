@@ -206,7 +206,8 @@ export function mountVocabulary() {
     });
   }
 
-  document.querySelector(".rail-close").addEventListener("click", () => window.close());
+  const closeButton = document.querySelector(".rail-close");
+  if (closeButton) closeButton.addEventListener("click", () => window.close());
 
   function send(message) {
     return requestRuntimeMessage(message);
