@@ -8,7 +8,7 @@ Cập nhật: 2026-10-25. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Việc tiếp theo
 
-- [-] Dọn dẹp monorepo không đổi hành vi; xem [audit](reports/cleanup-audit.md).
+- [x] Dọn dẹp monorepo không đổi hành vi; xem [audit](reports/cleanup-audit.md) và [báo cáo kiểm chứng](reports/cleanup.md).
 - [x] Chuyển cấu trúc sang pnpm workspace theo [đặc tả](specs/monorepo.md); giữ nguyên hành vi của bản WXT đang chạy. Xem [báo cáo kiểm chứng](reports/monorepo.md).
 - [ ] Củng cố kiến trúc module của extension theo [đặc tả cũ](specs/extension-modularization.md); các phần còn lại được gộp vào migration WXT.
 - [-] Chuyển extension sang dự án build WXT + React + TypeScript theo [đặc tả](specs/wxt-extension-migration.md).
