@@ -1,0 +1,24 @@
+{
+  "name": "lingora-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.5.1",
+  "scripts": {
+    "dev:web": "node scripts/write-local-supabase-env.mjs && pnpm --filter @lingora/web dev",
+    "build:web": "pnpm --filter @lingora/web build",
+    "build:ext": "pnpm --filter @lingora/extension build",
+    "build": "pnpm build:web",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm build:ext && pnpm -r test",
+    "package:extension": "pnpm build:ext && python3 apps/extension/scripts/package_extension.py",
+    "supabase:start": "node scripts/start-local-supabase.mjs",
+    "supabase:stop": "supabase stop",
+    "supabase:status": "supabase status",
+    "supabase:reset": "supabase db reset",
+    "supabase:env": "node scripts/write-local-supabase-env.mjs"
+  },
+  "devDependencies": {
+    "supabase": "^2.122.0",
+    "typescript": "^5.8.0"
+  }
+}

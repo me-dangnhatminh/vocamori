@@ -1,0 +1,152 @@
+<main class="popup-shell">
+  <header class="popup-header">
+    <div class="brand-wrap">
+      <img class="brand-logo" src="lingora-horizontal.svg" alt="Lingora">
+    </div>
+    <span class="header-badge">QUICK CONTROLS</span>
+  </header>
+
+  <button type="button" id="open-vocabulary" class="open-vocabulary">
+    <span class="open-vocabulary-text">
+      <strong>Open vocabulary</strong>
+      <small>Manage books, highlights &amp; site rules</small>
+    </span>
+    <span data-lucide="externalLink" aria-hidden="true"></span>
+  </button>
+
+  <section class="control-section" aria-label="Browsing controls">
+    <label class="switch-row" for="enabled">
+      <span class="switch-copy">
+        <strong>Bilingual captions</strong>
+        <small>Show dual subtitles on YouTube videos</small>
+      </span>
+      <input type="checkbox" id="enabled" role="switch">
+    </label>
+    <label class="switch-row" for="auto-translate-selection">
+      <span class="switch-copy">
+        <strong>Translate selections</strong>
+        <small>Pop up translation card when selecting text</small>
+      </span>
+      <input type="checkbox" id="auto-translate-selection" role="switch" checked>
+    </label>
+    <label class="switch-row" for="saved-word-hover-translation">
+      <span class="switch-copy">
+        <strong>Hover translations</strong>
+        <small>Preview meaning on saved words in pages</small>
+      </span>
+      <input type="checkbox" id="saved-word-hover-translation" role="switch" checked>
+    </label>
+  </section>
+
+  <section class="language-section" aria-label="Languages">
+    <label class="language-row" for="source-language">
+      <span>From</span>
+      <select id="source-language">
+        <option value="en">English</option>
+        <option value="vi">Vietnamese</option>
+        <option value="ja">Japanese</option>
+        <option value="ko">Korean</option>
+        <option value="fr">French</option>
+        <option value="es">Spanish</option>
+        <option value="de">German</option>
+      </select>
+    </label>
+
+    <button
+      type="button"
+      id="swap-languages"
+      class="swap-languages"
+      aria-label="Swap source and target languages"
+      title="Swap languages"
+    >⇄</button>
+
+    <label class="language-row" for="language">
+      <span>Translate to</span>
+      <select id="language">
+        <option value="vi">Vietnamese</option>
+        <option value="en">English</option>
+        <option value="ja">Japanese</option>
+        <option value="ko">Korean</option>
+        <option value="fr">French</option>
+        <option value="es">Spanish</option>
+        <option value="de">German</option>
+      </select>
+    </label>
+  </section>
+
+  <section class="saved-section" aria-labelledby="saved-title">
+    <div class="saved-head">
+      <strong id="saved-title">Recent saved words</strong>
+      <span id="count" class="count-badge" aria-label="Saved words count">0</span>
+    </div>
+    <div class="search-field">
+      <input
+        id="word-search"
+        type="search"
+        placeholder="Filter saved words or context…"
+        aria-label="Find a saved word"
+      >
+    </div>
+    <ul id="words" aria-live="polite"></ul>
+    <p id="empty" class="empty-msg">Save a word from a caption or webpage to see it here.</p>
+    <p id="no-results" class="empty-msg" hidden>No saved words match this search.</p>
+  </section>
+
+  <details class="engine-settings">
+    <summary>
+      <strong id="engine-settings-title">Translation engines</strong>
+      <span id="engine-summary-label">Google</span>
+    </summary>
+    <div class="details-body">
+      <p class="engine-help">Choose a preferred free engine. Lingora automatically falls back when needed.</p>
+      <label class="language-row" for="translation-engine">
+        <span>Web text &amp; words</span>
+        <select id="translation-engine">
+          <option value="google">Google Translate</option>
+          <option value="mymemory">MyMemory</option>
+        </select>
+      </label>
+      <label class="language-row" for="caption-engine">
+        <span>YouTube captions</span>
+        <select id="caption-engine">
+          <option value="google">Google Translate</option>
+          <option value="mymemory">MyMemory</option>
+        </select>
+      </label>
+      <p class="engine-note">MyMemory limits anonymous requests to 500 bytes. Long text may use the fallback engine.</p>
+    </div>
+  </details>
+
+  <details class="account" id="account-details">
+    <summary>
+      <strong>Cloud sync</strong>
+      <span id="account-badge">Sign in or manage</span>
+    </summary>
+    <div class="details-body">
+      <div id="signed-out">
+        <p>Sign in to back up and sync your vocabulary across devices.</p>
+        <form id="auth-form">
+          <input id="email" type="email" autocomplete="email" placeholder="Email address" required>
+          <input id="password" type="password" autocomplete="current-password" placeholder="Password (min. 6 chars)" minlength="6" required>
+          <div class="auth-actions">
+            <button type="submit" class="btn-primary">Sign in</button>
+            <button type="button" id="sign-up" class="btn-secondary">Create account</button>
+          </div>
+        </form>
+      </div>
+      <div id="signed-in" hidden>
+        <div class="signed-in-info">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="account-email"></span>
+        </div>
+        <button type="button" id="sign-out" class="btn-secondary">Sign out</button>
+      </div>
+      <p id="account-status" role="status" aria-live="polite"></p>
+    </div>
+  </details>
+
+  <footer>
+    Selected text is sent to translation services. Words saved offline sync after sign-in.
+    <a href="https://dictionaryapi.dev/" target="_blank" rel="noreferrer">Dictionary source</a>
+  </footer>
+</main>
