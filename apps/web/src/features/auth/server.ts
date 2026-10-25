@@ -1,4 +1,5 @@
 import { authClient } from "../../lib/supabase/server";
+import type { Session } from "@lingora/shared";
 
 export async function handleSessionRequest(request: Request): Promise<Response> {
   let body: unknown;
@@ -50,7 +51,7 @@ export async function handleSessionRequest(request: Request): Promise<Response> 
   }
 }
 
-function publicSession(session: { access_token: string; refresh_token: string; expires_at?: number; user: { id: string; email?: string } }): import("@lingora/shared").Session {
+function publicSession(session: { access_token: string; refresh_token: string; expires_at?: number; user: { id: string; email?: string } }): Session {
   return {
     accessToken: session.access_token,
     refreshToken: session.refresh_token,
