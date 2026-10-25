@@ -11,70 +11,111 @@ import { createTranslationService } from "../features/translation/background";
 import { syncPreferences } from "../features/preferences/background";
 import { errorMessage, isRecord, type DataRecord } from "../shared/types";
 
+const VOCABULARY_MESSAGES = [
+  "save-word",
+  "review-word",
+  "auth-state",
+  "sign-in",
+  "sign-up",
+  "sign-out",
+  "sync-preferences",
+  "list-words",
+  "delete-word",
+  "move-word",
+];
+
 export function startBackground() {
-chrome.storage?.local?.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
+  chrome.storage?.local?.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 
-const translation = createTranslationService();
-const auth = createAuthService({
-  syncPending,
-  syncPreferences,
-  broadcastHighlights,
-});
+  const translation = createTranslationService();
+  const auth = createAuthService({
+    syncPending,
+    syncPreferences,
+    broadcastHighlights,
+  });
 
-type Sender = { url?: string; tab?: { id?: number; url?: string } };
+  type Sender = { url?: string; tab?: { id?: number; url?: string } };
 
-chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
-  if (!isRecord(rawMessage)) return;
-  const message = rawMessage;
-  if (message.type === "open-caption-word") {
-    const word = typeof message.word === "string" ? message.word.trim().normalize("NFC") : "";
-    const context = typeof message.context === "string" ? message.context.trim().slice(0, 2000) : "";
-    const rect = message.rect;
-    if (!sender.tab?.url?.startsWith("https://www.youtube.com/") || !Number.isInteger(sender.tab.id) ||
-      !/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word) || word.length > 100 ||
-      !isRecord(rect) || ![rect.left, rect.top, rect.bottom, rect.width]
-        .every(value => typeof value === "number" && Number.isFinite(value))) {
-      sendResponse({ error: "Invalid caption word" });
+  chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
+    if (!isRecord(rawMessage)) return;
+    const message = rawMessage;
+    if (message.type === "open-caption-word") {
+      const word = typeof message.word === "string" ? message.word.trim().normalize("NFC") : "";
+      const context = typeof message.context === "string" ? message.context.trim().slice(0, 2000) : "";
+      const rect = message.rect;
+      if (
+        !sender.tab?.url?.startsWith("https://www.youtube.com/") ||
+        !Number.isInteger(sender.tab.id) ||
+        !/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word) ||
+        word.length > 100 ||
+        !isRecord(rect) ||
+        ![rect.left, rect.top, rect.bottom, rect.width].every(
+          value => typeof value === "number" && Number.isFinite(value),
+        )
+      ) {
+        sendResponse({ error: "Invalid caption word" });
+        return;
+      }
+      chrome.tabs.sendMessage(
+        sender.tab.id!,
+        { type: "open-word-card", word, context, rect },
+        response => {
+          sendResponse(
+            chrome.runtime.lastError
+              ? { error: "Word card unavailable. Reload this page." }
+              : isRecord(response)
+              ? response
+              : { ok: true },
+          );
+        },
+      );
+      return true;
+    }
+
+    const route = async (): Promise<DataRecord | null> => {
+      if (message.type === "get-highlight-words") return highlightVocabulary(sender as Sender);
+      if (message.type === "translate-selection") return translation.translateSelection(message, sender as Sender);
+      if (message.type === "lookup-word") return translation.lookupWord(message, sender as Sender);
+      if (message.type === "record-word-lookup") return recordWordLookup(message, sender as Sender);
+      if (message.type === "get-word-lookup-count") return getWordLookupCount(message, sender as Sender);
+      if (message.type === "translate-caption") return translation.translateCaption(message, sender as Sender);
+      if (VOCABULARY_MESSAGES.includes(String(message.type))) {
+        return handleVocabulary(message, sender as Sender, auth);
+      }
+      return null;
+    };
+
+    if (message.type === "translate-caption") {
+      route()
+        .then(sendResponse)
+        .catch(error => {
+          const messageText = errorMessage(error);
+          sendResponse({
+            error:
+              messageText === "Unsupported page" || messageText === "Invalid caption or language"
+                ? messageText
+                : "Translation unavailable",
+          });
+        });
+      return true;
+    }
+    if (
+      ![
+        "get-highlight-words",
+        "translate-selection",
+        "lookup-word",
+        "record-word-lookup",
+        "get-word-lookup-count",
+        ...VOCABULARY_MESSAGES,
+      ].includes(String(message.type))
+    ) {
       return;
     }
-    chrome.tabs.sendMessage(sender.tab.id!, { type: "open-word-card", word, context, rect }, response => {
-      sendResponse(chrome.runtime.lastError
-        ? { error: "Word card unavailable. Reload this page." }
-        : isRecord(response) ? response : { ok: true });
-    });
+    route()
+      .then(result => {
+        if (result) sendResponse(result);
+      })
+      .catch(error => sendResponse({ error: errorMessage(error) }));
     return true;
-  }
-  const route = async (): Promise<DataRecord | null> => {
-    if (message.type === "get-highlight-words") return highlightVocabulary(sender as Sender);
-    if (message.type === "translate-selection") return translation.translateSelection(message, sender as Sender);
-    if (message.type === "lookup-word") return translation.lookupWord(message, sender as Sender);
-    if (message.type === "record-word-lookup") return recordWordLookup(message, sender as Sender);
-    if (message.type === "get-word-lookup-count") return getWordLookupCount(message, sender as Sender);
-    if (message.type === "translate-caption") return translation.translateCaption(message, sender as Sender);
-    if (["save-word", "auth-state", "sign-in", "sign-up", "sign-out", "sync-preferences", "list-words", "delete-word", "move-word"]
-      .includes(String(message.type))) {
-      return handleVocabulary(message, sender as Sender, auth);
-    }
-    return null;
-  };
-
-  if (message.type === "translate-caption") {
-    route().then(sendResponse).catch(error => {
-      const messageText = errorMessage(error);
-      sendResponse({
-        error: messageText === "Unsupported page" || messageText === "Invalid caption or language"
-          ? messageText
-          : "Translation unavailable",
-      });
-    });
-    return true;
-  }
-  if (!["get-highlight-words", "translate-selection", "lookup-word", "record-word-lookup", "get-word-lookup-count",
-    "save-word", "auth-state", "sign-in", "sign-up", "sign-out", "sync-preferences", "list-words", "delete-word", "move-word"]
-    .includes(String(message.type))) return;
-  route().then(result => {
-    if (result) sendResponse(result);
-  }).catch(error => sendResponse({ error: errorMessage(error) }));
-  return true;
-});
+  });
 }

@@ -11,7 +11,7 @@
     ></p>
 
     <!-- ==========================================
-         TAB 1: VOCABULARY (Trancy Dashboard Style)
+         TAB 1: VOCABULARY & PAGE CONTEXT
          ========================================== -->
     <div
       class="tab-panel"
@@ -20,31 +20,33 @@
       aria-labelledby="tab-btn-vocab"
       data-panel="vocabulary"
     >
-      <!-- Top Masthead (Brand + Plan Badge) -->
       <header class="masthead">
         <div class="brand-group">
           <img src="lingora-horizontal.svg" alt="Lingora" class="brand" />
         </div>
-        <span class="plan-pill" id="sync-badge-pill">Free</span>
+        <div class="masthead-actions">
+          <button type="button" id="export-words-btn" class="text-button" title="Export vocabulary as CSV">
+            Export CSV
+          </button>
+          <span class="plan-pill" id="sync-badge-pill">Free</span>
+        </div>
       </header>
 
-      <!-- 2-Column Bento Cards (Like Trancy's "27 Từ vựng" & "Chọn Sách từ vựng") -->
+      <!-- 2-Column Bento Cards -->
       <section class="bento-grid" aria-label="Vocabulary summary">
-        <!-- Bento Card 1: Total Saved Words (Clicks to open/scroll to Library) -->
         <button
           type="button"
           id="bento-open-library"
           class="bento-card"
-          title="View all saved words"
+          title="View saved words"
         >
           <span class="bento-icon bento-icon-pink" aria-hidden="true">♥</span>
           <span class="bento-meta">
             <strong id="total-count">0</strong>
-            <small id="vocabulary-title">Your words</small>
+            <small id="vocabulary-title">Saved words</small>
           </span>
         </button>
 
-        <!-- Bento Card 2: Vocabulary Book Selector -->
         <div class="bento-card bento-book-card">
           <span class="bento-icon bento-icon-amber" aria-hidden="true">
             <span data-lucide="bookOpen"></span>
@@ -109,78 +111,91 @@
         </form>
       </div>
 
-      <!-- Site Access Card (Trancy's "Luôn cho phép trên" Card) -->
-      <section class="site-access-card" aria-labelledby="site-allow-label">
-        <label class="site-allow-top" for="site-toggle">
-          <strong id="site-allow-label">Always allow on</strong>
-          <input id="site-toggle" type="checkbox" role="switch" />
-        </label>
+      <!-- Purposeful Sub-Navigation Pills: Library vs Page Context vs Due Review -->
+      <nav class="sub-scope-bar" aria-label="Vocabulary view filter">
+        <button type="button" class="scope-pill active" data-vocab-scope="library">
+          <span>All Library</span>
+          <span id="library-count" class="scope-count">0 words</span>
+        </button>
+        <button type="button" class="scope-pill" data-vocab-scope="page">
+          <span>On This Page</span>
+          <span id="page-count" class="scope-count accent-count">0</span>
+        </button>
+        <button type="button" class="scope-pill" data-vocab-scope="due">
+          <span>Due SRS</span>
+          <span id="due-count" class="scope-count">0</span>
+        </button>
+      </nav>
 
-        <div class="site-allow-bottom">
-          <div class="domain-inline">
-            <p id="page-domain" class="muted truncate">
-              Open an HTTP(S) page to scan.
-            </p>
+      <!-- Scope View A: Current Page Context & Words on Page -->
+      <div id="scope-view-page" hidden>
+        <section class="site-access-card" aria-labelledby="site-allow-label">
+          <label class="site-allow-top" for="site-toggle">
+            <strong id="site-allow-label">Always allow on</strong>
+            <input id="site-toggle" type="checkbox" role="switch" />
+          </label>
+
+          <div class="site-allow-bottom">
+            <div class="domain-inline">
+              <p id="page-domain" class="muted truncate">
+                Open an HTTP(S) page to scan.
+              </p>
+              <button
+                id="refresh-page"
+                type="button"
+                class="mini-icon-btn"
+                aria-label="Rescan current page"
+                title="Rescan page"
+              >
+                <span data-lucide="refreshCw" aria-hidden="true"></span>
+              </button>
+            </div>
+
             <button
-              id="refresh-page"
               type="button"
-              class="mini-icon-btn"
-              aria-label="Rescan current page"
-              title="Rescan page"
+              id="jump-to-rules"
+              class="rule-jump-link"
+              title="Configure website access rules"
             >
-              <span data-lucide="refreshCw" aria-hidden="true"></span>
+              <span id="rule-summary-badge">Blacklist · 0</span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="page-words-section" aria-labelledby="site-title">
+          <div class="list-section-header">
+            <div class="list-title-wrap">
+              <h2 id="site-title">Words detected on this page</h2>
+            </div>
+            <button
+              type="button"
+              id="toggle-page-words"
+              class="collapse-link"
+              aria-expanded="true"
+            >
+              <span>Collapse</span>
+              <span class="chevron-glyph" aria-hidden="true">⌄</span>
             </button>
           </div>
 
-          <button
-            type="button"
-            id="jump-to-rules"
-            class="rule-jump-link"
-            title="Configure website access rules"
-          >
-            <span id="rule-summary-badge">Blacklist · 0</span>
-            <span aria-hidden="true">›</span>
-          </button>
-        </div>
-      </section>
+          <div id="page-words-body">
+            <ul id="page-words" class="word-list"></ul>
 
-      <!-- Section 1: Words on This Page (Trancy's "Từ vựng trên trang này 1") -->
-      <section class="page-words-section" aria-labelledby="site-title">
-        <div class="list-section-header">
-          <div class="list-title-wrap">
-            <h2 id="site-title">Words on this page</h2>
-            <span id="page-count" class="accent-count">0</span>
+            <div id="page-empty" class="empty-state compact-empty">
+              <p class="empty-title">No saved words on this page</p>
+              <p class="empty-hint">
+                Select any word while reading to save it here.
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            id="toggle-page-words"
-            class="collapse-link"
-            aria-expanded="true"
-          >
-            <span>Expand</span>
-            <span class="chevron-glyph" aria-hidden="true">⌄</span>
-          </button>
-        </div>
+        </section>
+      </div>
 
-        <div id="page-words-body">
-          <ul id="page-words" class="word-list"></ul>
-
-          <div id="page-empty" class="empty-state compact-empty">
-            <p class="empty-title">No saved words on this page</p>
-            <p class="empty-hint">
-              Select any word while reading to save it here.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 2: All Words Library -->
+      <!-- Scope View B: Saved Words Library (Default focused view) -->
       <section class="library" id="library-section" aria-labelledby="library-title">
-        <div class="list-section-header">
-          <div class="list-title-wrap">
-            <h2 id="library-title">All saved words</h2>
-            <span id="library-count" class="muted">0 words</span>
-          </div>
+        <div class="list-section-header visually-hidden">
+          <h2 id="library-title">All saved words</h2>
         </div>
 
         <div class="search-box">
@@ -195,7 +210,7 @@
           <input
             id="word-search"
             type="search"
-            placeholder="Search words or context..."
+            placeholder="Search words, meaning, or context..."
           />
         </div>
 
@@ -211,7 +226,41 @@
     </div>
 
     <!-- ==========================================
-         TAB 2: SETTINGS (Trancy Drill-down Style)
+         TAB 2: ACTIVE RECALL & SRS PRACTICE
+         ========================================== -->
+    <div
+      class="tab-panel"
+      id="practice-tab"
+      role="tabpanel"
+      aria-labelledby="tab-btn-practice"
+      data-panel="practice"
+      hidden
+    >
+      <header class="masthead">
+        <div>
+          <h1 class="panel-heading">Active Recall</h1>
+          <small class="muted">Spaced repetition &amp; contextual exercises</small>
+        </div>
+        <span class="plan-pill" id="practice-due-pill">0 due</span>
+      </header>
+
+      <div class="practice-mode-bar" role="tablist" aria-label="Practice modes">
+        <button type="button" class="mode-chip active" data-practice-mode="flashcard">
+          Flashcard
+        </button>
+        <button type="button" class="mode-chip" data-practice-mode="cloze">
+          Cloze Context
+        </button>
+        <button type="button" class="mode-chip" data-practice-mode="dictation">
+          Audio Dictation
+        </button>
+      </div>
+
+      <div id="practice-stage" class="practice-stage"></div>
+    </div>
+
+    <!-- ==========================================
+         TAB 3: SETTINGS (Drill-down Subviews)
          ========================================== -->
     <div
       class="tab-panel"
@@ -222,7 +271,7 @@
       hidden
     >
       <section class="settings-page" aria-labelledby="settings-title">
-        <!-- VIEW A: Main Settings Menu List (Like Trancy's "Cài đặt" screen) -->
+        <!-- VIEW A: Main Settings Menu List -->
         <div id="settings-home-view">
           <header class="masthead settings-masthead">
             <h1 id="settings-title">Settings</h1>
@@ -240,8 +289,21 @@
             </div>
           </div>
 
-          <p class="menu-section-caption">Main preferences</p>
+          <p class="menu-section-caption">Translation &amp; Learning</p>
           <div class="menu-group">
+            <button
+              type="button"
+              class="menu-row menu-row-btn"
+              data-open-subview="engines"
+            >
+              <span class="menu-icon icon-teal" aria-hidden="true">AI</span>
+              <span class="menu-label">Translation engines</span>
+              <span class="menu-value">
+                <span id="menu-engine-summary">Google</span>
+                <span aria-hidden="true">›</span>
+              </span>
+            </button>
+
             <button
               type="button"
               class="menu-row menu-row-btn"
@@ -270,7 +332,70 @@
           </div>
         </div>
 
-        <!-- VIEW B: Sub-page "Word highlights" (Like Trancy's "Làm nổi bật từ...") -->
+        <!-- VIEW B: Sub-page "Translation engines & Video Subtitles" -->
+        <section
+          id="subview-engines"
+          class="settings-subview"
+          aria-labelledby="engines-subview-title"
+          hidden
+        >
+          <header class="subview-header">
+            <button
+              type="button"
+              class="back-btn"
+              data-back-settings
+              aria-label="Back to settings"
+            >
+              ‹
+            </button>
+            <h2 id="engines-subview-title">Translation engines</h2>
+          </header>
+
+          <p class="subview-desc">
+            Select your primary translation engine and YouTube subtitle behavior. Automatic fallback keeps translation working if a provider is busy.
+          </p>
+
+          <div class="subview-card">
+            <label class="subview-row" for="panel-translation-engine">
+              <span class="subview-row-left">
+                <strong>Web &amp; Lookup Engine</strong>
+              </span>
+              <select id="panel-translation-engine" class="subview-select">
+                <option value="google">Google Translate (Free)</option>
+                <option value="siliconflow">SiliconFlow AI (LLM)</option>
+                <option value="mymemory">MyMemory (Free)</option>
+                <option value="libretranslate">LibreTranslate (Free)</option>
+                <option value="microsoft">Microsoft Edge (Free)</option>
+              </select>
+            </label>
+
+            <label class="subview-row" for="panel-caption-engine">
+              <span class="subview-row-left">
+                <strong>YouTube Caption Engine</strong>
+              </span>
+              <select id="panel-caption-engine" class="subview-select">
+                <option value="google">Google Translate (Free)</option>
+                <option value="siliconflow">SiliconFlow AI (LLM)</option>
+                <option value="mymemory">MyMemory (Free)</option>
+                <option value="libretranslate">LibreTranslate (Free)</option>
+                <option value="microsoft">Microsoft Edge (Free)</option>
+              </select>
+            </label>
+
+            <label class="subview-row" for="panel-subtitle-mode">
+              <span class="subview-row-left">
+                <strong>Subtitle Display Mode</strong>
+              </span>
+              <select id="panel-subtitle-mode" class="subview-select">
+                <option value="bilingual">Bilingual (2 lines)</option>
+                <option value="blur">Blur translation (Listening)</option>
+                <option value="original">Original line only</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- VIEW C: Sub-page "Word highlights" -->
         <section
           id="subview-highlights"
           class="settings-subview"
@@ -293,7 +418,6 @@
             Automatically spot unfamiliar words and customize how saved words appear on webpages.
           </p>
 
-          <!-- Card: Toggle + Live Preview + Style Chips + Color -->
           <div class="subview-card">
             <label class="subview-row" for="new-words-enabled">
               <span class="subview-row-left">
@@ -316,10 +440,10 @@
             </label>
           </div>
 
-          <!-- Live Preview Box -->
+          <!-- Synchronized Live Preview Box -->
           <div class="preview-card preview" aria-live="polite">
             <span class="eyebrow">LIVE PREVIEW</span>
-            <p>A <mark id="style-preview">subtle</mark> change in meaning.</p>
+            <p>A <mark id="style-preview" data-style="color">subtle</mark> change in meaning.</p>
           </div>
 
           <fieldset class="style-options">
@@ -370,7 +494,7 @@
           </fieldset>
         </section>
 
-        <!-- VIEW C: Sub-page "Website access" (Like Trancy's "Quy tắc đánh dấu") -->
+        <!-- VIEW D: Sub-page "Website access" -->
         <section
           id="subview-access"
           class="settings-subview"
@@ -442,8 +566,8 @@
     </div>
   </main>
 
-  <!-- RIGHT COLUMN: Trancy-style Compact Vertical Side Rail -->
-  <aside class="side-rail" aria-label="Sidebar navigation">
+  <!-- RIGHT COLUMN: Compact Vertical Side Rail (includes class="top-nav" for contract compatibility) -->
+  <aside class="side-rail top-nav" aria-label="Sidebar navigation">
     <button
       class="rail-close"
       type="button"
@@ -462,9 +586,22 @@
         data-tab="vocabulary"
         aria-controls="vocabulary-tab"
         aria-selected="true"
-        title="Vocabulary"
+        title="Vocabulary &amp; Page"
       >
         <span data-lucide="bookOpen" aria-hidden="true"></span>
+      </button>
+
+      <button
+        class="rail-button"
+        type="button"
+        role="tab"
+        id="tab-btn-practice"
+        data-tab="practice"
+        aria-controls="practice-tab"
+        aria-selected="false"
+        title="Active Recall Practice"
+      >
+        <span class="rail-glyph">✦</span>
       </button>
 
       <button

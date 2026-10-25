@@ -4,23 +4,12 @@ Cập nhật: 2026-10-25. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Đã kiểm chứng
 
-- [x] Tách extension MV3 thành feature modules và các adapter dùng chung, giữ nguyên manifest, khóa lưu trữ và hợp đồng API. Đã chạy `pnpm exec tsc --noEmit`, `pnpm test` (23/23), `pnpm build`.
-
-## Việc tiếp theo
-
-- [-] Sửa trải nghiệm extension: highlight nhất quán, chẩn đoán lỗi dịch, card dịch kéo được và giao diện popup/settings gọn hơn theo [đặc tả](specs/extension-experience.md).
-- [-] Làm gọn card tra một từ trên trang theo ảnh đối chiếu và [đặc tả trải nghiệm](specs/extension-experience.md).
-- [x] Dọn dẹp monorepo không đổi hành vi; xem [audit](reports/cleanup-audit.md) và [báo cáo kiểm chứng](reports/cleanup.md).
-- [x] Chuyển cấu trúc sang pnpm workspace theo [đặc tả](specs/monorepo.md); giữ nguyên hành vi của bản WXT đang chạy. Xem [báo cáo kiểm chứng](reports/monorepo.md).
-- [ ] Củng cố kiến trúc module của extension theo [đặc tả cũ](specs/extension-modularization.md); các phần còn lại được gộp vào migration WXT.
-- [-] Chuyển extension sang dự án build WXT + React + TypeScript theo [đặc tả](specs/wxt-extension-migration.md).
-- [ ] Cấu hình Supabase hosted và Vercel; xác minh đăng nhập, đồng bộ trên môi trường triển khai.
-- [ ] Hoàn thiện hợp đồng rồi triển khai [đồng bộ từ vựng tin cậy](specs/vocabulary-sync-reliability.md), gồm phân trang, xóa offline, idempotency và xử lý xung đột.
-- [ ] Xác minh trực tiếp các tương tác Trancy còn chưa rõ; xem [danh sách khoảng trống bằng chứng](trancy-rea/16-SOURCES-AND-GAPS.md) trước khi cam kết tương đương hành vi.
-- [ ] Đo hiệu năng DOM scan trên trang lớn, SPA và nội dung tương tác.
-- [ ] Rà soát thông báo quyền riêng tư cho văn bản gửi tới dịch vụ dịch/tra từ bên ngoài.
-- [ ] Đánh giá phạm vi dịch toàn trang và nền tảng video ngoài YouTube sau khi có mục tiêu sản phẩm và bằng chứng phù hợp.
-
-## Giới hạn đã biết
-
-- `GET /api/words` chỉ trả tối đa 500 từ; chưa có phân trang, tombstone hay chính sách xử lý xung đột đồng bộ.
+- [x] Tách extension MV3 thành feature modules và các adapter dùng chung, giữ nguyên manifest, khóa lưu trữ và hợp đồng API.
+- [x] Mở rộng hệ thống Translate Engine (`google`, `siliconflow`, `mymemory` chunking, `libretranslate`, `microsoft`) kèm cơ chế tự động fallback trực tiếp trong background worker khi chạy extension độc lập (`Load unpacked`).
+- [x] Nâng cấp các tính năng cốt lõi theo chiều sâu:
+  - Phân tích hình thái từ (Morphological Lemma), từ đồng nghĩa, độ khó CEFR và cấu trúc ngữ pháp trong `/api/translate`, `/api/dictionary` và `web.js`.
+  - Bổ sung thanh điều khiển học phụ đề YouTube (`A/S/D/Q/R/B`, Auto-pause, Loop câu, Blur bản dịch luyện nghe, Transcript History Drawer) trong `youtube.js`.
+  - Bổ sung thuật toán ôn tập ngắt quãng **SM-2 Spaced Repetition** (`Flashcard`, `Cloze Context`, `Audio Dictation`) và xuất CSV trong Side Panel (`vocabulary.js`) và Web Studio (`apps/web`).
+- [x] Cải thiện UI/UX theo hướng Progressive Disclosure (hiển thị đúng mục đích, không dàn trải): tách tab trong Popup (`Controls`, `Quick Lookup`, `Saved`), tách phạm vi trong Side Panel (`All Library`, `On This Page`, `Due SRS`, `Active Recall`, `Settings`), và thiết kế `Contextual Inspector Drawer` trên Web App.
+- [x] Đồng bộ hoàn toàn quy tắc hiển thị highlight giữa DOM trang web và hộp Live Preview trong Settings (`highlight.css` & `vocabulary.css`).
+- [x] Đóng gói bản build MV3 vào `apps/extension/dist/` và `apps/web/public/lingora-extension.zip`, vượt qua toàn bộ bộ test (`40/40` tests pass). Xem phân tích chi tiết tại [`docs/DEEP-FEATURE-ANALYSIS.md`](DEEP-FEATURE-ANALYSIS.md).

@@ -1,6 +1,18 @@
 import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 
+const ENGINE_LABELS = {
+  google: "Google",
+  siliconflow: "SiliconFlow",
+  mymemory: "MyMemory",
+  libretranslate: "Libre",
+  microsoft: "MS Edge",
+};
+
+function normalizeEngine(value) {
+  return typeof value === "string" && ENGINE_LABELS[value] ? value : "google";
+}
+
 export function mountPopup() {
   const enabled = document.querySelector("#enabled");
   renderLucideIcons();
@@ -22,8 +34,26 @@ export function mountPopup() {
   const status = document.querySelector("#account-status");
   const signedIn = document.querySelector("#signed-in");
   const signedOut = document.querySelector("#signed-out");
+  const quickLookupForm = document.querySelector("#quick-lookup-form");
+  const quickLookupInput = document.querySelector("#quick-lookup-input");
+  const quickLookupResult = document.querySelector("#quick-lookup-result");
   let currentEmail = null;
   let savedItems = [];
+
+  // Purposeful Popup Tab Switcher
+  document.querySelectorAll("[data-popup-tab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.popupTab;
+      document.querySelectorAll("[data-popup-tab]").forEach(tab => {
+        const active = tab.dataset.popupTab === target;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      document.querySelectorAll("[data-popup-view]").forEach(view => {
+        view.hidden = view.dataset.popupView !== target;
+      });
+    });
+  });
 
   document.querySelector("#open-vocabulary").addEventListener("click", async () => {
     try {
@@ -42,8 +72,8 @@ export function mountPopup() {
 
   function updateEngineSummary() {
     if (!engineSummaryLabel) return;
-    const textEngine = translationEngine.value === "mymemory" ? "MyMemory" : "Google";
-    const capEngine = captionEngine.value === "mymemory" ? "MyMemory" : "Google";
+    const textEngine = ENGINE_LABELS[translationEngine.value] || "Google";
+    const capEngine = ENGINE_LABELS[captionEngine.value] || "Google";
     engineSummaryLabel.textContent =
       textEngine === capEngine ? textEngine : `${textEngine} · ${capEngine}`;
   }
@@ -65,7 +95,7 @@ export function mountPopup() {
       sourceLanguage: "en",
       targetLanguage: "vi",
       translationEngine: "google",
-      captionEngine: "google"
+      captionEngine: "google",
     },
     settings => {
       enabled.checked = settings.enabled;
@@ -73,24 +103,24 @@ export function mountPopup() {
       savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
       sourceLanguage.value = settings.sourceLanguage;
       language.value = settings.targetLanguage;
-      translationEngine.value = settings.translationEngine === "mymemory" ? "mymemory" : "google";
-      captionEngine.value = settings.captionEngine === "mymemory" ? "mymemory" : "google";
+      translationEngine.value = normalizeEngine(settings.translationEngine);
+      captionEngine.value = normalizeEngine(settings.captionEngine);
       updateEngineSummary();
-    }
+    },
   );
 
   enabled.addEventListener("change", () => savePreference({ enabled: enabled.checked }));
   autoTranslateSelection.addEventListener("change", () =>
-    savePreference({ autoTranslateSelection: autoTranslateSelection.checked })
+    savePreference({ autoTranslateSelection: autoTranslateSelection.checked }),
   );
   savedWordHoverTranslation.addEventListener("change", () =>
-    savePreference({ savedWordHoverTranslation: savedWordHoverTranslation.checked })
+    savePreference({ savedWordHoverTranslation: savedWordHoverTranslation.checked }),
   );
   sourceLanguage.addEventListener("change", () =>
-    savePreference({ sourceLanguage: sourceLanguage.value })
+    savePreference({ sourceLanguage: sourceLanguage.value }),
   );
   language.addEventListener("change", () =>
-    savePreference({ targetLanguage: language.value })
+    savePreference({ targetLanguage: language.value }),
   );
 
   if (swapLanguages) {
@@ -100,7 +130,7 @@ export function mountPopup() {
       language.value = prev;
       savePreference({
         sourceLanguage: sourceLanguage.value,
-        targetLanguage: language.value
+        targetLanguage: language.value,
       });
     });
   }
@@ -113,6 +143,67 @@ export function mountPopup() {
     updateEngineSummary();
     savePreference({ captionEngine: captionEngine.value });
   });
+
+  if (quickLookupForm && quickLookupInput && quickLookupResult) {
+    quickLookupForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const query = quickLookupInput.value.trim();
+      if (!query) return;
+      quickLookupResult.textContent = "Translating…";
+      try {
+        const res = await send({
+          type: "lookup-word",
+          word: query,
+          sourceLanguage: sourceLanguage.value,
+          language: language.value,
+          engine: translationEngine.value,
+        });
+        quickLookupResult.replaceChildren();
+        const head = document.createElement("div");
+        head.className = "ql-head";
+        const strong = document.createElement("strong");
+        strong.textContent = res.translation || query;
+        const badge = document.createElement("span");
+        badge.className = "plan-badge";
+        badge.textContent = ENGINE_LABELS[res.engine || translationEngine.value] || "Engine";
+        head.append(strong, badge);
+        quickLookupResult.append(head);
+
+        if (res.phonetic) {
+          const phon = document.createElement("small");
+          phon.className = "ql-phonetic";
+          phon.textContent = `/${res.phonetic}/`;
+          quickLookupResult.append(phon);
+        }
+        for (const def of (res.definitions || []).slice(0, 2)) {
+          const p = document.createElement("p");
+          p.className = "ql-def";
+          p.textContent = `${def.partOfSpeech ? def.partOfSpeech + ": " : ""}${def.definition}`;
+          quickLookupResult.append(p);
+        }
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "ql-save-btn";
+        saveBtn.textContent = "＋ Save to word shelf";
+        saveBtn.addEventListener("click", async () => {
+          saveBtn.disabled = true;
+          try {
+            await send({
+              type: "save-word",
+              item: { word: query, context: query, book: "My words" },
+            });
+            saveBtn.textContent = "✓ Saved";
+            await loadWords();
+          } catch {
+            saveBtn.disabled = false;
+          }
+        });
+        quickLookupResult.append(saveBtn);
+      } catch (err) {
+        quickLookupResult.textContent = err.message || "Lookup unavailable.";
+      }
+    });
+  }
 
   function showAccount(email) {
     currentEmail = email;
@@ -148,7 +239,7 @@ export function mountPopup() {
     savedItems = items;
     const query = wordSearch.value.trim().toLocaleLowerCase();
     const visibleItems = items.filter(entry =>
-      `${entry.word} ${entry.context || ""}`.toLocaleLowerCase().includes(query)
+      `${entry.word} ${entry.context || ""}`.toLocaleLowerCase().includes(query),
     );
     list.replaceChildren();
     count.textContent = String(items.length);

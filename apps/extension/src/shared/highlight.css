@@ -1,27 +1,46 @@
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style]) {
   color: inherit !important;
   background: transparent !important;
-  border-radius: 3px;
+  border-radius: 4px;
+  padding: 0 2px;
   box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word]) { cursor: pointer; }
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word]) {
+  cursor: pointer;
+}
+
+:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="annotation"] {
+  background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 28%, transparent) !important;
+  box-shadow: inset 0 -2px 0 var(--lingora-highlight-color, #e7853d);
+}
+
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="annotation"]::after {
   content: "↗";
   color: var(--lingora-highlight-color, #e7853d);
-  font: 10px Arial, sans-serif;
+  font: 700 10px Arial, sans-serif;
   vertical-align: super;
+  margin-left: 1px;
 }
+
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="color"] {
-  background: var(--lingora-highlight-color, #e7853d) !important;
+  background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 22%, transparent) !important;
+  color: var(--lingora-highlight-color, #e7853d) !important;
+  font-weight: 650 !important;
 }
+
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="opacity"] {
-  opacity: .52;
+  opacity: 0.58;
+  background: color-mix(in srgb, currentColor 10%, transparent) !important;
 }
+
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="underline"] {
   text-decoration: underline 2px var(--lingora-highlight-color, #e7853d) !important;
   text-underline-offset: 3px;
 }
+
 :is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="bold"] {
   font-weight: 800 !important;
 }

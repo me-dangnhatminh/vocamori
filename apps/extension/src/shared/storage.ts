@@ -7,7 +7,18 @@ export const STORAGE_KEYS = {
   preferencesCache: "preferencesCache",
   wordCache: "wordCache",
   wordLookupCounts: "wordLookupCounts",
+  wordSrsMap: "wordSrsMap",
 } as const;
+
+export interface SrsRecord {
+  stage: "new" | "learning" | "review" | "mastered";
+  intervalDays: number;
+  easeFactor: number;
+  reps: number;
+  lapses: number;
+  dueAt: number;
+  lastReviewedAt: number;
+}
 
 export interface LocalStorageShape extends Record<string, unknown> {
   session?: Session;
@@ -16,6 +27,7 @@ export interface LocalStorageShape extends Record<string, unknown> {
   preferencesCache?: { userId: string; settings: Record<string, unknown>; updatedAt?: string | null };
   wordCache?: WordCache;
   wordLookupCounts?: Record<string, number>;
+  wordSrsMap?: Record<string, SrsRecord>;
 }
 
 export function readLocal<T extends Record<string, unknown> = LocalStorageShape>(keys: ChromeStorageQuery): Promise<T> {

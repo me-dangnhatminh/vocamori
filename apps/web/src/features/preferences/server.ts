@@ -2,11 +2,27 @@ import { userClient } from "../../lib/supabase/server";
 import type { Json } from "../../types/database";
 
 const ALLOWED_KEYS = new Set([
-  "enabled", "autoTranslateSelection", "savedWordHoverTranslation", "sourceLanguage",
-  "targetLanguage", "translationEngine", "captionEngine", "pronunciationAccent",
-  "newWordsEnabled", "siteMode", "siteRules", "highlightStyle", "highlightColor",
-  "knownWords", "activeBook", "vocabularyBooks",
+  "enabled",
+  "autoTranslateSelection",
+  "savedWordHoverTranslation",
+  "sourceLanguage",
+  "targetLanguage",
+  "translationEngine",
+  "captionEngine",
+  "siliconflowModel",
+  "pronunciationAccent",
+  "newWordsEnabled",
+  "siteMode",
+  "siteRules",
+  "highlightStyle",
+  "highlightColor",
+  "knownWords",
+  "activeBook",
+  "vocabularyBooks",
   "lookupCounts",
+  "subtitleMode",
+  "autoPauseSubtitle",
+  "bilingualParagraphMode",
 ]);
 
 function sanitizeSettings(value: unknown) {
@@ -16,16 +32,32 @@ function sanitizeSettings(value: unknown) {
   for (const [key, setting] of Object.entries(input)) {
     if (!ALLOWED_KEYS.has(key)) continue;
     if (key === "knownWords" || key === "vocabularyBooks") {
-      if (!Array.isArray(setting) || setting.length > 500 || setting.some(item => typeof item !== "string" || item.length > 60)) return null;
+      if (
+        !Array.isArray(setting) ||
+        setting.length > 500 ||
+        setting.some(item => typeof item !== "string" || item.length > 60)
+      ) {
+        return null;
+      }
       output[key] = [...new Set(setting.map(item => item.normalize("NFC").trim()).filter(Boolean))];
       continue;
     }
     if (key === "lookupCounts") {
       if (!setting || typeof setting !== "object" || Array.isArray(setting)) return null;
       const entries = Object.entries(setting as Record<string, unknown>);
-      if (entries.length > 500 || entries.some(([word, count]) =>
-        !/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word) || typeof count !== "number" || !Number.isInteger(count) || count < 0 || count > 1000000
-      )) return null;
+      if (
+        entries.length > 500 ||
+        entries.some(
+          ([word, count]) =>
+            !/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word) ||
+            typeof count !== "number" ||
+            !Number.isInteger(count) ||
+            count < 0 ||
+            count > 1000000,
+        )
+      ) {
+        return null;
+      }
       output[key] = Object.fromEntries(entries) as { [key: string]: Json };
       continue;
     }
@@ -33,9 +65,16 @@ function sanitizeSettings(value: unknown) {
       if (!setting || typeof setting !== "object" || Array.isArray(setting)) return null;
       const rules = setting as Record<string, unknown>;
       const normalized = { blacklist: rules.blacklist, whitelist: rules.whitelist };
-      if (![normalized.blacklist, normalized.whitelist].every(items =>
-        Array.isArray(items) && items.length <= 500 && items.every(item => typeof item === "string" && item.length <= 253)
-      )) return null;
+      if (
+        ![normalized.blacklist, normalized.whitelist].every(
+          items =>
+            Array.isArray(items) &&
+            items.length <= 500 &&
+            items.every(item => typeof item === "string" && item.length <= 253),
+        )
+      ) {
+        return null;
+      }
       output[key] = {
         blacklist: [...new Set((normalized.blacklist as string[]).map(item => item.toLowerCase().trim()).filter(Boolean))],
         whitelist: [...new Set((normalized.whitelist as string[]).map(item => item.toLowerCase().trim()).filter(Boolean))],
@@ -49,15 +88,22 @@ function sanitizeSettings(value: unknown) {
   return output;
 }
 
-function unauthorized() { return Response.json({ error: "Sign in required" }, { status: 401 }); }
-function unavailable() { return Response.json({ error: "Preferences service unavailable" }, { status: 503 }); }
+function unauthorized() {
+  return Response.json({ error: "Sign in required" }, { status: 401 });
+}
+function unavailable() {
+  return Response.json({ error: "Preferences service unavailable" }, { status: 503 });
+}
 
 export async function handleGetPreferencesRequest(request: Request): Promise<Response> {
   try {
     const account = await userClient(request);
     if (!account) return unauthorized();
-    const { data, error } = await account.database.from("user_preferences")
-      .select("settings,updated_at").eq("user_id", account.userId).maybeSingle();
+    const { data, error } = await account.database
+      .from("user_preferences")
+      .select("settings,updated_at")
+      .eq("user_id", account.userId)
+      .maybeSingle();
     if (error) return unavailable();
     return Response.json({ settings: data?.settings || {}, updatedAt: data?.updated_at || null });
   } catch {
@@ -71,14 +117,21 @@ export async function handlePatchPreferencesRequest(request: Request): Promise<R
     if (!account) return unauthorized();
     const body: unknown = await request.json();
     const settings = sanitizeSettings(body);
-    if (!settings || !Object.keys(settings).length) return Response.json({ error: "Invalid preferences" }, { status: 400 });
-    const { data: current, error: readError } = await account.database.from("user_preferences")
-      .select("settings").eq("user_id", account.userId).maybeSingle();
+    if (!settings || !Object.keys(settings).length) {
+      return Response.json({ error: "Invalid preferences" }, { status: 400 });
+    }
+    const { data: current, error: readError } = await account.database
+      .from("user_preferences")
+      .select("settings")
+      .eq("user_id", account.userId)
+      .maybeSingle();
     if (readError) return unavailable();
     const merged = { ...((current?.settings || {}) as Record<string, Json>), ...settings };
-    const { data, error } = await account.database.from("user_preferences")
+    const { data, error } = await account.database
+      .from("user_preferences")
       .upsert({ user_id: account.userId, settings: merged, updated_at: new Date().toISOString() })
-      .select("settings,updated_at").single();
+      .select("settings,updated_at")
+      .single();
     if (error) return unavailable();
     return Response.json({ settings: data.settings, updatedAt: data.updated_at });
   } catch (error) {

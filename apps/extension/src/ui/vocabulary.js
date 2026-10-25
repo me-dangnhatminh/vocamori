@@ -3,6 +3,18 @@ import { onStorageChanged, readSync, writeSync } from "../shared/storage";
 import { normalizeDomain, siteAllowed as domainAllowed } from "../features/preferences/site-rules";
 import { wordKey as key, bookOf, libraryBooks as collectBooks } from "../features/vocabulary/books";
 
+const ENGINE_LABELS = {
+  google: "Google",
+  siliconflow: "SiliconFlow",
+  mymemory: "MyMemory",
+  libretranslate: "Libre",
+  microsoft: "MS Edge",
+};
+
+function normalizeEngine(value) {
+  return typeof value === "string" && ENGINE_LABELS[value] ? value : "google";
+}
+
 export function mountVocabulary() {
   const defaults = {
     vocabularyBooks: ["My words"],
@@ -11,12 +23,14 @@ export function mountVocabulary() {
     sourceLanguage: "en",
     targetLanguage: "vi",
     translationEngine: "google",
+    captionEngine: "google",
+    subtitleMode: "bilingual",
     pronunciationAccent: "US",
     newWordsEnabled: false,
     siteMode: "blacklist",
     siteRules: { blacklist: [], whitelist: [] },
     highlightStyle: "color",
-    highlightColor: "#e7853d"
+    highlightColor: "#e7853d",
   };
   const $ = selector => document.querySelector(selector);
   let settings = { ...defaults };
@@ -24,12 +38,15 @@ export function mountVocabulary() {
   let pageWords = [];
   let activeTab = null;
   let currentBook = "all";
+  let currentScope = "library"; // "library" | "page" | "due"
   let bookAction = "create";
+  let practiceMode = "flashcard"; // "flashcard" | "cloze" | "dictation"
+  let practiceIndex = 0;
+  let practiceRevealed = false;
   const lookupCache = new Map();
 
   renderLucideIcons();
 
-  // Switch between Vocabulary and Settings tabs
   function activateTab(tabName) {
     document.querySelectorAll(".rail-button").forEach(item => {
       const active = item.dataset.tab === tabName;
@@ -39,15 +56,17 @@ export function mountVocabulary() {
     document.querySelectorAll("[data-panel]").forEach(panel => {
       panel.hidden = panel.dataset.panel !== tabName;
     });
+    if (tabName === "practice") renderPracticeStage();
   }
 
-  // Trancy-style Settings Sub-view navigation
   function showSettingsSubview(subviewName = null) {
     const home = $("#settings-home-view");
+    const engines = $("#subview-engines");
     const highlights = $("#subview-highlights");
     const access = $("#subview-access");
     if (!home || !highlights || !access) return;
     home.hidden = Boolean(subviewName);
+    if (engines) engines.hidden = subviewName !== "engines";
     highlights.hidden = subviewName !== "highlights";
     access.hidden = subviewName !== "access";
   }
@@ -57,6 +76,33 @@ export function mountVocabulary() {
       const tab = button.dataset.tab;
       activateTab(tab);
       if (tab === "settings") showSettingsSubview(null);
+    });
+  });
+
+  // Purposeful Sub-Scope Switcher (Library vs On This Page vs Due SRS)
+  document.querySelectorAll("[data-vocab-scope]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentScope = btn.dataset.vocabScope || "library";
+      document.querySelectorAll("[data-vocab-scope]").forEach(pill => {
+        pill.classList.toggle("active", pill.dataset.vocabScope === currentScope);
+      });
+      const pageView = $("#scope-view-page");
+      const libSection = $("#library-section");
+      if (pageView) pageView.hidden = currentScope !== "page";
+      if (libSection) libSection.hidden = currentScope === "page";
+      renderWords();
+    });
+  });
+
+  // Practice Mode Switcher
+  document.querySelectorAll("[data-practice-mode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      practiceMode = btn.dataset.practiceMode || "flashcard";
+      practiceRevealed = false;
+      document.querySelectorAll("[data-practice-mode]").forEach(chip => {
+        chip.classList.toggle("active", chip.dataset.practiceMode === practiceMode);
+      });
+      renderPracticeStage();
     });
   });
 
@@ -97,8 +143,14 @@ export function mountVocabulary() {
   const bentoOpenLibrary = $("#bento-open-library");
   if (bentoOpenLibrary) {
     bentoOpenLibrary.addEventListener("click", () => {
-      const lib = $("#library-section");
-      if (lib) lib.scrollIntoView({ behavior: "smooth", block: "start" });
+      currentScope = "library";
+      document.querySelectorAll("[data-vocab-scope]").forEach(pill => {
+        pill.classList.toggle("active", pill.dataset.vocabScope === "library");
+      });
+      const pageView = $("#scope-view-page");
+      const libSection = $("#library-section");
+      if (pageView) pageView.hidden = true;
+      if (libSection) libSection.hidden = false;
       const search = $("#word-search");
       if (search) search.focus();
     });
@@ -111,6 +163,37 @@ export function mountVocabulary() {
       if (!body) return;
       body.hidden = !body.hidden;
       togglePageWordsBtn.setAttribute("aria-expanded", String(!body.hidden));
+    });
+  }
+
+  const exportBtn = $("#export-words-btn");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", () => {
+      if (!words.length) {
+        setStatus("No saved words to export yet.");
+        return;
+      }
+      const csvRows = [
+        ["Word", "Book", "Context", "URL", "SavedAt", "SRS_Stage"].join(","),
+        ...words.map(w =>
+          [
+            `"${String(w.word || "").replace(/"/g, '""')}"`,
+            `"${String(bookOf(w)).replace(/"/g, '""')}"`,
+            `"${String(w.context || "").replace(/"/g, '""')}"`,
+            `"${String(w.url || "").replace(/"/g, '""')}"`,
+            `"${new Date(w.savedAt || Date.now()).toISOString()}"`,
+            `"${w.srs?.stage || "new"}"`,
+          ].join(","),
+        ),
+      ];
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `lingora-vocabulary-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus(`Exported ${words.length} words to CSV.`);
     });
   }
 
@@ -152,7 +235,7 @@ export function mountVocabulary() {
     if (currentBook !== "all" && !books.includes(currentBook)) currentBook = "all";
     select.replaceChildren(
       new Option("All books", "all"),
-      ...books.map(name => new Option(name, name))
+      ...books.map(name => new Option(name, name)),
     );
     select.value = currentBook;
     const isCustom = currentBook !== "all" && currentBook !== "My words";
@@ -175,12 +258,28 @@ export function mountVocabulary() {
     $("#site-toggle").disabled = !domain;
     $("#new-words-enabled").checked = Boolean(settings.newWordsEnabled);
 
+    const txEngine = normalizeEngine(settings.translationEngine);
+    const capEngine = normalizeEngine(settings.captionEngine);
+    const panelTx = $("#panel-translation-engine");
+    if (panelTx) panelTx.value = txEngine;
+    const panelCap = $("#panel-caption-engine");
+    if (panelCap) panelCap.value = capEngine;
+    const panelSubMode = $("#panel-subtitle-mode");
+    if (panelSubMode && settings.subtitleMode) panelSubMode.value = settings.subtitleMode;
+    const menuEngineSummary = $("#menu-engine-summary");
+    if (menuEngineSummary) {
+      menuEngineSummary.textContent =
+        txEngine === capEngine
+          ? ENGINE_LABELS[txEngine]
+          : `${ENGINE_LABELS[txEngine]} · ${ENGINE_LABELS[capEngine]}`;
+    }
+
     const mode = settings.siteMode === "whitelist" ? "whitelist" : "blacklist";
     const modeInput = $(`input[name="site-mode"][value="${mode}"]`);
     if (modeInput) modeInput.checked = true;
 
     const style = ["annotation", "color", "opacity", "underline", "bold"].includes(
-      settings.highlightStyle
+      settings.highlightStyle,
     )
       ? settings.highlightStyle
       : "color";
@@ -217,7 +316,7 @@ export function mountVocabulary() {
       color: "Color",
       opacity: "Soft",
       underline: "Underline",
-      bold: "Bold"
+      bold: "Bold",
     };
     const menuHighlightSummary = $("#menu-highlight-summary");
     if (menuHighlightSummary) {
@@ -303,6 +402,16 @@ export function mountVocabulary() {
       pronunciation.append(label, audio);
       details.append(pronunciation);
     }
+    if (result.lemma && result.lemma.toLocaleLowerCase() !== entry.word.toLocaleLowerCase()) {
+      const lemmaRow = document.createElement("p");
+      lemmaRow.className = "sense";
+      const b = document.createElement("b");
+      b.textContent = "base";
+      const s = document.createElement("span");
+      s.textContent = result.lemma;
+      lemmaRow.append(b, s);
+      details.append(lemmaRow);
+    }
     for (const definition of (result.definitions || []).slice(0, 3)) {
       const row = document.createElement("p");
       row.className = "sense";
@@ -334,7 +443,7 @@ export function mountVocabulary() {
           word: entry.word,
           sourceLanguage: settings.sourceLanguage,
           language: settings.targetLanguage,
-          engine: settings.translationEngine
+          engine: settings.translationEngine,
         });
         lookupCache.set(wordKey, result);
       } catch (error) {
@@ -342,6 +451,13 @@ export function mountVocabulary() {
       }
     }
     if (!details.hidden) renderLookup(details, entry);
+  }
+
+  function isWordDue(entry) {
+    const knownState = (settings.knownWords || []).some(item => key(item) === key(entry.word));
+    if (knownState) return false;
+    if (!entry.srs || !entry.srs.dueAt) return true;
+    return entry.srs.dueAt <= Date.now();
   }
 
   function wordRow(entry) {
@@ -357,10 +473,13 @@ export function mountVocabulary() {
     expand.setAttribute("aria-label", `Show definition for ${entry.word}`);
     const word = document.createElement("strong");
     word.textContent = entry.word;
+    const srsBadge = document.createElement("span");
+    srsBadge.className = `srs-pill srs-${entry.srs?.stage || "new"}`;
+    srsBadge.textContent = entry.srs?.stage || "new";
     const chevron = document.createElement("span");
     chevron.innerHTML = lucideIcon("chevronDown");
     chevron.setAttribute("aria-hidden", "true");
-    expand.append(word, chevron);
+    expand.append(word, srsBadge, chevron);
 
     const details = document.createElement("div");
     details.className = "word-details";
@@ -473,9 +592,16 @@ export function mountVocabulary() {
     renderBooks();
     $("#total-count").textContent = String(words.length);
     const inBook = words.filter(entry => currentBook === "all" || bookOf(entry) === currentBook);
+    const dueWords = inBook.filter(isWordDue);
+    const dueCountEl = $("#due-count");
+    if (dueCountEl) dueCountEl.textContent = String(dueWords.length);
+    const practiceDuePill = $("#practice-due-pill");
+    if (practiceDuePill) practiceDuePill.textContent = `${dueWords.length} due`;
+
+    const basePool = currentScope === "due" ? dueWords : inBook;
     const query = key($("#word-search").value.trim());
-    const visible = inBook.filter(entry =>
-      key(`${entry.word} ${entry.context || ""}`).includes(query)
+    const visible = basePool.filter(entry =>
+      key(`${entry.word} ${entry.context || ""}`).includes(query),
     );
     $("#library-count").textContent = `${inBook.length} ${inBook.length === 1 ? "word" : "words"}`;
     $("#all-words").replaceChildren(...visible.map(wordRow));
@@ -486,19 +612,21 @@ export function mountVocabulary() {
       updateEmptyBox(
         libEmpty,
         "No saved words yet.",
-        "Select text on any webpage to start building your vocabulary."
+        "Select text on any webpage to start building your vocabulary.",
       );
-    } else if (query) {
+    } else if (currentScope === "due" && dueWords.length === 0) {
       updateEmptyBox(
         libEmpty,
-        "No matches.",
-        "Try another search keyword."
+        "All caught up!",
+        "You have reviewed all due words in this book.",
       );
+    } else if (query) {
+      updateEmptyBox(libEmpty, "No matches.", "Try another search keyword.");
     } else {
       updateEmptyBox(
         libEmpty,
         "No words in this book.",
-        "Move words here using the ⋮ menu on any word."
+        "Move words here using the ⋮ menu on any word.",
       );
     }
 
@@ -507,6 +635,180 @@ export function mountVocabulary() {
     $("#page-count").textContent = String(onPage.length);
     $("#page-words").replaceChildren(...onPage.map(wordRow));
     $("#page-empty").hidden = onPage.length > 0;
+  }
+
+  function renderPracticeStage() {
+    const stage = $("#practice-stage");
+    if (!stage) return;
+    stage.replaceChildren();
+    const pool = words.filter(isWordDue);
+    const activePool = pool.length ? pool : words;
+    if (!activePool.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.innerHTML =
+        '<p class="empty-title">Save words to start practicing</p><p class="empty-hint">Select words on YouTube captions or webpages to unlock Flashcards, Cloze Context, and Audio Dictation.</p>';
+      stage.append(empty);
+      return;
+    }
+    if (practiceIndex >= activePool.length) practiceIndex = 0;
+    const current = activePool[practiceIndex];
+    const cached = lookupCache.get(key(current.word));
+
+    const card = document.createElement("div");
+    card.className = "srs-card";
+
+    const meta = document.createElement("div");
+    meta.className = "srs-meta";
+    const stepText = document.createElement("span");
+    stepText.textContent = `Card ${practiceIndex + 1} of ${activePool.length}`;
+    const bookBadge = document.createElement("span");
+    bookBadge.className = "plan-pill";
+    bookBadge.textContent = bookOf(current);
+    meta.append(stepText, bookBadge);
+    card.append(meta);
+
+    if (practiceMode === "flashcard") {
+      const wordTitle = document.createElement("h2");
+      wordTitle.className = "srs-word";
+      wordTitle.textContent = current.word;
+      const audioBtn = document.createElement("button");
+      audioBtn.type = "button";
+      audioBtn.className = "text-button";
+      audioBtn.textContent = "🔊 Listen pronunciation";
+      audioBtn.addEventListener("click", () => speak(current.word, cached));
+      card.append(wordTitle, audioBtn);
+
+      if (current.context) {
+        const ctx = document.createElement("p");
+        ctx.className = "srs-context";
+        ctx.textContent = `“${current.context}”`;
+        card.append(ctx);
+      }
+
+      if (!practiceRevealed) {
+        const revealBtn = document.createElement("button");
+        revealBtn.type = "button";
+        revealBtn.className = "srs-reveal-btn";
+        revealBtn.textContent = "Show Meaning & Answer";
+        revealBtn.addEventListener("click", async () => {
+          practiceRevealed = true;
+          if (!lookupCache.has(key(current.word))) {
+            try {
+              const res = await send({
+                type: "lookup-word",
+                word: current.word,
+                sourceLanguage: settings.sourceLanguage,
+                language: settings.targetLanguage,
+                engine: settings.translationEngine,
+              });
+              lookupCache.set(key(current.word), res);
+            } catch {}
+          }
+          renderPracticeStage();
+        });
+        card.append(revealBtn);
+      } else {
+        const answerBox = document.createElement("div");
+        answerBox.className = "srs-answer";
+        const trans = document.createElement("strong");
+        trans.textContent = cached?.translation || "Meaning unlocked";
+        answerBox.append(trans);
+        if (cached?.definitions?.[0]?.definition) {
+          const def = document.createElement("p");
+          def.textContent = cached.definitions[0].definition;
+          answerBox.append(def);
+        }
+        card.append(answerBox, buildGradeBar(current));
+      }
+    } else if (practiceMode === "cloze") {
+      const sentence = current.context || `Remember the word ${current.word} in context.`;
+      const masked = sentence.replace(
+        new RegExp(current.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+        "_______",
+      );
+      const prompt = document.createElement("p");
+      prompt.className = "srs-context";
+      prompt.textContent = `Fill in the missing word:\n“${masked}”`;
+      const form = document.createElement("form");
+      form.className = "inline-form";
+      const input = document.createElement("input");
+      input.placeholder = "Type the missing word…";
+      input.autocomplete = "off";
+      const checkBtn = document.createElement("button");
+      checkBtn.type = "submit";
+      checkBtn.textContent = "Check";
+      const feedback = document.createElement("p");
+      feedback.className = "srs-feedback";
+      form.append(input, checkBtn);
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const ok = key(input.value.trim()) === key(current.word);
+        feedback.textContent = ok
+          ? `✓ Correct! "${current.word}"`
+          : `✗ Expected "${current.word}"`;
+        practiceRevealed = true;
+        card.append(buildGradeBar(current));
+      });
+      card.append(prompt, form, feedback);
+    } else {
+      // dictation
+      const playPrompt = document.createElement("button");
+      playPrompt.type = "button";
+      playPrompt.className = "srs-reveal-btn";
+      playPrompt.textContent = "🔊 Play Audio & Type Word";
+      playPrompt.addEventListener("click", () => speak(current.word, cached));
+      const form = document.createElement("form");
+      form.className = "inline-form";
+      const input = document.createElement("input");
+      input.placeholder = "Type what you hear…";
+      const checkBtn = document.createElement("button");
+      checkBtn.type = "submit";
+      checkBtn.textContent = "Verify";
+      const feedback = document.createElement("p");
+      feedback.className = "srs-feedback";
+      form.append(input, checkBtn);
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const ok = key(input.value.trim()) === key(current.word);
+        feedback.textContent = ok
+          ? `✓ Spot on! "${current.word}"`
+          : `✗ Answer: "${current.word}"`;
+        card.append(buildGradeBar(current));
+      });
+      card.append(playPrompt, form, feedback);
+    }
+
+    stage.append(card);
+  }
+
+  function buildGradeBar(entry) {
+    const bar = document.createElement("div");
+    bar.className = "srs-grade-bar";
+    const grades = [
+      ["again", "Again · 10m"],
+      ["hard", "Hard · 1d"],
+      ["good", "Good · 3d"],
+      ["easy", "Easy · 5d"],
+    ];
+    for (const [grade, label] of grades) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `srs-grade-btn grade-${grade}`;
+      btn.textContent = label;
+      btn.addEventListener("click", async () => {
+        try {
+          const res = await send({ type: "review-word", word: entry.word, grade });
+          if (res?.srs) entry.srs = res.srs;
+        } catch {}
+        practiceRevealed = false;
+        practiceIndex++;
+        renderWords();
+        renderPracticeStage();
+      });
+      bar.append(btn);
+    }
+    return bar;
   }
 
   async function loadWords() {
@@ -599,7 +901,7 @@ export function mountVocabulary() {
       currentBook = "all";
       await saveSettings({
         vocabularyBooks: settings.vocabularyBooks.filter(book => book !== name),
-        activeBook: "My words"
+        activeBook: "My words",
       });
       await loadWords();
     } catch (error) {
@@ -610,19 +912,43 @@ export function mountVocabulary() {
     const domain = normalizeDomain(activeTab?.url || "");
     if (!domain) return;
     const mode = settings.siteMode === "whitelist" ? "whitelist" : "blacklist";
-    await updateRule(mode, domain, mode === "whitelist" ? event.target.checked : !event.target.checked);
+    await updateRule(
+      mode,
+      domain,
+      mode === "whitelist" ? event.target.checked : !event.target.checked,
+    );
   });
   $("#new-words-enabled").addEventListener("change", event =>
-    saveSettings({ newWordsEnabled: event.target.checked })
+    saveSettings({ newWordsEnabled: event.target.checked }),
   );
+  const panelTx = $("#panel-translation-engine");
+  if (panelTx) {
+    panelTx.addEventListener("change", event =>
+      saveSettings({ translationEngine: event.target.value }),
+    );
+  }
+  const panelCap = $("#panel-caption-engine");
+  if (panelCap) {
+    panelCap.addEventListener("change", event =>
+      saveSettings({ captionEngine: event.target.value }),
+    );
+  }
+  const panelSubMode = $("#panel-subtitle-mode");
+  if (panelSubMode) {
+    panelSubMode.addEventListener("change", event =>
+      saveSettings({ subtitleMode: event.target.value }),
+    );
+  }
   document.querySelectorAll('input[name="site-mode"]').forEach(input =>
-    input.addEventListener("change", event => saveSettings({ siteMode: event.target.value }))
+    input.addEventListener("change", event => saveSettings({ siteMode: event.target.value })),
   );
   document.querySelectorAll('input[name="highlight-style"]').forEach(input =>
-    input.addEventListener("change", event => saveSettings({ highlightStyle: event.target.value }))
+    input.addEventListener("change", event =>
+      saveSettings({ highlightStyle: event.target.value }),
+    ),
   );
   $("#highlight-color").addEventListener("input", event =>
-    saveSettings({ highlightColor: event.target.value })
+    saveSettings({ highlightColor: event.target.value }),
   );
   $("#domain-form").addEventListener("submit", async event => {
     event.preventDefault();
@@ -631,7 +957,11 @@ export function mountVocabulary() {
       setStatus("Enter a valid website domain.");
       return;
     }
-    await updateRule(settings.siteMode === "whitelist" ? "whitelist" : "blacklist", domain, true);
+    await updateRule(
+      settings.siteMode === "whitelist" ? "whitelist" : "blacklist",
+      domain,
+      true,
+    );
     $("#domain-input").value = "";
   });
 
@@ -664,7 +994,9 @@ export function mountVocabulary() {
       renderWords();
       if (changes.siteRules || changes.siteMode || changes.newWordsEnabled) refreshPageWords();
     }
-    if (area === "local" && (changes.savedWords || changes.session)) loadWords();
+    if (area === "local" && (changes.savedWords || changes.session || changes.wordSrsMap)) {
+      loadWords();
+    }
   });
 
   (async () => {

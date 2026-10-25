@@ -32,7 +32,7 @@
 }
 
 body {
-  width: 360px;
+  width: 368px;
   max-height: 600px;
   margin: 0;
   overflow-y: auto;
@@ -67,7 +67,7 @@ a:focus-visible {
 }
 
 .popup-shell {
-  padding: 14px 14px 16px;
+  padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -146,6 +146,113 @@ a:focus-visible {
   overflow: hidden;
 }
 
+/* Segmented Popup Tabs */
+.popup-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--color-bg-subtle);
+}
+
+.popup-tab {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.popup-tab.active {
+  background: var(--color-bg-surface);
+  color: var(--color-focus);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.popup-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Quick Lookup Card */
+.quick-lookup-card {
+  padding: 12px;
+}
+
+.quick-lookup-form {
+  display: flex;
+  gap: 6px;
+}
+
+.quick-lookup-form input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+}
+
+.quick-lookup-form button {
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-focus);
+  color: var(--color-action-on-dark);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.quick-lookup-result {
+  padding-top: 8px;
+  font-size: 12.5px;
+}
+
+.ql-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ql-head strong {
+  font-size: 15px;
+  color: var(--color-focus);
+}
+
+.ql-phonetic {
+  display: block;
+  color: var(--color-text-muted);
+  margin-bottom: 6px;
+}
+
+.ql-def {
+  margin: 4px 0;
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.ql-save-btn {
+  margin-top: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 7px;
+  background: var(--color-bg-page);
+  color: var(--color-focus);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
 /* Language Bar */
 .language-section {
   display: grid;
@@ -199,7 +306,7 @@ a:focus-visible {
   color: var(--color-focus);
 }
 
-/* Switch Rows (Trancy Settings List Style) */
+/* Switch Rows */
 .control-section {
   padding: 2px 12px;
 }
@@ -208,8 +315,8 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 50px;
-  padding: 7px 0;
+  min-height: 48px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--color-border-default);
   cursor: pointer;
 }
@@ -339,18 +446,6 @@ a:focus-visible {
   font-weight: 650;
 }
 
-.count-badge {
-  min-width: 24px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--color-bg-subtle);
-  color: var(--color-focus);
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
 #word-search,
 .account input {
   width: 100%;
@@ -369,7 +464,7 @@ a:focus-visible {
 }
 
 #words {
-  max-height: 135px;
+  max-height: 170px;
   margin: 6px 0 0;
   padding: 0;
   overflow-y: auto;
@@ -490,7 +585,7 @@ a:focus-visible {
 }
 
 .engine-settings .language-row {
-  grid-template-columns: minmax(0, 1fr) 145px;
+  grid-template-columns: minmax(0, 1fr) 150px;
   align-items: center;
   gap: 8px;
   padding: 4px 0;
