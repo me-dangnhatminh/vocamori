@@ -1,52 +1,7 @@
 <div class="panel-shell">
-  <!-- Sticky Top Header with Integrated Tab Navigation -->
-  <header class="masthead">
-    <div class="brand-group">
-      <img src="lingora-horizontal.svg" alt="Lingora" class="brand" />
-      <span class="badge-eyebrow">LEARNING SPACE</span>
-    </div>
-
-    <nav class="top-nav" role="tablist" aria-label="Extension sections">
-      <button
-        class="nav-tab rail-button active"
-        type="button"
-        role="tab"
-        id="tab-btn-vocab"
-        data-tab="vocabulary"
-        aria-controls="vocabulary-tab"
-        aria-selected="true"
-        title="Vocabulary"
-      >
-        <span data-lucide="bookOpen" aria-hidden="true"></span>
-        <span class="nav-tab-label">Words</span>
-      </button>
-      <button
-        class="nav-tab rail-button"
-        type="button"
-        role="tab"
-        id="tab-btn-settings"
-        data-tab="settings"
-        aria-controls="settings-tab"
-        aria-selected="false"
-        title="Settings"
-      >
-        <span data-lucide="settings" aria-hidden="true"></span>
-        <span class="nav-tab-label">Settings</span>
-      </button>
-      <div class="nav-divider" aria-hidden="true"></div>
-      <button
-        class="rail-close icon-button"
-        type="button"
-        aria-label="Close panel"
-        title="Close panel"
-      >
-        <span data-lucide="x" aria-hidden="true"></span>
-      </button>
-    </nav>
-  </header>
-
+  <!-- LEFT COLUMN: Main Content Area -->
   <main class="panel-content">
-    <!-- Live Status Toast / Banner -->
+    <!-- Live Status Toast -->
     <p
       id="status"
       class="status-banner"
@@ -55,7 +10,9 @@
       hidden
     ></p>
 
-    <!-- TAB 1: VOCABULARY -->
+    <!-- ==========================================
+         TAB 1: VOCABULARY (Trancy Dashboard Style)
+         ========================================== -->
     <div
       class="tab-panel"
       id="vocabulary-tab"
@@ -63,124 +20,169 @@
       aria-labelledby="tab-btn-vocab"
       data-panel="vocabulary"
     >
-      <!-- 1. Overview Bar -->
-      <section class="intro-bar" aria-labelledby="vocabulary-title">
-        <div>
-          <p class="eyebrow">VOCABULARY</p>
-          <h1 id="vocabulary-title">Your words</h1>
+      <!-- Top Masthead (Brand + Plan Badge) -->
+      <header class="masthead">
+        <div class="brand-group">
+          <img src="lingora-horizontal.svg" alt="Lingora" class="brand" />
         </div>
-        <div class="library-total" aria-label="Total saved words">
-          <strong id="total-count">0</strong>
-          <span>saved</span>
-        </div>
-      </section>
+        <span class="plan-pill" id="sync-badge-pill">Free</span>
+      </header>
 
-      <!-- 2. Active Page Context Card -->
-      <section class="site-card" aria-labelledby="site-title">
-        <div class="card-header">
-          <div>
-            <p class="eyebrow">THIS PAGE</p>
-            <h2 id="site-title">Words on this page</h2>
-          </div>
-          <span id="page-count" class="count-pill">0</span>
-        </div>
+      <!-- 2-Column Bento Cards (Like Trancy's "27 Từ vựng" & "Chọn Sách từ vựng") -->
+      <section class="bento-grid" aria-label="Vocabulary summary">
+        <!-- Bento Card 1: Total Saved Words (Clicks to open/scroll to Library) -->
+        <button
+          type="button"
+          id="bento-open-library"
+          class="bento-card"
+          title="View all saved words"
+        >
+          <span class="bento-icon bento-icon-pink" aria-hidden="true">♥</span>
+          <span class="bento-meta">
+            <strong id="total-count">0</strong>
+            <small id="vocabulary-title">Your words</small>
+          </span>
+        </button>
 
-        <div class="domain-bar">
-          <p id="page-domain" class="muted truncate">
-            Open an HTTP(S) page to scan.
-          </p>
-          <button
-            id="refresh-page"
-            type="button"
-            class="icon-button refresh-btn"
-            aria-label="Rescan current page"
-            title="Rescan page"
-          >
-            <span data-lucide="refreshCw" aria-hidden="true"></span>
-          </button>
-        </div>
-
-        <label class="toggle-row" for="site-toggle">
-          <span>Highlight words on this site</span>
-          <input id="site-toggle" type="checkbox" role="switch" />
-        </label>
-
-        <ul id="page-words" class="word-list"></ul>
-
-        <div id="page-empty" class="empty-state">
-          <p class="empty-title">No saved words on this page</p>
-          <p class="empty-hint">
-            Highlight any word while reading to save it here.
-          </p>
-        </div>
-      </section>
-
-      <!-- 3. Vocabulary Library & Books Manager -->
-      <section class="library" aria-labelledby="library-title">
-        <div class="section-heading">
-          <h2 id="library-title">All words</h2>
-          <span id="library-count" class="muted">0 words</span>
-        </div>
-
-        <!-- Book Selector Toolbar -->
-        <div class="book-section" aria-labelledby="book-title">
-          <div class="book-toolbar">
+        <!-- Bento Card 2: Vocabulary Book Selector -->
+        <div class="bento-card bento-book-card">
+          <span class="bento-icon bento-icon-amber" aria-hidden="true">
+            <span data-lucide="bookOpen"></span>
+          </span>
+          <div class="bento-meta">
             <label id="book-title" for="book-select" class="visually-hidden">
               Vocabulary Book
             </label>
             <select id="book-select" aria-label="Choose vocabulary book">
               <option value="all">All books</option>
             </select>
-            <div class="book-actions">
-              <button
-                id="new-book"
-                type="button"
-                class="text-button"
-                title="Create new book"
-              >
-                + New book
-              </button>
-              <button
-                id="rename-book"
-                type="button"
-                class="text-button"
-                aria-label="Rename selected book"
-                title="Rename book"
-                hidden
-              >
-                Rename
-              </button>
-              <button
-                id="delete-book"
-                type="button"
-                class="text-button danger-text"
-                aria-label="Delete selected book"
-                title="Delete book"
-                hidden
-              >
-                Delete
-              </button>
-            </div>
+            <small>Vocabulary book</small>
           </div>
+        </div>
+      </section>
 
-          <form id="book-form" class="popover-form" hidden>
-            <label for="book-name">Book name</label>
-            <div class="inline-form">
-              <input
-                id="book-name"
-                maxlength="60"
-                placeholder="e.g., IELTS, Tech Articles..."
-                required
-              />
-              <button type="submit" class="btn-primary">Save</button>
-              <button id="cancel-book" type="button" class="quiet-button">
-                Cancel
-              </button>
-            </div>
-          </form>
+      <!-- Compact Book Actions Bar (Create / Rename / Delete Book) -->
+      <div class="book-manage-strip">
+        <div class="book-actions">
+          <button
+            id="new-book"
+            type="button"
+            class="text-button"
+            title="Create new book"
+          >
+            + New book
+          </button>
+          <button
+            id="rename-book"
+            type="button"
+            class="text-button"
+            aria-label="Rename selected book"
+            hidden
+          >
+            Rename
+          </button>
+          <button
+            id="delete-book"
+            type="button"
+            class="text-button danger-text"
+            aria-label="Delete selected book"
+            hidden
+          >
+            Delete
+          </button>
         </div>
 
-        <!-- Search Input with Icon -->
+        <form id="book-form" class="popover-form" hidden>
+          <label for="book-name">Book name</label>
+          <div class="inline-form">
+            <input
+              id="book-name"
+              maxlength="60"
+              placeholder="e.g., IELTS, Tech..."
+              required
+            />
+            <button type="submit" class="btn-primary">Save</button>
+            <button id="cancel-book" type="button" class="quiet-button">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Site Access Card (Trancy's "Luôn cho phép trên" Card) -->
+      <section class="site-access-card" aria-labelledby="site-allow-label">
+        <label class="site-allow-top" for="site-toggle">
+          <strong id="site-allow-label">Always allow on</strong>
+          <input id="site-toggle" type="checkbox" role="switch" />
+        </label>
+
+        <div class="site-allow-bottom">
+          <div class="domain-inline">
+            <p id="page-domain" class="muted truncate">
+              Open an HTTP(S) page to scan.
+            </p>
+            <button
+              id="refresh-page"
+              type="button"
+              class="mini-icon-btn"
+              aria-label="Rescan current page"
+              title="Rescan page"
+            >
+              <span data-lucide="refreshCw" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="jump-to-rules"
+            class="rule-jump-link"
+            title="Configure website access rules"
+          >
+            <span id="rule-summary-badge">Blacklist · 0</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Section 1: Words on This Page (Trancy's "Từ vựng trên trang này 1") -->
+      <section class="page-words-section" aria-labelledby="site-title">
+        <div class="list-section-header">
+          <div class="list-title-wrap">
+            <h2 id="site-title">Words on this page</h2>
+            <span id="page-count" class="accent-count">0</span>
+          </div>
+          <button
+            type="button"
+            id="toggle-page-words"
+            class="collapse-link"
+            aria-expanded="true"
+          >
+            <span>Expand</span>
+            <span class="chevron-glyph" aria-hidden="true">⌄</span>
+          </button>
+        </div>
+
+        <div id="page-words-body">
+          <ul id="page-words" class="word-list"></ul>
+
+          <div id="page-empty" class="empty-state compact-empty">
+            <p class="empty-title">No saved words on this page</p>
+            <p class="empty-hint">
+              Select any word while reading to save it here.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: All Words Library -->
+      <section class="library" id="library-section" aria-labelledby="library-title">
+        <div class="list-section-header">
+          <div class="list-title-wrap">
+            <h2 id="library-title">All saved words</h2>
+            <span id="library-count" class="muted">0 words</span>
+          </div>
+        </div>
+
         <div class="search-box">
           <label class="visually-hidden" for="word-search">
             Search saved words
@@ -193,7 +195,7 @@
           <input
             id="word-search"
             type="search"
-            placeholder="Search your library or context..."
+            placeholder="Search words or context..."
           />
         </div>
 
@@ -208,7 +210,9 @@
       </section>
     </div>
 
-    <!-- TAB 2: SETTINGS -->
+    <!-- ==========================================
+         TAB 2: SETTINGS (Trancy Drill-down Style)
+         ========================================== -->
     <div
       class="tab-panel"
       id="settings-tab"
@@ -218,27 +222,108 @@
       hidden
     >
       <section class="settings-page" aria-labelledby="settings-title">
-        <div class="settings-title">
-          <p class="eyebrow">PREFERENCES</p>
-          <h1 id="settings-title">Settings</h1>
-          <p class="muted">Choose where Lingora works and how words appear.</p>
-        </div>
+        <!-- VIEW A: Main Settings Menu List (Like Trancy's "Cài đặt" screen) -->
+        <div id="settings-home-view">
+          <header class="masthead settings-masthead">
+            <h1 id="settings-title">Settings</h1>
+            <span class="plan-pill">Free</span>
+          </header>
 
-        <!-- Group 1: Word Highlights & Live Preview -->
-        <section class="settings-group" aria-labelledby="highlight-title">
-          <div class="settings-group-head">
-            <h2 id="highlight-title">Word highlights</h2>
-            <p class="muted">Saved words and suggestions use the same style.</p>
+          <div class="menu-group">
+            <div class="menu-row" id="account-menu-row">
+              <span class="menu-icon icon-slate" aria-hidden="true">👤</span>
+              <span class="menu-label">Sync status</span>
+              <button type="button" id="sync-signin" class="menu-value-link">
+                <span id="sync-status-label">Local only</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
           </div>
 
-          <!-- Interactive Live Preview -->
+          <p class="menu-section-caption">Main preferences</p>
+          <div class="menu-group">
+            <button
+              type="button"
+              class="menu-row menu-row-btn"
+              data-open-subview="highlights"
+            >
+              <span class="menu-icon icon-purple" aria-hidden="true"><u>A</u></span>
+              <span class="menu-label">Word highlights</span>
+              <span class="menu-value">
+                <span id="menu-highlight-summary">Color</span>
+                <span aria-hidden="true">›</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="menu-row menu-row-btn"
+              data-open-subview="access"
+            >
+              <span class="menu-icon icon-blue" aria-hidden="true">🌐</span>
+              <span class="menu-label">Website access</span>
+              <span class="menu-value">
+                <span id="menu-access-summary">Blacklist · 0</span>
+                <span aria-hidden="true">›</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- VIEW B: Sub-page "Word highlights" (Like Trancy's "Làm nổi bật từ...") -->
+        <section
+          id="subview-highlights"
+          class="settings-subview"
+          aria-labelledby="highlight-title"
+          hidden
+        >
+          <header class="subview-header">
+            <button
+              type="button"
+              class="back-btn"
+              data-back-settings
+              aria-label="Back to settings"
+            >
+              ‹
+            </button>
+            <h2 id="highlight-title">Word highlights</h2>
+          </header>
+
+          <p class="subview-desc">
+            Automatically spot unfamiliar words and customize how saved words appear on webpages.
+          </p>
+
+          <!-- Card: Toggle + Live Preview + Style Chips + Color -->
+          <div class="subview-card">
+            <label class="subview-row" for="new-words-enabled">
+              <span class="subview-row-left">
+                <span class="menu-icon icon-purple" aria-hidden="true"><u>A</u></span>
+                <strong>Suggest new words</strong>
+              </span>
+              <input id="new-words-enabled" type="checkbox" role="switch" />
+            </label>
+
+            <label
+              class="subview-row"
+              id="highlight-color-row"
+              for="highlight-color"
+            >
+              <span class="subview-row-left">
+                <span class="menu-icon icon-amber" aria-hidden="true">🎨</span>
+                <strong>Highlight color</strong>
+              </span>
+              <input id="highlight-color" type="color" value="#e7853d" />
+            </label>
+          </div>
+
+          <!-- Live Preview Box -->
           <div class="preview-card preview" aria-live="polite">
             <span class="eyebrow">LIVE PREVIEW</span>
             <p>A <mark id="style-preview">subtle</mark> change in meaning.</p>
           </div>
 
           <fieldset class="style-options">
-            <legend>Appearance style</legend>
+            <legend class="subview-section-title">Appearance style</legend>
             <div class="chip-grid">
               <label class="chip-option radio-option">
                 <input
@@ -283,80 +368,138 @@
               </label>
             </div>
           </fieldset>
-
-          <label
-            class="color-row"
-            id="highlight-color-row"
-            for="highlight-color"
-          >
-            <span>Highlight color</span>
-            <div class="color-picker-wrapper">
-              <input id="highlight-color" type="color" value="#e7853d" />
-            </div>
-          </label>
-
-          <hr class="group-divider" />
-
-          <label class="toggle-row" for="new-words-enabled">
-            <span class="toggle-text">
-              <strong>Suggest new words</strong>
-              <small>Automatically spot unfamiliar words while browsing.</small>
-            </span>
-            <input id="new-words-enabled" type="checkbox" role="switch" />
-          </label>
         </section>
 
-        <!-- Group 2: Website Access Rules -->
-        <section class="settings-group" aria-labelledby="website-access-title">
-          <div class="settings-group-head">
+        <!-- VIEW C: Sub-page "Website access" (Like Trancy's "Quy tắc đánh dấu") -->
+        <section
+          id="subview-access"
+          class="settings-subview"
+          aria-labelledby="website-access-title"
+          hidden
+        >
+          <header class="subview-header">
+            <button
+              type="button"
+              class="back-btn"
+              data-back-settings
+              aria-label="Back to settings"
+            >
+              ‹
+            </button>
             <h2 id="website-access-title">Website access</h2>
-            <p class="muted">Control which pages show saved words.</p>
-          </div>
+          </header>
+
+          <p class="subview-desc">
+            Control which websites highlight saved words and vocabulary suggestions.
+          </p>
 
           <fieldset class="rule-mode">
-            <legend class="visually-hidden">Website access mode</legend>
-            <label class="radio-card radio-option">
-              <input type="radio" name="site-mode" value="blacklist" checked />
-              <div>
-                <strong>All sites except blocked</strong>
-                <small>Works everywhere unless you block a domain below.</small>
-              </div>
-            </label>
-            <label class="radio-card radio-option">
-              <input type="radio" name="site-mode" value="whitelist" />
-              <div>
-                <strong>Only listed sites</strong>
-                <small>Stays off until you manually add a domain below.</small>
-              </div>
-            </label>
+            <legend class="subview-section-title">Highlight rules</legend>
+            <div class="subview-card">
+              <label class="trancy-radio-row">
+                <span class="trancy-radio-text">
+                  <strong id="blacklist-label">Blacklist (0)</strong>
+                  <small>Works on all sites except blocked domains</small>
+                </span>
+                <input type="radio" name="site-mode" value="blacklist" checked />
+              </label>
+
+              <label class="trancy-radio-row">
+                <span class="trancy-radio-text">
+                  <strong id="whitelist-label">Whitelist (0)</strong>
+                  <small>Works only on domains listed below</small>
+                </span>
+                <input type="radio" name="site-mode" value="whitelist" />
+              </label>
+            </div>
           </fieldset>
 
           <form id="domain-form" class="domain-form">
-            <label for="domain-input">Manage domains</label>
+            <label for="domain-input" class="visually-hidden">Website domain</label>
             <div class="inline-form">
               <input
                 id="domain-input"
-                placeholder="e.g., wikipedia.org"
+                placeholder="Enter domain (e.g. example.com)"
                 required
               />
-              <button type="submit" class="btn-secondary">Add</button>
+              <button type="submit" class="btn-primary">Add</button>
             </div>
           </form>
 
-          <ul
-            id="domain-list"
-            class="domain-list"
-            aria-label="Configured websites"
-          ></ul>
+          <div class="domain-box">
+            <ul
+              id="domain-list"
+              class="domain-list"
+              aria-label="Configured websites"
+            ></ul>
+            <div id="domain-empty" class="domain-empty">
+              <span class="domain-empty-icon" aria-hidden="true">🔗</span>
+              <p>No websites configured yet</p>
+            </div>
+          </div>
         </section>
       </section>
     </div>
   </main>
 
-  <footer class="panel-footer">
-    <span id="sync-status-text">Saved locally.</span>
-    <button type="button" id="sync-signin" class="link-button">
-      Manage sync in popup
+  <!-- RIGHT COLUMN: Trancy-style Compact Vertical Side Rail -->
+  <aside class="side-rail" aria-label="Sidebar navigation">
+    <button
+      class="rail-close"
+      type="button"
+      aria-label="Close panel"
+      title="Close panel"
+    >
+      <span data-lucide="x" aria-hidden="true"></span>
     </button>
-  </footer>
+
+    <div class="rail-nav" role="tablist" aria-orientation="vertical">
+      <button
+        class="rail-button active"
+        type="button"
+        role="tab"
+        id="tab-btn-vocab"
+        data-tab="vocabulary"
+        aria-controls="vocabulary-tab"
+        aria-selected="true"
+        title="Vocabulary"
+      >
+        <span data-lucide="bookOpen" aria-hidden="true"></span>
+      </button>
+
+      <button
+        class="rail-button"
+        type="button"
+        role="tab"
+        id="tab-btn-settings"
+        data-tab="settings"
+        aria-controls="settings-tab"
+        aria-selected="false"
+        title="Settings"
+      >
+        <span data-lucide="settings" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <div class="rail-shortcuts" aria-label="Quick shortcuts">
+      <button
+        type="button"
+        class="rail-shortcut-btn"
+        id="rail-open-highlights"
+        title="Word highlight styles"
+        aria-label="Word highlight styles"
+      >
+        <span class="rail-glyph">A</span>
+      </button>
+      <button
+        type="button"
+        class="rail-shortcut-btn"
+        id="rail-open-access"
+        title="Website access rules"
+        aria-label="Website access rules"
+      >
+        <span data-lucide="refreshCw" aria-hidden="true"></span>
+      </button>
+    </div>
+  </aside>
 </div>

@@ -29,24 +29,92 @@ export function mountVocabulary() {
 
   renderLucideIcons();
 
+  // Switch between Vocabulary and Settings tabs
+  function activateTab(tabName) {
+    document.querySelectorAll(".rail-button").forEach(item => {
+      const active = item.dataset.tab === tabName;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll("[data-panel]").forEach(panel => {
+      panel.hidden = panel.dataset.panel !== tabName;
+    });
+  }
+
+  // Trancy-style Settings Sub-view navigation
+  function showSettingsSubview(subviewName = null) {
+    const home = $("#settings-home-view");
+    const highlights = $("#subview-highlights");
+    const access = $("#subview-access");
+    if (!home || !highlights || !access) return;
+    home.hidden = Boolean(subviewName);
+    highlights.hidden = subviewName !== "highlights";
+    access.hidden = subviewName !== "access";
+  }
+
   document.querySelectorAll("[data-tab]").forEach(button => {
     button.addEventListener("click", () => {
       const tab = button.dataset.tab;
-      document.querySelectorAll("[data-tab]").forEach(item => {
-        const active = item === button;
-        item.classList.toggle("active", active);
-        item.setAttribute("aria-selected", String(active));
-      });
-      document.querySelectorAll("[data-panel]").forEach(panel => {
-        panel.hidden = panel.dataset.panel !== tab;
-      });
+      activateTab(tab);
+      if (tab === "settings") showSettingsSubview(null);
     });
   });
 
-  const closeBtn = document.querySelector(".rail-close");
-  if (closeBtn) {
-    closeBtn.addEventListener("click", () => window.close());
+  document.querySelectorAll("[data-open-subview]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      showSettingsSubview(btn.dataset.openSubview);
+    });
+  });
+
+  document.querySelectorAll("[data-back-settings]").forEach(btn => {
+    btn.addEventListener("click", () => showSettingsSubview(null));
+  });
+
+  const railHighlights = $("#rail-open-highlights");
+  if (railHighlights) {
+    railHighlights.addEventListener("click", () => {
+      activateTab("settings");
+      showSettingsSubview("highlights");
+    });
   }
+
+  const railAccess = $("#rail-open-access");
+  if (railAccess) {
+    railAccess.addEventListener("click", () => {
+      activateTab("settings");
+      showSettingsSubview("access");
+    });
+  }
+
+  const jumpToRules = $("#jump-to-rules");
+  if (jumpToRules) {
+    jumpToRules.addEventListener("click", () => {
+      activateTab("settings");
+      showSettingsSubview("access");
+    });
+  }
+
+  const bentoOpenLibrary = $("#bento-open-library");
+  if (bentoOpenLibrary) {
+    bentoOpenLibrary.addEventListener("click", () => {
+      const lib = $("#library-section");
+      if (lib) lib.scrollIntoView({ behavior: "smooth", block: "start" });
+      const search = $("#word-search");
+      if (search) search.focus();
+    });
+  }
+
+  const togglePageWordsBtn = $("#toggle-page-words");
+  if (togglePageWordsBtn) {
+    togglePageWordsBtn.addEventListener("click", () => {
+      const body = $("#page-words-body");
+      if (!body) return;
+      body.hidden = !body.hidden;
+      togglePageWordsBtn.setAttribute("aria-expanded", String(!body.hidden));
+    });
+  }
+
+  document.querySelector(".rail-close").addEventListener("click", () => window.close());
 
   function send(message) {
     return requestRuntimeMessage(message);
@@ -87,16 +155,16 @@ export function mountVocabulary() {
       ...books.map(name => new Option(name, name))
     );
     select.value = currentBook;
-    const isCustomBook = currentBook !== "all" && currentBook !== "My words";
+    const isCustom = currentBook !== "all" && currentBook !== "My words";
     const renameBtn = $("#rename-book");
     const deleteBtn = $("#delete-book");
     if (renameBtn) {
-      renameBtn.disabled = !isCustomBook;
-      renameBtn.hidden = !isCustomBook;
+      renameBtn.disabled = !isCustom;
+      renameBtn.hidden = !isCustom;
     }
     if (deleteBtn) {
-      deleteBtn.disabled = !isCustomBook;
-      deleteBtn.hidden = !isCustomBook;
+      deleteBtn.disabled = !isCustom;
+      deleteBtn.hidden = !isCustom;
     }
   }
 
@@ -129,7 +197,33 @@ export function mountVocabulary() {
     preview.dataset.style = style;
     preview.style.setProperty("--lingora-highlight-color", color);
 
+    const blacklistRules = settings.siteRules?.blacklist || [];
+    const whitelistRules = settings.siteRules?.whitelist || [];
     const rules = settings.siteRules?.[mode] || [];
+
+    const blacklistLabel = $("#blacklist-label");
+    if (blacklistLabel) blacklistLabel.textContent = `Blacklist (${blacklistRules.length})`;
+    const whitelistLabel = $("#whitelist-label");
+    if (whitelistLabel) whitelistLabel.textContent = `Whitelist (${whitelistRules.length})`;
+
+    const modeSummaryText = `${mode === "whitelist" ? "Whitelist" : "Blacklist"} · ${rules.length}`;
+    const ruleSummaryBadge = $("#rule-summary-badge");
+    if (ruleSummaryBadge) ruleSummaryBadge.textContent = modeSummaryText;
+    const menuAccessSummary = $("#menu-access-summary");
+    if (menuAccessSummary) menuAccessSummary.textContent = modeSummaryText;
+
+    const styleNames = {
+      annotation: "Marker",
+      color: "Color",
+      opacity: "Soft",
+      underline: "Underline",
+      bold: "Bold"
+    };
+    const menuHighlightSummary = $("#menu-highlight-summary");
+    if (menuHighlightSummary) {
+      menuHighlightSummary.textContent = styleNames[style] || "Color";
+    }
+
     const list = $("#domain-list");
     list.replaceChildren();
     for (const rule of rules) {
@@ -144,6 +238,9 @@ export function mountVocabulary() {
       row.append(label, remove);
       list.append(row);
     }
+
+    const domainEmpty = $("#domain-empty");
+    if (domainEmpty) domainEmpty.hidden = rules.length > 0;
   }
 
   async function updateRule(mode, domain, add) {
@@ -258,7 +355,6 @@ export function mountVocabulary() {
     expand.type = "button";
     expand.setAttribute("aria-expanded", "false");
     expand.setAttribute("aria-label", `Show definition for ${entry.word}`);
-
     const word = document.createElement("strong");
     word.textContent = entry.word;
     const chevron = document.createElement("span");
@@ -307,7 +403,7 @@ export function mountVocabulary() {
     const menu = document.createElement("details");
     menu.className = "row-menu";
     const summary = document.createElement("summary");
-    summary.textContent = "⋯";
+    summary.textContent = "⋮";
     summary.setAttribute("aria-label", `More actions for ${entry.word}`);
     const menuContent = document.createElement("div");
     menuContent.className = "row-menu-content";
@@ -337,7 +433,6 @@ export function mountVocabulary() {
     copy.addEventListener("click", async () => {
       await navigator.clipboard.writeText(entry.word);
       menu.open = false;
-      setStatus(`Copied “${entry.word}” to clipboard.`);
     });
     menuContent.append(moveLabel, copy);
 
@@ -362,7 +457,7 @@ export function mountVocabulary() {
     return row;
   }
 
-  function updateEmptyState(container, titleText, hintText) {
+  function updateEmptyBox(container, titleText, hintText) {
     if (!container) return;
     const titleEl = container.querySelector(".empty-title");
     const hintEl = container.querySelector(".empty-hint");
@@ -388,22 +483,22 @@ export function mountVocabulary() {
     const libEmpty = $("#library-empty");
     libEmpty.hidden = visible.length > 0;
     if (words.length === 0) {
-      updateEmptyState(
+      updateEmptyBox(
         libEmpty,
         "No saved words yet.",
-        "Select text on any webpage or YouTube caption to build your vocabulary."
+        "Select text on any webpage to start building your vocabulary."
       );
     } else if (query) {
-      updateEmptyState(
+      updateEmptyBox(
         libEmpty,
         "No matches.",
-        "Try searching with a different keyword or clearing the filter."
+        "Try another search keyword."
       );
     } else {
-      updateEmptyState(
+      updateEmptyBox(
         libEmpty,
         "No words in this book.",
-        "Move words here using the ⋯ menu on any word card."
+        "Move words here using the ⋮ menu on any word."
       );
     }
 
@@ -543,16 +638,17 @@ export function mountVocabulary() {
   const syncSigninBtn = $("#sync-signin");
   if (syncSigninBtn) {
     syncSigninBtn.addEventListener("click", () => {
-      setStatus("Click the Lingora extension icon in the toolbar to sign in and sync.");
+      setStatus("Open the Lingora extension popup in the browser toolbar to sign in.");
     });
   }
 
   send({ type: "auth-state" })
     .then(result => {
-      const syncStatusText = $("#sync-status-text");
-      if (syncStatusText && result?.email) {
-        syncStatusText.textContent = `Synced as ${result.email}`;
-        if (syncSigninBtn) syncSigninBtn.hidden = true;
+      const label = $("#sync-status-label");
+      const badge = $("#sync-badge-pill");
+      if (result?.email) {
+        if (label) label.textContent = result.email;
+        if (badge) badge.textContent = "Synced";
       }
     })
     .catch(() => {});

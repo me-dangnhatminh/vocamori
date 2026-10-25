@@ -2,45 +2,18 @@
   <header class="popup-header">
     <div class="brand-wrap">
       <img class="brand-logo" src="lingora-horizontal.svg" alt="Lingora">
+      <span class="plan-badge" id="popup-sync-pill">Free</span>
     </div>
-    <span class="header-badge">QUICK CONTROLS</span>
+    <button type="button" id="open-vocabulary" class="open-vocabulary-pill" title="Open sidebar">
+      <span>Sidebar</span>
+      <span data-lucide="externalLink" aria-hidden="true"></span>
+    </button>
   </header>
 
-  <button type="button" id="open-vocabulary" class="open-vocabulary">
-    <span class="open-vocabulary-text">
-      <strong>Open vocabulary</strong>
-      <small>Manage books, highlights &amp; site rules</small>
-    </span>
-    <span data-lucide="externalLink" aria-hidden="true"></span>
-  </button>
-
-  <section class="control-section" aria-label="Browsing controls">
-    <label class="switch-row" for="enabled">
-      <span class="switch-copy">
-        <strong>Bilingual captions</strong>
-        <small>Show dual subtitles on YouTube videos</small>
-      </span>
-      <input type="checkbox" id="enabled" role="switch">
-    </label>
-    <label class="switch-row" for="auto-translate-selection">
-      <span class="switch-copy">
-        <strong>Translate selections</strong>
-        <small>Pop up translation card when selecting text</small>
-      </span>
-      <input type="checkbox" id="auto-translate-selection" role="switch" checked>
-    </label>
-    <label class="switch-row" for="saved-word-hover-translation">
-      <span class="switch-copy">
-        <strong>Hover translations</strong>
-        <small>Preview meaning on saved words in pages</small>
-      </span>
-      <input type="checkbox" id="saved-word-hover-translation" role="switch" checked>
-    </label>
-  </section>
-
-  <section class="language-section" aria-label="Languages">
+  <!-- Language Pair Card -->
+  <section class="language-section card-surface" aria-label="Languages">
     <label class="language-row" for="source-language">
-      <span>From</span>
+      <span>Learning</span>
       <select id="source-language">
         <option value="en">English</option>
         <option value="vi">Vietnamese</option>
@@ -74,79 +47,113 @@
     </label>
   </section>
 
-  <section class="saved-section" aria-labelledby="saved-title">
+  <!-- Main Controls Group (Trancy-style icon rows) -->
+  <section class="control-section card-surface" aria-label="Browsing controls">
+    <label class="switch-row" for="enabled">
+      <span class="row-icon icon-red" aria-hidden="true">CC</span>
+      <span class="switch-copy">
+        <strong>Bilingual captions</strong>
+        <small>Dual subtitles on YouTube</small>
+      </span>
+      <input type="checkbox" id="enabled" role="switch">
+    </label>
+
+    <label class="switch-row" for="auto-translate-selection">
+      <span class="row-icon icon-purple" aria-hidden="true">文A</span>
+      <span class="switch-copy">
+        <strong>Translate selections</strong>
+        <small>Popup card when selecting text</small>
+      </span>
+      <input type="checkbox" id="auto-translate-selection" role="switch" checked>
+    </label>
+
+    <label class="switch-row" for="saved-word-hover-translation">
+      <span class="row-icon icon-blue" aria-hidden="true">✦</span>
+      <span class="switch-copy">
+        <strong>Hover translations</strong>
+        <small>Quick meaning on saved words</small>
+      </span>
+      <input type="checkbox" id="saved-word-hover-translation" role="switch" checked>
+    </label>
+  </section>
+
+  <!-- Saved Words Quick List -->
+  <section class="saved-section card-surface" aria-labelledby="saved-title">
     <div class="saved-head">
-      <strong id="saved-title">Recent saved words</strong>
-      <span id="count" class="count-badge" aria-label="Saved words count">0</span>
+      <div class="saved-title-group">
+        <span class="mini-heart" aria-hidden="true">♥</span>
+        <strong id="saved-title">Saved words</strong>
+      </div>
+      <span id="count" class="count-badge">0</span>
     </div>
-    <div class="search-field">
-      <input
-        id="word-search"
-        type="search"
-        placeholder="Filter saved words or context…"
-        aria-label="Find a saved word"
-      >
-    </div>
+    <input
+      id="word-search"
+      type="search"
+      placeholder="Search saved words…"
+      aria-label="Find a saved word"
+    >
     <ul id="words" aria-live="polite"></ul>
-    <p id="empty" class="empty-msg">Save a word from a caption or webpage to see it here.</p>
+    <p id="empty" class="empty-msg">Save a word from a caption or page to see it here.</p>
     <p id="no-results" class="empty-msg" hidden>No saved words match this search.</p>
   </section>
 
-  <details class="engine-settings">
-    <summary>
-      <strong id="engine-settings-title">Translation engines</strong>
-      <span id="engine-summary-label">Google</span>
-    </summary>
-    <div class="details-body">
-      <p class="engine-help">Choose a preferred free engine. Lingora automatically falls back when needed.</p>
-      <label class="language-row" for="translation-engine">
-        <span>Web text &amp; words</span>
-        <select id="translation-engine">
-          <option value="google">Google Translate</option>
-          <option value="mymemory">MyMemory</option>
-        </select>
-      </label>
-      <label class="language-row" for="caption-engine">
-        <span>YouTube captions</span>
-        <select id="caption-engine">
-          <option value="google">Google Translate</option>
-          <option value="mymemory">MyMemory</option>
-        </select>
-      </label>
-      <p class="engine-note">MyMemory limits anonymous requests to 500 bytes. Long text may use the fallback engine.</p>
-    </div>
-  </details>
+  <!-- Drill-down style Accordions for Engine & Account -->
+  <div class="settings-list card-surface">
+    <details class="engine-settings">
+      <summary>
+        <span class="row-icon icon-teal" aria-hidden="true">AI</span>
+        <strong id="engine-settings-title">Translation engines</strong>
+        <span id="engine-summary-label" class="summary-value">Google</span>
+      </summary>
+      <div class="details-body">
+        <p class="engine-help">Choose a preferred free engine. Lingora automatically falls back when needed.</p>
+        <label class="language-row" for="translation-engine">
+          <span>Web text &amp; words</span>
+          <select id="translation-engine">
+            <option value="google">Google Translate</option>
+            <option value="mymemory">MyMemory</option>
+          </select>
+        </label>
+        <label class="language-row" for="caption-engine">
+          <span>YouTube captions</span>
+          <select id="caption-engine">
+            <option value="google">Google Translate</option>
+            <option value="mymemory">MyMemory</option>
+          </select>
+        </label>
+        <p class="engine-note">MyMemory limits anonymous requests to 500 bytes.</p>
+      </div>
+    </details>
 
-  <details class="account" id="account-details">
-    <summary>
-      <strong>Cloud sync</strong>
-      <span id="account-badge">Sign in or manage</span>
-    </summary>
-    <div class="details-body">
-      <div id="signed-out">
-        <p>Sign in to back up and sync your vocabulary across devices.</p>
-        <form id="auth-form">
-          <input id="email" type="email" autocomplete="email" placeholder="Email address" required>
-          <input id="password" type="password" autocomplete="current-password" placeholder="Password (min. 6 chars)" minlength="6" required>
-          <div class="auth-actions">
-            <button type="submit" class="btn-primary">Sign in</button>
-            <button type="button" id="sign-up" class="btn-secondary">Create account</button>
-          </div>
-        </form>
-      </div>
-      <div id="signed-in" hidden>
-        <div class="signed-in-info">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="account-email"></span>
+    <details class="account">
+      <summary>
+        <span class="row-icon icon-amber" aria-hidden="true">☁</span>
+        <strong>Sync account</strong>
+        <span id="account-summary-label" class="summary-value">Sign in</span>
+      </summary>
+      <div class="details-body">
+        <div id="signed-out">
+          <p>Sign in to keep your words synced across devices.</p>
+          <form id="auth-form">
+            <input id="email" type="email" autocomplete="email" placeholder="Email" required>
+            <input id="password" type="password" autocomplete="current-password" placeholder="Password (min. 6 chars)" minlength="6" required>
+            <div class="auth-actions">
+              <button type="submit" class="btn-primary">Sign in</button>
+              <button type="button" id="sign-up" class="btn-secondary">Create account</button>
+            </div>
+          </form>
         </div>
-        <button type="button" id="sign-out" class="btn-secondary">Sign out</button>
+        <div id="signed-in" hidden>
+          <span id="account-email"></span>
+          <button type="button" id="sign-out" class="btn-secondary">Sign out</button>
+        </div>
+        <p id="account-status" role="status" aria-live="polite"></p>
       </div>
-      <p id="account-status" role="status" aria-live="polite"></p>
-    </div>
-  </details>
+    </details>
+  </div>
 
   <footer>
-    Selected text is sent to translation services. Words saved offline sync after sign-in.
+    Selected text is sent to translation services.
     <a href="https://dictionaryapi.dev/" target="_blank" rel="noreferrer">Dictionary source</a>
   </footer>
 </main>

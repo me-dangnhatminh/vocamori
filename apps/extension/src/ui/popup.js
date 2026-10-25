@@ -12,6 +12,8 @@ export function mountPopup() {
   const translationEngine = document.querySelector("#translation-engine");
   const captionEngine = document.querySelector("#caption-engine");
   const engineSummaryLabel = document.querySelector("#engine-summary-label");
+  const accountSummaryLabel = document.querySelector("#account-summary-label");
+  const popupSyncPill = document.querySelector("#popup-sync-pill");
   const list = document.querySelector("#words");
   const empty = document.querySelector("#empty");
   const noResults = document.querySelector("#no-results");
@@ -20,7 +22,6 @@ export function mountPopup() {
   const status = document.querySelector("#account-status");
   const signedIn = document.querySelector("#signed-in");
   const signedOut = document.querySelector("#signed-out");
-  const accountBadge = document.querySelector("#account-badge");
   let currentEmail = null;
   let savedItems = [];
 
@@ -43,7 +44,8 @@ export function mountPopup() {
     if (!engineSummaryLabel) return;
     const textEngine = translationEngine.value === "mymemory" ? "MyMemory" : "Google";
     const capEngine = captionEngine.value === "mymemory" ? "MyMemory" : "Google";
-    engineSummaryLabel.textContent = textEngine === capEngine ? textEngine : `${textEngine} / ${capEngine}`;
+    engineSummaryLabel.textContent =
+      textEngine === capEngine ? textEngine : `${textEngine} · ${capEngine}`;
   }
 
   async function savePreference(patch) {
@@ -84,7 +86,6 @@ export function mountPopup() {
   savedWordHoverTranslation.addEventListener("change", () =>
     savePreference({ savedWordHoverTranslation: savedWordHoverTranslation.checked })
   );
-
   sourceLanguage.addEventListener("change", () =>
     savePreference({ sourceLanguage: sourceLanguage.value })
   );
@@ -94,9 +95,9 @@ export function mountPopup() {
 
   if (swapLanguages) {
     swapLanguages.addEventListener("click", () => {
-      const prevSource = sourceLanguage.value;
+      const prev = sourceLanguage.value;
       sourceLanguage.value = language.value;
-      language.value = prevSource;
+      language.value = prev;
       savePreference({
         sourceLanguage: sourceLanguage.value,
         targetLanguage: language.value
@@ -118,8 +119,11 @@ export function mountPopup() {
     signedIn.hidden = !email;
     signedOut.hidden = Boolean(email);
     document.querySelector("#account-email").textContent = email || "";
-    if (accountBadge) {
-      accountBadge.textContent = email ? "Synced" : "Sign in or manage";
+    if (accountSummaryLabel) {
+      accountSummaryLabel.textContent = email ? email.split("@")[0] : "Sign in";
+    }
+    if (popupSyncPill) {
+      popupSyncPill.textContent = email ? "Synced" : "Free";
     }
   }
 
@@ -150,7 +154,6 @@ export function mountPopup() {
     count.textContent = String(items.length);
     empty.hidden = items.length > 0;
     noResults.hidden = items.length === 0 || visibleItems.length > 0;
-
     for (const entry of visibleItems) {
       const row = document.createElement("li");
       const details = document.createElement("div");
