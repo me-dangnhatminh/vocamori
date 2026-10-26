@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Wireframe hợp nhất 3 chế độ Video, Shadowing và Dictation trên một layout học tập có sidebar.">
+  <title>Wireframe | Video · Shadowing · Dictation</title>
+  <style>
+    /* ====== Layout tokens: focus on accurate structure rather than visual skin ====== */
+    :root {
+      color-scheme: dark;
+      --header-h: 72px;
+      --sidebar-w: 36.07%;
+      --base: #101217;
+      --surface: #181b22;
+      --surface-2: #20242c;
+      --surface-3: #2a303a;
+      --line: #343a45;
+      --line-strong: #4b5564;
+      --text: #f2f4f8;
+      --text-secondary: #aeb5c0;
+      --text-muted: #858d99;
+      --accent: #a3aefc;
+      --accent-tint: rgba(147, 163, 255, .11);
+      --radius: 11px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { height: 100%; }
+    body { margin: 0; min-width: 320px; min-height: 100%; background: var(--base); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 14px; line-height: 1.5; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .svg-icon { width: 19px; height: 19px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+    .icon-btn, .action-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 36px; height: 36px; padding: 0 9px; border: 1px solid transparent; border-radius: 8px; color: var(--text-secondary); background: transparent; transition: background .16s, color .16s, border-color .16s; }
+    .icon-btn:hover, .action-btn:hover { color: var(--text); background: var(--surface-3); }
+    .icon-btn[aria-pressed="true"] { color: var(--accent); background: var(--accent-tint); }
+    .app { display: grid; grid-template-rows: var(--header-h) minmax(0, 1fr); height: 100dvh; min-height: 530px; overflow: hidden; }
+
+    /* ====== Zone 1 / page navbar ====== */
+    .navbar { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--surface); }
+    .navbar-left, .navbar-right, .top-actions, .title-group { display: flex; align-items: center; min-width: 0; }
+    .navbar-left { flex: 1 1 auto; gap: 11px; }
+    .title-group { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+    .page-title { color: var(--text); font-weight: 650; font-size: 14px; max-width: min(45vw, 550px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .page-channel { font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px; }
+    .navbar-right { flex: 0 0 auto; gap: 13px; }
+    .top-actions { gap: 3px; border-left: 1px solid var(--line); padding-left: 11px; }
+    .ai-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; white-space: nowrap; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 11px; background: var(--surface-2); color: var(--text); font-size: 12px; }
+    .ai-btn:hover { background: var(--surface-3); }
+    .ai-btn .svg-icon { color: var(--accent); width: 16px; height: 16px; }
+
+    /* ====== Workspace split: left 63.93%, right 36.07% ====== */
+    .workspace { min-width: 0; min-height: 0; display: flex; overflow: hidden; }
+    .practice-main { min-width: 0; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; background: #111419; }
+    .media-area { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 26px clamp(16px, 3vw, 52px) 21px; }
+    .media-inner { width: 100%; max-width: 1120px; display: flex; flex-direction: column; gap: 18px; }
+    .wire-tag { color: var(--text-muted); font-size: 10px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    .video-box { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: min(56vh, 630px); margin: auto; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--radius); background: repeating-linear-gradient(135deg, #1b2028 0, #1b2028 24px, #20252d 24px, #20252d 25px); display: flex; align-items: center; justify-content: center; }
+    .video-box::after { content: ''; position: absolute; inset: 14px; border: 1px dashed rgba(195, 202, 215, .20); border-radius: 7px; pointer-events: none; }
+    .video-corner { position: absolute; top: 23px; left: 25px; color: var(--text-secondary); font-size: 12px; letter-spacing: .05em; }
+    .video-placeholder { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; color: #d1d6df; text-align: center; }
+    .video-placeholder .video-play { width: 64px; height: 64px; border-radius: 50%; border: 1px solid #59616e; background: rgba(11, 13, 18, .65); display: flex; align-items: center; justify-content: center; color: var(--text); }
+    .video-play .svg-icon { width: 27px; height: 27px; }
+    .video-placeholder strong { letter-spacing: .08em; font-size: 13px; font-weight: 650; }
+    .video-placeholder span { font-size: 12px; color: var(--text-muted); }
+    .video-ratio { position: absolute; right: 25px; bottom: 22px; padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: 5px; background: #191d24; color: #c2cad5; font-size: 11px; }
+    .subtitle-box { min-height: 91px; border-radius: var(--radius); padding: 13px 22px; text-align: center; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+    .subtitle-original { font-size: clamp(15px, 1.45vw, 19px); font-weight: 600; line-height: 1.45; }
+    .subtitle-translation { font-size: 13px; color: var(--text-secondary); }
+
+    /* ====== Zone 2 / bottom player control row ====== */
+    .player-controls { flex: 0 0 auto; border-top: 1px solid var(--line); background: var(--surface); padding: 12px 18px 14px; }
+    .progress-row { display: flex; align-items: center; min-height: 14px; margin-bottom: 5px; }
+    .progress { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 5px; border: 0; padding: 0; margin: 0; border-radius: 100px; background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--progress, 2%), #454c56 var(--progress, 2%), #454c56 100%); cursor: pointer; }
+    .progress::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #d8ddff; border: 2px solid var(--surface); }
+    .progress::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #d8ddff; border: 2px solid var(--surface); }
+    .controls-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .control-left, .control-right, .controls-secondary { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .control-time { color: var(--text-secondary); white-space: nowrap; font-size: 12px; margin: 0 2px 0 4px; font-variant-numeric: tabular-nums; }
+    .control-time em { color: var(--text-muted); font-size: 11px; font-style: normal; margin-left: 3px; }
+    .chip { display: inline-flex; align-items: center; justify-content: center; padding: 3px 7px; min-width: 29px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 11px; font-weight: 650; color: var(--text); }
+    .volume-group { display: flex; align-items: center; gap: 3px; }
+    .volume { appearance: none; -webkit-appearance: none; width: 66px; height: 4px; background: #606875; border-radius: 5px; accent-color: var(--accent); }
+    .volume::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    .volume::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+
+    /* ====== Zone 3 / right sidebar + transcript ====== */
+    .sidebar { position: relative; width: var(--sidebar-w); flex: 0 0 var(--sidebar-w); min-width: 270px; max-width: 57%; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); }
+    .sidebar.is-hidden { display: none; }
+    .sidebar-resizer { position: absolute; z-index: 10; top: 0; bottom: 0; left: -5px; width: 10px; cursor: col-resize; }
+    .sidebar-resizer:hover::before, .sidebar-resizer.resizing::before { content: ''; width: 3px; height: 100%; position: absolute; top: 0; left: 4px; background: var(--accent); }
+    .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 63px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+    .tab { position: relative; min-width: 0; background: transparent; border: 0; padding: 10px 5px 9px; color: var(--text-muted); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; font-size: 11px; }
+    .tab:hover { color: var(--text); background: rgba(255, 255, 255, .03); }
+    .tab[aria-selected="true"] { color: var(--accent); background: var(--accent-tint); }
+    .tab[aria-selected="true"]::after { content: ''; position: absolute; bottom: 0; left: 22%; width: 56%; height: 2px; border-radius: 2px; background: var(--accent); }
+    .tab .svg-icon { width: 18px; height: 18px; }
+    .tab-count { color: var(--text-muted); font-size: 10px; margin-left: 3px; }
+    .sidebar-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-color: #4c5564 transparent; scrollbar-width: thin; }
+    .transcript-list { padding: 11px 13px 30px; }
+    .transcript-item { padding: 14px 14px 13px; margin-bottom: 8px; border-radius: 9px; border: 1px solid transparent; cursor: pointer; transition: background .15s, border-color .15s; }
+    .transcript-item:hover { background: rgba(255, 255, 255, .035); }
+    .transcript-item.active { background: var(--accent-tint); border-color: #566185; }
+    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; }
+    .item-timestamp { font-size: 12px; color: var(--accent); font-weight: 650; font-variant-numeric: tabular-nums; }
+    .item-actions { display: flex; align-items: center; gap: 6px; }
+    .mini-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 5px; background: none; border: 0; border-radius: 5px; color: var(--text-muted); font-size: 11px; }
+    .mini-btn:hover, .mini-btn[aria-pressed="true"] { background: var(--surface-3); color: var(--accent); }
+    .mini-btn .svg-icon { width: 13px; height: 13px; }
+    .item-original { color: var(--text); font-size: 14px; font-weight: 540; line-height: 1.65; }
+    .item-translated { margin-top: 6px; color: var(--text-secondary); font-size: 13px; line-height: 1.55; }
+    .empty-panel { padding: 28px 20px; }
+    .empty-panel h2 { margin: 0 0 6px; font-size: 16px; }
+    .empty-panel p { margin: 0 0 20px; font-size: 13px; color: var(--text-muted); }
+    .skeleton { height: 52px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: linear-gradient(90deg, var(--surface-2) 0%, #282d36 60%, var(--surface-2) 100%); }
+    .skeleton:nth-child(3) { width: 89%; }
+    .skeleton:nth-child(4) { width: 96%; }
+    .skeleton:nth-child(5) { width: 73%; }
+    .back-to-active { position: absolute; right: 20px; bottom: 15px; background: var(--surface-3); color: var(--text); border: 1px solid var(--line-strong); border-radius: 100px; padding: 8px 13px; box-shadow: 0 5px 20px #0005; display: none; align-items: center; gap: 7px; font-size: 12px; }
+    .back-to-active.is-visible { display: flex; }
+    .back-to-active:hover { background: #37404c; }
+
+    .toast { position: fixed; left: 50%; bottom: 25px; z-index: 30; transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; border: 1px solid var(--line-strong); background: #303745; color: white; padding: 9px 16px; border-radius: 8px; font-size: 12px; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .layout-guide { position: fixed; z-index: 50; top: 83px; right: 14px; max-width: min(330px, calc(100vw - 30px)); padding: 14px 17px; border-radius: 10px; border: 1px solid var(--line-strong); background: #252b35; box-shadow: 0 12px 34px #0008; color: var(--text-secondary); font-size: 12px; display: none; }
+    .layout-guide.open { display: block; }
+    .layout-guide strong { display: block; color: white; margin-bottom: 7px; }
+    .layout-guide code { color: #d9dfff; }
+    .layout-guide div + div { margin-top: 6px; }
+
+    /* Tablet: smaller split and simplified toolbar. */
+    @media (max-width: 1090px) {
+      :root { --sidebar-w: 38%; }
+      .navbar { padding: 0 12px; }
+      .navbar-right { gap: 5px; }
+      .top-actions { padding-left: 5px; }
+      .media-area { padding: 18px; }
+      .media-inner { gap: 13px; }
+      .volume { width: 45px; }
+      .sidebar { min-width: 245px; }
+    }
+    @media (max-width: 800px) {
+      :root { --header-h: 66px; }
+      .ai-btn { font-size: 0; width: 36px; justify-content: center; padding: 0; }
+      .page-title { max-width: 39vw; }
+      .navbar-right .hide-tablet { display: none; }
+      .control-left, .control-right { gap: 1px; }
+      .control-time { font-size: 11px; }
+      .volume { display: none; }
+      .player-controls { padding: 10px; }
+      .sidebar { min-width: 240px; }
+      .transcript-list { padding: 9px; }
+      .transcript-item { padding: 10px; }
+    }
+    /* Mobile: preserve reading order; sidebar stacks below player. */
+    @media (max-width: 660px) {
+      .app { height: auto; min-height: 100dvh; display: flex; flex-direction: column; overflow: visible; }
+      .navbar { min-height: 64px; }
+      .page-title { max-width: 50vw; font-size: 12px; }
+      .page-channel { font-size: 11px; }
+      .navbar-right .hide-mobile { display: none; }
+      .top-actions { border-left: 0; }
+      .workspace { flex: 1 0 auto; flex-direction: column; overflow: visible; }
+      .practice-main { flex: 0 0 auto; }
+      .media-area { overflow: visible; padding: 15px 13px; }
+      .media-inner { gap: 11px; }
+      .video-box { max-height: none; }
+      .video-corner { top: 16px; left: 15px; font-size: 10px; }
+      .video-ratio { right: 15px; bottom: 14px; }
+      .video-placeholder .video-play { width: 47px; height: 47px; }
+      .video-placeholder .video-play .svg-icon { width: 22px; height: 22px; }
+      .video-placeholder strong { font-size: 11px; }
+      .subtitle-box { padding: 12px 13px; min-height: 79px; }
+      .subtitle-original { font-size: 14px; }
+      .subtitle-translation { font-size: 12px; }
+      .player-controls { padding: 10px 12px 12px; }
+      .controls-row { gap: 0; }
+      .control-left { gap: 0; }
+      .control-right { gap: 0; }
+      .control-time { margin-left: 0; font-size: 11px; }
+      .icon-btn { min-width: 30px; height: 33px; padding: 0 6px; }
+      .control-right .hide-small, .control-right .hide-tiny, .control-left .hide-tiny { display: none; }
+      .sidebar { display: flex; flex: 0 0 auto; width: 100% !important; max-width: none; min-width: 0; height: min(56vh, 520px); min-height: 320px; border-left: none; border-top: 1px solid var(--line); }
+      .sidebar.is-hidden { display: none; }
+      .sidebar-resizer { display: none; }
+      .tabs { min-height: 57px; }
+      .transcript-list { padding: 8px 12px 24px; }
+      .tab { font-size: 11px; }
+    }
+    @media (max-width: 380px) {
+      .navbar { padding: 0 8px; gap: 3px; }
+      .navbar-left { gap: 2px; }
+      .page-title { max-width: 46vw; }
+      .control-time em { display: none; }
+      .control-right .hide-tiny { display: none; }
+      .video-placeholder span { display: none; }
+      .video-placeholder { gap: 6px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+
+    /* 3 learning modes share one layout, selected from a player-controls menu. */
+    .subtitle-box.is-dictation { min-height: 144px; padding: 13px 16px; }
+    .dictation-editor { width: 100%; max-width: 840px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+    .dictation-editor[hidden] { display: none; }
+    .dict-target { position: relative; width: 100%; min-height: 54px; max-height: 150px; overflow: hidden; padding: 9px 12px; border-radius: 8px; border: 1px dashed var(--line-strong); background: rgba(11, 14, 18, .3); cursor: text; }
+    .dict-target:focus-within { border-color: var(--accent); background: rgba(147, 163, 255, .06); }
+    .dict-mask { display: flex; justify-content: center; align-items: center; align-content: center; flex-wrap: wrap; gap: 5px 9px; min-height: 33px; max-height: 120px; overflow-y: auto; pointer-events: none; }
+    .dict-word { display: inline-flex; align-items: baseline; white-space: nowrap; border-bottom: 2px solid transparent; padding-bottom: 2px; gap: 1px; position: relative; }
+    .dict-word.is-cursor { border-bottom-color: var(--accent); }
+    .dict-letter { position: relative; width: .64em; font-size: 16px; text-align: center; font-weight: 650; color: #758091; }
+    .dict-letter.is-typed { color: #edf0f8; }
+    .dict-letter.is-mismatch { color: #f4aa9d; }
+    .dict-letter.is-hint { color: #a3aefc; }
+    .dict-target:focus-within .dict-letter.is-next::before { content: ''; position: absolute; left: -2px; top: 1px; height: 1.1em; width: 1.5px; background: var(--accent); animation: caret-blink 1s steps(1) infinite; }
+    @keyframes caret-blink { 50% { opacity: 0; } }
+    .dict-punct { color: var(--text-muted); font-size: 15px; }
+    /* The real input is OVER the dotted text, not a separate input row. */
+    .dictation-input { position: absolute; inset: 0; z-index: 2; display: block; width: 100%; height: 100%; padding: 0; margin: 0; opacity: 0; cursor: text; font-size: 16px; background: transparent; color: transparent; caret-color: transparent; border: 0; }
+    .dict-footer { display: flex; align-items: center; gap: 10px; justify-content: space-between; width: 100%; }
+    .dict-check { height: 35px; border: 1px solid #636d84; border-radius: 6px; background: #343b49; padding: 0 12px; color: #fff; white-space: nowrap; font-size: 12px; }
+    .dict-check:hover { background: #485369; }
+    .dict-status { flex: 1 1 auto; min-width: 0; min-height: 17px; margin: 0; color: var(--text-muted); font-size: 11px; text-align: left; }
+    .dict-status.positive { color: #95d8ba; }
+    .record-controls { min-height: 62px; }
+    .record-controls .controls-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+    .control-center { display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .record-controls .control-right { justify-content: flex-end; }
+    .record-controls .control-left { justify-content: flex-start; }
+    .record-controls .control-time { margin-left: 0; }
+    .control-record { border: 1px solid #667086; color: #e6eafe; background: #323b4a; }
+    .control-record[aria-pressed="true"] { background: #784247; color: white; border-color: #b9707b; }
+    .sound-meter { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 12px; margin-left: 5px; }
+    .sound-meter span { display: block; width: 3px; height: 4px; border-radius: 3px; background: #d5a3b1; }
+    .sound-meter span:nth-child(2), .sound-meter span:nth-child(4) { height: 8px; }
+    .sound-meter span:nth-child(3) { height: 12px; }
+    .record-indicator { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #e5a0aa; margin-left: 3px; }
+    .record-indicator::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #d97c8d; }
+    .btn-disabled { opacity: .35; cursor: not-allowed; }
+    /* Reposition modules without changing original main/sidebar proportion. */
+    .practice-main .media-area { padding-top: 15px; padding-bottom: 15px; }
+    .practice-main .media-inner { gap: 13px; }
+    .practice-main .video-box { max-height: min(53vh, 610px); }
+    @media (max-width: 1200px) {
+      .record-controls .controls-row { grid-template-columns: minmax(83px,1fr) auto minmax(100px,1fr); }
+      .record-controls .volume-group { display: none; }
+    }
+    @media (max-width: 1030px) {
+      .record-controls .controls-row { display: flex; flex-wrap: wrap; justify-content: space-between; }
+      .record-controls .control-center { order: 3; flex: 1 0 100%; border-top: 1px solid var(--line); padding-top: 5px; }
+      .record-controls .control-left { order: 1; }
+      .record-controls .control-right { order: 2; }
+      .record-controls .control-right .hide-tablet-record { display: none; }
+    }
+    @media (max-width: 660px) {
+      .record-controls { padding-block: 9px; }
+      .record-controls .control-center { padding-top: 6px; }
+      .record-controls .control-right .hide-mobile-record { display: none; }
+      .subtitle-box.is-dictation { min-height: 148px; }
+      .dict-target { padding: 8px 5px; }
+      .dict-mask { gap: 4px 6px; }
+      .dict-letter { font-size: 13px; }
+      .dict-check { padding: 0 8px; }
+      .practice-main .media-area { padding: 12px; }
+      .practice-main .video-box { max-height: none; }
+    }
+    @media (max-width: 380px) {
+      .record-controls .control-time { font-size: 11px; }
+      .record-controls .control-center .icon-btn { min-width: 35px; }
+    }
+
+    /* Popover: the three modes are hidden until pressing "Chọn chế độ". */
+    .player-controls { position: relative; z-index: 15; }
+    .mode-picker-trigger { display: inline-flex; align-items: center; gap: 6px; height: 35px; padding: 0 10px; color: var(--text); background: #2b303a; border: 1px solid var(--line-strong); border-radius: 8px; white-space: nowrap; font-size: 12px; }
+    .mode-picker-trigger:hover, .mode-picker-trigger[aria-expanded="true"] { background: #3b4351; border-color: var(--accent); }
+    .mode-picker-trigger .svg-icon { width: 16px; height: 16px; }
+    .mode-picker-trigger .chevron { font-size: 13px; color: var(--text-secondary); }
+    .mode-menu { position: absolute; right: 14px; bottom: calc(100% + 8px); z-index: 30; width: 242px; max-width: calc(100vw - 28px); padding: 7px; border: 1px solid var(--line-strong); border-radius: 11px; box-shadow: 0 14px 48px #000a; background: #282e38; }
+    .mode-menu[hidden] { display: none; }
+    .mode-menu-heading { color: var(--text-muted); font-size: 11px; font-weight: 650; padding: 7px 10px 8px; }
+    .mode-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 11px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); text-align: left; }
+    .mode-menu-item:hover, .mode-menu-item:focus-visible { background: #3c4452; color: #fff; }
+    .mode-menu-item[aria-checked="true"] { background: rgba(163, 174, 252, .12); color: var(--text); }
+    .mode-menu-item .svg-icon { width: 18px; height: 18px; }
+    .mode-menu-item .mode-item-text { display: flex; flex: 1; flex-direction: column; line-height: 1.4; }
+    .mode-item-text strong { font-size: 13px; }
+    .mode-item-text small { font-size: 11px; color: var(--text-muted); }
+    .mode-menu-item .selected-check { width: 16px; height: 16px; color: var(--accent); }
+    @media (max-width: 800px) {
+      .mode-picker-label { display: none; }
+      .mode-picker-trigger { width: 36px; padding: 0 9px; justify-content: center; }
+      .mode-picker-trigger .chevron { display: none; }
+    }
+    @media (max-width: 380px) {
+      .mode-menu { right: 9px; }
+      .record-controls .control-right [data-action="ai"] { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden"><defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-ai" viewBox="0 0 24 24"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2ZM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8L19 17Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M5 19h14"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4V4Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.7 2.4 2 .8 2.2-1.2 2.8 2.8-1.2 2.2.8 2L23 12l-1.7 2-.8 2 1.2 2.2-2.8 2.8-2.2-1.2-2 .8L14 23h-4l-.7-2.4-2-.8-2.2 1.2-2.8-2.8 1.2-2.2-.8-2L1 12l1.7-2 .8-2-1.2-2.2L5.1 3l2.2 1.2 2-.8L10 2Z" transform="translate(1.5 1.5) scale(.875)"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14m12-14-10 7 10 7V5Z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M6 5l10 7-10 7V5Z"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M5 8V6h13l-2-2m2 12v2H5l2 2M3 10v4m18-4v4"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4V9Zm12-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 10H8a2 2 0 0 0 0 4h2m8-4h-2a2 2 0 0 0 0 4h2"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-subtitles" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 10h10m-10 4h7"/></symbol>
+    <symbol id="i-words" viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 0-2 2V4Zm2 4h8m-8 4h6"/></symbol>
+    <symbol id="i-sentences" viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 4V5ZM7 9h10m-10 4h7"/></symbol>
+    <symbol id="i-summary" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20 5a5 5 0 0 0-8 0 5 5 0 0 0-8 0c-2 3 0 6 2 8l6 6 6-6c2-2 4-5 2-8Z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
+
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 16h10"/></symbol>
+    <symbol id="i-hint" viewBox="0 0 24 24"><path d="M9 18h6m-6 3h6M7 14c-1.3-1.1-2-2.7-2-4.4A7 7 0 0 1 19 9.5c0 1.7-.8 3.3-2 4.5l-1 2H8l-1-2Z"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13h3v7H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 1-2Zm16 0h-3v7h2a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-2Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-human" viewBox="0 0 24 24"><path d="M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 21v-3a6 6 0 0 1 12 0v3M17 11a5 5 0 0 1 0 8m2-10a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-equalizer" viewBox="0 0 24 24"><path d="M4 5v14M12 5v14M20 5v14"/><circle cx="4" cy="10" r="2" fill="var(--surface)"/><circle cx="12" cy="15" r="2" fill="var(--surface)"/><circle cx="20" cy="9" r="2" fill="var(--surface)"/></symbol>
+  </defs></svg>
+
+  <div class="app" id="app">
+    <!-- 1: GLOBAL NAVBAR -->
+    <header class="navbar" aria-label="Thanh điều hướng">
+      <div class="navbar-left">
+        <button class="icon-btn" type="button" id="btnBack" aria-label="Quay lại"><svg class="svg-icon"><use href="#i-back"/></svg></button>
+        <div class="title-group">
+          <div class="page-title" title="FALL IN FLORIDA | Moving Updates + Traveling Back Home">FALL IN FLORIDA | Moving Updates + Traveling Back Home</div>
+          <div class="page-channel">Lucas Torgesen <svg class="svg-icon" style="width:13px;height:13px"><use href="#i-info"/></svg></div>
+        </div>
+      </div>
+      <div class="navbar-right">
+        <button class="ai-btn" type="button" id="aiTranscribe" title="AI transcribe"><svg class="svg-icon"><use href="#i-ai"/></svg> AI transcribe</button>
+        <div class="top-actions">
+          <button class="icon-btn hide-mobile" id="btnDownload" title="Tải xuống" aria-label="Tải xuống"><svg class="svg-icon"><use href="#i-download"/></svg></button>
+          <button class="icon-btn" id="btnBookmark" title="Đánh dấu" aria-label="Đánh dấu" aria-pressed="false"><svg class="svg-icon"><use href="#i-bookmark"/></svg></button>
+          <button class="icon-btn hide-tablet" id="btnGuide" title="Thông số layout" aria-label="Thông số layout"><svg class="svg-icon"><use href="#i-settings"/></svg></button>
+          <button class="icon-btn hide-mobile" id="btnFull" title="Toàn màn hình" aria-label="Toàn màn hình"><svg class="svg-icon"><use href="#i-full"/></svg></button>
+          <button class="icon-btn" id="btnSidebar" title="Ẩn / hiện sidebar" aria-label="Ẩn / hiện sidebar" aria-pressed="true"><svg class="svg-icon"><use href="#i-sidebar"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 2: MEDIA AREA + SUBTITLES + CONTROLS -->
+      <main class="practice-main" aria-label="Trình phát video và phụ đề">
+        <section class="media-area" aria-label="Khu vực video">
+          <div class="media-inner">
+            <div class="wire-tag" id="mediaZoneTag">Khu vực A · Video &amp; phụ đề</div>
+            <div class="video-box" role="img" aria-label="Khung video tỷ lệ 16 trên 9 - bản phác thảo giao diện">
+              <div class="video-corner">VIDEO PLAYER / WIREFRAME</div>
+              <div class="video-placeholder">
+                <div class="video-play"><svg class="svg-icon"><use href="#i-play"/></svg></div>
+                <strong>VIDEO PLACEHOLDER</strong>
+                <span>Chỉ mô phỏng layout, chưa nhúng video thực</span>
+              </div>
+              <div class="video-ratio">16 : 9</div>
+            </div>
+            <div class="subtitle-box" id="subtitleBox" aria-label="Phụ đề và khu vực luyện tập">
+              <div class="subtitle-original" id="currentOriginal">Literally, one of my favorite things to do is make my coffee.</div>
+              <div class="dictation-editor" id="dictationEditor" hidden>
+                <div class="dict-target" id="dictTarget" title="Nhấp vào dấu chấm để gõ chính tả">
+                  <div class="dict-mask" id="dictMask" aria-hidden="true"></div>
+                  <label class="sr-only" for="dictationInput">Gõ trực tiếp vào vùng dấu chấm để điền câu nghe được</label>
+                  <input class="dictation-input" id="dictationInput" type="text" aria-label="Gõ trực tiếp vào chỗ dấu chấm" aria-describedby="dictationStatus" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="done">
+                </div>
+                <div class="dict-footer">
+                  <p class="dict-status" id="dictationStatus" aria-live="polite">Chạm vào dấu chấm và gõ câu nghe được.</p>
+                  <button type="button" class="dict-check" id="dictationCheck">Kiểm tra</button>
+                </div>
+              </div>
+              <div class="subtitle-translation" id="currentTranslated">Theo nghĩa đen, một trong những việc tôi yêu thích nhất là pha cà phê.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Normal mode contains a progress bar; Shadowing/Dictation render recording controls without it. -->
+        <section class="player-controls" id="playerControls" aria-label="Điều khiển luyện tập"></section>
+      </main>
+
+      <!-- 3: RESIZABLE RIGHT SIDEBAR -->
+      <aside class="sidebar" id="sidebar" aria-label="Thanh bên nội dung học tập">
+        <div class="sidebar-resizer" id="resizer" role="separator" tabindex="0" aria-label="Thay đổi chiều rộng sidebar" aria-orientation="vertical" aria-valuemin="26" aria-valuemax="57" aria-valuenow="36"></div>
+        <div class="tabs" role="tablist" aria-label="Nội dung học tập">
+          <button class="tab" role="tab" id="tab-subtitles" aria-selected="true" aria-controls="sidebarBody" data-tab="subtitles"><svg class="svg-icon"><use href="#i-subtitles"/></svg><span>Subtitles <span class="tab-count">246</span></span></button>
+          <button class="tab" role="tab" id="tab-words" aria-selected="false" aria-controls="sidebarBody" data-tab="words"><svg class="svg-icon"><use href="#i-words"/></svg><span>Words</span></button>
+          <button class="tab" role="tab" id="tab-sentences" aria-selected="false" aria-controls="sidebarBody" data-tab="sentences"><svg class="svg-icon"><use href="#i-sentences"/></svg><span>Sentences</span></button>
+          <button class="tab" role="tab" id="tab-summary" aria-selected="false" aria-controls="sidebarBody" data-tab="summary"><svg class="svg-icon"><use href="#i-summary"/></svg><span>Summary</span></button>
+        </div>
+        <div class="sidebar-body" id="sidebarBody" role="tabpanel" aria-labelledby="tab-subtitles">
+          <div class="transcript-list" id="transcript"></div>
+        </div>
+        <button class="back-to-active" id="backToActive" type="button"><svg class="svg-icon" style="width:15px;height:15px"><use href="#i-target"/></svg> Đến câu đang chọn</button>
+      </aside>
+    </div>
+  </div>
+
+  <div class="layout-guide" id="layoutGuide" role="dialog" aria-label="Thông số bố cục">
+    <strong>Layout specification</strong>
+    <div>Header: <code>72px</code> (desktop)</div>
+    <div>Main : Sidebar = <code>63.93% : 36.07%</code> (mặc định, 3 chế độ dùng chung)</div><div>Video: timeline thường · Shadowing: mic/ghi âm · Dictation: bàn phím/gợi ý</div>
+    <div>Video viewport: <code>aspect-ratio: 16 / 9</code></div>
+    <div>Sidebar độc lập cuộn; kéo ranh giới để đổi rộng.</div>
+    <div>Mobile ≤ <code>660px</code>: xếp dọc video → sidebar.</div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    'use strict';
+    // UI wireframe: one desktop/mobile skeleton, three mode-specific subtitle/control states.
+    // The sample source HTML is a DOM snapshot, not the full player implementation.
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+    const entries = [
+      { sec: 13, original: 'Literally, one of my favorite things to do is make my coffee.', translation: 'Theo nghĩa đen, một trong những việc tôi yêu thích nhất là pha cà phê.' },
+      { sec: 16, original: "I'm taking it to go today cuz I'm about to go to the beach.", translation: 'Hôm nay tôi sẽ mang nó đi vì tôi sắp đi biển.' },
+      { sec: 18, original: "It's 11:20 in the morning.", translation: 'Bây giờ là 11 giờ 20 sáng.' },
+      { sec: 19, original: 'Got a late start to the day.', translation: 'Có một sự khởi đầu muộn trong ngày.' },
+      { sec: 21, original: 'I went out last night.', translation: 'Tôi đã đi ra ngoài tối qua.' },
+      { sec: 22, original: "I didn't get home till 2:00 a.m., but it's all right.", translation: 'Tôi đã không về nhà cho đến tận 2 giờ sáng, nhưng không sao cả.' },
+      { sec: 25, original: 'Ooh, a classic vanilla latte.', translation: 'Ồ, một ly latte vani cổ điển.' },
+      { sec: 27, original: 'It always hits.', translation: 'Nó luôn đánh.' },
+      { sec: 57, original: "Okay, I didn't really say what was going on today.", translation: 'Được rồi, tôi chưa thực sự nói chuyện gì đang xảy ra ngày hôm nay.' },
+      { sec: 59, original: "So, right now I'm on my way to the beach to go hang out with two of my friends.", translation: 'Vì vậy, hiện tại tôi đang trên đường đến bãi biển để đi chơi với hai người bạn của mình.' },
+      { sec: 62, original: "Yeah, last night I went out I didn't get home until 2:00 in the morning.", translation: 'Ừ, tối qua tôi đi chơi mãi đến 2h sáng mới về nhà.' },
+      { sec: 65, original: 'Time flies.', translation: 'Thời gian trôi nhanh.' },
+      { sec: 66, original: 'We went out to dinner at like 7:00ish and then went out.', translation: 'Chúng tôi ra ngoài ăn tối lúc 7 giờ rồi đi chơi.' }
+    ];
+    const formatTime = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    const formatShort = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const safeText = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const state = {
+      mode: 'video', selected: 0, current: 13, playing: false,
+      subtitles: true, activeTab: 'subtitles', toastTimer: null,
+      saved: new Set(), loop: false, recorded: false, recording: false,
+      typed: {}, hintCount: {}, speedIndex: 1, muted: false,
+      autoPause: false, demoCount: 246, modeMenuOpen: false
+    };
+    const speeds = [0.75, 1, 1.25, 1.5, 2];
+    const ico = (name, cls = '') => `<svg class="svg-icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const ctrl = (action, icon, label, options = '') => `<button type="button" class="icon-btn ${options}" data-action="${action}" aria-label="${safeText(label)}" title="${safeText(label)}">${ico(icon)}</button>`;
+    function notify(message) {
+      const el = $('#toast');
+      el.textContent = message;
+      el.classList.add('show');
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+    function renderTranscript() {
+      const el = $('#transcript');
+      if (!el) return;
+      el.innerHTML = entries.map((entry, i) => `
+        <article class="transcript-item ${i === state.selected ? 'active' : ''}" data-index="${i}" tabindex="0" aria-label="Câu ${i + 1}, ${formatShort(entry.sec)}">
+          <div class="item-head"><span class="item-timestamp">${formatShort(entry.sec)}</span>
+            <div class="item-actions">
+              <button class="mini-btn copy-btn" type="button" data-index="${i}" aria-label="Sao chép câu ${i + 1}">${ico('copy')}Copy</button>
+              <button class="mini-btn save-btn" type="button" data-index="${i}" aria-label="Lưu câu ${i + 1}" aria-pressed="${state.saved.has(i)}">${ico('heart')}${state.saved.has(i) ? 'Saved' : 'Save'}</button>
+            </div>
+          </div>
+          <div class="item-original">${safeText(entry.original)}</div>
+          <div class="item-translated">${safeText(entry.translation)}</div>
+        </article>`).join('');
+    }
+    function getDictTyped() { return state.typed[state.selected] || ''; }
+    function renderDictation() {
+      const src = entries[state.selected].original;
+      const typed = getDictTyped();
+      const sourceWords = src.split(/\s+/);
+      const typedWords = typed.trimStart().split(/\s+/);
+      const inProgress = typed.length > 0 && !/\s$/.test(typed) ? Math.max(0, typedWords.length - 1) : Math.min(sourceWords.length - 1, typedWords.length - (typed ? 0 : 1));
+      let reveal = Math.min(state.hintCount[state.selected] || 0, sourceWords.length);
+      const html = sourceWords.map((word, wi) => {
+        const letters = Array.from(word);
+        const inputWord = typedWords[wi] || '';
+        const masked = letters.map((ch, li) => {
+          const punct = /[^a-zA-Z0-9']/g.test(ch);
+          const hint = wi < reveal;
+          const entered = li < inputWord.length;
+          const shown = hint ? ch : entered ? inputWord[li] : punct ? ch : '·';
+          const cls = punct ? 'dict-punct' : `dict-letter ${hint ? 'is-hint' : entered ? (inputWord[li].toLowerCase() === ch.toLowerCase() ? 'is-typed' : 'is-mismatch') : ''}`;
+          return `<span class="${cls} ${wi === inProgress && li === inputWord.length && !hint ? 'is-next' : ''}" aria-hidden="true">${safeText(shown)}</span>`;
+        }).join('');
+        return `<span class="dict-word ${wi === inProgress ? 'is-cursor' : ''}" aria-label="từ ${wi + 1}">${masked}</span>`;
+      }).join('');
+      $('#dictMask').innerHTML = html;
+      $('#dictationInput').value = typed;
+      $('#dictationStatus').textContent = `Câu ${state.selected + 1} / ${state.demoCount} · Gõ ngay tại các dấu chấm, hoặc chọn gợi ý.`;
+      $('#dictationStatus').classList.remove('positive');
+    }
+    function renderSubtitle() {
+      $('#currentOriginal').textContent = entries[state.selected].original;
+      $('#currentTranslated').textContent = entries[state.selected].translation;
+      $('#currentTranslated').hidden = !state.subtitles;
+      const isDict = state.mode === 'dictation';
+      $('#currentOriginal').hidden = isDict;
+      $('#dictationEditor').hidden = !isDict;
+      $('#subtitleBox').classList.toggle('is-dictation', isDict);
+      if (isDict) renderDictation();
+    }
+    function renderControls() {
+      const names = { video: 'Video', shadowing: 'Shadowing', dictation: 'Dictation' };
+      const picker = `<button type="button" class="mode-picker-trigger" data-action="modepicker" aria-haspopup="menu" aria-controls="modeSelectionMenu" aria-expanded="${state.modeMenuOpen}" title="Chọn chế độ" aria-label="Chọn chế độ, hiện tại: ${names[state.mode]}">${ico('apps')}</button>`;
+      const menu = `<div id="modeSelectionMenu" class="mode-menu" role="menu" aria-label="Chọn chế độ" ${state.modeMenuOpen ? '' : 'hidden'}>
+        <div class="mode-menu-heading">CHỌN CHẾ ĐỘ HỌC</div>
+        ${[
+          ['video','play','Video','Xem video và phụ đề'],
+          ['shadowing','mic','Shadowing','Nghe và luyện nói'],
+          ['dictation','keyboard','Dictation','Nghe và chép chính tả']
+        ].map(([key,icon,title,desc]) => `<button type="button" class="mode-menu-item" role="menuitemradio" aria-checked="${state.mode === key}" data-action="setmode" data-mode="${key}">${ico(icon)}<span class="mode-item-text"><strong>${title}</strong><small>${desc}</small></span>${state.mode === key ? ico('check','selected-check') : ''}</button>`).join('')}
+      </div>`;
+      const rightCommon = `
+         <button class="icon-btn" type="button" data-action="speed" aria-label="Chỉnh tốc độ" title="Tốc độ"><span class="chip">${speeds[state.speedIndex]}x</span></button>
+         <span class="volume-group hide-small"><button class="icon-btn" type="button" data-action="mute" aria-label="Tắt bật âm lượng" aria-pressed="${state.muted}">${ico('volume')}</button><input class="volume" type="range" id="volume" min="0" max="100" value="${state.muted ? 0 : 100}" aria-label="Âm lượng"></span>
+         <button class="icon-btn" type="button" data-action="captions" aria-label="Ẩn hiện bản dịch" aria-pressed="${state.subtitles}">${ico('captions')}</button>
+         ${state.mode === 'dictation' ? ctrl('settings', 'equalizer', 'Tùy chỉnh Dictation', 'hide-tablet-record hide-mobile-record') : ''}
+         ${ctrl('ai', 'ai', 'Gợi ý AI', 'hide-small hide-tablet-record')}`;
+      if (state.mode === 'video') {
+        $('#playerControls').className = 'player-controls';
+        $('#playerControls').innerHTML = `
+          <div class="progress-row"><input class="progress" id="seek" type="range" min="0" max="679" value="${state.current}" aria-label="Tua video" style="--progress:${(state.current/679*100).toFixed(2)}%"></div>
+          <div class="controls-row">
+            <div class="control-left">
+              <button class="icon-btn" type="button" data-action="play" aria-label="Phát/tạm dừng" aria-pressed="${state.playing}">${ico(state.playing ? 'pause' : 'play')}</button>
+              ${ctrl('prev', 'prev', 'Câu trước')}${ctrl('next', 'next', 'Câu tiếp theo')}
+              <button class="icon-btn hide-tiny" type="button" data-action="autopause" aria-label="Tạm dừng cuối câu" aria-pressed="${state.autoPause}">${ico('repeat')}</button>
+              <span class="control-time"><span id="elapsed">${formatTime(state.current)}</span> / 11:19 <em>ab</em></span>
+            </div>
+            <div class="control-right">${rightCommon}${picker}</div>
+          </div>${menu}`;
+      } else {
+        const shadowing = state.mode === 'shadowing';
+        const recButton = shadowing
+           ? `<button class="icon-btn control-record" type="button" data-action="record" aria-label="${state.recording ? 'Dừng ghi âm mô phỏng' : 'Bắt đầu ghi âm mô phỏng'}" aria-pressed="${state.recording}">${ico('mic')}</button>`
+           : `<button class="icon-btn" type="button" data-action="hint" aria-label="Gợi ý từ đầu">${ico('hint')}</button>`;
+        $('#playerControls').className = 'player-controls record-controls';
+        $('#playerControls').innerHTML = `
+          <div class="controls-row">
+            <div class="control-left">
+              <button class="icon-btn" type="button" data-action="loop" aria-label="Lặp lại câu" aria-pressed="${state.loop}">${ico('repeat')}</button>
+              <span class="control-time">${String(state.selected + 1).padStart(2, '0')} / ${state.demoCount} <em>ab</em></span>
+              ${state.recording && shadowing ? '<span class="record-indicator" title="Đang ghi âm mô phỏng">REC</span>' : ''}
+            </div>
+            <div class="control-center">
+              ${ctrl('prev','left','Câu trước')}
+              ${ctrl('original','play','Nghe câu gốc')}
+              ${recButton}
+              ${shadowing ? `<button class="icon-btn ${state.recorded ? '' : 'btn-disabled'}" type="button" data-action="useraudio" aria-label="Nghe lại bản ghi" ${state.recorded ? '' : 'disabled'}>${ico('human')}</button>` : ''}
+              ${ctrl('next','right','Câu sau')}
+            </div>
+            <div class="control-right">
+              ${rightCommon}
+              ${picker}
+            </div>
+          </div>${menu}`;
+      }
+    }
+    function setSelected(index, scrollIntoView = true) {
+      state.selected = Math.max(0, Math.min(entries.length - 1, index));
+      state.current = entries[state.selected].sec;
+      if (state.recording) state.recording = false;
+      renderSubtitle();
+      renderControls();
+      if (state.activeTab === 'subtitles') {
+        $$('.transcript-item').forEach((el, i) => el.classList.toggle('active', i === state.selected));
+        if (scrollIntoView) $(`.transcript-item[data-index="${state.selected}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+    function selectMode(mode) {
+      if (!['video','shadowing','dictation'].includes(mode)) return;
+      const changed = state.mode !== mode;
+      state.mode = mode;
+      state.playing = false;
+      state.recording = false;
+      state.modeMenuOpen = false;
+      if (changed && mode !== 'video' && state.selected === 0) state.selected = 1; // matching the supplied two mode snapshots
+      const area = { video: 'Khu vực A · Video & phụ đề', shadowing: 'Khu vực A · Video & luyện nói', dictation: 'Khu vực A · Video & nghe chép chính tả' };
+      $('#mediaZoneTag').textContent = area[mode];
+      renderSubtitle();
+      renderControls();
+      if (state.activeTab === 'subtitles') renderTranscript();
+    }
+    function chooseTab(tab) {
+      state.activeTab = tab;
+      $$('.tab').forEach(el => el.setAttribute('aria-selected', String(el.dataset.tab === tab)));
+      $('#sidebarBody').setAttribute('aria-labelledby', `tab-${tab}`);
+      const titles = { words: 'Words / Từ vựng', sentences: 'Sentences / Câu đã lưu', summary: 'Summary / Tóm tắt' };
+      if (tab === 'subtitles') {
+        $('#sidebarBody').innerHTML = '<div class="transcript-list" id="transcript"></div>';
+        renderTranscript();
+      } else {
+        $('#sidebarBody').innerHTML = `<div class="empty-panel"><h2>${titles[tab]}</h2><p>Vùng nội dung tab “${tab}” của wireframe. Dữ liệu dưới đây chỉ là placeholder.</p><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>`;
+      }
+      $('#backToActive').classList.remove('is-visible');
+    }
+    $$('.tab').forEach(el => el.addEventListener('click', () => chooseTab(el.dataset.tab)));
+    $('#sidebarBody').addEventListener('click', async event => {
+      const copyBtn = event.target.closest('.copy-btn');
+      const saveBtn = event.target.closest('.save-btn');
+      if (copyBtn) {
+        event.stopPropagation();
+        const text = entries[Number(copyBtn.dataset.index)].original;
+        try { await navigator.clipboard.writeText(text); notify('Đã sao chép câu tiếng Anh'); }
+        catch { notify('Trình duyệt chưa cấp quyền sao chép'); }
+      } else if (saveBtn) {
+        event.stopPropagation();
+        const i = Number(saveBtn.dataset.index);
+        state.saved.has(i) ? state.saved.delete(i) : state.saved.add(i);
+        renderTranscript();
+        notify(state.saved.has(i) ? 'Đã lưu câu (mô phỏng)' : 'Đã bỏ lưu câu');
+      } else {
+        const row = event.target.closest('.transcript-item');
+        if (row) setSelected(Number(row.dataset.index), false);
+      }
+    });
+    $('#sidebarBody').addEventListener('keydown', event => {
+      if (event.target.matches('.transcript-item') && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        setSelected(Number(event.target.dataset.index), false);
+      }
+    });
+    $('#playerControls').addEventListener('click', event => {
+      const btn = event.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'modepicker') {
+        state.modeMenuOpen = !state.modeMenuOpen;
+        renderControls();
+        if (state.modeMenuOpen) $('#modeSelectionMenu .mode-menu-item')?.focus();
+        else $('#playerControls [data-action="modepicker"]')?.focus();
+        return;
+      }
+      if (action === 'setmode') {
+        selectMode(btn.dataset.mode);
+        $('#playerControls [data-action="modepicker"]')?.focus();
+        return;
+      }
+      if (action === 'prev') setSelected(state.selected - 1);
+      if (action === 'next') setSelected(state.selected + 1);
+      if (action === 'play') {
+        state.playing = !state.playing;
+        renderControls();
+        notify('Đây là wireframe: nút phát chỉ đổi trạng thái, không phát video');
+      }
+      if (action === 'original') notify('Vị trí nút phát âm thanh gốc (mô phỏng)');
+      if (action === 'record') {
+        state.recording = !state.recording;
+        if (!state.recording) state.recorded = true;
+        renderControls();
+        notify(state.recording ? 'Đang mô phỏng ghi âm — bấm lần nữa để dừng' : 'Đã dừng ghi âm mô phỏng');
+      }
+      if (action === 'useraudio') notify('Vị trí nút nghe lại bản ghi giọng nói (mô phỏng)');
+      if (action === 'hint') {
+        state.hintCount[state.selected] = Math.min(entries[state.selected].original.split(/\s+/).length, (state.hintCount[state.selected] || 0) + 1);
+        renderDictation();
+        $('#dictationStatus').textContent = 'Đã mở thêm một từ gợi ý.';
+        $('#dictationInput').focus();
+      }
+      if (action === 'loop') { state.loop = !state.loop; renderControls(); notify(state.loop ? 'Đã bật lặp lại câu' : 'Đã tắt lặp lại'); }
+      if (action === 'autopause') { state.autoPause = !state.autoPause; renderControls(); }
+      if (action === 'speed') { state.speedIndex = (state.speedIndex + 1) % speeds.length; renderControls(); }
+      if (action === 'captions') { state.subtitles = !state.subtitles; renderSubtitle(); renderControls(); }
+      if (action === 'mute') { state.muted = !state.muted; renderControls(); }
+      if (action === 'ai' || action === 'settings') notify('Vị trí chức năng nâng cao được giữ theo HTML mẫu');
+    });
+    $('#playerControls').addEventListener('input', event => {
+      if (event.target.id === 'seek') {
+        const t = Number(event.target.value);
+        const idx = entries.reduce((best, e, i) => e.sec <= t ? i : best, 0);
+        setSelected(idx, false);
+        state.current = t;
+        $('#elapsed').textContent = formatTime(t);
+        $('#seek').value = t;
+        $('#seek').style.setProperty('--progress', (t / 679 * 100).toFixed(2) + '%');
+      }
+      if (event.target.id === 'volume') state.muted = Number(event.target.value) === 0;
+    });
+    $('#dictationInput').addEventListener('input', event => {
+      state.typed[state.selected] = event.target.value;
+      // Update only the mask so the input caret remains stable while typing.
+      const pos = event.target.selectionStart;
+      renderDictation();
+      $('#dictationInput').focus();
+      $('#dictationInput').setSelectionRange(pos, pos);
+    });
+    $('#dictationInput').addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); checkDictation(); }
+    });
+    function checkDictation() {
+      const norm = s => s.toLowerCase().replace(/[.,!?']/g,'').replace(/\s+/g,' ').trim();
+      const correct = norm(getDictTyped()) === norm(entries[state.selected].original);
+      $('#dictationStatus').textContent = correct ? 'Chính xác! Bạn đã nhập đúng câu mẫu.' : 'Nội dung chưa trùng câu mẫu. Bạn có thể nghe lại hoặc mở gợi ý.';
+      $('#dictationStatus').classList.toggle('positive', correct);
+    }
+    $('#dictationCheck').addEventListener('click', checkDictation);
+    // Dismiss the popover without changing the current learning mode.
+    document.addEventListener('pointerdown', event => {
+      if (!state.modeMenuOpen || event.target.closest('#playerControls')) return;
+      state.modeMenuOpen = false;
+      renderControls();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && state.modeMenuOpen) {
+        event.preventDefault();
+        state.modeMenuOpen = false;
+        renderControls();
+        $('#playerControls [data-action="modepicker"]')?.focus();
+      }
+    });
+
+    $('#btnBookmark').addEventListener('click', event => {
+      const btn = event.currentTarget;
+      const next = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(next));
+      notify(next ? 'Đã đánh dấu trang (mô phỏng)' : 'Đã bỏ đánh dấu trang');
+    });
+    $('#btnSidebar').addEventListener('click', () => {
+      const hidden = $('#sidebar').classList.toggle('is-hidden');
+      $('#btnSidebar').setAttribute('aria-pressed', String(!hidden));
+    });
+    $('#btnGuide').addEventListener('click', () => $('#layoutGuide').classList.toggle('open'));
+    $('#btnFull').addEventListener('click', () => {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => notify('Không thể mở toàn màn hình'));
+      else if (document.exitFullscreen) document.exitFullscreen();
+    });
+    $('#btnBack').addEventListener('click', () => notify('Wireframe không có trang trước để quay lại'));
+    $('#btnDownload').addEventListener('click', () => notify('Chức năng tải chưa tích hợp trong wireframe'));
+    $('#aiTranscribe').addEventListener('click', () => notify('AI transcribe: giữ nguyên vị trí từ HTML mẫu'));
+    // Desktop resizable sidebar with keyboard arrows.
+    let resize = null;
+    const resizer = $('#resizer');
+    function updateSidebarWidth(px) {
+      if (window.innerWidth <= 660) return;
+      const total = $('.workspace').getBoundingClientRect().width;
+      const min = Math.max(245, total * .26);
+      const max = total * .57;
+      const bounded = Math.min(max, Math.max(min, px));
+      const pct = bounded / total * 100;
+      document.documentElement.style.setProperty('--sidebar-w', pct.toFixed(2) + '%');
+      resizer.setAttribute('aria-valuenow', String(Math.round(pct)));
+    }
+    resizer.addEventListener('pointerdown', event => {
+      if (window.innerWidth <= 660) return;
+      resize = { pointerId: event.pointerId };
+      resizer.setPointerCapture(event.pointerId);
+      resizer.classList.add('resizing');
+      document.body.style.userSelect = 'none';
+    });
+    resizer.addEventListener('pointermove', event => {
+      if (!resize) return;
+      updateSidebarWidth($('.workspace').getBoundingClientRect().right - event.clientX);
+    });
+    const stopResize = () => { resize = null; resizer.classList.remove('resizing'); document.body.style.userSelect = ''; };
+    resizer.addEventListener('pointerup', stopResize);
+    resizer.addEventListener('pointercancel', stopResize);
+    resizer.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      updateSidebarWidth($('#sidebar').getBoundingClientRect().width + (event.key === 'ArrowLeft' ? 20 : -20));
+    });
+    $('#sidebarBody').addEventListener('scroll', () => {
+      if (state.activeTab !== 'subtitles') return;
+      const active = $('.transcript-item.active');
+      if (!active) return;
+      const container = $('#sidebarBody').getBoundingClientRect();
+      const rect = active.getBoundingClientRect();
+      $('#backToActive').classList.toggle('is-visible', rect.bottom < container.top || rect.top > container.bottom);
+    });
+    $('#backToActive').addEventListener('click', () => {
+      $(`.transcript-item[data-index="${state.selected}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    renderTranscript();
+    renderSubtitle();
+    renderControls();
+  </script>
+</body>
+</html>
