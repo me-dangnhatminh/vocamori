@@ -1,16 +1,16 @@
 # Đặc tả Lingora
 
-Đặc tả ghi hành vi dự định và tiêu chí chấp nhận. Đọc [trạng thái](../STATES.md) để biết mục nào đã kiểm chứng; kết quả thực tế nằm ở [báo cáo cùng tên](../reports/README.md).
+Đặc tả ghi hành vi dự định và tiêu chí chấp nhận. Mã và cấu hình là nguồn bằng chứng cho hành vi đã triển khai; [STATES.md](../STATES.md) ghi trạng thái kiểm chứng, còn [reports/](../reports/README.md) ghi bằng chứng theo từng đợt.
 
-| Phạm vi | Đặc tả |
-| --- | --- |
-| Workspace và build extension | [monorepo](monorepo.md) |
-| Asset và giao diện extension | [brand assets](brand-assets.md) · [theme](extension-theme.md) · [React UI](extension-react-ui.md) · [trải nghiệm dịch](extension-experience.md) |
-| Learning Center | [tổng thể](learning-center.md) · [luyện YouTube](youtube-practice.md) · [nguồn transcript](youtube-transcript-readiness.md) |
-| Không gian ôn từ | [Deck và active recall](active-recall-workspace.md) |
-| Route và giao diện web | [Tinh gọn route, token và icon](web-route-and-ui-tokens.md) |
-| Điều hướng YouTube Studio | [Menu Learning Center](youtube-studio-navigation.md) |
-| Card tra từ YouTube | [Vị trí và bố cục](youtube-word-lookup.md) |
-| Thuật ngữ và giao diện YouTube | [Deck và wireframe YouTube](deck-and-youtube-wireframe.md) |
-| Từ điển đa ngôn ngữ | [OntoLex-Lemon](ontolex-dictionary.md) |
-| Chưa triển khai đầy đủ | [đồng bộ từ vựng tin cậy](vocabulary-sync-reliability.md) |
+| Phạm vi chuẩn | Đặc tả | Trạng thái |
+| --- | --- | --- |
+| Workspace và build extension | [monorepo](monorepo.md) | Implemented |
+| Toàn bộ extension surface | [asset, theme, React UI và trải nghiệm](extension-surface.md) | Implemented / Unverified |
+| Learning Center | [tổng thể](learning-center.md) · [luyện YouTube](youtube-practice.md) · [nguồn transcript](youtube-transcript-readiness.md) | Implemented / Unverified |
+| Learning Center và active recall | [dashboard, Deck và review session](learning-center.md) | Implemented / Unverified |
+| Route và giao diện web | [Tinh gọn route, token và icon](web-route-and-ui-tokens.md) | Implemented |
+| Deck và toàn bộ surface YouTube | [Deck, wireframe, navigation và lookup card](deck-and-youtube-wireframe.md) | Implemented / Unverified |
+| Từ điển đa ngôn ngữ | [OntoLex-Lemon](ontolex-dictionary.md) | Implemented |
+| Đồng bộ từ vựng đáng tin cậy | [vocabulary sync reliability](vocabulary-sync-reliability.md) | Planned |
+
+Mỗi dòng là một nguồn chuẩn cho phạm vi tương ứng. Các báo cáo có tên cũ như `youtube-studio-navigation.md` và `youtube-word-lookup.md` là hồ sơ kiểm chứng lịch sử; chúng trỏ về đặc tả YouTube đã hợp nhất.

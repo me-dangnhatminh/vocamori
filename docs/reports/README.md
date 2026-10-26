@@ -1,6 +1,6 @@
 # Báo cáo kiểm chứng Lingora
 
-Mỗi báo cáo nối với [đặc tả cùng tên](../specs/README.md), ghi kết quả, ngày/môi trường, bằng chứng và giới hạn. Số test là kết quả tại thời điểm ghi báo cáo. Chỉ đánh dấu `[x]` trong [STATES.md](../STATES.md) khi bằng chứng đạt tiêu chí chấp nhận.
+Mỗi báo cáo ghi kết quả, ngày/môi trường, bằng chứng và giới hạn của một phạm vi trong [bản đồ đặc tả](../specs/README.md). Tên báo cáo có thể giữ theo lịch sử kiểm chứng và không nhất thiết trùng tên file đặc tả sau khi các đặc tả được hợp nhất. Số test là kết quả tại thời điểm ghi báo cáo. Chỉ đánh dấu `[x]` trong [STATES.md](../STATES.md) khi bằng chứng đạt tiêu chí chấp nhận.
 
 | Phạm vi | Báo cáo |
 | --- | --- |

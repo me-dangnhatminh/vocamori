@@ -33,7 +33,7 @@ test("existing extension and Learning Center API paths keep their methods and de
 
 test("Learning Center links have routes and YouTube work stays in the extension", () => {
   const { existsSync } = require("node:fs");
-  for (const path of ["home", "learning/youtube", "vocabs", "sentences", "decks"]) {
+  for (const path of ["home", "learning", "learning/vocab", "learning/youtube"]) {
     assert.equal(existsSync(resolve(root, `src/app/${path}/page.tsx`)), true, path);
   }
   const page = read("src/app/page.tsx");

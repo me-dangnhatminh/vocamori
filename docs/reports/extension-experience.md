@@ -1,6 +1,6 @@
 # Trải nghiệm dịch trong extension — kết quả
 
-Ngày kiểm chứng: 2026-10-26. [Đặc tả](../specs/extension-experience.md).
+Ngày kiểm chứng: 2026-10-26. Đối chiếu phần [trải nghiệm extension](../specs/extension-surface.md).
 
 ## Kết quả đã ghi nhận
 

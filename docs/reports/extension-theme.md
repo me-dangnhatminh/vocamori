@@ -1,6 +1,6 @@
 # Báo cáo đồng bộ token giao diện extension
 
-Ngày 2026-10-26. Hoàn tất theo [đặc tả](../specs/extension-theme.md).
+Ngày 2026-10-26. Hoàn tất theo phần [theme trong đặc tả extension](../specs/extension-surface.md).
 
 ## Kết quả
 

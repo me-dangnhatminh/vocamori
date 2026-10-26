@@ -1,6 +1,6 @@
 # Báo cáo: card tra từ YouTube Studio
 
-Ngày kiểm chứng: 2026-10-26. Đối chiếu [đặc tả](../specs/youtube-word-lookup.md) trên bản Next.js production và Chromium.
+Ngày kiểm chứng: 2026-10-26. Đối chiếu phần [card tra từ trong đặc tả YouTube hợp nhất](../specs/deck-and-youtube-wireframe.md) trên bản Next.js production và Chromium.
 
 ## Kết quả
 

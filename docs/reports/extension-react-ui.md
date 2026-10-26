@@ -1,6 +1,6 @@
 # Giao diện React cho Popup và Side Panel — kết quả
 
-Ngày kiểm chứng: 2026-10-26. [Đặc tả](../specs/extension-react-ui.md).
+Ngày kiểm chứng: 2026-10-26. Đối chiếu phần [React UI trong đặc tả extension](../specs/extension-surface.md).
 
 ## Kết quả
 

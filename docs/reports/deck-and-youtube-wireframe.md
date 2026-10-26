@@ -10,7 +10,7 @@ Ngày kiểm chứng: 2026-10-26.
 
 ## Kiểm tra
 
-- `pnpm build:web` — đạt sau khi thêm icon; Next.js biên dịch, kiểm kiểu và sinh route `/decks`, `/api/decks`, `/learning/youtube`.
+- `pnpm build:web` — đạt sau khi thêm icon; Next.js biên dịch, kiểm kiểu và sinh API `/api/decks` cùng route `/learning/youtube`. Page `/decks` được gỡ sau đợt kiểm chứng này; xem [báo cáo tinh gọn route](web-route-and-ui-tokens.md).
 - `pnpm typecheck` — đạt sau khi đổi thuật ngữ Deck.
 - `pnpm --filter @lingora/extension test` — 61/61 đạt sau khi đổi thuật ngữ Deck và thêm test từ điển.
 - `supabase/tests/learning_center.sql` chạy trên database Supabase cục bộ sau khi đổi schema — đạt.

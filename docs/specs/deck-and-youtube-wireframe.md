@@ -1,5 +1,7 @@
 # Deck và bố cục học YouTube
 
+Đây là đặc tả chuẩn cho surface YouTube của Learning Center: Deck vocabulary, danh mục/màn luyện, navigation menu và card tra từ. Trạng thái triển khai được ghi trong [STATES.md](../STATES.md); bằng chứng nằm ở các [báo cáo liên quan](../reports/README.md).
+
 ## Thuật ngữ và dữ liệu
 
 - `Deck` là nhóm vocab có tên do người học đặt, tồn tại cả khi rỗng. Giao diện dùng Deck/Decks ở `/learning/vocab`, API `/api/decks` và tham số `deck` để lọc vocab. Page `/decks` trước đây đã gỡ theo [đặc tả route và token](web-route-and-ui-tokens.md).
@@ -24,8 +26,22 @@
 - Sidebar ưu tiên danh sách cue và cuộn độc lập. Hàng tab gồm Subtitles, Words, Sentences và nguồn transcript thực. Words/Sentences dẫn đến bộ sưu tập; tab nguồn mở phần nhập transcript. Không hiển thị Summary/AI transcribe giả của wireframe.
 - Trong khoảng trống trước cue đầu hoặc giữa các cue, giữ cue đầu hoặc cue gần nhất phía trước trên màn học. Sau khi chấm Shadowing, kết quả tự cuộn vào vùng nhìn thấy.
 
+### Navigation menu
+
+- Header danh mục video và màn luyện giữ bố cục hiện tại; nút navigation mở menu dọc gọn thay cho navigation ngang. Menu vẫn dùng được trên màn hẹp và không làm thay đổi chiều cao header hoặc đẩy nội dung.
+- Menu liệt kê Home, Learning, YouTube và Review bằng cùng route/icon với navigation Learning Center; trang hiện tại được đánh dấu. Tài khoản và Sign out nằm ở cuối menu, tách khỏi các đích điều hướng.
+- Click ngoài, Escape, chọn đích và Sign out đều đóng menu; Escape trả focus về nút mở. Link và nút có focus rõ ràng, vùng bấm phù hợp cho cảm ứng.
+
+### Card tra từ
+
+- Bấm một từ ở phụ đề hoặc dòng transcript hiện hành mở card sát từ đó. Card luôn nằm trong viewport, không bị player/transcript cắt; khi thiếu chỗ bên dưới thì mở phía trên. Card cập nhật vị trí khi nội dung, viewport hoặc vùng cuộn thay đổi.
+- Card ngắn ưu tiên từ gốc, phát âm nếu có, bản dịch theo ngôn ngữ đích và thao tác lưu. Phần chi tiết mở định nghĩa tiếng Anh, từ loại, ví dụ và câu ngữ cảnh khi có, theo thứ bậc của card tra từ extension nhưng dùng token tối của Learning Center.
+- Trạng thái đang tra, rỗng, lỗi và đã lưu rõ ràng. Escape, nút đóng và bấm ngoài đóng card; nút đóng/Escape đưa focus về từ đã bấm. Bấm từ khác chuyển card sang từ mới. Không đổi hợp đồng API, đường dẫn lưu từ hoặc phát video.
+
 ## Kiểm chứng
 
 - Typecheck, test extension và test SQL qua; route/API mới hoạt động và dữ liệu còn nguyên sau khi đổi schema trực tiếp trong database cục bộ, không thêm migration.
 - Kiểm tra bố cục và thao tác chính ở desktop/mobile trong trình duyệt.
 - `/learning/youtube` hiển thị danh mục; chọn video, mở trực tiếp `/learning/youtube/{id}`, đổi video và quay lại danh mục đều dùng đúng route.
+- Kiểm tra menu ở desktop/mobile, gồm vị trí, trạng thái hiện tại, điều hướng, đóng bằng Escape/click ngoài và không tràn ngang.
+- Kiểm tra card lookup ở desktop/mobile, hai vị trí phụ đề/transcript, chi tiết mở/đóng, viewport và cuộn.

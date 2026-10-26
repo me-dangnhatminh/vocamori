@@ -1,6 +1,6 @@
 # Báo cáo chuẩn hóa tên asset thương hiệu
 
-Ngày 2026-10-26. Hoàn tất theo [đặc tả](../specs/brand-assets.md).
+Ngày 2026-10-26. Hoàn tất theo phần [asset trong đặc tả extension](../specs/extension-surface.md).
 
 ## Kết quả
 
