@@ -9,6 +9,7 @@ Tách ứng dụng Next.js vào `apps/web`, extension Chrome MV3 vào `apps/exte
 ## Ràng buộc tương thích
 
 - Bản baseline ngày 2026-10-25 đã dùng WXT; việc chuyển thư mục không thay đổi công cụ build extension hay logic runtime.
+- Manifest MV3, quyền, entrypoint, message type, storage key, `/api/*` và quy trình session của extension được giữ nguyên. WXT tạo manifest từ `wxt.config.ts`; feature modules trong `apps/extension/src/features/` phục vụ entrypoint và controller.
 - `supabase/migrations/` giữ nguyên nội dung và ở gốc repo.
 - Khóa bí mật và `extension.pem` không vào Git hay gói extension.
 - Gói extension tải từ `/lingora-extension.zip` và có đủ tài nguyên MV3.

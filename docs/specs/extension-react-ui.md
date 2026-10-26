@@ -1,20 +1,20 @@
-# React markup for extension popup and Side Panel
+# Giao diện React cho Popup và Side Panel
 
-## Goal
+## Mục tiêu
 
-Replace the popup and vocabulary Side Panel HTML string templates with JSX rendered by the existing WXT React entrypoints. This is a rendering migration that preserves current behavior and UI contracts.
+Dựng markup của Popup và Side Panel bằng JSX trong WXT React entrypoint, giữ hành vi và hợp đồng giao diện hiện có.
 
-## Compatibility requirements
+## Ràng buộc tương thích
 
-- React renders both surfaces through JSX; entrypoints do not import raw HTML or use `dangerouslySetInnerHTML`.
-- Keep the existing labels, content, visual classes, element IDs, `data-*` attributes, accessibility attributes, and form defaults so the current controllers and styles continue to work.
-- Keep Chrome API calls, storage keys, message types, API contracts, manifest permissions, and output page names unchanged.
-- The existing popup and vocabulary controllers continue to initialize after their JSX has mounted. Their imperative DOM updates remain contained within the mounted surface during this migration.
-- Keep React dependencies inside `apps/extension`; do not change workspace package boundaries.
+- Cả hai giao diện render từ JSX; entrypoint không import HTML thô hoặc dùng `dangerouslySetInnerHTML`.
+- Giữ nhãn, nội dung, class, ID, `data-*`, thuộc tính truy cập và giá trị biểu mẫu mặc định để controller/CSS tiếp tục hoạt động.
+- Giữ Chrome API, storage key, message type, API contract, quyền manifest và tên trang output.
+- Controller khởi tạo sau khi React mount; các cập nhật DOM trực tiếp vẫn nằm trong bề mặt đã mount ở giai đoạn chuyển này.
+- Dependency React chỉ nằm trong `apps/extension`; không đổi ranh giới package.
 
-## Acceptance criteria
+## Tiêu chí chấp nhận
 
-- Both JSX surfaces compile through extension typecheck and WXT build.
-- No extension entrypoint imports `*-markup.html?raw` or renders with `dangerouslySetInnerHTML`.
-- Existing UI selector and behavior checks target the rendered React markup and continue to cover the current IDs and settings contracts.
-- Popup and Side Panel retain the current entrypoint paths, CSS, manifest, and packaging assets.
+- Typecheck và WXT build biên dịch được cả hai bề mặt JSX.
+- Không entrypoint nào import `*-markup.html?raw` hoặc render bằng `dangerouslySetInnerHTML`.
+- Test selector/hành vi đọc markup React đã render và giữ ID/hợp đồng settings hiện có.
+- Entry point, CSS, manifest và asset đóng gói không đổi.

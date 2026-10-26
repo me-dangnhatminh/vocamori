@@ -1,33 +1,26 @@
-# Learning Center — ổn định phần đang triển khai
+# Learning Center
 
 ## Phạm vi
 
-Lingora cho học từ phụ đề YouTube qua extension và ôn từ đã lưu. Tài liệu Trancy là nguồn tham khảo chỉ đọc: `VID-050`–`VID-064` và `LEARN-010`, `LEARN-014`, `LEARN-030` trong `docs/trancy-rea/` là thiết kế/quan sát có nhãn riêng, không phải hành vi Lingora đã kiểm chứng.
+Lingora dùng dữ liệu của tài khoản để dẫn người học từ trang chủ đến phiên ôn từ, bài học YouTube, kho từ, câu và sách. Tài liệu [Trancy](../trancy-rea/00-README.md) chỉ là nguồn tham khảo có nhãn quan sát/thiết kế/xác minh, không mô tả hành vi Lingora.
 
 ## Hành vi dự định
 
-- Navigation dùng chung cho `/home`, `/learning/youtube`, `/vocabs`, `/sentences`, `/books`; đánh dấu route hiện tại, dùng được trên màn hẹp và bàn phím. `/learning/podcast` và nguồn khác chưa xuất hiện như route đã hoàn thành.
-- `/home` đọc thống kê thật của tài khoản: số từ, số câu, số sách, thẻ đến hạn, số lần ôn gần đây và hoạt động lưu/ôn gần đây. Không tạo streak hoặc biểu đồ giả khi chưa có dữ liệu.
-- `/learning/youtube` nhúng player chính thức, đồng bộ thời gian với cue phụ đề người dùng nhập/dán ở định dạng SRT/VTT được phép dùng. Có chọn cue, phát lại, tốc độ được player hỗ trợ, chế độ gốc/dịch/song ngữ/đa ngôn ngữ; Shadowing kiểm tra transcript nhập hoặc speech transcript, Dictation che đáp án và chấm diff. Có thể lưu câu hiện tại. Không tự lấy caption của video nếu không có quyền/API hợp lệ.
-- `/vocabs` hiển thị từ đã lưu, lọc theo sách, flashcard, active recall và đánh giá SM-2 với `Again/Hard/Good/Easy`. Review được lưu theo tài khoản, chống gửi lặp, và `/home` phản ánh due/activity.
-- `/sentences` liệt kê, thêm và xóa câu riêng của tài khoản; giữ URL/time của nguồn nếu có. `/books` liệt kê các sách từ vựng và số từ, cho mở danh sách từ lọc theo sách. Sách rỗng vẫn được giữ trong preferences.
-- API và migration mới phải xác thực người dùng qua token, RLS theo `user_id`, kiểm tra payload, và bảo vệ review idempotency theo mutation ID.
-- Schema dùng tên bảng nhất quán với domain: `user_preferences`, `vocabs`, `books`, `sentences`, `reviews`. `books` là thực thể riêng để giữ sách rỗng; thao tác lưu/chuyển từ vẫn tạo sách tương ứng. Hai migration v1/v2 phải tạo được database mới và v2 phải nâng cấp được bảng tên cũ mà không xóa dữ liệu.
+- Navigation dùng chung cho `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/vocabs`, `/sentences` và `/books`; chỉ dẫn đến route có thật, đánh dấu trang hiện tại và dùng được bằng bàn phím, màn hẹp.
+- `/home` lấy số từ, câu, sách, thẻ đến hạn, lượt ôn và hoạt động từ tài khoản. Hành động tiếp theo ưu tiên thẻ đến hạn; khi chưa có dữ liệu thì hướng đến việc lưu hoặc học nội dung. Không dựng streak hay biểu đồ giả.
+- `/learning` dẫn đến bài học YouTube và phiên ôn từ. `/learning/vocab` cho chọn sách, từ đến hạn hoặc toàn bộ, flashcard hoặc active recall, cùng độ dài phiên trước khi bắt đầu. Mỗi từ chỉ xuất hiện một lần trong phiên; thao tác đánh giá gửi một lần, giữ mutation ID khi thử lại. `/vocabs` vẫn là kho từ và điểm vào ôn tập hiện có.
+- `/learning/youtube` dùng YouTube IFrame player với transcript có nguồn rõ ràng. Video đề xuất có trạng thái sẵn sàng hoặc cần nhập transcript; URL tự chọn vẫn dùng được. Player, transcript, các chế độ luyện và nguồn caption được quy định chi tiết trong [đặc tả luyện YouTube](youtube-practice.md) và [đặc tả nguồn transcript](youtube-transcript-readiness.md).
+- `/sentences` liệt kê, thêm, xóa câu riêng của tài khoản và giữ URL/thời gian nguồn nếu có. `/books` giữ cả sách rỗng, hiển thị số từ và mở danh sách từ theo sách.
+- API xác thực token, kiểm tra payload và áp dụng RLS theo người dùng. Schema dùng `user_preferences`, `vocabs`, `books`, `sentences`, `reviews`; migration v2 nâng cấp bảng cũ mà không xóa dữ liệu. Review có mutation ID để chống ghi trùng.
+- Phiên đăng nhập được khôi phục trước khi `/home` điều hướng; đăng xuất xóa dữ liệu cục bộ kể cả khi phiên server hết hạn. Biểu mẫu đăng nhập không điền sẵn tài khoản mẫu.
 
-- Phụ đề YouTube đổi được giữa gốc, dịch, song ngữ, đa ngôn ngữ và làm mờ. Đổi chế độ hoặc ngôn ngữ khi câu đang hiện phải lấy đúng bản dịch cần thiết; kết quả cũ không được ghi đè. Tốc độ hợp lệ áp dụng cho media và không ghi lặp vô hạn vào Chrome Storage.
-- Dictation che đáp án trước khi nộp, bỏ qua dấu câu và phân biệt từ thiếu, sai, thừa. Shadowing chỉ chấm độ khớp của transcript; không gọi đó là điểm phát âm/độ lưu loát nếu chưa có audio và phép đo tương ứng. Không tự điền đáp án khi người học để trống.
-- Flashcard và Active Recall chỉ cho chấm một lần mỗi lần hiện thẻ. Chế độ ngược cần nghĩa thực có sẵn; khi chưa có nghĩa phải tải trước hoặc báo chưa sẵn sàng, không dùng chính từ cần đoán làm gợi ý.
-- Phiên web phải khôi phục trước khi `/home` quyết định điều hướng. Đăng xuất xóa dữ liệu cục bộ kể cả khi phiên server đã hết hạn. Không để email/mật khẩu mẫu trong biểu mẫu đăng nhập.
-- Liên kết ở landing chỉ dẫn đến route có thật và mô tả đúng khả năng hiện có. Asset đổi tên phải có trong bản dựng và gói extension.
+## Giới hạn
 
-## Giới hạn của MVP này
-
-Chưa có ASR/đánh giá phát âm bằng audio, transcript tự động từ YouTube, hoặc đồng bộ lịch ôn SRS extension sang web. Trang YouTube dùng SRT/VTT do người dùng cung cấp; extension vẫn đọc caption hiện có trên trang YouTube. Podcast và nguồn khác thuộc giai đoạn sau.
+Chưa có podcast, đồng bộ lịch SRS extension/web, đánh giá phát âm bằng audio hoặc transcript tự động cho mọi URL YouTube. Shadowing chỉ chấm độ khớp văn bản. Extension đọc caption đang hiện trên trang YouTube; web dùng transcript được biên tập hoặc người học cung cấp.
 
 ## Tiêu chí chấp nhận
 
-1. Test bắt được trường hợp dictation thêm từ thừa và đáp án trống, shadowing transcript thừa, và thay đổi ngôn ngữ khi cue không đổi.
-2. Test bảo vệ asset đóng gói, route/link và hành vi phiên đăng nhập liên quan.
-3. `pnpm typecheck`, `pnpm build:ext`, test extension và `pnpm build:web` chạy qua; ghi giới hạn môi trường vào báo cáo.
-4. API/SQL test chứng minh tài khoản không đọc/sửa dữ liệu của tài khoản khác, review gửi lặp không tăng số lần, dashboard dùng số liệu được lưu, sách rỗng được giữ và các route/nav hoạt động.
-5. YouTube cue parser test timestamp, overlap/invalid rows; player test logic cue hiện tại và câu luyện tập khi đổi chế độ. Build và HTTP smoke chứng minh các route tồn tại.
+1. Các route trên build và trả nội dung; navigation hoạt động trên màn hẹp và bằng bàn phím. Dashboard dùng số liệu đã lưu, không tạo số liệu giả.
+2. Phiên ôn có thể cấu hình, hoàn tất mà không lặp từ; retry dùng cùng mutation ID. Review gửi trùng không tăng số lần.
+3. API/SQL test chứng minh tài khoản không đọc hoặc sửa dữ liệu của tài khoản khác; sách rỗng được giữ và migration v2 giữ dữ liệu cũ.
+4. Typecheck, test tập trung, build extension/web và HTTP smoke qua; giới hạn kiểm tra trình duyệt được ghi trong [báo cáo](../reports/learning-center.md).

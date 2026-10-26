@@ -1,23 +1,20 @@
-# Báo cáo chuyển pnpm workspace
+# pnpm workspace và dọn dẹp cấu trúc — kết quả
 
-Ngày kiểm chứng: 2026-10-25, máy phát triển Linux, pnpm 12.5.1.
-
-Đặc tả: [monorepo.md](../specs/monorepo.md).
+Ngày kiểm chứng: 2026-10-25, Linux, pnpm 12.5.1, nhánh `chore/monorepo`. [Đặc tả](../specs/monorepo.md).
 
 ## Kết quả
 
-- Web ở `apps/web`, extension ở `apps/extension`; `supabase/`, tài liệu và script Supabase ở gốc repo. Lệnh điều phối nằm trong `package.json` gốc.
-- `packages/shared` chứa hình dạng Session và SavedWord được cả API web và extension dùng; kiểu Database vẫn ở web vì chỉ web dùng. `packages/design-tokens/tokens.css` là nguồn CSS duy nhất; script đồng bộ bản sao đã bỏ.
-- Extension WXT hiện có được giữ nguyên, đóng gói runtime vào `apps/extension/dist/` và tạo `apps/web/public/lingora-extension.zip` trước web build. Các tệp `static/manifest.json` và HTML cũ là tham chiếu giai đoạn esbuild; manifest phát hành do WXT sinh ra.
-- Hai SVG brand trong web/public và extension/public có nội dung giống nhau nhưng vẫn đặt ở hai thư mục public do hai bộ build yêu cầu; việc gộp cần thêm bước sao chép tài sản. Chưa thêm zod schema cho hợp đồng API.
-- Trước khi di chuyển, gần như toàn bộ mã nguồn chưa được Git theo dõi; đã tạo một commit baseline trên nhánh `chore/monorepo` để các bước sau dùng `git mv`. Yêu cầu cũ giả định extension build bằng esbuild, nhưng baseline đã dùng WXT; giữ WXT để không đổi hành vi.
+- Web ở `apps/web`, extension ở `apps/extension`; `supabase/`, tài liệu và script Supabase ở gốc. `packages/shared` chứa hợp đồng API dùng chung; kiểu Database ở web vì chỉ web sử dụng. `packages/design-tokens/tokens.css` là nguồn token CSS duy nhất.
+- Giữ WXT đã có trong baseline, với manifest từ `wxt.config.ts`. Extension build vào `apps/extension/dist/`; script đóng gói giữ kiểm tra asset/credential và tạo ZIP cho web. Manifest, API/storage contract và các route không đổi khi di chuyển.
+- Sau audit, xóa ba tệp WXT không còn được dùng (`static/manifest.json`, `static/popup.html`, `static/vocabulary.html`); chuyển nguyên nội dung ba CSS đang được entrypoint import sang `src/ui/` hoặc `src/content/`; bỏ hai type không dùng và `export` khỏi sáu ký hiệu nội bộ. Thêm test chặn package import app, app import app và dependency framework/browser trong shared.
+- Giữ các controller `src/ui/*.js`, `src/content/*.js` vì entrypoint còn import; giữ `public/icons.js` và `lucide` vì HTML/build dùng; giữ `chrome.d.ts`, `dist/` và script copy/package vì typecheck, Load unpacked và ZIP cần. Hai bản asset trong public của hai app có cùng nội dung nhưng phục vụ hai đường dẫn riêng. `knip` đánh dấu một số mục này là thừa do không theo dõi HTML/import động.
 
-## Bằng chứng
+## Audit và kiểm chứng
 
-- Xóa các thư mục `node_modules` của workspace, rồi `pnpm install --frozen-lockfile`: đạt.
-- `pnpm -r typecheck`: đạt cho shared, web và extension.
-- `pnpm test`: 28/28 bài đạt.
-- `pnpm build:web` và `pnpm build:ext`: đạt.
-- Kiểm tra manifest cùng HTML của `apps/extension/dist`: 14 tài nguyên tham chiếu đều tồn tại; cả 14 đều có trong ZIP 17 tệp.
-- `pnpm exec supabase --version`, `pnpm supabase:status` và `pnpm supabase:env` chạy thành công từ gốc repo. Không in giá trị cấu hình.
-- `extension.pem` được Git bỏ qua; không có PEM, CRX, ZIP, môi trường cục bộ hay `node_modules` trong tệp Git theo dõi.
+- Baseline trước dọn dẹp: `pnpm install`, `pnpm typecheck`, `pnpm test` **28/28**, `pnpm build:web`, `pnpm build:ext` đạt; 9 route và 17 tệp extension. `madge --circular` quét 44 tệp, không thấy vòng phụ thuộc; có 8 cảnh báo phân giải. Kết quả baseline được lưu tạm trong `.tmp/` và không commit.
+- Sau chuyển workspace: cài sạch với `pnpm install --frozen-lockfile`, `pnpm -r typecheck`, `pnpm test` **28/28**, hai build đạt; 14 tài nguyên manifest/HTML đều có trong ZIP 17 tệp. Lệnh Supabase chạy từ gốc; credential, PEM, ZIP và output build không vào Git.
+- Sau dọn dẹp: cài sạch, `pnpm typecheck`, `pnpm test` **30/30**, hai build, `tsc --noUnusedLocals --noUnusedParameters` của extension và `pnpm supabase:status` đạt. Manifest, danh sách 17 tệp extension và 9 route giữ nguyên so với baseline. Không còn import đường dẫn static đã xóa.
+
+## Giới hạn
+
+Các lượt này chưa kiểm tra tương tác extension trong Chrome, Supabase hosted hoặc dịch vụ dịch bên ngoài. Việc chuyển UI controller sang React và thay pipeline asset là công việc khác; báo cáo hiện tại chỉ ghi cấu trúc và bằng chứng của đợt 2026-10-25.
