@@ -9,7 +9,7 @@ type Message = DataRecord & {
   type?: string;
   item?: unknown;
   word?: unknown;
-  book?: unknown;
+  deck?: unknown;
   id?: unknown;
   grade?: unknown;
 };
@@ -220,7 +220,7 @@ async function updateWordCache(action: "save" | "remove", word: string, patch: P
               context: "",
               url: "",
               savedAt: Date.now(),
-              book: "My words",
+              deck: "My words",
             }),
             ...patch,
           },
@@ -314,14 +314,18 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
     ) {
       throw new Error("Invalid word");
     }
-    const book = typeof item.book === "string" ? item.book.trim().normalize("NFC") : "My words";
-    if (!book || book.length > 60) throw new Error("Invalid book");
+    const deck = typeof item.deck === "string" ? item.deck.trim().normalize("NFC") : "My words";
+    if (!deck || deck.length > 60) throw new Error("Invalid deck");
     const word: SavedWord = {
       word: item.word.trim().normalize("NFC"),
+      ...(typeof item.lemma === "string" ? { lemma: item.lemma.trim().normalize("NFC") } : {}),
+      ...(typeof item.partOfSpeech === "string" ? { partOfSpeech: item.partOfSpeech.trim().normalize("NFC") } : {}),
       context: item.context.trim(),
       url: sender.tab?.url || (typeof item.url === "string" ? item.url : "https://lingora.app"),
       savedAt: Date.now(),
-      book,
+      deck,
+      ...(typeof item.sourceLanguage === "string" ? { sourceLanguage: item.sourceLanguage } : {}),
+      ...(typeof item.targetLanguage === "string" ? { targetLanguage: item.targetLanguage } : {}),
     };
     const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
     if (session) {
@@ -412,13 +416,13 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
   }
   if (message.type === "move-word") {
     const word = typeof message.word === "string" ? message.word.trim().normalize("NFC") : "";
-    const book = typeof message.book === "string" ? message.book.trim().normalize("NFC") : "";
-    if (!word || word.length > 100 || !book || book.length > 60) throw new Error("Invalid word or book");
+    const deck = typeof message.deck === "string" ? message.deck.trim().normalize("NFC") : "";
+    if (!word || word.length > 100 || !deck || deck.length > 60) throw new Error("Invalid word or deck");
     const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
     if (message.id && session) {
       if (typeof message.id !== "string" || !WORD_ID.test(message.id)) throw new Error("Invalid word ID");
-      await apiRequest(`/api/words/${message.id}`, { method: "PATCH", body: JSON.stringify({ book }) }, true);
-      await updateWordCache("save", word, { book });
+      await apiRequest(`/api/words/${message.id}`, { method: "PATCH", body: JSON.stringify({ deck }) }, true);
+      await updateWordCache("save", word, { deck });
     } else {
       const { savedWords = [] } = await readLocal<{ savedWords?: SavedWord[] }>({
         [STORAGE_KEYS.savedWords]: [],
@@ -428,7 +432,7 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
         [STORAGE_KEYS.savedWords]: entries.map(item =>
           item.word?.normalize("NFC").toLocaleLowerCase() === word.toLocaleLowerCase() &&
           (!item.ownerId || item.ownerId === session?.userId)
-            ? { ...item, book }
+            ? { ...item, deck }
             : item,
         ),
       });

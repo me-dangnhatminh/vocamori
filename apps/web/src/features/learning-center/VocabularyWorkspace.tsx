@@ -21,7 +21,7 @@ export function VocabularyWorkspace({ dedicated = false }: { dedicated?: boolean
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [book, setBook] = useState("all");
+  const [deck, setDeck] = useState("all");
   const [dueOnly, setDueOnly] = useState(dedicated);
   const [mode, setMode] = useState<"flashcard" | "recall">("flashcard");
   const [index, setIndex] = useState(0);
@@ -38,8 +38,8 @@ export function VocabularyWorkspace({ dedicated = false }: { dedicated?: boolean
 
   useEffect(() => { if (ready && !user) router.replace("/"); }, [ready, router, user]);
   useEffect(() => {
-    const requestedBook = new URLSearchParams(window.location.search).get("book");
-    if (requestedBook) setBook(requestedBook);
+    const requestedDeck = new URLSearchParams(window.location.search).get("deck");
+    if (requestedDeck) setDeck(requestedDeck);
   }, []);
   useEffect(() => {
     if (!ready || !user) return;
@@ -62,12 +62,12 @@ export function VocabularyWorkspace({ dedicated = false }: { dedicated?: boolean
   }, [getAccessToken, ready, user]);
 
   const filtered = words.filter(item =>
-    (book === "all" || item.book === book) &&
+    (deck === "all" || item.deck === deck) &&
     (!dueOnly || !item.srs?.dueAt || item.srs.dueAt <= Date.now()) &&
     (item.word.toLocaleLowerCase().includes(query.toLocaleLowerCase()) ||
       item.context.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
-  const books = [...new Set(words.map(item => item.book || "My words"))];
-  const eligible = dedicated ? reviewSessionCandidates(words, { book, query, dueOnly, mode }) : filtered;
+  const decks = [...new Set(words.map(item => item.deck || "My words"))];
+  const eligible = dedicated ? reviewSessionCandidates(words, { deck, query, dueOnly, mode }) : filtered;
   const current = dedicated
     ? sessionStarted && sessionPosition < sessionIds.length
       ? words.find(item => item.id === sessionIds[sessionPosition]) || null : null
@@ -185,10 +185,10 @@ export function VocabularyWorkspace({ dedicated = false }: { dedicated?: boolean
                 setQuery(event.target.value); setIndex(0); setRevealed(false); setChecked(false);
               }} />
             </label>
-            <label className="lc-search-label">Book
-              <select className="shelf-search-input" value={book} disabled={Boolean(pendingReview)} onChange={event => {
-                setBook(event.target.value); setIndex(0); setRevealed(false); setChecked(false);
-              }}><option value="all">All books</option>{books.map(name => <option value={name} key={name}>{name}</option>)}</select>
+            <label className="lc-search-label">Deck
+              <select className="shelf-search-input" value={deck} disabled={Boolean(pendingReview)} onChange={event => {
+                setDeck(event.target.value); setIndex(0); setRevealed(false); setChecked(false);
+              }}><option value="all">All decks</option>{decks.map(name => <option value={name} key={name}>{name}</option>)}</select>
             </label>
             <button className={`filter-chip${dueOnly ? " active" : ""}`} type="button" disabled={Boolean(pendingReview)} onClick={() => {
               setDueOnly(value => !value); setIndex(0); setRevealed(false); setChecked(false);

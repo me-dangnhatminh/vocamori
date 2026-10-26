@@ -4,14 +4,14 @@ Ngày kiểm chứng: 2026-10-26. [Đặc tả](../specs/learning-center.md).
 
 ## Kết quả hiện tại
 
-- Navigation nối `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/vocabs`, `/sentences`, `/books`. `/home` dùng overview API để hiển thị số liệu và hoạt động thật của tài khoản, đồng thời ưu tiên hành động tiếp theo theo số thẻ đến hạn.
-- `/learning/vocab` cấu hình sách, phạm vi từ, cách luyện và phiên 5/10/20 từ. Phiên cố định theo ID, không lặp từ; review dùng mutation ID bền qua retry. `/vocabs` vẫn cung cấp kho từ, flashcard và active recall.
-- `/learning/youtube` có player, danh sách video biên tập, URL tùy chọn, transcript theo cue, tra/lưu từ, lưu câu, Shadowing và Dictation. Nguồn transcript và điều khiển luyện tập có [báo cáo riêng](youtube-transcript-readiness.md) và [báo cáo luyện YouTube](youtube-practice.md).
-- `/sentences` lưu/xóa câu; `/books` giữ cả sách rỗng. Hai migration v1/v2 thiết lập `user_preferences`, `vocabs`, `books`, `sentences`, `reviews`, RLS, review idempotent và nâng cấp schema cũ tại chỗ. API `/api/words` vẫn phục vụ extension.
+- Navigation nối `/home`, `/learning`, `/learning/vocab`, danh mục `/learning/youtube`, màn luyện `/learning/youtube/{id}`, `/vocabs`, `/sentences`, `/decks`. `/home` dùng overview API để hiển thị số liệu và hoạt động thật của tài khoản, đồng thời ưu tiên hành động tiếp theo theo số thẻ đến hạn.
+- `/learning/vocab` cấu hình deck, phạm vi từ, cách luyện và phiên 5/10/20 từ. Phiên cố định theo ID, không lặp từ; review dùng mutation ID bền qua retry. `/vocabs` vẫn cung cấp kho từ, flashcard và active recall.
+- `/learning/youtube` liệt kê video biên tập; `/learning/youtube/{id}` có player, URL tùy chọn, transcript theo cue, tra/lưu từ, lưu câu, Shadowing và Dictation. Nguồn transcript và điều khiển luyện tập có [báo cáo riêng](youtube-transcript-readiness.md) và [báo cáo luyện YouTube](youtube-practice.md).
+- `/sentences` lưu/xóa câu; `/decks` giữ cả deck rỗng. Hai migration hiện có thiết lập `user_preferences`, `vocabs`, `decks`, `sentences`, `reviews`, RLS, review idempotent và nâng cấp schema cũ tại chỗ. API `/api/words` vẫn phục vụ extension.
 
 ## Bằng chứng đã ghi nhận
 
-- Đợt nền tảng: `pnpm -r typecheck`, `pnpm build:ext`, `pnpm build:web` đạt; extension test **53/53**. `supabase/tests/learning_center.sql` đạt trên database mới và cục bộ, bao gồm RLS, review gửi lặp, thống kê, sách rỗng và nâng cấp v2. HTTP smoke: năm route trả 200, API thiếu token trả 401. Database cục bộ vẫn có **2 tài khoản, 4 vocab** sau nâng cấp.
+- Đợt nền tảng: `pnpm -r typecheck`, `pnpm build:ext`, `pnpm build:web` đạt; extension test **53/53**. `supabase/tests/learning_center.sql` đạt trên database mới và cục bộ, bao gồm RLS, review gửi lặp, thống kê, deck rỗng và nâng cấp v2. HTTP smoke: năm route trả 200, API thiếu token trả 401. Database cục bộ vẫn có **2 tài khoản, 4 vocab** sau nâng cấp.
 - Đợt thêm `/learning` và `/learning/vocab`: web typecheck và Next production build đạt; extension test **55/55**, gồm phiên ôn không lặp và lọc due. HTTP smoke cho `/home`, `/learning`, `/learning/vocab`, `/learning/youtube` trả 200. Đây là kết quả tại thời điểm kiểm chứng, không phải số test hiện tại.
 
 ## Giới hạn

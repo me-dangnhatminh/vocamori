@@ -13,7 +13,7 @@ function loadServer(account) {
   );
   const { code } = transformSync(source, { loader: "ts", format: "cjs" });
   const module = { exports: {} };
-  runInNewContext(code, { module, exports: module.exports, Request, Response, URL, account });
+  runInNewContext(code, { module, exports: module.exports, Request, Response, URL, account, require });
   return module.exports;
 }
 
@@ -50,4 +50,38 @@ test("deleting by word scopes the query to the current user", async () => {
   }));
   assert.equal(response.status, 200);
   assert.deepEqual(filters, [["user_id", "reader"], ["normalized_word", "minutes"]]);
+});
+
+test("batch save retains every form of one lexeme while saving one vocab row", async () => {
+  let lexicalEntries;
+  let savedRows;
+  const preferences = {
+    select() { return this; },
+    eq() { return this; },
+    async maybeSingle() { return { data: null, error: null }; },
+  };
+  const vocabs = {
+    async upsert(rows) { savedRows = rows; return { error: null }; },
+  };
+  const database = {
+    from(table) { return table === "user_preferences" ? preferences : vocabs; },
+    async rpc(name, args) {
+      assert.equal(name, "ensure_lexemes");
+      lexicalEntries = args.p_entries;
+      return { data: [{ language_code: "en", lemma_key: "walk", part_of_speech: "verb", lexeme_id: 42 }], error: null };
+    },
+  };
+  const { handleSaveWordsRequest } = loadServer({ userId: "reader", database });
+  const response = await handleSaveWordsRequest(new Request("http://localhost:3000/api/words", {
+    method: "POST", body: JSON.stringify({ words: [
+      { word: "walk", lemma: "walk", partOfSpeech: "verb" },
+      { word: "walked", lemma: "walk", partOfSpeech: "verb" },
+    ] }),
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { saved: 1 });
+  assert.deepEqual([...lexicalEntries].map(entry => entry.form), ["walk", "walked"]);
+  assert.equal(savedRows.length, 1);
+  assert.equal(savedRows[0].word, "walked");
+  assert.equal(savedRows[0].lexeme_id, 42);
 });

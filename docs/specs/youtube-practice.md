@@ -6,7 +6,7 @@ Hai snapshot HTML Trancy do người dùng cung cấp cho thấy bố cục vide
 
 ## Hành vi dự định
 
-- `/learning/youtube` ưu tiên player và transcript; URL mới nằm trong điều khiển gọn. Có previous/replay/next, loop, auto-pause, tốc độ, chế độ phụ đề và lưu câu. Nút phụ thuộc cue phải vô hiệu hóa khi không có cue hoặc ở ranh giới danh sách.
+- `/learning/youtube/{id}` ưu tiên player và transcript; `/learning/youtube` liệt kê video gợi ý. URL video mới nhập trong điều khiển gọn sẽ cập nhật route. Có previous/replay/next, loop, auto-pause, tốc độ, chế độ phụ đề và lưu câu. Nút phụ thuộc cue phải vô hiệu hóa khi không có cue hoặc ở ranh giới danh sách.
 - Bảng transcript hiển thị cue có timestamp, bản dịch khi sẵn sàng và trạng thái cue hiện tại. Cuộn tay tạm dừng tự theo; có nút quay về cue đang phát. Mỗi dòng có seek, copy câu gốc và lưu câu riêng; copy/lưu không gọi seek. Lưu giữ văn bản, URL và timestamp của đúng dòng, mutation ID ổn định khi retry.
 - Subtitles là bảng chính. Words/Sentences dẫn đến kho đã lưu; không giả định có dữ liệu riêng cho video. Summary chỉ xuất hiện khi có nguồn tóm tắt thật.
 - Dictation che đáp án trong transcript và vùng học trước khi chấm, giữ dấu câu; có nhập câu trả lời và gợi ý chữ đầu. Phép chấm phân biệt từ thiếu, sai, thừa, bỏ qua dấu câu và không tự điền đáp án trống.

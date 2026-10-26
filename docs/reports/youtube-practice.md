@@ -4,6 +4,7 @@ Ngày kiểm chứng: 2026-10-26. [Đặc tả](../specs/youtube-practice.md).
 
 ## Kết quả
 
+- Màn luyện hiện nằm tại `/learning/youtube/{id}`; `/learning/youtube` chỉ liệt kê các video để chọn. Các đặc điểm workspace dưới đây thuộc trang luyện theo ID.
 - Header video gọn, URL nằm trong menu; player và transcript đứng cạnh nhau khi đủ rộng. Thanh cue có câu trước/phát lại/câu sau, loop, auto-pause, tốc độ, phụ đề, gợi ý Dictation và lưu câu. Nút ở ranh giới danh sách bị vô hiệu hóa.
 - Transcript có timestamp để seek, copy và lưu độc lập. Copy/lưu không seek; lưu dùng câu, URL, timestamp và mutation ID của dòng được chọn. Cuộn tay tạm dừng tự theo và có nút trở về cue hiện tại. Bản dịch tải cho cue hiện tại cùng hai cue kề. Words/Sentences dẫn đến kho đã lưu; không hiện Summary thiếu dữ liệu.
 - Dictation che chữ theo độ dài từ, giữ dấu câu và có gợi ý chữ đầu; đáp án không lộ trước khi chấm. Shadowing đặt điều khiển nghe/ghi/nghe lại dưới phụ đề, tạm dừng video khi ghi; có thể sửa văn bản nhận diện trước khi so khớp. Kết quả được ghi rõ là độ khớp văn bản. Không có micro hoặc SpeechRecognition thì vẫn nhập văn bản được.

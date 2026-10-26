@@ -4,7 +4,7 @@ Ngày kiểm chứng: 2026-10-26. [Đặc tả](../specs/youtube-transcript-read
 
 ## Kết quả
 
-- `/learning/youtube` mở mặc định **How Light Carries Information** với 36 cue VTT; **Creating a Black Hole** có 30 cue. Hai tệp lấy từ [NASA SVS Afterschool Universe](https://svs.gsfc.nasa.gov/10116/) và gắn video theo [trang giáo dục NASA](https://imagine.gsfc.nasa.gov/educators/programs/au/resources/videos/). Cue rỗng cuối tệp đầu đã bỏ; UI ghi nguồn NASA/Goddard và liên kết tới SVS.
+- Màn luyện `/learning/youtube/l_hKP_WhKi4` mở **How Light Carries Information** với 36 cue VTT; `/learning/youtube/pcOxhdu5gh8` mở **Creating a Black Hole** với 30 cue. Hai tệp lấy từ [NASA SVS Afterschool Universe](https://svs.gsfc.nasa.gov/10116/) và gắn video theo [trang giáo dục NASA](https://imagine.gsfc.nasa.gov/educators/programs/au/resources/videos/). Cue rỗng cuối tệp đầu đã bỏ; UI ghi nguồn NASA/Goddard và liên kết tới SVS.
 - Card NASA ghi rõ transcript sẵn sàng; TED/BBC cần nhập. URL tùy ý mở video nhưng không hứa tự tải phụ đề.
 - Import nhận file SRT/VTT hoặc văn bản có mốc thời gian; preview cho sửa thời gian, nội dung và ngôn ngữ. Thời gian kết thúc suy đoán được báo trước khi dùng. Parser từ chối cue rỗng, trùng/đảo mốc, sai thời gian hoặc quá giới hạn.
 - Transcript người học lưu trong localStorage theo user ID, video ID, ngôn ngữ và loại nguồn. Tải lại khôi phục bản gần nhất; xóa bản nhập trở lại track NASA. Storage lỗi không chặn phiên học hiện tại và có thông báo.

@@ -30,13 +30,13 @@ test("page vocabulary matches exact Unicode terms and escapes punctuation", () =
   assert.deepEqual(Array.from(words), ["minutes", "C++", "猫"]);
 });
 
-test("vocabulary books keep stable, case insensitive unique names", () => {
-  const { libraryBooks, bookOf, wordKey } = loadFeature("vocabulary/books.ts");
-  const names = libraryBooks(["My words", "Travel", "travel"], [
-    { book: "Lesson one" }, { book: "Travel" }, { book: "" },
+test("vocabulary decks keep stable, case insensitive unique names", () => {
+  const { libraryDecks, deckOf, wordKey } = loadFeature("vocabulary/decks.ts");
+  const names = libraryDecks(["My words", "Travel", "travel"], [
+    { deck: "Lesson one" }, { deck: "Travel" }, { deck: "" },
   ]);
   assert.deepEqual(Array.from(names), ["My words", "Travel", "Lesson one"]);
-  assert.equal(bookOf({ book: "" }), "My words");
+  assert.equal(deckOf({ deck: "" }), "My words");
   assert.equal(wordKey("E\u0301cole"), wordKey("École"));
 });
 

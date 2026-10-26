@@ -138,3 +138,19 @@ export function cueIndexAtTime(cues: readonly LearningSubtitleCue[], timeMs: num
   }
   return -1;
 }
+
+/** Keep a study cue selected during caption gaps, including the lead-in before the first cue. */
+export function cueIndexForStudyTime(cues: readonly LearningSubtitleCue[], timeMs: number): number {
+  if (!cues.length) return -1;
+  const active = cueIndexAtTime(cues, timeMs);
+  if (active >= 0) return active;
+  if (!Number.isFinite(timeMs)) return 0;
+  let low = 0;
+  let high = cues.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (cues[mid]!.startMs <= timeMs) low = mid + 1;
+    else high = mid;
+  }
+  return Math.max(0, low - 1);
+}

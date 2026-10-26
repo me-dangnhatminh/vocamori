@@ -10,6 +10,7 @@ declare
   first_review jsonb;
   repeated_review jsonb;
   overview jsonb;
+  shared_lexeme_id bigint;
 begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
     values
@@ -20,13 +21,31 @@ begin
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
   insert into public.vocabs (user_id, word, context, url)
     values (owner_id, 'probe', 'A probe sentence.', '') returning id into word_id;
-  perform public.create_book('Empty book');
-  if (select count(*) from public.books where user_id = owner_id) <> 2 then
-    raise exception 'Default or empty book was not saved';
+  if not exists (
+    select 1 from public.vocabs v join public.lexemes l on l.id = v.lexeme_id
+      join public.forms f on f.lexeme_id = l.id and f.form_kind = 'canonical'
+    where v.id = word_id and l.language_code = 'en' and l.lemma = 'probe' and f.form = 'probe'
+  ) then raise exception 'Saving a vocab did not create its canonical lexical form'; end if;
+  insert into public.vocabs (user_id, word, target_language_code)
+    values (owner_id, 'probe', 'ja');
+  if (select count(distinct lexeme_id) from public.vocabs where user_id = owner_id and word = 'probe') <> 1 then
+    raise exception 'The same lexical entry was duplicated for another target language';
   end if;
-  insert into public.vocabs (user_id, word, book) values (owner_id, 'case probe', 'my WORDS');
-  if (select book from public.vocabs where user_id = owner_id and word = 'case probe') <> 'My words' then
-    raise exception 'Book name was not canonicalized';
+  delete from public.vocabs where user_id = owner_id and word = 'probe' and target_language_code = 'ja';
+  select lexeme_id into shared_lexeme_id from public.ensure_lexemes(
+    '[{"languageCode":"ja","lemma":"食べる","form":"食べました","partOfSpeech":"verb"}]'::jsonb);
+  if (select count(*) from public.forms where lexeme_id = shared_lexeme_id and form_kind = 'canonical') <> 1
+    or not exists (select 1 from public.forms where lexeme_id = shared_lexeme_id
+      and form = '食べました' and form_kind = 'other') then
+    raise exception 'Canonical or inflected form was not normalized';
+  end if;
+  perform public.create_deck('Empty deck');
+  if (select count(*) from public.decks where user_id = owner_id) <> 2 then
+    raise exception 'Default or empty deck was not saved';
+  end if;
+  insert into public.vocabs (user_id, word, deck) values (owner_id, 'case probe', 'my WORDS');
+  if (select deck from public.vocabs where user_id = owner_id and word = 'case probe') <> 'My words' then
+    raise exception 'Deck name was not canonicalized';
   end if;
   delete from public.vocabs where user_id = owner_id and word = 'case probe';
   first_review := public.review_vocab(word_id, 'good', mutation_id);
@@ -39,16 +58,16 @@ begin
     values (owner_id, 'A saved sentence.', gen_random_uuid());
   overview := public.learning_overview();
   if (overview->>'wordCount')::integer <> 1 or (overview->>'sentenceCount')::integer <> 1
-    or (overview->>'reviewsLast7Days')::integer <> 1 or (overview->>'bookCount')::integer <> 2 then
+    or (overview->>'reviewsLast7Days')::integer <> 1 or (overview->>'deckCount')::integer <> 2 then
     raise exception 'Overview counts failed: %', overview;
   end if;
-  insert into public.vocabs (user_id, word, book) values (owner_id, 'temporary', 'Auto book');
+  insert into public.vocabs (user_id, word, deck) values (owner_id, 'temporary', 'Auto deck');
   delete from public.vocabs where user_id = owner_id and word = 'temporary';
-  update public.user_preferences set settings = jsonb_set(settings, '{vocabularyBooks}', '["My words"]'::jsonb)
+  update public.user_preferences set settings = jsonb_set(settings, '{vocabularyDecks}', '["My words"]'::jsonb)
     where user_id = owner_id;
-  if exists (select 1 from public.books where user_id = owner_id and name = 'Empty book')
-    or not exists (select 1 from public.books where user_id = owner_id and name = 'Auto book') then
-    raise exception 'Book removal or empty auto-created book preservation failed';
+  if exists (select 1 from public.decks where user_id = owner_id and name = 'Empty deck')
+    or not exists (select 1 from public.decks where user_id = owner_id and name = 'Auto deck') then
+    raise exception 'Deck removal or empty auto-created deck preservation failed';
   end if;
   perform set_config('request.jwt.claim.sub', outsider_id::text, true);
   overview := public.learning_overview();
@@ -69,11 +88,19 @@ select set_config('request.jwt.claim.sub', current_setting('test.owner_id'), tru
 set local role authenticated;
 do $test$
 begin
-  perform public.create_book('Authenticated book');
-  if (select count(*) from public.vocabs) <> 1 or (select count(*) from public.books) <> 3
+  perform public.create_deck('Authenticated deck');
+  if (select count(*) from public.vocabs) <> 1 or (select count(*) from public.decks) <> 3
     or (select count(*) from public.sentences) <> 1 or (select count(*) from public.reviews) <> 1 then
     raise exception 'Owner cannot read their learning data';
   end if;
+  if not exists (select 1 from public.lexemes where lemma = 'probe' and language_code = 'en') then
+    raise exception 'Authenticated user cannot read lexical entries';
+  end if;
+  begin
+    insert into public.lexemes (language_code, lemma, lemma_key) values ('en', 'blocked', 'blocked');
+    raise exception 'Direct dictionary write unexpectedly succeeded';
+  exception when insufficient_privilege then null;
+  end;
 end;
 $test$;
 reset role;
@@ -81,7 +108,7 @@ select set_config('request.jwt.claim.sub', current_setting('test.outsider_id'), 
 set local role authenticated;
 do $test$
 begin
-  if (select count(*) from public.vocabs) <> 0 or (select count(*) from public.books) <> 1
+  if (select count(*) from public.vocabs) <> 0 or (select count(*) from public.decks) <> 1
     or (select count(*) from public.sentences) <> 0 or (select count(*) from public.reviews) <> 0 then
     raise exception 'RLS leaked another account''s learning data';
   end if;

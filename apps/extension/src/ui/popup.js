@@ -190,7 +190,7 @@ export function mountPopup() {
           try {
             await send({
               type: "save-word",
-              item: { word: query, context: query, book: "My words" },
+              item: { word: query, context: query, deck: "My words", sourceLanguage: sourceLanguage.value, targetLanguage: language.value },
             });
             saveBtn.textContent = "✓ Saved";
             await loadWords();

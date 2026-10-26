@@ -7,11 +7,11 @@ import { useLearningCenter } from "./LearningCenterContext";
 const destinations = [
   { href: "/home", label: "Home", matches: (path: string) => path === "/home" },
   { href: "/learning", label: "Learning", matches: (path: string) => path === "/learning" },
-  { href: "/learning/youtube", label: "YouTube", matches: (path: string) => path === "/learning/youtube" },
+  { href: "/learning/youtube", label: "YouTube", matches: (path: string) => path === "/learning/youtube" || path.startsWith("/learning/youtube/") },
   { href: "/learning/vocab", label: "Review", matches: (path: string) => path === "/learning/vocab" },
   { href: "/vocabs", label: "Words", matches: (path: string) => path === "/vocabs" },
   { href: "/sentences", label: "Sentences", matches: (path: string) => path === "/sentences" },
-  { href: "/books", label: "Books", matches: (path: string) => path === "/books" },
+  { href: "/decks", label: "Decks", matches: (path: string) => path === "/decks" },
 ];
 
 export function LearningCenterNav() {

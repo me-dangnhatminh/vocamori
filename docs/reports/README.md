@@ -7,3 +7,5 @@ Mỗi báo cáo nối với [đặc tả cùng tên](../specs/README.md), ghi k�
 | Workspace | [monorepo và dọn dẹp](monorepo.md) |
 | Extension | [asset](brand-assets.md) · [theme](extension-theme.md) · [React UI](extension-react-ui.md) · [trải nghiệm dịch](extension-experience.md) |
 | Learning Center | [tổng thể](learning-center.md) · [luyện YouTube](youtube-practice.md) · [nguồn transcript](youtube-transcript-readiness.md) |
+| Thuật ngữ và giao diện YouTube | [Deck và wireframe YouTube](deck-and-youtube-wireframe.md) |
+| Từ điển đa ngôn ngữ | [OntoLex-Lemon](ontolex-dictionary.md) |

@@ -964,7 +964,7 @@ test("offline words and sentences sync after sign-in without importing another a
   assert.equal(storage.savedWords[0].word, "foreign");
 });
 
-test("vocabulary books follow saved words through local save, move, and listing", async () => {
+test("vocabulary decks follow saved words through local save, move, and listing", async () => {
   let onMessage;
   const storage = { savedWords: [] };
   const chrome = {
@@ -981,11 +981,11 @@ test("vocabulary books follow saved words through local save, move, and listing"
   const page = { tab: { url: "https://example.com/lesson" } };
   const panel = { url: "chrome-extension://test/vocabulary.html" };
 
-  await send({ type: "save-word", item: { word: "subtle", context: "A subtle difference.", book: "Lesson one" } }, page);
-  assert.equal(storage.savedWords[0].book, "Lesson one");
+  await send({ type: "save-word", item: { word: "subtle", context: "A subtle difference.", deck: "Lesson one" } }, page);
+  assert.equal(storage.savedWords[0].deck, "Lesson one");
   assert.equal((await send({ type: "list-words" }, panel)).words[0].context, "A subtle difference.");
-  assert.equal((await send({ type: "move-word", word: "subtle", book: "My words" }, panel)).ok, true);
-  assert.equal(storage.savedWords[0].book, "My words");
+  assert.equal((await send({ type: "move-word", word: "subtle", deck: "My words" }, panel)).ok, true);
+  assert.equal(storage.savedWords[0].deck, "My words");
   assert.equal(storage.savedWords[0].context, "A subtle difference.");
 });
 

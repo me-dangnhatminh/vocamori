@@ -24,34 +24,34 @@ export function VocabularyMarkup() {
                 <small id="vocabulary-title">{"Saved words"}</small>
               </span>
             </button>
-            <div className="bento-card bento-book-card">
+            <div className="bento-card bento-deck-card">
               <span className="bento-icon bento-icon-amber" aria-hidden="true">
                 <span data-lucide="bookOpen"></span>
               </span>
               <div className="bento-meta">
-                <label id="book-title" htmlFor="book-select" className="visually-hidden">{"Vocabulary Book"}</label>
-                <select id="book-select" aria-label="Choose vocabulary book">
-                  <option value="all">{"All books"}</option>
+                <label id="deck-title" htmlFor="deck-select" className="visually-hidden">{"Vocabulary Deck"}</label>
+                <select id="deck-select" aria-label="Choose vocabulary deck">
+                  <option value="all">{"All decks"}</option>
                 </select>
-                <small>{"Vocabulary book"}</small>
+                <small>{"Vocabulary deck"}</small>
               </div>
             </div>
           </section>
-          <div className="book-manage-strip">
-            <div className="book-actions">
-              <button id="new-book" type="button" className="text-button" title="Create new book">{"+ New book"}</button>
+          <div className="deck-manage-strip">
+            <div className="deck-actions">
+              <button id="new-deck" type="button" className="text-button" title="Create new deck">{"+ New deck"}</button>
               {" "}
-              <button id="rename-book" type="button" className="text-button" aria-label="Rename selected book" hidden={true}>{"Rename"}</button>
+              <button id="rename-deck" type="button" className="text-button" aria-label="Rename selected deck" hidden={true}>{"Rename"}</button>
               {" "}
-              <button id="delete-book" type="button" className="text-button danger-text" aria-label="Delete selected book" hidden={true}>{"Delete"}</button>
+              <button id="delete-deck" type="button" className="text-button danger-text" aria-label="Delete selected deck" hidden={true}>{"Delete"}</button>
             </div>
-            <form id="book-form" className="popover-form" hidden={true}>
-              <label htmlFor="book-name">{"Book name"}</label>
+            <form id="deck-form" className="popover-form" hidden={true}>
+              <label htmlFor="deck-name">{"Deck name"}</label>
               <div className="inline-form">
-                <input id="book-name" maxLength={60} placeholder="e.g., IELTS, Tech..." required={true} />
+                <input id="deck-name" maxLength={60} placeholder="e.g., IELTS, Tech..." required={true} />
                 <button type="submit" className="btn-primary">{"Save"}</button>
                 {" "}
-                <button id="cancel-book" type="button" className="quiet-button">{"Cancel"}</button>
+                <button id="cancel-deck" type="button" className="quiet-button">{"Cancel"}</button>
               </div>
             </form>
           </div>

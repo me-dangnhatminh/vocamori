@@ -26,7 +26,7 @@ export function startWebContent() {
     pronunciationAccent = "US",
     autoTranslateSelection = true,
     savedWordHoverTranslation = true,
-    activeBook = "My words";
+    activeDeck = "My words";
   let newWordsEnabled = false,
     siteMode = "blacklist",
     siteRules = { blacklist: [], whitelist: [] },
@@ -117,7 +117,7 @@ export function startWebContent() {
       autoTranslateSelection: true,
       savedWordHoverTranslation: true,
       knownWords: [],
-      activeBook: "My words",
+      activeDeck: "My words",
       newWordsEnabled: false,
       siteMode: "blacklist",
       siteRules: { blacklist: [], whitelist: [] },
@@ -131,7 +131,7 @@ export function startWebContent() {
       pronunciationAccent = settings.pronunciationAccent === "UK" ? "UK" : "US";
       autoTranslateSelection = settings.autoTranslateSelection;
       savedWordHoverTranslation = settings.savedWordHoverTranslation;
-      activeBook = settings.activeBook || "My words";
+      activeDeck = settings.activeDeck || "My words";
       newWordsEnabled = Boolean(settings.newWordsEnabled);
       siteMode = settings.siteMode === "whitelist" ? "whitelist" : "blacklist";
       siteRules = settings.siteRules || { blacklist: [], whitelist: [] };
@@ -166,7 +166,7 @@ export function startWebContent() {
         savedWordHoverTranslation = changes.savedWordHoverTranslation.newValue;
         if (!savedWordHoverTranslation) hideHoverTip();
       }
-      if (changes.activeBook) activeBook = changes.activeBook.newValue || "My words";
+      if (changes.activeDeck) activeDeck = changes.activeDeck.newValue || "My words";
       if (changes.newWordsEnabled) newWordsEnabled = Boolean(changes.newWordsEnabled.newValue);
       if (changes.siteMode) {
         siteMode = changes.siteMode.newValue === "whitelist" ? "whitelist" : "blacklist";
@@ -934,7 +934,7 @@ export function startWebContent() {
     button.disabled = true;
     const message = saved
       ? { type: "delete-word", word }
-      : { type: "save-word", item: { word, context, book: activeBook } };
+      : { type: "save-word", item: { word, context, deck: activeDeck, sourceLanguage, targetLanguage } };
     sendRuntimeMessage(message, response => {
       if (response?.error) {
         button.disabled = false;
@@ -1243,8 +1243,12 @@ export function startWebContent() {
               type: "save-word",
               item: {
                 word: item.word,
+                lemma: item.lemma,
+                partOfSpeech: item.role,
                 context: context || result.sourceText || "",
-                book: activeBook,
+                deck: activeDeck,
+                sourceLanguage,
+                targetLanguage,
               },
             },
             res => {

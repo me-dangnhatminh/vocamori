@@ -18,8 +18,8 @@ const ALLOWED_KEYS = new Set([
   "highlightStyle",
   "highlightColor",
   "knownWords",
-  "activeBook",
-  "vocabularyBooks",
+  "activeDeck",
+  "vocabularyDecks",
   "lookupCounts",
   "subtitleMode",
   "subtitleSpeed",
@@ -31,11 +31,23 @@ const ALLOWED_KEYS = new Set([
 
 export function sanitizeSettings(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const input = value as Record<string, unknown>;
+  const input = { ...(value as Record<string, unknown>) };
+  if (!("vocabularyDecks" in input)) {
+    if ("vocabularyDesks" in input) input.vocabularyDecks = input.vocabularyDesks;
+    else if ("vocabularyBooks" in input) input.vocabularyDecks = input.vocabularyBooks;
+  }
+  if (!("activeDeck" in input)) {
+    if ("activeDesk" in input) input.activeDeck = input.activeDesk;
+    else if ("activeBook" in input) input.activeDeck = input.activeBook;
+  }
+  delete input.vocabularyDesks;
+  delete input.vocabularyBooks;
+  delete input.activeDesk;
+  delete input.activeBook;
   const output: Record<string, Json> = {};
   for (const [key, setting] of Object.entries(input)) {
     if (!ALLOWED_KEYS.has(key)) continue;
-    if (key === "knownWords" || key === "vocabularyBooks") {
+    if (key === "knownWords" || key === "vocabularyDecks") {
       if (
         !Array.isArray(setting) ||
         setting.length > 500 ||
@@ -114,6 +126,24 @@ export function sanitizeSettings(value: unknown) {
   return output;
 }
 
+function normalizeStoredDeckSettings(value: unknown): Json {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const settings = { ...(value as Record<string, Json>) };
+  if (!("vocabularyDecks" in settings)) {
+    if ("vocabularyDesks" in settings) settings.vocabularyDecks = settings.vocabularyDesks;
+    else if ("vocabularyBooks" in settings) settings.vocabularyDecks = settings.vocabularyBooks;
+  }
+  if (!("activeDeck" in settings)) {
+    if ("activeDesk" in settings) settings.activeDeck = settings.activeDesk;
+    else if ("activeBook" in settings) settings.activeDeck = settings.activeBook;
+  }
+  delete settings.vocabularyDesks;
+  delete settings.vocabularyBooks;
+  delete settings.activeDesk;
+  delete settings.activeBook;
+  return settings as Json;
+}
+
 function unauthorized() {
   return Response.json({ error: "Sign in required" }, { status: 401 });
 }
@@ -131,7 +161,7 @@ export async function handleGetPreferencesRequest(request: Request): Promise<Res
       .eq("user_id", account.userId)
       .maybeSingle();
     if (error) return unavailable();
-    return Response.json({ settings: data?.settings || {}, updatedAt: data?.updated_at || null });
+    return Response.json({ settings: normalizeStoredDeckSettings(data?.settings), updatedAt: data?.updated_at || null });
   } catch {
     return unavailable();
   }
@@ -152,7 +182,7 @@ export async function handlePatchPreferencesRequest(request: Request): Promise<R
       .eq("user_id", account.userId)
       .maybeSingle();
     if (readError) return unavailable();
-    const merged = { ...((current?.settings || {}) as Record<string, Json>), ...settings };
+    const merged = { ...(normalizeStoredDeckSettings(current?.settings) as Record<string, Json>), ...settings };
     const { data, error } = await account.database
       .from("user_preferences")
       .upsert({ user_id: account.userId, settings: merged, updated_at: new Date().toISOString() })

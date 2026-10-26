@@ -55,13 +55,13 @@ test("review session selects only eligible unique words and keeps due order", ()
   const { reviewSessionCandidates } = loadWebUtility("review-session.ts");
   const now = 1000;
   const words = [
-    { id: "one", word: "learn", context: "We learn together.", book: "English", srs: { dueAt: 900 } },
-    { id: "one", word: "learn", context: "We learn together.", book: "English", srs: { dueAt: 900 } },
-    { id: "two", word: "travel", context: "We travel often.", book: "English", srs: { dueAt: 2000 } },
-    { id: "three", word: "listen", context: "Hear the sentence.", book: "English" },
-    { id: "four", word: "bonjour", context: "Say bonjour.", book: "French" },
+    { id: "one", word: "learn", context: "We learn together.", deck: "English", srs: { dueAt: 900 } },
+    { id: "one", word: "learn", context: "We learn together.", deck: "English", srs: { dueAt: 900 } },
+    { id: "two", word: "travel", context: "We travel often.", deck: "English", srs: { dueAt: 2000 } },
+    { id: "three", word: "listen", context: "Hear the sentence.", deck: "English" },
+    { id: "four", word: "bonjour", context: "Say bonjour.", deck: "French" },
   ];
-  const options = { book: "English", query: "", dueOnly: true, mode: "recall" };
+  const options = { deck: "English", query: "", dueOnly: true, mode: "recall" };
   assert.deepEqual(Array.from(reviewSessionCandidates(words, options, now), item => item.id), ["one"]);
   assert.deepEqual(Array.from(reviewSessionCandidates(words, { ...options, dueOnly: false, mode: "flashcard" }, now), item => item.id), ["one", "two", "three"]);
 });
@@ -77,6 +77,16 @@ test("user-provided SRT/VTT captions are parsed and selected by video time", () 
   assert.throws(() => parseUserCaptions("1\n00:00:03,000 --> 00:00:02,000\nInvalid"), /Invalid caption/);
   assert.throws(() => parseUserCaptions("00:00:03.000 --> 00:00:04.000\nLater\n\n00:00:01.000 --> 00:00:02.000\nEarlier"), /timestamps must increase/);
   assert.throws(() => parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nValid\n\nBroken cue"), /Invalid caption/);
+});
+
+test("study selection keeps a cue before the first caption and between caption gaps", () => {
+  const { parseUserCaptions, cueIndexForStudyTime } = loadWebUtility("captions.ts");
+  const cues = parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nFirst.\n\n00:00:04.000 --> 00:00:05.000\nSecond.");
+  assert.equal(cueIndexForStudyTime([], 0), -1);
+  assert.equal(cueIndexForStudyTime(cues, 0), 0, "the lead-in keeps the first cue visible");
+  assert.equal(cueIndexForStudyTime(cues, 3000), 0, "a gap keeps the preceding cue visible");
+  assert.equal(cueIndexForStudyTime(cues, 4200), 1);
+  assert.equal(cueIndexForStudyTime(cues, 8000), 1);
 });
 
 test("curated NASA tracks contain timed, non-empty captions for their matching lessons", () => {

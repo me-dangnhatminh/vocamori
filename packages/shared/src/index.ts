@@ -81,6 +81,9 @@ export const SUPPORTED_LANGUAGES = [
   { code: "es", label: "Spanish", nativeLabel: "Español" },
   { code: "de", label: "German", nativeLabel: "Deutsch" },
   { code: "zh", label: "Chinese", nativeLabel: "中文" },
+  { code: "it", label: "Italian", nativeLabel: "Italiano" },
+  { code: "pt", label: "Portuguese", nativeLabel: "Português" },
+  { code: "ru", label: "Russian", nativeLabel: "Русский" },
 ] as const;
 
 /** Subtitle language display modes: 1 language (original or target), bilingual (2 lines), multilingual (3+ lines), or blurred target. */
@@ -328,7 +331,10 @@ export interface SavedWord {
   context: string;
   url: string;
   savedAt: number;
-  book: string;
+  deck: string;
+  lemma?: string;
+  sourceLanguage?: string;
+  targetLanguage?: string;
   ownerId?: string | null;
   translation?: string;
   phonetic?: string;

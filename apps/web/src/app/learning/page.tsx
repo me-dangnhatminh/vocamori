@@ -33,6 +33,6 @@ export default function LearningPage() {
         <span className="lc-path-action">Set up a session <span aria-hidden="true">↗</span></span>
       </Link>
     </div>
-    <p className="lc-learning-footnote">Your saved material stays in <Link href="/vocabs">Words</Link>, <Link href="/sentences">Sentences</Link> and <Link href="/books">Books</Link>.</p>
+    <p className="lc-learning-footnote">Your saved material stays in <Link href="/vocabs">Words</Link>, <Link href="/sentences">Sentences</Link> and <Link href="/decks">Decks</Link>.</p>
   </main>;
 }

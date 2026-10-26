@@ -2,7 +2,7 @@ import type { SavedWord } from "@lingora/shared";
 import { maskWordInContext } from "./recall";
 
 export interface ReviewSessionOptions {
-  book: string;
+  deck: string;
   query: string;
   dueOnly: boolean;
   mode: "flashcard" | "recall";
@@ -14,7 +14,7 @@ export function reviewSessionCandidates(words: readonly SavedWord[], options: Re
   const search = options.query.trim().toLocaleLowerCase();
   return words.filter(item => {
     if (!item.id || seen.has(item.id)) return false;
-    if (options.book !== "all" && item.book !== options.book) return false;
+    if (options.deck !== "all" && item.deck !== options.deck) return false;
     if (options.dueOnly && item.srs?.dueAt && item.srs.dueAt > now) return false;
     if (search && !`${item.word} ${item.context}`.toLocaleLowerCase().includes(search)) return false;
     if (options.mode === "recall" && !maskWordInContext(item.word, item.context)) return false;

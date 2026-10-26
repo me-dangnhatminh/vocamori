@@ -8,7 +8,7 @@ import {
   normalizeHighlightStyle,
 } from "../features/preferences/highlight-style";
 import { normalizeDomain, siteAllowed as domainAllowed } from "../features/preferences/site-rules";
-import { wordKey as key, bookOf, libraryBooks as collectBooks } from "../features/vocabulary/books";
+import { wordKey as key, deckOf, libraryDecks as collectDecks } from "../features/vocabulary/decks";
 
 const ENGINE_LABELS = {
   google: "Google",
@@ -24,8 +24,8 @@ function normalizeEngine(value) {
 
 export function mountVocabulary() {
   const defaults = {
-    vocabularyBooks: ["My words"],
-    activeBook: "My words",
+    vocabularyDecks: ["My words"],
+    activeDeck: "My words",
     knownWords: [],
     sourceLanguage: "en",
     targetLanguage: "vi",
@@ -46,9 +46,9 @@ export function mountVocabulary() {
   let words = [];
   let pageWords = [];
   let activeTab = null;
-  let currentBook = "all";
+  let currentDeck = "all";
   let currentScope = "library"; // "library" | "page" | "due"
-  let bookAction = "create";
+  let deckAction = "create";
   let practiceMode = "flashcard"; // "flashcard" | "cloze" | "dictation" | "reverse"
   let practiceIndex = 0;
   let practiceRevealed = false;
@@ -183,11 +183,11 @@ export function mountVocabulary() {
         return;
       }
       const csvRows = [
-        ["Word", "Book", "Context", "URL", "SavedAt", "SRS_Stage"].join(","),
+        ["Word", "Deck", "Context", "URL", "SavedAt", "SRS_Stage"].join(","),
         ...words.map(w =>
           [
             `"${String(w.word || "").replace(/"/g, '""')}"`,
-            `"${String(bookOf(w)).replace(/"/g, '""')}"`,
+            `"${String(deckOf(w)).replace(/"/g, '""')}"`,
             `"${String(w.context || "").replace(/"/g, '""')}"`,
             `"${String(w.url || "").replace(/"/g, '""')}"`,
             `"${new Date(w.savedAt || Date.now()).toISOString()}"`,
@@ -224,8 +224,8 @@ export function mountVocabulary() {
     return domainAllowed(domain, settings.siteMode, settings.siteRules);
   }
 
-  function libraryBooks() {
-    return collectBooks(settings.vocabularyBooks || [], words);
+  function libraryDecks() {
+    return collectDecks(settings.vocabularyDecks || [], words);
   }
 
   async function saveSettings(patch) {
@@ -239,18 +239,18 @@ export function mountVocabulary() {
     renderSettings();
   }
 
-  function renderBooks() {
-    const select = $("#book-select");
-    const books = libraryBooks();
-    if (currentBook !== "all" && !books.includes(currentBook)) currentBook = "all";
+  function renderDecks() {
+    const select = $("#deck-select");
+    const decks = libraryDecks();
+    if (currentDeck !== "all" && !decks.includes(currentDeck)) currentDeck = "all";
     select.replaceChildren(
-      new Option("All books", "all"),
-      ...books.map(name => new Option(name, name)),
+      new Option("All decks", "all"),
+      ...decks.map(name => new Option(name, name)),
     );
-    select.value = currentBook;
-    const isCustom = currentBook !== "all" && currentBook !== "My words";
-    const renameBtn = $("#rename-book");
-    const deleteBtn = $("#delete-book");
+    select.value = currentDeck;
+    const isCustom = currentDeck !== "all" && currentDeck !== "My words";
+    const renameBtn = $("#rename-deck");
+    const deleteBtn = $("#delete-deck");
     if (renameBtn) {
       renameBtn.disabled = !isCustom;
       renameBtn.hidden = !isCustom;
@@ -530,20 +530,20 @@ export function mountVocabulary() {
     menuContent.className = "row-menu-content";
 
     const moveLabel = document.createElement("label");
-    moveLabel.textContent = "Move to book";
+    moveLabel.textContent = "Move to deck";
     const move = document.createElement("select");
-    move.setAttribute("aria-label", `Move ${entry.word} to book`);
-    move.replaceChildren(...libraryBooks().map(book => new Option(book, book)));
-    move.value = bookOf(entry);
+    move.setAttribute("aria-label", `Move ${entry.word} to deck`);
+    move.replaceChildren(...libraryDecks().map(deck => new Option(deck, deck)));
+    move.value = deckOf(entry);
     move.addEventListener("change", async () => {
       try {
-        await send({ type: "move-word", id: entry.id, word: entry.word, book: move.value });
-        entry.book = move.value;
+        await send({ type: "move-word", id: entry.id, word: entry.word, deck: move.value });
+        entry.deck = move.value;
         menu.open = false;
         await loadWords();
       } catch (error) {
         setStatus(error.message);
-        move.value = bookOf(entry);
+        move.value = deckOf(entry);
       }
     });
     moveLabel.append(move);
@@ -591,21 +591,21 @@ export function mountVocabulary() {
   }
 
   function renderWords() {
-    renderBooks();
+    renderDecks();
     $("#total-count").textContent = String(words.length);
-    const inBook = words.filter(entry => currentBook === "all" || bookOf(entry) === currentBook);
-    const dueWords = inBook.filter(isWordDue);
+    const inDeck = words.filter(entry => currentDeck === "all" || deckOf(entry) === currentDeck);
+    const dueWords = inDeck.filter(isWordDue);
     const dueCountEl = $("#due-count");
     if (dueCountEl) dueCountEl.textContent = String(dueWords.length);
     const practiceDuePill = $("#practice-due-pill");
     if (practiceDuePill) practiceDuePill.textContent = `${dueWords.length} due`;
 
-    const basePool = currentScope === "due" ? dueWords : inBook;
+    const basePool = currentScope === "due" ? dueWords : inDeck;
     const query = key($("#word-search").value.trim());
     const visible = basePool.filter(entry =>
       key(`${entry.word} ${entry.context || ""}`).includes(query),
     );
-    $("#library-count").textContent = `${inBook.length} ${inBook.length === 1 ? "word" : "words"}`;
+    $("#library-count").textContent = `${inDeck.length} ${inDeck.length === 1 ? "word" : "words"}`;
     $("#all-words").replaceChildren(...visible.map(wordRow));
 
     const libEmpty = $("#library-empty");
@@ -620,20 +620,20 @@ export function mountVocabulary() {
       updateEmptyBox(
         libEmpty,
         "All caught up!",
-        "You have reviewed all due words in this book.",
+        "You have reviewed all due words in this deck.",
       );
     } else if (query) {
       updateEmptyBox(libEmpty, "No matches.", "Try another search keyword.");
     } else {
       updateEmptyBox(
         libEmpty,
-        "No words in this book.",
+        "No words in this deck.",
         "Move words here using the ⋮ menu on any word.",
       );
     }
 
     const pageSet = new Set(pageWords.map(key));
-    const onPage = inBook.filter(entry => pageSet.has(key(entry.word)));
+    const onPage = inDeck.filter(entry => pageSet.has(key(entry.word)));
     $("#page-count").textContent = String(onPage.length);
     $("#page-words").replaceChildren(...onPage.map(wordRow));
     $("#page-empty").hidden = onPage.length > 0;
@@ -664,10 +664,10 @@ export function mountVocabulary() {
     meta.className = "srs-meta";
     const stepText = document.createElement("span");
     stepText.textContent = `Card ${practiceIndex + 1} of ${activePool.length}`;
-    const bookBadge = document.createElement("span");
-    bookBadge.className = "plan-pill";
-    bookBadge.textContent = bookOf(current);
-    meta.append(stepText, bookBadge);
+    const deckBadge = document.createElement("span");
+    deckBadge.className = "plan-pill";
+    deckBadge.textContent = deckOf(current);
+    meta.append(stepText, deckBadge);
     card.append(meta);
 
     if (practiceMode === "flashcard") {
@@ -910,66 +910,66 @@ export function mountVocabulary() {
     renderWords();
   }
 
-  $("#book-select").addEventListener("change", async event => {
-    currentBook = event.target.value;
-    await saveSettings({ activeBook: currentBook === "all" ? "My words" : currentBook });
+  $("#deck-select").addEventListener("change", async event => {
+    currentDeck = event.target.value;
+    await saveSettings({ activeDeck: currentDeck === "all" ? "My words" : currentDeck });
     renderWords();
   });
   $("#word-search").addEventListener("input", renderWords);
   $("#refresh-page").addEventListener("click", refreshPageWords);
-  $("#new-book").addEventListener("click", () => {
-    bookAction = "create";
-    $("#book-name").value = "";
-    $("#book-form").hidden = false;
-    $("#book-name").focus();
+  $("#new-deck").addEventListener("click", () => {
+    deckAction = "create";
+    $("#deck-name").value = "";
+    $("#deck-form").hidden = false;
+    $("#deck-name").focus();
   });
-  $("#rename-book").addEventListener("click", () => {
-    bookAction = "rename";
-    $("#book-name").value = currentBook;
-    $("#book-form").hidden = false;
-    $("#book-name").focus();
+  $("#rename-deck").addEventListener("click", () => {
+    deckAction = "rename";
+    $("#deck-name").value = currentDeck;
+    $("#deck-form").hidden = false;
+    $("#deck-name").focus();
   });
-  $("#cancel-book").addEventListener("click", () => {
-    $("#book-form").hidden = true;
+  $("#cancel-deck").addEventListener("click", () => {
+    $("#deck-form").hidden = true;
   });
-  $("#book-form").addEventListener("submit", async event => {
+  $("#deck-form").addEventListener("submit", async event => {
     event.preventDefault();
-    const name = $("#book-name").value.trim().normalize("NFC");
+    const name = $("#deck-name").value.trim().normalize("NFC");
     if (
       !name ||
       name.length > 60 ||
-      (libraryBooks().some(book => key(book) === key(name)) && name !== currentBook)
+      (libraryDecks().some(deck => key(deck) === key(name)) && name !== currentDeck)
     ) {
       setStatus("Use a unique name, up to 60 characters.");
       return;
     }
     try {
-      if (bookAction === "rename") {
-        for (const entry of words.filter(item => bookOf(item) === currentBook)) {
-          await send({ type: "move-word", id: entry.id, word: entry.word, book: name });
+      if (deckAction === "rename") {
+        for (const entry of words.filter(item => deckOf(item) === currentDeck)) {
+          await send({ type: "move-word", id: entry.id, word: entry.word, deck: name });
         }
-        settings.vocabularyBooks = settings.vocabularyBooks.filter(book => book !== currentBook);
+        settings.vocabularyDecks = settings.vocabularyDecks.filter(deck => deck !== currentDeck);
       }
-      const books = [...new Set([...(settings.vocabularyBooks || []), name])];
-      currentBook = name;
-      await saveSettings({ vocabularyBooks: books, activeBook: name });
-      $("#book-form").hidden = true;
+      const decks = [...new Set([...(settings.vocabularyDecks || []), name])];
+      currentDeck = name;
+      await saveSettings({ vocabularyDecks: decks, activeDeck: name });
+      $("#deck-form").hidden = true;
       await loadWords();
     } catch (error) {
       setStatus(error.message);
     }
   });
-  $("#delete-book").addEventListener("click", async () => {
-    const name = currentBook;
+  $("#delete-deck").addEventListener("click", async () => {
+    const name = currentDeck;
     if (!confirm(`Delete “${name}”? Its words will move to My words.`)) return;
     try {
-      for (const entry of words.filter(item => bookOf(item) === name)) {
-        await send({ type: "move-word", id: entry.id, word: entry.word, book: "My words" });
+      for (const entry of words.filter(item => deckOf(item) === name)) {
+        await send({ type: "move-word", id: entry.id, word: entry.word, deck: "My words" });
       }
-      currentBook = "all";
+      currentDeck = "all";
       await saveSettings({
-        vocabularyBooks: settings.vocabularyBooks.filter(book => book !== name),
-        activeBook: "My words",
+        vocabularyDecks: settings.vocabularyDecks.filter(deck => deck !== name),
+        activeDeck: "My words",
       });
       await loadWords();
     } catch (error) {

@@ -213,7 +213,7 @@ export default function Home() {
               <div>
                 <b>Keep your lessons together</b>
                 <p>
-                  Use /home to reach YouTube lessons and vocabulary. Organize word books in the extension Side Panel.
+                  Use /home to reach YouTube lessons and vocabulary. Organize word decks in the extension Side Panel.
                 </p>
               </div>
             </li>

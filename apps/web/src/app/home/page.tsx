@@ -9,7 +9,7 @@ import { LearningCenterNav } from "../../features/learning-center/LearningCenter
 interface Overview {
   wordCount: number;
   sentenceCount: number;
-  bookCount: number;
+  deckCount: number;
   dueCount: number;
   masteredCount: number;
   reviewsLast7Days: number;
@@ -75,7 +75,7 @@ export default function LearningCenterHome() {
           <Link href="/vocabs" className="lc-stat"><strong>{overview.wordCount}</strong><span>Saved words</span></Link>
           <Link href="/learning/vocab" className="lc-stat lc-stat-due"><strong>{overview.dueCount}</strong><span>Due today</span></Link>
           <Link href="/sentences" className="lc-stat"><strong>{overview.sentenceCount}</strong><span>Saved sentences</span></Link>
-          <Link href="/books" className="lc-stat"><strong>{overview.bookCount}</strong><span>Books</span></Link>
+          <Link href="/decks" className="lc-stat"><strong>{overview.deckCount}</strong><span>Decks</span></Link>
         </section>
         <section className="lc-progress-card" aria-label="Review progress">
           <div className="lc-section-heading"><div><span className="lc-kicker">RETENTION</span><h2>Words becoming familiar</h2></div><strong>{progress}%</strong></div>
@@ -105,7 +105,7 @@ export default function LearningCenterHome() {
         </Link>
       </div>
       {overview && <section className="lc-activity" aria-label="Recent activity">
-        <div className="lc-activity-head"><h2>Recent activity</h2><Link href="/books">Browse books →</Link></div>
+        <div className="lc-activity-head"><h2>Recent activity</h2><Link href="/decks">Browse decks →</Link></div>
         {overview.activity.length ? <ul>{overview.activity.map((item, index) =>
           <li key={`${item.kind}-${item.occurredAt}-${index}`}>
             <span className="lc-activity-kind">{item.kind === "review" ? "Reviewed" : item.kind === "sentence" ? "Saved sentence" : "Saved word"}</span>

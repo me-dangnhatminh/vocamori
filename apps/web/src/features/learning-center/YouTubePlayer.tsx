@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 
 export interface YouTubePlayerApi {
   getCurrentTime(): number;
+  getDuration(): number;
+  getPlayerState(): number;
   getPlaybackRate(): number;
   getAvailablePlaybackRates(): number[];
   setPlaybackRate(rate: number): void;

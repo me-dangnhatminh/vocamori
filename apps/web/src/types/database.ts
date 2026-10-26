@@ -9,6 +9,66 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      languages: {
+        Row: { code: string; name: string; native_name: string };
+        Insert: { code: string; name: string; native_name: string };
+        Update: { code?: string; name?: string; native_name?: string };
+        Relationships: [];
+      };
+      lexemes: {
+        Row: { id: number; language_code: string; lemma: string; lemma_key: string; part_of_speech: string; source_id: number | null; created_at: string };
+        Insert: { id?: number; language_code: string; lemma: string; lemma_key: string; part_of_speech?: string; source_id?: number | null; created_at?: string };
+        Update: { id?: number; language_code?: string; lemma?: string; lemma_key?: string; part_of_speech?: string; source_id?: number | null; created_at?: string };
+        Relationships: [];
+      };
+      forms: {
+        Row: { id: number; lexeme_id: number; form: string; form_key: string; form_kind: "canonical" | "other"; locale_tag: string | null; features: Json };
+        Insert: { id?: number; lexeme_id: number; form: string; form_key: string; form_kind?: "canonical" | "other"; locale_tag?: string | null; features?: Json };
+        Update: { id?: number; lexeme_id?: number; form?: string; form_key?: string; form_kind?: "canonical" | "other"; locale_tag?: string | null; features?: Json };
+        Relationships: [];
+      };
+      lexical_sources: {
+        Row: { id: number; name: string; homepage_url: string | null; license: string | null; attribution: string | null; created_at: string };
+        Insert: { id?: number; name: string; homepage_url?: string | null; license?: string | null; attribution?: string | null; created_at?: string };
+        Update: { id?: number; name?: string; homepage_url?: string | null; license?: string | null; attribution?: string | null; created_at?: string };
+        Relationships: [];
+      };
+      pronunciations: {
+        Row: { id: number; lexeme_id: number; locale_tag: string; ipa: string | null; audio_url: string | null; source_id: number | null };
+        Insert: { id?: number; lexeme_id: number; locale_tag: string; ipa?: string | null; audio_url?: string | null; source_id?: number | null };
+        Update: { id?: number; lexeme_id?: number; locale_tag?: string; ipa?: string | null; audio_url?: string | null; source_id?: number | null };
+        Relationships: [];
+      };
+      senses: {
+        Row: { id: number; lexeme_id: number; sense_no: number; domain: string | null; usage_locales: string[]; source_id: number | null };
+        Insert: { id?: number; lexeme_id: number; sense_no: number; domain?: string | null; usage_locales?: string[]; source_id?: number | null };
+        Update: { id?: number; lexeme_id?: number; sense_no?: number; domain?: string | null; usage_locales?: string[]; source_id?: number | null };
+        Relationships: [];
+      };
+      sense_glosses: {
+        Row: { id: number; sense_id: number; language_code: string; gloss: string; sort_order: number };
+        Insert: { id?: number; sense_id: number; language_code: string; gloss: string; sort_order?: number };
+        Update: { id?: number; sense_id?: number; language_code?: string; gloss?: string; sort_order?: number };
+        Relationships: [];
+      };
+      sense_translations: {
+        Row: { id: number; source_sense_id: number; target_language_code: string; translation: string; translation_key: string; target_sense_id: number | null; locale_tag: string | null; rank: number; source_id: number | null; created_at: string };
+        Insert: { id?: number; source_sense_id: number; target_language_code: string; translation: string; translation_key: string; target_sense_id?: number | null; locale_tag?: string | null; rank?: number; source_id?: number | null; created_at?: string };
+        Update: { id?: number; source_sense_id?: number; target_language_code?: string; translation?: string; translation_key?: string; target_sense_id?: number | null; locale_tag?: string | null; rank?: number; source_id?: number | null; created_at?: string };
+        Relationships: [];
+      };
+      sense_examples: {
+        Row: { id: number; sense_id: number; language_code: string; sentence: string; source_id: number | null };
+        Insert: { id?: number; sense_id: number; language_code: string; sentence: string; source_id?: number | null };
+        Update: { id?: number; sense_id?: number; language_code?: string; sentence?: string; source_id?: number | null };
+        Relationships: [];
+      };
+      example_translations: {
+        Row: { example_id: number; language_code: string; sentence: string };
+        Insert: { example_id: number; language_code: string; sentence: string };
+        Update: { example_id?: number; language_code?: string; sentence?: string };
+        Relationships: [];
+      };
       user_preferences: {
         Row: {
           user_id: string;
@@ -27,7 +87,7 @@ export type Database = {
         };
         Relationships: [];
       };
-      books: {
+      decks: {
         Row: {
           id: string; user_id: string; name: string; name_key: string; created_at: string;
         };
@@ -48,7 +108,9 @@ export type Database = {
           context: string;
           url: string;
           saved_at: string;
-          book: string;
+          deck: string;
+          lexeme_id: number;
+          target_language_code: string;
           review_stage: "new" | "learning" | "review" | "mastered";
           interval_days: number;
           ease_factor: number;
@@ -65,7 +127,9 @@ export type Database = {
           context?: string;
           url?: string;
           saved_at?: string;
-          book?: string;
+          deck?: string;
+          lexeme_id?: number;
+          target_language_code?: string;
           review_stage?: "new" | "learning" | "review" | "mastered";
           interval_days?: number;
           ease_factor?: number;
@@ -82,7 +146,9 @@ export type Database = {
           context?: string;
           url?: string;
           saved_at?: string;
-          book?: string;
+          deck?: string;
+          lexeme_id?: number;
+          target_language_code?: string;
           review_stage?: "new" | "learning" | "review" | "mastered";
           interval_days?: number;
           ease_factor?: number;
@@ -132,7 +198,11 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
-      create_book: { Args: { p_name: string }; Returns: Json };
+      ensure_lexemes: {
+        Args: { p_entries: Json };
+        Returns: Array<{ language_code: string; lemma_key: string; part_of_speech: string; lexeme_id: number }>;
+      };
+      create_deck: { Args: { p_name: string }; Returns: Json };
       review_vocab: {
         Args: { p_vocab_id: string; p_grade: string; p_mutation_id: string };
         Returns: Json;

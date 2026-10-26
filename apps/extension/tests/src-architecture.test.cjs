@@ -19,7 +19,7 @@ test("existing extension and Learning Center API paths keep their methods and de
     ["src/app/api/reviews/route.ts", ["POST"], "features/learning-center/reviews-server", ["handleReviewRequest"]],
     ["src/app/api/sentences/route.ts", ["GET", "POST"], "features/learning-center/sentences-server", ["handleListSentencesRequest", "handleSaveSentenceRequest"]],
     ["src/app/api/sentences/[id]/route.ts", ["DELETE"], "features/learning-center/sentences-server", ["handleDeleteSentenceRequest"]],
-    ["src/app/api/books/route.ts", ["GET", "POST"], "features/learning-center/books-server", ["handleListBooksRequest", "handleCreateBookRequest"]],
+    ["src/app/api/decks/route.ts", ["GET", "POST"], "features/learning-center/decks-server", ["handleListDecksRequest", "handleCreateDeckRequest"]],
   ];
 
   for (const [path, methods, featureModule, handlers] of routes) {
@@ -33,7 +33,7 @@ test("existing extension and Learning Center API paths keep their methods and de
 
 test("Learning Center links have routes and YouTube work stays in the extension", () => {
   const { existsSync } = require("node:fs");
-  for (const path of ["home", "learning/youtube", "vocabs", "sentences", "books"]) {
+  for (const path of ["home", "learning/youtube", "vocabs", "sentences", "decks"]) {
     assert.equal(existsSync(resolve(root, `src/app/${path}/page.tsx`)), true, path);
   }
   const page = read("src/app/page.tsx");

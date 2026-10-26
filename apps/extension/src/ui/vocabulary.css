@@ -280,7 +280,7 @@ button.bento-card:hover {
   white-space: nowrap;
 }
 
-#book-select {
+#deck-select {
   width: 100%;
   padding: 0;
   border: 0;
@@ -293,12 +293,12 @@ button.bento-card:hover {
   text-overflow: ellipsis;
 }
 
-/* Book Manage Strip */
-.book-manage-strip {
+/* Deck Manage Strip */
+.deck-manage-strip {
   margin-bottom: 12px;
 }
 
-.book-actions {
+.deck-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;

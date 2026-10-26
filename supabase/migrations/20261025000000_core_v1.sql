@@ -22,11 +22,11 @@ create table if not exists public.vocabs (
   context text not null default '' check (char_length(context) <= 2000),
   url text not null default '' check (char_length(url) <= 2048),
   saved_at timestamptz not null default now(),
-  book text not null default 'My words' check (char_length(book) between 1 and 60),
+  deck text not null default 'My words' check (char_length(deck) between 1 and 60),
   unique (user_id, normalized_word)
 );
 create index if not exists vocabs_user_saved_idx on public.vocabs (user_id, saved_at desc);
-create index if not exists vocabs_user_book_idx on public.vocabs (user_id, book, saved_at desc);
+create index if not exists vocabs_user_deck_idx on public.vocabs (user_id, deck, saved_at desc);
 alter table public.vocabs enable row level security;
 revoke all on public.vocabs from anon, authenticated;
 grant select, insert, update, delete on public.vocabs to authenticated;
