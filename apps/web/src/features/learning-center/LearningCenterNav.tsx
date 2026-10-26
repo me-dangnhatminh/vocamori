@@ -2,16 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { BookOpenCheck, House, Layers3, Video } from "lucide-react";
 import { useLearningCenter } from "./LearningCenterContext";
 
 const destinations = [
-  { href: "/home", label: "Home", matches: (path: string) => path === "/home" },
-  { href: "/learning", label: "Learning", matches: (path: string) => path === "/learning" },
-  { href: "/learning/youtube", label: "YouTube", matches: (path: string) => path === "/learning/youtube" || path.startsWith("/learning/youtube/") },
-  { href: "/learning/vocab", label: "Review", matches: (path: string) => path === "/learning/vocab" },
-  { href: "/vocabs", label: "Words", matches: (path: string) => path === "/vocabs" },
-  { href: "/sentences", label: "Sentences", matches: (path: string) => path === "/sentences" },
-  { href: "/decks", label: "Decks", matches: (path: string) => path === "/decks" },
+  { href: "/home", label: "Home", icon: House, matches: (path: string) => path === "/home" },
+  { href: "/learning", label: "Learning", icon: BookOpenCheck, matches: (path: string) => path === "/learning" },
+  { href: "/learning/youtube", label: "YouTube", icon: Video, matches: (path: string) => path === "/learning/youtube" || path.startsWith("/learning/youtube/") },
+  { href: "/learning/vocab", label: "Review", icon: Layers3, matches: (path: string) => path === "/learning/vocab" },
 ];
 
 export function LearningCenterNav() {
@@ -26,7 +24,7 @@ export function LearningCenterNav() {
       <div className="lc-nav-links">
         {destinations.map(item => <Link key={item.href} href={item.href}
           className={item.matches(pathname) ? "lc-nav-link active" : "lc-nav-link"}
-          aria-current={item.matches(pathname) ? "page" : undefined}>{item.label}</Link>)}
+          aria-current={item.matches(pathname) ? "page" : undefined}><item.icon aria-hidden="true" size={16} strokeWidth={1.8} />{item.label}</Link>)}
       </div>
       <button type="button" className="lc-nav-signout" onClick={() => void signOut().then(() => router.replace("/"))}>
         Sign out

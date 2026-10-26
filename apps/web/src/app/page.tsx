@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight, ArrowUpRight, Captions, Pause, Play, Plus, Volume2 } from "lucide-react";
 import { useLearningCenter } from "../features/learning-center/LearningCenterContext";
 
 const words = [
@@ -99,7 +100,7 @@ export default function Home() {
   }
 
   return (
-    <main>
+    <main className="landing-page">
       <header className="topbar">
         <a className="brand" href="#top" aria-label="Lingora home">
           <img className="brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
@@ -109,7 +110,7 @@ export default function Home() {
           <a href="#method">How it works</a>
           <a href="#shelf">Word shelf</a>
           <button type="button" className="nav-lc-link" onClick={() => handleEnterLearningCenter()}>
-            Learning Center →
+            Learning Center <ArrowRight aria-hidden="true" size={15} />
           </button>
         </nav>
         <div className="topbar-actions">
@@ -118,10 +119,10 @@ export default function Home() {
             className="secondary-cta compact-cta"
             onClick={() => handleEnterLearningCenter()}
           >
-            {user ? "Go to /home →" : "Sign in to Learning Center"}
+            {user ? "Go to /home" : "Sign in to Learning Center"}{user && <ArrowRight aria-hidden="true" size={15} />}
           </button>
           <a className="nav-action" href="/lingora-extension.zip" download>
-            Download extension <span aria-hidden="true">↗</span>
+            Download extension <ArrowUpRight aria-hidden="true" size={15} />
           </a>
         </div>
       </header>
@@ -142,12 +143,12 @@ export default function Home() {
             <b></b>
           </div>
           <div className="player-controls">
-            <span>▶</span>
+            <Play aria-hidden="true" size={16} />
             <div className="track">
               <i></i>
             </div>
             <small>04:18 / 12:42</small>
-            <span>⌗</span>
+            <Captions aria-hidden="true" size={17} />
           </div>
           <div className="caption-stack">
             <span>There is a subtle difference in the way they tell the story.</span>
@@ -166,15 +167,15 @@ export default function Home() {
           </p>
           <div className="hero-cta-row">
             <button type="button" className="primary" onClick={() => handleEnterLearningCenter()}>
-              {user ? "Enter Learning Center (/home) →" : "Sign in to Learning Center →"}
+              {user ? "Enter Learning Center" : "Sign in to Learning Center"}<ArrowRight aria-hidden="true" size={17} />
             </button>
             <a className="secondary-cta" href="/lingora-extension.zip" download>
-              Download for Chrome <span aria-hidden="true">↗</span>
+              Download for Chrome <ArrowUpRight aria-hidden="true" size={17} />
             </a>
           </div>
           <p className="quiet">
             Unzip, then load the folder at <code>chrome://extensions</code>. In Learning Center,
-            open a <Link href="/learning/youtube" onClick={event => openProtectedLink(event, "/learning/youtube")}>YouTube lesson</Link> or review your <Link href="/vocabs" onClick={event => openProtectedLink(event, "/vocabs")}>saved words</Link>.
+            open a <Link href="/learning/youtube" onClick={event => openProtectedLink(event, "/learning/youtube")}>YouTube lesson</Link> or review your <Link href="/learning/vocab" onClick={event => openProtectedLink(event, "/learning/vocab")}>saved words</Link>.
           </p>
         </div>
       </section>
@@ -205,7 +206,7 @@ export default function Home() {
               <div>
                 <b>Review saved words</b>
                 <p>
-                  Practice flashcards and fill in saved sentence contexts in /vocabs. The extension Side Panel also has spaced repetition ratings.
+                  Practice flashcards and fill in saved sentence contexts in Vocabulary review. The extension Side Panel also has spaced repetition ratings.
                 </p>
               </div>
             </li>
@@ -229,7 +230,7 @@ export default function Home() {
           </p>
           <div style={{ marginTop: "20px" }}>
             <Link href="/learning/youtube" className="secondary-cta" onClick={event => openProtectedLink(event, "/learning/youtube")}>
-              Open a YouTube lesson →
+              Open a YouTube lesson <ArrowRight aria-hidden="true" size={16} />
             </Link>
           </div>
         </div>
@@ -263,12 +264,12 @@ export default function Home() {
               <p className="translated">{translations[language]}</p>
             </div>
             <div className="demo-controls">
-              <span>Ⅱ</span>
+              <Pause aria-hidden="true" size={16} />
               <div>
                 <i />
               </div>
               <span>04:18</span>
-              <span>◖</span>
+              <Volume2 aria-hidden="true" size={16} />
             </div>
           </div>
           <div className="demo-settings">
@@ -283,7 +284,7 @@ export default function Home() {
               </select>
             </label>
             <button className="text-action" onClick={() => saveWord("subtle")}>
-              ＋ Save a word
+              <Plus aria-hidden="true" size={16} /> Save a word
             </button>
           </div>
           <div className="demo-foot">
@@ -303,7 +304,7 @@ export default function Home() {
             </h2>
           </div>
           <p className="shelf-note">
-            These are preview words. Save your own with the extension, then open <Link href="/vocabs" onClick={event => openProtectedLink(event, "/vocabs")}>vocabulary review</Link> for flashcards and active recall.
+            These are preview words. Save your own with the extension, then open <Link href="/learning/vocab" onClick={event => openProtectedLink(event, "/learning/vocab")}>vocabulary review</Link> for flashcards and active recall.
           </p>
         </div>
         <div className="word-list">
@@ -321,7 +322,7 @@ export default function Home() {
                 }
                 aria-label={`${saved.includes(entry.word) ? "Remove" : "Save"} ${entry.word}`}
               >
-                {saved.includes(entry.word) ? "Saved" : "＋ Save"}
+                {saved.includes(entry.word) ? "Saved" : <><Plus aria-hidden="true" size={15} /> Save</>}
               </button>
             </article>
           ))}
@@ -336,10 +337,10 @@ export default function Home() {
         </p>
         <div className="hero-cta-row">
           <button type="button" className="secondary-cta" onClick={() => handleEnterLearningCenter()}>
-            Enter Learning Center →
+            Enter Learning Center <ArrowRight aria-hidden="true" size={16} />
           </button>
           <a href="/lingora-extension.zip" download>
-            Download the extension <span aria-hidden="true">↗</span>
+            Download the extension <ArrowUpRight aria-hidden="true" size={16} />
           </a>
         </div>
       </section>
@@ -405,7 +406,7 @@ export default function Home() {
               </label>
               {authError && <p className="auth-error" role="alert">{authError}</p>}
               <button type="submit" className="btn-solid full-width">
-                {authMode === "sign-in" ? "Sign in & Go to /home →" : "Create account →"}
+                {authMode === "sign-in" ? "Sign in & Go to /home" : "Create account"}<ArrowRight aria-hidden="true" size={16} />
               </button>
               <button
                 type="button"

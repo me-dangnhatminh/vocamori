@@ -52,11 +52,15 @@ export async function handleListWordsRequest(request: Request): Promise<Response
       }
       return Response.json({ words: [...new Set(words)] });
     }
+    const rawOffset = new URL(request.url).searchParams.get("offset") || "0";
+    const offset = Number(rawOffset);
+    if (!Number.isSafeInteger(offset) || offset < 0) return Response.json({ error: "Invalid offset" }, { status: 400 });
+    const pageSize = 500;
     const { data, error } = await account.database.from("vocabs")
       .select("id,word,context,url,saved_at,deck,lexeme_id,target_language_code,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at")
       .eq("user_id", account.userId)
       .order("saved_at", { ascending: false })
-      .limit(500);
+      .range(offset, offset + pageSize - 1);
     if (error) return unavailable();
     const lexemeIds = [...new Set(data.map(row => row.lexeme_id))];
     const { data: lexemes, error: lexemeError } = lexemeIds.length
@@ -75,7 +79,7 @@ export async function handleListWordsRequest(request: Request): Promise<Response
         easeFactor: row.ease_factor, reps: row.reps, lapses: row.lapses,
         dueAt: new Date(row.due_at).getTime(),
         lastReviewedAt: row.last_reviewed_at ? new Date(row.last_reviewed_at).getTime() : undefined },
-    })) });
+    })), nextOffset: data.length === pageSize ? offset + pageSize : null });
   } catch { return unavailable(); }
 }
 

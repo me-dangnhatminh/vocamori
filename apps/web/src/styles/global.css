@@ -1181,7 +1181,7 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
 }
 
 /* ==========================================================================
-   Standalone Multi-Route Learning Center App Shell (/home, /learning/*, /vocabs, /sentences, /decks)
+   Standalone Multi-Route Learning Center App Shell (/home, /learning/*)
    ========================================================================== */
 
 .lc-app-layout {

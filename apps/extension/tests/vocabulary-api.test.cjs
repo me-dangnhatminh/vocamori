@@ -37,6 +37,32 @@ test("terms view reads every page using only the source word column", async () =
   assert.deepEqual(ranges, [[0, 999], [1000, 1999]]);
 });
 
+test("word list provides stable pages and rejects invalid offsets", async () => {
+  const rows = Array.from({ length: 501 }, (_, index) => ({
+    id: String(index), word: `word${index}`, context: "", url: "", saved_at: "2026-10-26T00:00:00Z",
+    deck: "My words", lexeme_id: index, target_language_code: "vi", review_stage: "new",
+    interval_days: 0, ease_factor: 2.5, reps: 0, lapses: 0, due_at: "2026-10-26T00:00:00Z", last_reviewed_at: null,
+  }));
+  const ranges = [];
+  const wordsQuery = {
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    async range(start, end) { ranges.push([start, end]); return { data: rows.slice(start, end + 1), error: null }; },
+  };
+  const lexemesQuery = { select() { return this; }, async in() { return { data: [], error: null }; } };
+  const database = { from(table) { return table === "vocabs" ? wordsQuery : lexemesQuery; } };
+  const { handleListWordsRequest } = loadServer({ userId: "reader", database });
+  const first = await handleListWordsRequest(new Request("http://localhost:3000/api/words"));
+  const firstData = await first.json();
+  assert.equal(firstData.words.length, 500);
+  assert.equal(firstData.nextOffset, 500);
+  const second = await handleListWordsRequest(new Request("http://localhost:3000/api/words?offset=500"));
+  const secondData = await second.json();
+  assert.equal(secondData.words.length, 1);
+  assert.equal(secondData.nextOffset, null);
+  assert.deepEqual(ranges, [[0, 499], [500, 999]]);
+  assert.equal((await handleListWordsRequest(new Request("http://localhost:3000/api/words?offset=-1"))).status, 400);
+});
+
 test("deleting by word scopes the query to the current user", async () => {
   const filters = [];
   const query = {

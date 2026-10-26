@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@lingora/design-tokens/tokens.css";
 import "../styles/global.css";
+import "../styles/web-ui-theme.css";
 import { LearningCenterProvider } from "../features/learning-center/LearningCenterContext";
 
 export const metadata: Metadata = {

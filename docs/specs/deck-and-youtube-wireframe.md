@@ -2,7 +2,7 @@
 
 ## Thuật ngữ và dữ liệu
 
-- `Deck` là nhóm vocab có tên do người học đặt, tồn tại cả khi rỗng. Giao diện dùng Deck/Decks, route `/decks`, API `/api/decks` và tham số `deck` để lọc vocab.
+- `Deck` là nhóm vocab có tên do người học đặt, tồn tại cả khi rỗng. Giao diện dùng Deck/Decks ở `/learning/vocab`, API `/api/decks` và tham số `deck` để lọc vocab. Page `/decks` trước đây đã gỡ theo [đặc tả route và token](web-route-and-ui-tokens.md).
 - Hợp đồng dữ liệu dùng `deck`, `decks`, `deckCount`, `activeDeck`, `vocabularyDecks`; cơ sở dữ liệu dùng `decks`, `vocabs.deck`, `create_deck` và các trigger tương ứng.
 - Hai migration hiện có khai báo schema với `decks` và `vocabs.deck`; không thêm migration mới. Extension chuyển Chrome Storage cũ khi đọc.
 

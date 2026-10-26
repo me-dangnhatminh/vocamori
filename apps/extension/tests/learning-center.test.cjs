@@ -66,6 +66,26 @@ test("review session selects only eligible unique words and keeps due order", ()
   assert.deepEqual(Array.from(reviewSessionCandidates(words, { ...options, dueOnly: false, mode: "flashcard" }, now), item => item.id), ["one", "two", "three"]);
 });
 
+test("recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility", () => {
+  const { recallQueue, wordCounts, DEFAULT_RECALL_SETTINGS } = loadWebUtility("recall-deck.ts");
+  const now = 10_000;
+  const words = [
+    { id: "new", word: "learn", context: "We learn daily.", srs: { stage: "new", dueAt: now } },
+    { id: "later", word: "travel", context: "We travel often.", srs: { stage: "review", dueAt: now + 1000 } },
+    { id: "learning", word: "listen", context: "Please listen.", srs: { stage: "learning", dueAt: now - 1000 } },
+    { id: "due", word: "write", context: "Please write.", srs: { stage: "review", dueAt: now - 1000 } },
+    { id: "due", word: "write", context: "Please write.", srs: { stage: "review", dueAt: now - 1000 } },
+    { id: "no-context", word: "speak", context: "There is no match.", srs: { stage: "new", dueAt: now } },
+  ];
+  assert.deepEqual(Array.from(recallQueue(words, DEFAULT_RECALL_SETTINGS, now), word => word.id), ["due", "learning", "new", "no-context"]);
+  assert.deepEqual(Array.from(recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, scope: "dueOnly", mode: "recall" }, now), word => word.id), ["due", "learning"]);
+  assert.deepEqual(Array.from(recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, scope: "all", order: "sequential", limit: 5 }, now), word => word.id), ["new", "later", "learning", "due", "no-context"]);
+  assert.deepEqual(Array.from(recallQueue([words[0]], { ...DEFAULT_RECALL_SETTINGS, mode: "quiz" }, now), word => word.id), []);
+  assert.deepEqual(Array.from(recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, mode: "quiz", limit: 5 }, now), word => word.id), ["due", "learning", "new", "no-context"]);
+  const counts = wordCounts(words.slice(0, 4), now);
+  assert.deepEqual([counts.total, counts.new, counts.learning, counts.due], [4, 1, 1, 1]);
+});
+
 test("user-provided SRT/VTT captions are parsed and selected by video time", () => {
   const { parseUserCaptions, cueIndexAtTime } = loadWebUtility("captions.ts");
   const cues = parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello there.\n\n00:00:02.500 --> 00:00:04.000\nHow are you?");

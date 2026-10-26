@@ -17,6 +17,8 @@ Cập nhật: 2026-10-26. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 - [x] Màn luyện YouTube có điều khiển cue, transcript, Dictation và Shadowing bằng văn bản/ghi âm có chủ ý. [Đặc tả](specs/youtube-practice.md) · [Báo cáo](reports/youtube-practice.md).
 - [x] Hai bài NASA có VTT biên tập; video khác nhập transcript qua preview và lưu theo user/video trong trình duyệt. [Khảo sát nguồn](research/youtube-transcript-options.md) · [Đặc tả](specs/youtube-transcript-readiness.md) · [Báo cáo](reports/youtube-transcript-readiness.md).
 - [x] Tách danh mục video khỏi màn luyện YouTube: `/learning/youtube` liệt kê video và `/learning/youtube/{id}` hiển thị màn luyện. [Đặc tả](specs/deck-and-youtube-wireframe.md) · [Báo cáo](reports/deck-and-youtube-wireframe.md).
+- [x] Thay `/learning/vocab` bằng không gian Deck và ôn tập theo [wireframe active recall](wireframe/active-recall.html), dùng dữ liệu tài khoản và review idempotent. [Đặc tả](specs/active-recall-workspace.md) · [Báo cáo](reports/active-recall-workspace.md).
+- [x] Gỡ ba trang `/vocabs`, `/sentences`, `/decks`; rà soát mọi route web còn lại để thống nhất token giao diện và icon, giữ bố cục. [Đặc tả](specs/web-route-and-ui-tokens.md) · [Báo cáo](reports/web-route-and-ui-tokens.md).
 
 ## Còn mở
 

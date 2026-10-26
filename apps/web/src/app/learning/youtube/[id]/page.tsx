@@ -7,7 +7,7 @@ import type { DictationEvaluationResult, LearningSubtitleCue, ShadowingEvaluatio
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, AudioLines, BookOpen, Bookmark, Captions, Check, ChevronDown, CircleStop, Copy, ExternalLink, FileText, Keyboard, Lightbulb, MessagesSquare, Mic, MicVocal, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, SkipBack, SkipForward, Video, X } from "lucide-react";
+import { ArrowLeft, AudioLines, BookOpen, Bookmark, Captions, Check, ChevronDown, CircleStop, Copy, ExternalLink, FileText, Keyboard, Lightbulb, Mic, MicVocal, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, SkipBack, SkipForward, Video, X } from "lucide-react";
 import { useLearningCenter } from "../../../../features/learning-center/LearningCenterContext";
 import { LearningCenterNav } from "../../../../features/learning-center/LearningCenterNav";
 import { YouTubePlayer } from "../../../../features/learning-center/YouTubePlayer";
@@ -767,8 +767,7 @@ export default function YouTubeLearningPage() {
       <div className="transcript-box">
       <nav className="lc-study-sidebar-tabs" aria-label="Study collections">
         <span aria-current="page"><Captions aria-hidden="true" size={18} /><span>Subtitles <b>{cues.length || "—"}</b></span></span>
-        <Link href="/vocabs" title="Open saved words"><BookOpen aria-hidden="true" size={18} /><span>Words</span></Link>
-        <Link href="/sentences" title="Open saved sentences"><MessagesSquare aria-hidden="true" size={18} /><span>Sentences</span></Link>
+        <Link href="/learning/vocab" title="Open vocabulary review"><BookOpen aria-hidden="true" size={18} /><span>Review</span></Link>
         <button type="button" onClick={() => { if (transcriptImport.current) { transcriptImport.current.open = true; transcriptImport.current.querySelector("textarea")?.focus(); } }}><FileText aria-hidden="true" size={18} /><span>Sources</span></button>
       </nav>
       {cues.length > 0 && <div className="lc-transcript-source"><span>{transcriptOrigin === "catalog" ? <>Transcript: <a href="https://svs.gsfc.nasa.gov/10116/" target="_blank" rel="noopener noreferrer">NASA/Goddard <ExternalLink aria-hidden="true" size={12} /></a></> :

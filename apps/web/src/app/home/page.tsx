@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight, ArrowUpRight, BookOpen, Clock3, FolderOpen, Layers3, MessageSquareText, Play } from "lucide-react";
 import { useLearningCenter } from "../../features/learning-center/LearningCenterContext";
 import { LearningCenterNav } from "../../features/learning-center/LearningCenterNav";
 
@@ -64,7 +65,7 @@ export default function LearningCenterHome() {
         <div className="lc-home-hero-action">
           <span>{user.email}</span>
           <Link className="btn-solid" href={overview?.dueCount ? "/learning/vocab" : "/learning"}>
-            {overview?.dueCount ? `Review ${overview.dueCount} due ${overview.dueCount === 1 ? "word" : "words"} →` : "Choose a lesson →"}
+            {overview?.dueCount ? `Review ${overview.dueCount} due ${overview.dueCount === 1 ? "word" : "words"}` : "Choose a lesson"}<ArrowRight aria-hidden="true" size={17} />
           </Link>
         </div>
       </div>
@@ -72,10 +73,10 @@ export default function LearningCenterHome() {
       {error && <p className="auth-error" role="alert">{error}</p>}
       {overview && <>
         <section className="lc-stats" aria-label="Learning progress">
-          <Link href="/vocabs" className="lc-stat"><strong>{overview.wordCount}</strong><span>Saved words</span></Link>
-          <Link href="/learning/vocab" className="lc-stat lc-stat-due"><strong>{overview.dueCount}</strong><span>Due today</span></Link>
-          <Link href="/sentences" className="lc-stat"><strong>{overview.sentenceCount}</strong><span>Saved sentences</span></Link>
-          <Link href="/decks" className="lc-stat"><strong>{overview.deckCount}</strong><span>Decks</span></Link>
+          <Link href="/learning/vocab" className="lc-stat"><BookOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.wordCount}</strong><span>Saved words</span></Link>
+          <Link href="/learning/vocab" className="lc-stat lc-stat-due"><Clock3 className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.dueCount}</strong><span>Due today</span></Link>
+          <div className="lc-stat"><MessageSquareText className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.sentenceCount}</strong><span>Saved sentences</span></div>
+          <Link href="/learning/vocab" className="lc-stat"><FolderOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.deckCount}</strong><span>Decks</span></Link>
         </section>
         <section className="lc-progress-card" aria-label="Review progress">
           <div className="lc-section-heading"><div><span className="lc-kicker">RETENTION</span><h2>Words becoming familiar</h2></div><strong>{progress}%</strong></div>
@@ -87,25 +88,25 @@ export default function LearningCenterHome() {
       </>}
       <div className="workspace-tabs lc-home-links" aria-label="Choose what to learn">
         <Link className="ws-tab lc-home-feature" href="/learning/youtube">
-          <span className="lc-feature-number">01 / WATCH</span><span className="lc-feature-mark">▶</span>
+          <span className="lc-feature-number">01 / WATCH</span><Play className="lc-feature-mark" aria-hidden="true" strokeWidth={1.35} />
           <strong>Learn with a video</strong>
           <small>Follow a line, replay it, then try shadowing or dictation.</small>
-          <span className="lc-feature-arrow">Open YouTube studio ↗</span>
+          <span className="lc-feature-arrow">Open YouTube studio <ArrowUpRight aria-hidden="true" size={15} /></span>
         </Link>
         <Link className="ws-tab lc-home-feature" href="/learning/vocab">
-          <span className="lc-feature-number">02 / REMEMBER</span><span className="lc-feature-mark">◫</span>
+          <span className="lc-feature-number">02 / REMEMBER</span><Layers3 className="lc-feature-mark" aria-hidden="true" strokeWidth={1.35} />
           <strong>Review your words</strong>
           <small>Set the pace for a focused spaced repetition session.</small>
-          <span className="lc-feature-arrow">Start a review ↗</span>
+          <span className="lc-feature-arrow">Start a review <ArrowUpRight aria-hidden="true" size={15} /></span>
         </Link>
-        <Link className="ws-tab lc-home-feature" href="/sentences">
-          <span className="lc-feature-number">03 / REVISIT</span><span className="lc-feature-mark">“ ”</span>
-          <strong>Your sentences</strong><small>Return to useful lines in their original context.</small>
-          <span className="lc-feature-arrow">Browse sentences ↗</span>
+        <Link className="ws-tab lc-home-feature" href="/learning/vocab">
+          <span className="lc-feature-number">03 / ORGANIZE</span><FolderOpen className="lc-feature-mark" aria-hidden="true" strokeWidth={1.35} />
+          <strong>Explore your Decks</strong><small>Find the words you saved and choose a Deck to practice.</small>
+          <span className="lc-feature-arrow">Open Deck library <ArrowUpRight aria-hidden="true" size={15} /></span>
         </Link>
       </div>
       {overview && <section className="lc-activity" aria-label="Recent activity">
-        <div className="lc-activity-head"><h2>Recent activity</h2><Link href="/decks">Browse decks →</Link></div>
+        <div className="lc-activity-head"><h2>Recent activity</h2><Link href="/learning/vocab">Open Decks <ArrowRight aria-hidden="true" size={15} /></Link></div>
         {overview.activity.length ? <ul>{overview.activity.map((item, index) =>
           <li key={`${item.kind}-${item.occurredAt}-${index}`}>
             <span className="lc-activity-kind">{item.kind === "review" ? "Reviewed" : item.kind === "sentence" ? "Saved sentence" : "Saved word"}</span>

@@ -51,6 +51,22 @@
   --color-legacy-orange: var(--primitive-legacy-orange);
   --color-legacy-highlight: var(--primitive-legacy-highlight);
 
+  /* Learning Center surfaces shared by Home, Learning, YouTube and Review. */
+  --color-study-page: #101217;
+  --color-study-workspace: #111419;
+  --color-study-surface: #181b22;
+  --color-study-raised: #20242c;
+  --color-study-hover: #2a303a;
+  --color-study-line: #343a45;
+  --color-study-line-strong: #4b5564;
+  --color-study-text: #f2f4f8;
+  --color-study-secondary: #aeb5c0;
+  --color-study-muted: #858d99;
+  --color-study-accent: #a3aefc;
+  --color-study-accent-hover: #bec6ff;
+  --color-study-accent-soft: rgb(163 174 252 / 10%);
+  --color-study-on-accent: #141827;
+
   --font-sans: Outfit, Arial, sans-serif;
   --font-accent: "Reenie Beanie", cursive;
   --font-fallback: Arial, Helvetica, sans-serif;
