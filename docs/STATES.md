@@ -19,6 +19,8 @@ Cập nhật: 2026-10-26. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 - [x] Tách danh mục video khỏi màn luyện YouTube: `/learning/youtube` liệt kê video và `/learning/youtube/{id}` hiển thị màn luyện. [Đặc tả](specs/deck-and-youtube-wireframe.md) · [Báo cáo](reports/deck-and-youtube-wireframe.md).
 - [x] Thay `/learning/vocab` bằng không gian Deck và ôn tập theo [wireframe active recall](wireframe/active-recall.html), dùng dữ liệu tài khoản và review idempotent. [Đặc tả](specs/active-recall-workspace.md) · [Báo cáo](reports/active-recall-workspace.md).
 - [x] Gỡ ba trang `/vocabs`, `/sentences`, `/decks`; rà soát mọi route web còn lại để thống nhất token giao diện và icon, giữ bố cục. [Đặc tả](specs/web-route-and-ui-tokens.md) · [Báo cáo](reports/web-route-and-ui-tokens.md).
+- [x] Cải thiện menu điều hướng trong YouTube Studio trên desktop/mobile, tránh popover ngang quá rộng. [Đặc tả](specs/youtube-studio-navigation.md) · [Báo cáo](reports/youtube-studio-navigation.md).
+- [x] Neo card tra từ YouTube sát chữ bấm và cải thiện bố cục theo popup extension. [Đặc tả](specs/youtube-word-lookup.md) · [Báo cáo](reports/youtube-word-lookup.md).
 
 ## Còn mở
 

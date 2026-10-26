@@ -6,10 +6,11 @@ import type { DictationEvaluationResult, LearningSubtitleCue, ShadowingEvaluatio
   SubtitleLanguageMode } from "@lingora/shared";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, AudioLines, BookOpen, Bookmark, Captions, Check, ChevronDown, CircleStop, Copy, ExternalLink, FileText, Keyboard, Lightbulb, Mic, MicVocal, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, SkipBack, SkipForward, Video, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, AudioLines, BookOpen, Bookmark, Captions, Check, ChevronDown, CircleStop, Copy, ExternalLink, FileText, Keyboard, Lightbulb, Mic, MicVocal, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, SkipBack, SkipForward, Video, Volume2, X } from "lucide-react";
 import { useLearningCenter } from "../../../../features/learning-center/LearningCenterContext";
-import { LearningCenterNav } from "../../../../features/learning-center/LearningCenterNav";
+import { LearningCenterMenu } from "../../../../features/learning-center/LearningCenterMenu";
 import { YouTubePlayer } from "../../../../features/learning-center/YouTubePlayer";
 import type { YouTubePlayerApi } from "../../../../features/learning-center/YouTubePlayer";
 import { cueIndexForStudyTime, parseTranscriptInput, parseUserCaptions, validateTranscriptDraft } from "../../../../features/learning-center/captions";
@@ -58,7 +59,11 @@ type SpeechWindow = Window & {
   SpeechRecognition?: new () => SpeechRecognitionApi;
   webkitSpeechRecognition?: new () => SpeechRecognitionApi;
 };
-type WordLookup = { word: string; translation: string; definition: string; example: string; loading: boolean; saved: boolean; error: string };
+type WordLookup = {
+  word: string; context: string; phonetic: string; audioUrl: string; partOfSpeech: string;
+  translation: string; definition: string; example: string; loading: boolean; saved: boolean; error: string;
+};
+type LookupPosition = { left: number; top: number; maxHeight: number };
 
 export default function YouTubeLearningPage() {
   const router = useRouter();
@@ -131,6 +136,8 @@ export default function YouTubeLearningPage() {
   const shadowContext = useRef("");
   const lookupRequest = useRef<AbortController | null>(null);
   const lookupTrigger = useRef<HTMLButtonElement | null>(null);
+  const lookupPopup = useRef<HTMLElement | null>(null);
+  const [lookupPosition, setLookupPosition] = useState<LookupPosition | null>(null);
   const videoSwitcher = useRef<HTMLDetailsElement | null>(null);
   const transcriptList = useRef<HTMLDivElement | null>(null);
   const [lookup, setLookup] = useState<WordLookup | null>(null);
@@ -247,6 +254,56 @@ export default function YouTubeLearningPage() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [lookup]);
+  useLayoutEffect(() => {
+    if (!lookup) return;
+    const popup = lookupPopup.current;
+    if (!popup) return;
+    const position = () => {
+      const trigger = lookupTrigger.current;
+      if (!trigger?.isConnected) { setLookup(null); return; }
+      const anchor = trigger.getBoundingClientRect();
+      const scrollArea = trigger.closest(".transcript-list, .lc-media-area");
+      const visibleArea = scrollArea?.getBoundingClientRect();
+      if (anchor.bottom <= 0 || anchor.top >= window.innerHeight || anchor.right <= 0 || anchor.left >= window.innerWidth ||
+          (visibleArea && (anchor.bottom <= visibleArea.top || anchor.top >= visibleArea.bottom))) {
+        setLookup(null);
+        return;
+      }
+      const card = popup.getBoundingClientRect();
+      const contentHeight = Math.max(card.height, popup.scrollHeight + 2);
+      const margin = 12;
+      const gap = 10;
+      const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - card.width - margin));
+      const belowSpace = Math.max(0, window.innerHeight - anchor.bottom - gap - margin);
+      const aboveSpace = Math.max(0, anchor.top - gap - margin);
+      const placeBelow = contentHeight <= belowSpace || (contentHeight > aboveSpace && belowSpace >= aboveSpace);
+      const maxHeight = Math.min(500, placeBelow ? belowSpace : aboveSpace);
+      const top = placeBelow ? anchor.bottom + gap : anchor.top - Math.min(contentHeight, maxHeight) - gap;
+      setLookupPosition(current => current?.left === left && current.top === top && current.maxHeight === maxHeight
+        ? current : { left, top, maxHeight });
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(popup);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [lookup]);
+  useEffect(() => {
+    if (!lookup) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (lookupPopup.current?.contains(event.target) || lookupTrigger.current?.contains(event.target)) return;
+      lookupRequest.current?.abort();
+      setLookup(null);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [lookup]);
   useEffect(() => {
     const list = transcriptList.current;
     if (!list || transcriptDetached) return;
@@ -312,7 +369,10 @@ export default function YouTubeLearningPage() {
     lookupRequest.current?.abort();
     const controller = new AbortController();
     lookupRequest.current = controller;
-    setLookup({ word, translation: "", definition: "", example: "", loading: true, saved: false, error: "" });
+    setLookupPosition(null);
+    const base: WordLookup = { word, context: cue?.sourceText || "", phonetic: "", audioUrl: "", partOfSpeech: "",
+      translation: "", definition: "", example: "", loading: true, saved: false, error: "" };
+    setLookup(base);
     try {
       const [dictionaryResponse, translationResponse] = await Promise.all([
         fetch("/api/dictionary", { method: "POST", headers: { "content-type": "application/json" },
@@ -320,16 +380,22 @@ export default function YouTubeLearningPage() {
         fetch("/api/translate", { method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ text: word, sourceLanguage, targetLanguage, engine: "google" }), signal: controller.signal }),
       ]);
-      const dictionary = (await dictionaryResponse.json()) as { entry?: { meanings?: Array<{ definitions?: Array<{ definition?: string; example?: string }> }> } };
+      const dictionary = (await dictionaryResponse.json()) as { entry?: {
+        phonetic?: string; phonetics?: Array<{ text?: string; audio?: string }>;
+        meanings?: Array<{ partOfSpeech?: string; definitions?: Array<{ definition?: string; example?: string }> }>;
+      } };
       const translated = (await translationResponse.json()) as { translation?: string };
       if (controller.signal.aborted) return;
-      const definition = dictionary.entry?.meanings?.[0]?.definitions?.[0];
-      setLookup({ word, translation: translationResponse.ok ? translated.translation || "" : "",
+      const meaning = dictionary.entry?.meanings?.find(item => item.definitions?.length);
+      const definition = meaning?.definitions?.[0];
+      setLookup({ ...base, phonetic: dictionaryResponse.ok ? dictionary.entry?.phonetic || dictionary.entry?.phonetics?.find(item => item.text)?.text || "" : "",
+        audioUrl: dictionaryResponse.ok ? dictionary.entry?.phonetics?.find(item => item.audio)?.audio || "" : "",
+        partOfSpeech: dictionaryResponse.ok ? meaning?.partOfSpeech || "" : "",
+        translation: translationResponse.ok ? translated.translation || "" : "",
         definition: dictionaryResponse.ok ? definition?.definition || "" : "",
-        example: dictionaryResponse.ok ? definition?.example || "" : "", loading: false, saved: false, error: "" });
+        example: dictionaryResponse.ok ? definition?.example || "" : "", loading: false });
     } catch {
-      if (!controller.signal.aborted) setLookup({ word, translation: "", definition: "", example: "", loading: false,
-        saved: false, error: "Lookup unavailable. Try again." });
+      if (!controller.signal.aborted) setLookup({ ...base, loading: false, error: "Lookup unavailable. Try again." });
     }
   }
   async function saveLookupWord() {
@@ -349,7 +415,8 @@ export default function YouTubeLearningPage() {
   }
   function wordButtons(text: string) {
     return text.split(/(\s+)/u).map((part, index) => /\p{L}/u.test(part)
-      ? <button key={`${index}-${part}`} type="button" className="lc-lookup-token" onClick={event => { lookupTrigger.current = event.currentTarget; void lookupWord(part); }}>{part}</button>
+      ? <button key={`${index}-${part}`} type="button" className="lc-lookup-token" aria-haspopup="dialog"
+          onClick={event => { lookupTrigger.current = event.currentTarget; void lookupWord(part); }}>{part}</button>
       : <span key={`${index}-${part}`}>{part}</span>);
   }
   function releaseShadowingSession() {
@@ -611,7 +678,7 @@ export default function YouTubeLearningPage() {
         <div><h1 title={videoTitle}>{videoTitle}</h1><span className="lc-study-channel">{videoChannel}</span></div>
       </div>
       <div className="lc-youtube-heading-actions">
-        <details className="lc-youtube-nav-menu"><summary>Lingora <ChevronDown aria-hidden="true" size={14} /></summary><LearningCenterNav /></details>
+        <LearningCenterMenu />
         <details className="lc-video-switcher" ref={videoSwitcher}><summary title="Change video"><Video aria-hidden="true" size={16} /><span>Change video</span></summary>
           <form className="yt-import-card lc-video-form" onSubmit={openVideo}>
             <label htmlFor="youtube-video-url">YouTube URL or video ID</label>
@@ -800,17 +867,6 @@ export default function YouTubeLearningPage() {
         </article>)}
       </div>}
       {transcriptDetached && cues.length > 0 && <button type="button" className="lc-back-to-active" onClick={returnToActiveCue}><Captions aria-hidden="true" size={14} />Back to current line</button>}
-      {lookup && <section className="lc-word-popover" aria-label={`Lookup ${lookup.word}`}>
-        <div className="lc-word-popover-head"><strong>{lookup.word}</strong><button type="button" aria-label="Close word lookup" onClick={() => { lookupRequest.current?.abort(); setLookup(null); lookupTrigger.current?.focus(); }}><X aria-hidden="true" size={16} /></button></div>
-        {lookup.loading ? <p>Looking up this word…</p> : <>
-          {lookup.translation && <p className="lc-word-translation">{lookup.translation}</p>}
-          {lookup.definition && <p>{lookup.definition}</p>}
-          {lookup.example && <p className="lc-word-example">“{lookup.example}”</p>}
-          {!lookup.translation && !lookup.definition && !lookup.error && <p>No definition found for this word.</p>}
-          {lookup.error && <p className="lc-word-error" role="alert">{lookup.error}</p>}
-          <button type="button" className="lc-word-save" disabled={lookup.saved} onClick={() => void saveLookupWord()}>{lookup.saved ? <Check aria-hidden="true" size={14} /> : <Bookmark aria-hidden="true" size={14} />}{lookup.saved ? "Saved to YouTube words" : "Save word"}</button>
-        </>}
-      </section>}
       <details className="lc-transcript-import" ref={transcriptImport} open={!cues.length}>
         <summary>{cues.length ? "Replace transcript" : "Add a transcript"} <ChevronDown aria-hidden="true" size={14} /></summary>
         <form className="yt-import-card" onSubmit={prepareCaptions}>
@@ -838,5 +894,41 @@ export default function YouTubeLearningPage() {
         </div>}
       </details>
     </div></aside>}</div>}
+    {lookup && createPortal(<section ref={lookupPopup} className="lc-word-popover" role="dialog"
+      aria-label={`Lookup ${lookup.word}`}
+      style={lookupPosition ? { left: lookupPosition.left, top: lookupPosition.top, maxHeight: lookupPosition.maxHeight } : { left: 0, top: 0, visibility: "hidden" }}>
+      <header className="lc-word-popover-head">
+        <div><small>WORD LOOKUP</small><strong>{lookup.word}</strong></div>
+        <button type="button" aria-label="Close word lookup" onClick={() => { lookupRequest.current?.abort(); setLookup(null); lookupTrigger.current?.focus(); }}><X aria-hidden="true" size={17} /></button>
+      </header>
+      {(lookup.phonetic || lookup.audioUrl) && <div className="lc-word-phonetic">
+        {lookup.phonetic && <span>{lookup.phonetic}</span>}
+        {lookup.audioUrl && <button type="button" aria-label={`Play pronunciation of ${lookup.word}`} onClick={() => {
+          void new Audio(lookup.audioUrl).play().catch(() => setLookup(current => current ? { ...current, error: "Audio unavailable." } : null));
+        }}><Volume2 aria-hidden="true" size={16} /></button>}
+      </div>}
+      {lookup.loading ? <p className="lc-word-loading" role="status">Looking up this word…</p> : <>
+        {lookup.translation ? <div className="lc-word-translation-row"><span>{targetLanguage.toUpperCase()}</span><p>{lookup.translation}</p></div> :
+          !lookup.error && <p className="lc-word-empty">No translation found for this word.</p>}
+        {lookup.error && <p className="lc-word-error" role="alert">{lookup.error}</p>}
+        {(lookup.definition || lookup.example || lookup.context) && <details key={lookup.word} className="lc-word-details">
+          <summary>Details <ChevronDown aria-hidden="true" size={16} /></summary>
+          <div>
+            {lookup.definition && <div className="lc-word-definition">
+              {lookup.partOfSpeech && <span>{lookup.partOfSpeech}</span>}
+              <p>{lookup.definition}</p>
+            </div>}
+            {lookup.example && <blockquote>“{lookup.example}”</blockquote>}
+            {lookup.context && <p className="lc-word-context"><small>IN THIS LESSON</small>“{lookup.context}”</p>}
+          </div>
+        </details>}
+        <div className="lc-word-popover-actions">
+          <button type="button" className="lc-word-save" disabled={lookup.saved} onClick={() => void saveLookupWord()}>
+            {lookup.saved ? <Check aria-hidden="true" size={15} /> : <Bookmark aria-hidden="true" size={15} />}
+            {lookup.saved ? "Saved" : "Save word"}
+          </button>
+        </div>
+      </>}
+    </section>, document.body)}
   </main>;
 }

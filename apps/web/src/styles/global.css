@@ -1981,16 +1981,6 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
 .lc-cue-seek { border: 0; cursor: pointer; }
 .lc-lookup-token { display: inline; padding: 0; color: inherit; border: 0; border-radius: 0; background: transparent; font: inherit; text-align: inherit; }
 .lc-lookup-token:hover, .lc-lookup-token:focus-visible { color: #f0c575; text-decoration: underline; text-decoration-color: #e6bb73; text-underline-offset: 4px; }
-.lc-word-popover { position: absolute; z-index: 5; top: 92px; left: 20px; width: min(360px, calc(100% - 40px)); padding: 19px; border: 1px solid #4b5049; border-radius: 15px; background: #282b28; box-shadow: 0 25px 45px #0008; }
-.lc-word-popover-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
-.lc-word-popover-head strong { font-size: 1.3rem; letter-spacing: -.04em; }
-.lc-word-popover-head button { width: 30px; height: 30px; color: #d6d9d2; border: 0; border-radius: 50%; background: #3b403b; font-size: 1.2rem; line-height: 1; }
-.lc-word-popover p { margin: 10px 0 0; color: #c1c7be; font-size: .83rem; line-height: 1.5; }
-.lc-word-popover .lc-word-translation { color: #f3ddaf; font-size: .95rem; font-weight: 600; }
-.lc-word-popover .lc-word-example { color: #aeb7ad; font-style: italic; }
-.lc-word-popover .lc-word-error { color: #ffc2a9; }
-.lc-word-save { margin-top: 16px; padding: 7px 11px; color: #161914; border: 0; border-radius: 7px; background: #e3bc76; font-size: .75rem; font-weight: 700; }
-.lc-word-save:disabled { opacity: .65; cursor: default; }
 .lc-transcript-empty { display: grid; place-content: center; justify-items: center; gap: 6px; flex: 1; min-height: 170px; padding: 24px; text-align: center; }
 .lc-transcript-empty > span { color: #eac077; font-size: 2.4rem; line-height: 1; }
 .lc-transcript-empty strong { margin-top: 6px; font-size: .96rem; }
@@ -2235,9 +2225,6 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
 .lc-youtube-page .lc-youtube-nav-menu > summary { padding: 8px 11px; border: 1px solid #4b5564; border-radius: 8px; background: var(--yt-raised); color: var(--yt-text); font-size: 12px; cursor: pointer; list-style: none; }
 .lc-youtube-page .lc-video-switcher[open] > summary { border-color: var(--yt-accent); }
 .lc-youtube-nav-menu { position: relative; }
-.lc-youtube-page .lc-youtube-nav-menu .lc-nav { position: absolute; z-index: 25; top: calc(100% + 12px); right: 0; display: flex; width: min(560px, calc(100vw - 24px)); margin: 0; padding: 12px; border-color: #4b5564; border-radius: 11px; background: #252b35; box-shadow: 0 12px 34px #0008; }
-.lc-youtube-page .lc-youtube-nav-menu .lc-nav-links { display: flex; flex-wrap: wrap; }
-.lc-youtube-page .lc-youtube-nav-menu .lc-nav-link.active { color: var(--yt-text); background: #353e64; }
 .lc-youtube-page .lc-youtube-workspace { display: flex; height: calc(100dvh - 72px); min-height: 520px; gap: 0; margin: 0; overflow: hidden; }
 .lc-youtube-page .lc-player-column { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; gap: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: #111419; }
 .lc-youtube-page .lc-media-area { display: flex; flex: 1 1 auto; align-items: stretch; justify-content: center; min-height: 0; padding: 18px clamp(16px, 3vw, 52px); overflow-y: auto; }
@@ -2282,7 +2269,6 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
 .lc-youtube-page .lc-caption-empty > svg { color: var(--yt-accent); }
 .lc-youtube-page .lc-cue-seek { display: inline-flex; align-items: center; gap: 5px; }
 .lc-youtube-page .lc-transcript-row-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.lc-youtube-page .lc-word-popover-head button { display: grid; place-items: center; }
 .lc-youtube-page .lc-back-to-active { display: inline-flex; align-items: center; gap: 6px; }
 .lc-youtube-page .lc-transcript-import > summary { display: flex; align-items: center; justify-content: space-between; }
 .lc-youtube-page .yt-mode-picker .yt-mode-btn.active { background: #343b56; }
@@ -2327,7 +2313,6 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
   .lc-youtube-page .lc-youtube-heading { height: 64px; min-height: 64px; }
   .lc-youtube-page .lc-youtube-heading h1 { max-width: 42vw; font-size: 12px; }
   .lc-youtube-page .lc-youtube-heading-actions { gap: 4px; }
-  .lc-youtube-page .lc-youtube-nav-menu { display: none; }
   .lc-youtube-page .lc-youtube-workspace { height: auto; min-height: calc(100dvh - 64px); flex-direction: column; overflow: visible; }
   .lc-youtube-page .lc-player-column { min-height: 0; overflow: visible; }
   .lc-youtube-page .lc-media-area { overflow: visible; padding: 13px; }
@@ -2403,8 +2388,6 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
 .lc-youtube-page .hud-pill { border-color: #4b5564; background: #2a303a; color: var(--yt-text); }
 .lc-youtube-page .speed-pill.active,
 .lc-youtube-page .hud-pill.active { border-color: var(--yt-accent); background: var(--yt-accent); color: var(--yt-base); }
-.lc-youtube-page .lc-word-popover { border-color: #4b5564; background: #282e38; }
-.lc-youtube-page .lc-word-popover .lc-word-translation { color: var(--yt-accent); }
 .lc-youtube-page .lc-word-save { background: var(--yt-accent); color: var(--yt-base); }
 
 .lc-youtube-page .yt-subtitle-overlay.is-dictation { min-height: 144px; padding: 13px 16px; }
@@ -2499,7 +2482,6 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
   .lc-youtube-page .lc-media-area { padding: 18px; }
 }
 @media (max-width: 800px) {
-  .lc-youtube-page .lc-youtube-nav-menu { display: none; }
   .lc-youtube-page .lc-youtube-external { display: none; }
   .lc-youtube-page .is-practice .lc-controls-row { grid-template-columns: 1fr auto; }
   .lc-youtube-page .is-practice .lc-controls-center { grid-column: 1 / -1; grid-row: 1; }

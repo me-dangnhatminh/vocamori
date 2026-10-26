@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { ArrowLeft, ChevronDown, Play } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
 import { useLearningCenter } from "../../../features/learning-center/LearningCenterContext";
-import { LearningCenterNav } from "../../../features/learning-center/LearningCenterNav";
+import { LearningCenterMenu } from "../../../features/learning-center/LearningCenterMenu";
 import { YOUTUBE_RECOMMENDATIONS, youtubeThumbnail } from "../../../features/learning-center/youtube-recommendations";
 
 export default function YouTubeCatalogPage() {
@@ -21,7 +21,7 @@ export default function YouTubeCatalogPage() {
         <div><span className="lc-kicker">YOUTUBE STUDIO · LESSONS</span><h1>Choose a video</h1></div>
       </div>
       <div className="lc-youtube-heading-actions">
-        <details className="lc-youtube-nav-menu"><summary>Lingora <ChevronDown aria-hidden="true" size={14} /></summary><LearningCenterNav /></details>
+        <LearningCenterMenu />
       </div>
     </header>
     <section className="lc-video-suggestions" aria-label="Suggested YouTube videos">

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BookOpenCheck, House, Layers3, Video } from "lucide-react";
 import { useLearningCenter } from "./LearningCenterContext";
 
-const destinations = [
+export const learningCenterDestinations = [
   { href: "/home", label: "Home", icon: House, matches: (path: string) => path === "/home" },
   { href: "/learning", label: "Learning", icon: BookOpenCheck, matches: (path: string) => path === "/learning" },
   { href: "/learning/youtube", label: "YouTube", icon: Video, matches: (path: string) => path === "/learning/youtube" || path.startsWith("/learning/youtube/") },
@@ -22,7 +22,7 @@ export function LearningCenterNav() {
         <img src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
       </Link>
       <div className="lc-nav-links">
-        {destinations.map(item => <Link key={item.href} href={item.href}
+        {learningCenterDestinations.map(item => <Link key={item.href} href={item.href}
           className={item.matches(pathname) ? "lc-nav-link active" : "lc-nav-link"}
           aria-current={item.matches(pathname) ? "page" : undefined}><item.icon aria-hidden="true" size={16} strokeWidth={1.8} />{item.label}</Link>)}
       </div>
