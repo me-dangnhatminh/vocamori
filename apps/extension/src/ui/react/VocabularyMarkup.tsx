@@ -1,0 +1,432 @@
+export function VocabularyMarkup() {
+  return (
+    <div className="panel-shell">
+      <main className="panel-content">
+        <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
+        <div className="tab-panel" id="vocabulary-tab" role="tabpanel" aria-labelledby="tab-btn-vocab" data-panel="vocabulary">
+          <header className="masthead">
+            <div className="brand-group">
+              <img src="lingora-logo-horizontal.svg" alt="Lingora" className="brand" />
+            </div>
+            <div className="masthead-actions">
+              <button type="button" id="export-words-btn" className="text-button" title="Export vocabulary as CSV">{"Export CSV"}</button>
+              {" "}
+              <span className="plan-pill" id="sync-badge-pill">{"Free"}</span>
+            </div>
+          </header>
+          <section className="bento-grid" aria-label="Vocabulary summary">
+            <button type="button" id="bento-open-library" className="bento-card" title="View saved words">
+              <span className="bento-icon bento-icon-pink" aria-hidden="true">{"♥"}</span>
+              {" "}
+              <span className="bento-meta">
+                <strong id="total-count">{"0"}</strong>
+                {" "}
+                <small id="vocabulary-title">{"Saved words"}</small>
+              </span>
+            </button>
+            <div className="bento-card bento-book-card">
+              <span className="bento-icon bento-icon-amber" aria-hidden="true">
+                <span data-lucide="bookOpen"></span>
+              </span>
+              <div className="bento-meta">
+                <label id="book-title" htmlFor="book-select" className="visually-hidden">{"Vocabulary Book"}</label>
+                <select id="book-select" aria-label="Choose vocabulary book">
+                  <option value="all">{"All books"}</option>
+                </select>
+                <small>{"Vocabulary book"}</small>
+              </div>
+            </div>
+          </section>
+          <div className="book-manage-strip">
+            <div className="book-actions">
+              <button id="new-book" type="button" className="text-button" title="Create new book">{"+ New book"}</button>
+              {" "}
+              <button id="rename-book" type="button" className="text-button" aria-label="Rename selected book" hidden={true}>{"Rename"}</button>
+              {" "}
+              <button id="delete-book" type="button" className="text-button danger-text" aria-label="Delete selected book" hidden={true}>{"Delete"}</button>
+            </div>
+            <form id="book-form" className="popover-form" hidden={true}>
+              <label htmlFor="book-name">{"Book name"}</label>
+              <div className="inline-form">
+                <input id="book-name" maxLength={60} placeholder="e.g., IELTS, Tech..." required={true} />
+                <button type="submit" className="btn-primary">{"Save"}</button>
+                {" "}
+                <button id="cancel-book" type="button" className="quiet-button">{"Cancel"}</button>
+              </div>
+            </form>
+          </div>
+          <nav className="sub-scope-bar" aria-label="Vocabulary view filter">
+            <button type="button" className="scope-pill active" data-vocab-scope="library">
+              <span>{"All Library"}</span>
+              {" "}
+              <span id="library-count" className="scope-count">{"0 words"}</span>
+            </button>
+            {" "}
+            <button type="button" className="scope-pill" data-vocab-scope="page">
+              <span>{"On This Page"}</span>
+              {" "}
+              <span id="page-count" className="scope-count accent-count">{"0"}</span>
+            </button>
+            {" "}
+            <button type="button" className="scope-pill" data-vocab-scope="due">
+              <span>{"Due SRS"}</span>
+              {" "}
+              <span id="due-count" className="scope-count">{"0"}</span>
+            </button>
+          </nav>
+          <div id="scope-view-page" hidden={true}>
+            <section className="site-access-card" aria-labelledby="site-allow-label">
+              <label className="site-allow-top" htmlFor="site-toggle">
+                <strong id="site-allow-label">{"Always allow on"}</strong>
+                <input id="site-toggle" type="checkbox" role="switch" />
+              </label>
+              <div className="site-allow-bottom">
+                <div className="domain-inline">
+                  <p id="page-domain" className="muted truncate">{"Open an HTTP(S) page to scan."}</p>
+                  <button id="refresh-page" type="button" className="mini-icon-btn" aria-label="Rescan current page" title="Rescan page">
+                    <span data-lucide="refreshCw" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <button type="button" id="jump-to-rules" className="rule-jump-link" title="Configure website access rules">
+                  <span id="rule-summary-badge">{"Blacklist · 0"}</span>
+                  {" "}
+                  <span aria-hidden="true">{"›"}</span>
+                </button>
+              </div>
+            </section>
+            <section className="page-words-section" aria-labelledby="site-title">
+              <div className="list-section-header">
+                <div className="list-title-wrap">
+                  <h2 id="site-title">{"Words detected on this page"}</h2>
+                </div>
+                <button type="button" id="toggle-page-words" className="collapse-link" aria-expanded="true">
+                  <span>{"Collapse"}</span>
+                  {" "}
+                  <span className="chevron-glyph" aria-hidden="true">{"⌄"}</span>
+                </button>
+              </div>
+              <div id="page-words-body">
+                <ul id="page-words" className="word-list"></ul>
+                <div id="page-empty" className="empty-state compact-empty">
+                  <p className="empty-title">{"No saved words on this page"}</p>
+                  <p className="empty-hint">{"Select any word while reading to save it here."}</p>
+                </div>
+              </div>
+            </section>
+          </div>
+          <section className="library" id="library-section" aria-labelledby="library-title">
+            <div className="list-section-header visually-hidden">
+              <h2 id="library-title">{"All saved words"}</h2>
+            </div>
+            <div className="search-box">
+              <label className="visually-hidden" htmlFor="word-search">{"Search saved words"}</label>
+              {" "}
+              <span data-lucide="search" className="search-icon" aria-hidden="true"></span>
+              <input id="word-search" type="search" placeholder="Search words, meaning, or context..." />
+            </div>
+            <ul id="all-words" className="word-list"></ul>
+            <div id="library-empty" className="empty-state">
+              <p className="empty-title">{"Your library is empty"}</p>
+              <p className="empty-hint">{"Select text on any webpage to start building your vocabulary."}</p>
+            </div>
+          </section>
+        </div>
+        <div className="tab-panel" id="practice-tab" role="tabpanel" aria-labelledby="tab-btn-practice" data-panel="practice" hidden={true}>
+          <header className="masthead">
+            <div>
+              <h1 className="panel-heading">{"Flashcard & Active Recall"}</h1>
+              <small className="muted">{"SM-2 Spaced Repetition & Contextual Recall"}</small>
+            </div>
+            <span className="plan-pill" id="practice-due-pill">{"0 due"}</span>
+          </header>
+          <div className="practice-mode-bar" role="tablist" aria-label="Practice modes">
+            <button type="button" className="mode-chip active" data-practice-mode="flashcard">{"3D Flashcard"}</button>
+            {" "}
+            <button type="button" className="mode-chip" data-practice-mode="cloze">{"Cloze Recall"}</button>
+            {" "}
+            <button type="button" className="mode-chip" data-practice-mode="dictation">{"Audio Dictation"}</button>
+            {" "}
+            <button type="button" className="mode-chip" data-practice-mode="reverse">{"Reverse Recall"}</button>
+          </div>
+          <div id="practice-stage" className="practice-stage"></div>
+        </div>
+        <div className="tab-panel" id="settings-tab" role="tabpanel" aria-labelledby="tab-btn-settings" data-panel="settings" hidden={true}>
+          <section className="settings-page" aria-labelledby="settings-title">
+            <div id="settings-home-view">
+              <header className="masthead settings-masthead">
+                <h1 id="settings-title">{"Settings"}</h1>
+                <span className="plan-pill">{"Free"}</span>
+              </header>
+              <div className="menu-group">
+                <div className="menu-row" id="account-menu-row">
+                  <span className="menu-icon icon-slate" aria-hidden="true">{"👤"}</span>
+                  {" "}
+                  <span className="menu-label">{"Sync status"}</span>
+                  {" "}
+                  <button type="button" id="sync-signin" className="menu-value-link">
+                    <span id="sync-status-label">{"Local only"}</span>
+                    {" "}
+                    <span aria-hidden="true">{"›"}</span>
+                  </button>
+                </div>
+              </div>
+              <p className="menu-section-caption">{"Translation & YouTube Subtitles"}</p>
+              <div className="menu-group">
+                <button type="button" className="menu-row menu-row-btn" data-open-subview="engines">
+                  <span className="menu-icon icon-teal" aria-hidden="true">{"AI"}</span>
+                  {" "}
+                  <span className="menu-label">{"Engines & Subtitles"}</span>
+                  {" "}
+                  <span className="menu-value">
+                    <span id="menu-engine-summary">{"Google"}</span>
+                    {" "}
+                    <span aria-hidden="true">{"›"}</span>
+                  </span>
+                </button>
+                {" "}
+                <button type="button" className="menu-row menu-row-btn" data-open-subview="highlights">
+                  <span className="menu-icon icon-purple" aria-hidden="true">
+                    <u>{"A"}</u>
+                  </span>
+                  {" "}
+                  <span className="menu-label">{"Word highlights"}</span>
+                  {" "}
+                  <span className="menu-value">
+                    <span id="menu-highlight-summary">{"Color"}</span>
+                    {" "}
+                    <span aria-hidden="true">{"›"}</span>
+                  </span>
+                </button>
+                {" "}
+                <button type="button" className="menu-row menu-row-btn" data-open-subview="access">
+                  <span className="menu-icon icon-blue" aria-hidden="true">{"🌐"}</span>
+                  {" "}
+                  <span className="menu-label">{"Website access"}</span>
+                  {" "}
+                  <span className="menu-value">
+                    <span id="menu-access-summary">{"Blacklist · 0"}</span>
+                    {" "}
+                    <span aria-hidden="true">{"›"}</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <section id="subview-engines" className="settings-subview" aria-labelledby="engines-subview-title" hidden={true}>
+              <header className="subview-header">
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">{"‹"}</button>
+                <h2 id="engines-subview-title">{"Engines & Subtitles"}</h2>
+              </header>
+              <p className="subview-desc">{"Configure translation engines, YouTube subtitle speed (0.5x–1.5x), and 1-language or multilingual display modes."}</p>
+              <div className="subview-card">
+                <label className="subview-row" htmlFor="panel-translation-engine">
+                  <span className="subview-row-left">
+                    <strong>{"Web & Lookup Engine"}</strong>
+                  </span>
+                  <select id="panel-translation-engine" className="subview-select">
+                    <option value="google">{"Google Translate (Free)"}</option>
+                    <option value="siliconflow">{"SiliconFlow AI (LLM)"}</option>
+                    <option value="mymemory">{"MyMemory (Free)"}</option>
+                    <option value="libretranslate">{"LibreTranslate (Free)"}</option>
+                    <option value="microsoft">{"Microsoft Edge (Free)"}</option>
+                  </select>
+                </label>
+                {" "}
+                <label className="subview-row" htmlFor="panel-caption-engine">
+                  <span className="subview-row-left">
+                    <strong>{"YouTube Caption Engine"}</strong>
+                  </span>
+                  <select id="panel-caption-engine" className="subview-select">
+                    <option value="google">{"Google Translate (Free)"}</option>
+                    <option value="siliconflow">{"SiliconFlow AI (LLM)"}</option>
+                    <option value="mymemory">{"MyMemory (Free)"}</option>
+                    <option value="libretranslate">{"LibreTranslate (Free)"}</option>
+                    <option value="microsoft">{"Microsoft Edge (Free)"}</option>
+                  </select>
+                </label>
+                {" "}
+                <label className="subview-row" htmlFor="panel-subtitle-mode">
+                  <span className="subview-row-left">
+                    <strong>{"Subtitle Language Mode"}</strong>
+                  </span>
+                  <select id="panel-subtitle-mode" className="subview-select">
+                    <option value="bilingual">{"Song ngữ (2 dòng: Gốc + Dịch)"}</option>
+                    <option value="multilingual">{"Đa ngôn ngữ (3 dòng: Gốc + 2 Ngôn ngữ)"}</option>
+                    <option value="original">{"1 Ngôn ngữ (Chỉ phụ đề gốc)"}</option>
+                    <option value="target">{"1 Ngôn ngữ (Chỉ bản dịch)"}</option>
+                    <option value="blur">{"Blur (Làm mờ dịch để luyện nghe)"}</option>
+                  </select>
+                </label>
+                {" "}
+                <label className="subview-row" htmlFor="panel-subtitle-speed">
+                  <span className="subview-row-left">
+                    <strong>{"YouTube Playback Speed"}</strong>
+                  </span>
+                  <select id="panel-subtitle-speed" className="subview-select">
+                    <option value="0.5">{"0.5x (Slow)"}</option>
+                    <option value="0.75">{"0.75x (Practice)"}</option>
+                    <option value="1">{"1.0x (Normal)"}</option>
+                    <option value="1.25">{"1.25x (Fast)"}</option>
+                    <option value="1.5">{"1.5x (Rapid)"}</option>
+                  </select>
+                </label>
+                {" "}
+                <label className="subview-row" htmlFor="panel-subtitle-secondary-language">
+                  <span className="subview-row-left">
+                    <strong>{"Additional subtitle language"}</strong>
+                  </span>
+                  <select id="panel-subtitle-secondary-language" className="subview-select">
+                    <option value="ja">{"Japanese"}</option>
+                    <option value="ko">{"Korean"}</option>
+                    <option value="fr">{"French"}</option>
+                    <option value="es">{"Spanish"}</option>
+                    <option value="de">{"German"}</option>
+                    <option value="zh">{"Chinese"}</option>
+                    <option value="vi">{"Vietnamese"}</option>
+                    <option value="en">{"English"}</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+            <section id="subview-highlights" className="settings-subview" aria-labelledby="highlight-title" hidden={true}>
+              <header className="subview-header">
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">{"‹"}</button>
+                <h2 id="highlight-title">{"Word highlights"}</h2>
+              </header>
+              <p className="subview-desc">{"Automatically spot unfamiliar words and customize how saved words appear on webpages."}</p>
+              <div className="subview-card">
+                <label className="subview-row" htmlFor="new-words-enabled">
+                  <span className="subview-row-left">
+                    <span className="menu-icon icon-purple" aria-hidden="true">
+                      <u>{"A"}</u>
+                    </span>
+                    {" "}
+                    <strong>{"Suggest new words"}</strong>
+                  </span>
+                  <input id="new-words-enabled" type="checkbox" role="switch" />
+                </label>
+                {" "}
+                <label className="subview-row" id="highlight-color-row" htmlFor="highlight-color">
+                  <span className="subview-row-left">
+                    <span className="menu-icon icon-amber" aria-hidden="true">{"🎨"}</span>
+                    {" "}
+                    <strong>{"Highlight color"}</strong>
+                  </span>
+                  <input id="highlight-color" type="color" defaultValue="#e7853d" />
+                </label>
+              </div>
+              <div className="preview-card preview" aria-live="polite">
+                <span className="eyebrow">{"LIVE PREVIEW"}</span>
+                <p>
+                  {" A "}
+                  <mark id="style-preview" data-style="color">{"subtle"}</mark>
+                  {" change in meaning. "}
+                </p>
+              </div>
+              <fieldset className="style-options">
+                <legend className="subview-section-title">{"Appearance style"}</legend>
+                <div className="chip-grid">
+                  <label className="chip-option radio-option">
+                    <input type="radio" name="highlight-style" defaultValue="annotation" defaultChecked={true} />
+                    <span>{"Marker"}</span>
+                  </label>
+                  {" "}
+                  <label className="chip-option radio-option">
+                    <input type="radio" name="highlight-style" defaultValue="color" />
+                    <span>{"Color"}</span>
+                  </label>
+                  {" "}
+                  <label className="chip-option radio-option">
+                    <input type="radio" name="highlight-style" defaultValue="text-color" />
+                    <span>{"Text color"}</span>
+                  </label>
+                  {" "}
+                  <label className="chip-option radio-option">
+                    <input type="radio" name="highlight-style" defaultValue="opacity" />
+                    <span>{"Soft"}</span>
+                  </label>
+                  {" "}
+                  <label className="chip-option radio-option">
+                    <input type="radio" name="highlight-style" defaultValue="underline" />
+                    <span>{"Underline"}</span>
+                  </label>
+                  {" "}
+                  <label className="chip-option radio-option">
+                    <input type="radio" name="highlight-style" defaultValue="bold" />
+                    <span>{"Bold"}</span>
+                  </label>
+                </div>
+              </fieldset>
+            </section>
+            <section id="subview-access" className="settings-subview" aria-labelledby="website-access-title" hidden={true}>
+              <header className="subview-header">
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">{"‹"}</button>
+                <h2 id="website-access-title">{"Website access"}</h2>
+              </header>
+              <p className="subview-desc">{"Control which websites highlight saved words and vocabulary suggestions."}</p>
+              <fieldset className="rule-mode">
+                <legend className="subview-section-title">{"Highlight rules"}</legend>
+                <div className="subview-card">
+                  <label className="trancy-radio-row">
+                    <span className="trancy-radio-text">
+                      <strong id="blacklist-label">{"Blacklist (0)"}</strong>
+                      {" "}
+                      <small>{"Works on all sites except blocked domains"}</small>
+                    </span>
+                    <input type="radio" name="site-mode" defaultValue="blacklist" defaultChecked={true} />
+                  </label>
+                  {" "}
+                  <label className="trancy-radio-row">
+                    <span className="trancy-radio-text">
+                      <strong id="whitelist-label">{"Whitelist (0)"}</strong>
+                      {" "}
+                      <small>{"Works only on domains listed below"}</small>
+                    </span>
+                    <input type="radio" name="site-mode" defaultValue="whitelist" />
+                  </label>
+                </div>
+              </fieldset>
+              <form id="domain-form" className="domain-form">
+                <label htmlFor="domain-input" className="visually-hidden">{"Website domain"}</label>
+                <div className="inline-form">
+                  <input id="domain-input" placeholder="Enter domain (e.g. example.com)" required={true} />
+                  <button type="submit" className="btn-primary">{"Add"}</button>
+                </div>
+              </form>
+              <div className="domain-box">
+                <ul id="domain-list" className="domain-list" aria-label="Configured websites"></ul>
+                <div id="domain-empty" className="domain-empty">
+                  <span className="domain-empty-icon" aria-hidden="true">{"🔗"}</span>
+                  <p>{"No websites configured yet"}</p>
+                </div>
+              </div>
+            </section>
+          </section>
+        </div>
+      </main>
+      <aside className="side-rail top-nav" aria-label="Sidebar navigation">
+        <div className="rail-nav" role="tablist" aria-orientation="vertical">
+          <button className="rail-button active" type="button" role="tab" id="tab-btn-vocab" data-tab="vocabulary" aria-controls="vocabulary-tab" aria-selected="true" title="Vocabulary &amp; Page">
+            <span data-lucide="bookOpen" aria-hidden="true"></span>
+          </button>
+          {" "}
+          <button className="rail-button" type="button" role="tab" id="tab-btn-practice" data-tab="practice" aria-controls="practice-tab" aria-selected="false" title="Flashcards &amp; Active Recall">
+            <span className="rail-glyph">{"✦"}</span>
+          </button>
+          {" "}
+          <button className="rail-button" type="button" role="tab" id="tab-btn-settings" data-tab="settings" aria-controls="settings-tab" aria-selected="false" title="Settings">
+            <span data-lucide="settings" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div className="rail-shortcuts" aria-label="Quick shortcuts">
+          <button type="button" className="rail-shortcut-btn" id="rail-open-highlights" title="Word highlight styles" aria-label="Word highlight styles">
+            <span className="rail-glyph">{"A"}</span>
+          </button>
+          {" "}
+          <button type="button" className="rail-shortcut-btn" id="rail-open-access" title="Website access rules" aria-label="Website access rules">
+            <span data-lucide="refreshCw" aria-hidden="true"></span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}

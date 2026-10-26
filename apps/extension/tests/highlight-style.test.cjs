@@ -4,6 +4,7 @@ const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
 const { buildSync } = require("esbuild");
+const { renderUiMarkup } = require("./render-ui-markup.cjs");
 
 const root = resolve(__dirname, "..");
 const { outputFiles } = buildSync({
@@ -25,7 +26,7 @@ const {
   normalizeHighlightColor,
   normalizeHighlightStyle,
 } = compiledModule.exports;
-const markup = readFileSync(`${root}/src/ui/vocabulary-markup.html`, "utf8");
+const markup = renderUiMarkup("vocabulary.html");
 const controller = readFileSync(`${root}/src/ui/vocabulary.js`, "utf8");
 const styles = readFileSync(`${root}/src/shared/highlight.css`, "utf8");
 
@@ -44,7 +45,8 @@ test("all highlight modes share the color picker and matching preview/page style
     assert.match(markup, new RegExp(`value="${style}"`));
     assert.match(styles, new RegExp(`\\[data-style="${style}"\\]`));
   }
-  assert.match(markup, /id="highlight-color" type="color"/);
+  assert.match(markup, /id="highlight-color"/);
+  assert.match(markup, /type="color"/);
   assert.match(controller, /normalizeHighlightColor\(settings\.highlightColor\)/);
   assert.doesNotMatch(controller, /highlight-color-row"\)\.hidden\s*=/);
 

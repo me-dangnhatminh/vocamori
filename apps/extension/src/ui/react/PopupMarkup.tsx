@@ -1,0 +1,186 @@
+export function PopupMarkup() {
+  return (
+    <main className="popup-shell">
+      <header className="popup-header">
+        <div className="brand-wrap">
+          <img className="brand-logo" src="lingora-logo-horizontal.svg" alt="Lingora" />
+          <span className="plan-badge" id="popup-sync-pill">{"Free"}</span>
+        </div>
+        <button type="button" id="open-vocabulary" className="open-vocabulary-pill" title="Open sidebar workspace">
+          <span>{"Workspace"}</span>
+          {" "}
+          <span data-lucide="externalLink" aria-hidden="true"></span>
+        </button>
+      </header>
+      <section className="language-section card-surface" aria-label="Languages">
+        <label className="language-row" htmlFor="source-language">
+          <span>{"Learning"}</span>
+          <select id="source-language">
+            <option value="en">{"English"}</option>
+            <option value="vi">{"Vietnamese"}</option>
+            <option value="ja">{"Japanese"}</option>
+            <option value="ko">{"Korean"}</option>
+            <option value="fr">{"French"}</option>
+            <option value="es">{"Spanish"}</option>
+            <option value="de">{"German"}</option>
+            <option value="zh">{"Chinese"}</option>
+          </select>
+        </label>
+        {" "}
+        <button type="button" id="swap-languages" className="swap-languages" aria-label="Swap source and target languages" title="Swap languages">{"⇄"}</button>
+        {" "}
+        <label className="language-row" htmlFor="language">
+          <span>{"Translate to"}</span>
+          <select id="language">
+            <option value="vi">{"Vietnamese"}</option>
+            <option value="en">{"English"}</option>
+            <option value="ja">{"Japanese"}</option>
+            <option value="ko">{"Korean"}</option>
+            <option value="fr">{"French"}</option>
+            <option value="es">{"Spanish"}</option>
+            <option value="de">{"German"}</option>
+            <option value="zh">{"Chinese"}</option>
+          </select>
+        </label>
+      </section>
+      <nav className="popup-tabs" role="tablist" aria-label="Popup sections">
+        <button type="button" className="popup-tab active" data-popup-tab="controls" role="tab" aria-selected="true">{"Controls"}</button>
+        {" "}
+        <button type="button" className="popup-tab" data-popup-tab="lookup" role="tab" aria-selected="false">{"Quick Lookup"}</button>
+        {" "}
+        <button type="button" className="popup-tab" data-popup-tab="shelf" role="tab" aria-selected="false">
+          {" Saved ("}
+          <span id="count">{"0"}</span>
+          {") "}
+        </button>
+      </nav>
+      <div className="popup-view" data-popup-view="controls">
+        <section className="control-section card-surface" aria-label="Browsing controls">
+          <label className="switch-row" htmlFor="enabled">
+            <span className="row-icon icon-red" aria-hidden="true">{"CC"}</span>
+            {" "}
+            <span className="switch-copy">
+              <strong>{"Bilingual captions"}</strong>
+              {" "}
+              <small>{"Dual subtitles & HUD on YouTube"}</small>
+            </span>
+            <input type="checkbox" id="enabled" role="switch" />
+          </label>
+          {" "}
+          <label className="switch-row" htmlFor="auto-translate-selection">
+            <span className="row-icon icon-purple" aria-hidden="true">{"文A"}</span>
+            {" "}
+            <span className="switch-copy">
+              <strong>{"Auto-translate phrases"}</strong>
+              {" "}
+              <small>{"When on, phrases translate immediately; single words wait for the icon."}</small>
+            </span>
+            <input type="checkbox" id="auto-translate-selection" role="switch" defaultChecked={true} />
+          </label>
+          {" "}
+          <label className="switch-row" htmlFor="saved-word-hover-translation">
+            <span className="row-icon icon-blue" aria-hidden="true">{"✦"}</span>
+            {" "}
+            <span className="switch-copy">
+              <strong>{"Hover translations"}</strong>
+              {" "}
+              <small>{"Quick meaning on highlighted words"}</small>
+            </span>
+            <input type="checkbox" id="saved-word-hover-translation" role="switch" defaultChecked={true} />
+          </label>
+        </section>
+        <div className="settings-list card-surface">
+          <details className="engine-settings">
+            <summary>
+              <span className="row-icon icon-teal" aria-hidden="true">{"AI"}</span>
+              {" "}
+              <strong id="engine-settings-title">{"Translation engines"}</strong>
+              {" "}
+              <span id="engine-summary-label" className="summary-value">{"Google"}</span>
+            </summary>
+            <div className="details-body">
+              <p className="engine-help">{"Choose your primary engine. Lingora automatically falls back across free providers when rate-limited."}</p>
+              <label className="language-row" htmlFor="translation-engine">
+                <span>{"Web text & words"}</span>
+                <select id="translation-engine">
+                  <option value="google">{"Google Translate"}</option>
+                  <option value="siliconflow">{"SiliconFlow AI"}</option>
+                  <option value="mymemory">{"MyMemory"}</option>
+                  <option value="libretranslate">{"LibreTranslate"}</option>
+                  <option value="microsoft">{"Microsoft Edge"}</option>
+                </select>
+              </label>
+              {" "}
+              <label className="language-row" htmlFor="caption-engine">
+                <span>{"YouTube captions"}</span>
+                <select id="caption-engine">
+                  <option value="google">{"Google Translate"}</option>
+                  <option value="siliconflow">{"SiliconFlow AI"}</option>
+                  <option value="mymemory">{"MyMemory"}</option>
+                  <option value="libretranslate">{"LibreTranslate"}</option>
+                  <option value="microsoft">{"Microsoft Edge"}</option>
+                </select>
+              </label>
+              <p className="engine-note">{"Supports Google GTX, SiliconFlow LLM, MyMemory (auto-chunked), and Lingva/LibreTranslate."}</p>
+            </div>
+          </details>
+          <details className="account">
+            <summary>
+              <span className="row-icon icon-amber" aria-hidden="true">{"☁"}</span>
+              {" "}
+              <strong>{"Sync account"}</strong>
+              {" "}
+              <span id="account-summary-label" className="summary-value">{"Sign in"}</span>
+            </summary>
+            <div className="details-body">
+              <div id="signed-out">
+                <p>{"Sign in to keep your words and preferences synced across devices."}</p>
+                <form id="auth-form">
+                  <input id="email" type="email" autoComplete="email" placeholder="Email" required={true} />
+                  <input id="password" type="password" autoComplete="current-password" placeholder="Password (min. 6 chars)" minLength={6} required={true} />
+                  <div className="auth-actions">
+                    <button type="submit" className="btn-primary">{"Sign in"}</button>
+                    {" "}
+                    <button type="button" id="sign-up" className="btn-secondary">{"Create account"}</button>
+                  </div>
+                </form>
+              </div>
+              <div id="signed-in" hidden={true}>
+                <span id="account-email"></span>
+                {" "}
+                <button type="button" id="sign-out" className="btn-secondary">{"Sign out"}</button>
+              </div>
+              <p id="account-status" role="status" aria-live="polite"></p>
+            </div>
+          </details>
+        </div>
+      </div>
+      <section className="popup-view card-surface quick-lookup-card" data-popup-view="lookup" hidden={true} aria-label="Quick translation lookup">
+        <form id="quick-lookup-form" className="quick-lookup-form">
+          <input id="quick-lookup-input" type="search" placeholder="Type a word or phrase to translate…" aria-label="Word or phrase to translate" />
+          <button type="submit" className="btn-primary">{"Translate"}</button>
+        </form>
+        <div id="quick-lookup-result" className="quick-lookup-result" aria-live="polite">
+          <p className="empty-msg">{"Test your active engine or look up any word with phonetic & POS details."}</p>
+        </div>
+      </section>
+      <section className="popup-view saved-section card-surface" data-popup-view="shelf" hidden={true} aria-labelledby="saved-title">
+        <div className="saved-head">
+          <div className="saved-title-group">
+            <span className="mini-heart" aria-hidden="true">{"♥"}</span>
+            {" "}
+            <strong id="saved-title">{"Saved words"}</strong>
+          </div>
+        </div>
+        <input id="word-search" type="search" placeholder="Search saved words…" aria-label="Find a saved word" />
+        <ul id="words" aria-live="polite"></ul>
+        <p id="empty" className="empty-msg">{"Save a word from a caption or page to see it here."}</p>
+        <p id="no-results" className="empty-msg" hidden={true}>{"No saved words match this search."}</p>
+      </section>
+      <footer>
+        {" Selected text is sent to translation services. "}
+        <a href="https://dictionaryapi.dev/" target="_blank" rel="noreferrer">{"Dictionary source"}</a>
+      </footer>
+    </main>
+  );
+}

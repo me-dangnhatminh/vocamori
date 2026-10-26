@@ -7,6 +7,7 @@
 | [`STATES.md`](STATES.md) | Tiến độ, giới hạn và việc tiếp theo |
 | [`specs/`](specs/README.md) | Hành vi và tiêu chí chấp nhận **dự định** |
 | [`reports/`](reports/README.md) | Kết quả triển khai, kiểm chứng theo đặc tả |
+| [`research/youtube-transcript-options.md`](research/youtube-transcript-options.md) | Khảo sát nguồn transcript YouTube và các hướng khả thi; chưa phải đặc tả triển khai |
 | [`trancy-rea/`](trancy-rea/00-README.md) | Tham chiếu Trancy **chỉ đọc**, không phải kiến trúc Lingora |
 
 ## Quy ước

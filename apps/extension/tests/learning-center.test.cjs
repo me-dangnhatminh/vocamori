@@ -51,6 +51,21 @@ test("active recall masks only the saved whole word in its real context", () => 
   assert.equal(maskWordInContext("learn", "We relearn daily."), null);
 });
 
+test("review session selects only eligible unique words and keeps due order", () => {
+  const { reviewSessionCandidates } = loadWebUtility("review-session.ts");
+  const now = 1000;
+  const words = [
+    { id: "one", word: "learn", context: "We learn together.", book: "English", srs: { dueAt: 900 } },
+    { id: "one", word: "learn", context: "We learn together.", book: "English", srs: { dueAt: 900 } },
+    { id: "two", word: "travel", context: "We travel often.", book: "English", srs: { dueAt: 2000 } },
+    { id: "three", word: "listen", context: "Hear the sentence.", book: "English" },
+    { id: "four", word: "bonjour", context: "Say bonjour.", book: "French" },
+  ];
+  const options = { book: "English", query: "", dueOnly: true, mode: "recall" };
+  assert.deepEqual(Array.from(reviewSessionCandidates(words, options, now), item => item.id), ["one"]);
+  assert.deepEqual(Array.from(reviewSessionCandidates(words, { ...options, dueOnly: false, mode: "flashcard" }, now), item => item.id), ["one", "two", "three"]);
+});
+
 test("user-provided SRT/VTT captions are parsed and selected by video time", () => {
   const { parseUserCaptions, cueIndexAtTime } = loadWebUtility("captions.ts");
   const cues = parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello there.\n\n00:00:02.500 --> 00:00:04.000\nHow are you?");
@@ -60,7 +75,59 @@ test("user-provided SRT/VTT captions are parsed and selected by video time", () 
   assert.equal(cueIndexAtTime(cues, 4500), -1);
   assert.equal(parseUserCaptions("1\n00:00:01,000 --> 00:00:02,000\nListen.")[0].startMs, 1000);
   assert.throws(() => parseUserCaptions("1\n00:00:03,000 --> 00:00:02,000\nInvalid"), /Invalid caption/);
+  assert.throws(() => parseUserCaptions("00:00:03.000 --> 00:00:04.000\nLater\n\n00:00:01.000 --> 00:00:02.000\nEarlier"), /timestamps must increase/);
   assert.throws(() => parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nValid\n\nBroken cue"), /Invalid caption/);
+});
+
+test("curated NASA tracks contain timed, non-empty captions for their matching lessons", () => {
+  const { parseUserCaptions } = loadWebUtility("captions.ts");
+  for (const file of ["nasa-how-light-carries-information.vtt", "nasa-creating-a-black-hole.vtt"]) {
+    const track = readFileSync(resolve(root, "apps/web/public/lessons", file), "utf8");
+    const cues = parseUserCaptions(track);
+    assert.ok(cues.length > 20, `${file} should provide a usable lesson`);
+    assert.ok(cues.every(cue => cue.endMs > cue.startMs && cue.sourceText.length > 0));
+  }
+});
+
+test("timestamped transcript previews inferred ends and validates edited rows", () => {
+  const { parseTranscriptInput, validateTranscriptDraft } = loadWebUtility("captions.ts");
+  const rows = parseTranscriptInput("0:04 First sentence\n0:08\nSecond sentence\n0:12 Third sentence");
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].end, "00:00:08.000");
+  assert.equal(rows[1].text, "Second sentence");
+  assert.ok(rows.every(row => row.inferredEnd));
+  const edited = rows.map(row => ({ ...row }));
+  edited[0].text = "Edited sentence";
+  assert.equal(validateTranscriptDraft(edited)[0].sourceText, "Edited sentence");
+  edited[1].start = edited[0].start;
+  assert.throws(() => validateTranscriptDraft(edited), /Times must increase/);
+  assert.throws(() => parseTranscriptInput("0:04 First\n0:04 Duplicate"), /Timestamps must increase/);
+  assert.throws(() => parseTranscriptInput("0:04\n0:08 Second"), /needs text/);
+  assert.equal(parseTranscriptInput("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi").length, 1);
+});
+
+test("saved transcripts remain isolated by user and can be removed", () => {
+  const { parseUserCaptions } = loadWebUtility("captions.ts");
+  const { saveTranscript, loadSavedTranscript, removeSavedTranscript } = loadWebUtility("transcript-storage.ts");
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) || null, setItem: (key, value) => data.set(key, value) };
+  const cues = parseUserCaptions("1\n00:00:01,000 --> 00:00:02,000\nStudy this.");
+  const track = { videoId: "l_hKP_WhKi4", language: "en", sourceKind: "paste", cues };
+  saveTranscript(storage, "user-a", track, 100);
+  assert.equal(loadSavedTranscript(storage, "user-a", track.videoId).cues[0].sourceText, "Study this.");
+  saveTranscript(storage, "user-a", { ...track, language: "vi", sourceKind: "file" }, 200);
+  assert.equal(loadSavedTranscript(storage, "user-a", track.videoId).language, "vi", "the latest language and source are restored");
+  assert.equal(loadSavedTranscript(storage, "user-b", track.videoId), null);
+  assert.equal(loadSavedTranscript(storage, "user-a", "pcOxhdu5gh8"), null);
+  removeSavedTranscript(storage, "user-a", track.videoId);
+  assert.equal(loadSavedTranscript(storage, "user-a", track.videoId), null);
+});
+
+test("dictation prompt masks letters and reveals only the first hint letter", () => {
+  const { maskDictationPrompt } = loadWebUtility("dictation-mask.ts");
+  assert.equal(maskDictationPrompt("And because of this,"), "••• ••••••• •• ••••,");
+  assert.equal(maskDictationPrompt("And because of this,", true), "A•• ••••••• •• ••••,");
+  assert.equal(maskDictationPrompt("Don't go!"), "•••'• ••!");
 });
 
 test("subtitle preferences accept only modes, languages and speeds the player supports", () => {

@@ -5,9 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLearningCenter } from "./LearningCenterContext";
 
 const destinations = [
-  { href: "/home", label: "Overview", matches: (path: string) => path === "/home" },
-  { href: "/learning/youtube", label: "Learning", matches: (path: string) => path.startsWith("/learning/") },
-  { href: "/vocabs", label: "Vocabs", matches: (path: string) => path === "/vocabs" },
+  { href: "/home", label: "Home", matches: (path: string) => path === "/home" },
+  { href: "/learning", label: "Learning", matches: (path: string) => path === "/learning" },
+  { href: "/learning/youtube", label: "YouTube", matches: (path: string) => path === "/learning/youtube" },
+  { href: "/learning/vocab", label: "Review", matches: (path: string) => path === "/learning/vocab" },
+  { href: "/vocabs", label: "Words", matches: (path: string) => path === "/vocabs" },
   { href: "/sentences", label: "Sentences", matches: (path: string) => path === "/sentences" },
   { href: "/books", label: "Books", matches: (path: string) => path === "/books" },
 ];

@@ -18,6 +18,7 @@ Cập nhật: 2026-10-26. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 - [x] Đồng bộ token giao diện Popup và Side Panel với Next.js; giữ nguyên cấu trúc và wireframe. Xem [đặc tả](specs/extension-theme.md) và [báo cáo](reports/extension-theme.md).
 - [x] Hoàn thiện Learning Center: `/home` activity/progress, `/learning/youtube` Shadowing/Dictation, `/vocabs` ôn cách quãng, `/sentences`, `/books`, navigation, schema hai phiên bản và sửa lỗi diff. Xem [đặc tả](specs/learning-center.md) và [báo cáo](reports/learning-center.md).
 - [x] Chuẩn hóa Word highlights: `highlightColor` dùng được với mọi kiểu, thêm kiểu chỉ đổi màu chữ và đồng bộ preview với trang. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
+- [x] Chuyển markup Popup và Side Panel của extension sang JSX trên WXT React, giữ nguyên selector và hợp đồng hành vi. Xem [đặc tả](specs/extension-react-ui.md) và [báo cáo](reports/extension-react-ui.md).
 
 - [x] Tách auto-translate cụm khỏi tra cứu từ đơn, nhận diện từ đơn có dấu câu và làm rõ hành vi setting. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
 - [x] Làm rõ biểu tượng dịch câu và thêm nút lưu câu đã dịch vào `/sentences`. Xem [đặc tả](specs/extension-experience.md) và [báo cáo](reports/extension-experience.md).
@@ -27,5 +28,9 @@ Cập nhật: 2026-10-26. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Tiếp theo
 
+- [x] Giải quyết nguồn transcript cho `/learning/youtube`: hai bài NASA có VTT, nhập transcript qua preview chỉnh sửa, lưu theo user/video trong trình duyệt, và phân biệt bài học sẵn sàng với video cần nhập phụ đề. Xem [khảo sát](research/youtube-transcript-options.md), [đặc tả](specs/youtube-transcript-readiness.md) và [báo cáo](reports/youtube-transcript-readiness.md).
+- [x] Tinh chỉnh Shadowing trên `/learning/youtube` theo snapshot HTML mới: bố cục nghe/ghi âm/nghe lại và đánh giá văn bản. Xem [đặc tả](specs/youtube-shadowing-workspace.md) và [báo cáo](reports/youtube-shadowing-workspace.md).
+- [x] Tinh chỉnh màn `/learning/youtube` theo snapshot HTML Trancy được cung cấp: thanh điều khiển câu, transcript có hành động và Dictation. Xem [đặc tả](specs/youtube-study-workspace.md) và [báo cáo](reports/youtube-study-workspace.md).
+- [x] Cải thiện `/home`, thêm `/learning` và `/learning/vocab`, và làm mới `/learning/youtube` theo luồng video + transcript. Xem [đặc tả](specs/learning-experience.md) và [báo cáo](reports/learning-experience.md).
 - [ ] Kiểm tra tương tác player YouTube trên Chrome/Chromium với video và transcript thật.
 - [ ] Thêm podcast và nguồn học khác; đồng bộ lịch ôn SRS extension/web và chấm phát âm bằng audio nếu có nguồn đo tin cậy.

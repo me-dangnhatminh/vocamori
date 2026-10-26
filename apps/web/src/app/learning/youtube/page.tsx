@@ -1,17 +1,23 @@
 "use client";
 
-import { evaluateDictationAttempt, evaluateShadowingAttempt, SUBTITLE_SPEED_OPTIONS,
+import { evaluateDictationAttempt, evaluateShadowingAttempt,
   SUPPORTED_LANGUAGES } from "@lingora/shared";
 import type { DictationEvaluationResult, LearningSubtitleCue, ShadowingEvaluationResult,
   SubtitleLanguageMode } from "@lingora/shared";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLearningCenter } from "../../../features/learning-center/LearningCenterContext";
 import { LearningCenterNav } from "../../../features/learning-center/LearningCenterNav";
 import { YouTubePlayer } from "../../../features/learning-center/YouTubePlayer";
 import type { YouTubePlayerApi } from "../../../features/learning-center/YouTubePlayer";
-import { cueIndexAtTime, parseUserCaptions } from "../../../features/learning-center/captions";
+import { cueIndexAtTime, parseTranscriptInput, parseUserCaptions, validateTranscriptDraft } from "../../../features/learning-center/captions";
+import type { TranscriptDraftRow } from "../../../features/learning-center/captions";
+import { loadSavedTranscript, removeSavedTranscript, saveTranscript } from "../../../features/learning-center/transcript-storage";
+import type { TranscriptSourceKind } from "../../../features/learning-center/transcript-storage";
+import { maskDictationPrompt } from "../../../features/learning-center/dictation-mask";
 import { youtubeWatchUrl } from "../../../features/learning-center/youtube";
+import { YOUTUBE_RECOMMENDATIONS, youtubeThumbnail } from "../../../features/learning-center/youtube-recommendations";
 
 type PracticeMode = "watch" | "shadowing" | "dictation";
 type SpeechRecognitionApi = {
@@ -26,13 +32,23 @@ type SpeechWindow = Window & {
   SpeechRecognition?: new () => SpeechRecognitionApi;
   webkitSpeechRecognition?: new () => SpeechRecognitionApi;
 };
+type WordLookup = { word: string; translation: string; definition: string; example: string; loading: boolean; saved: boolean; error: string };
 
 export default function YouTubeLearningPage() {
   const router = useRouter();
   const { user, ready, getAccessToken } = useLearningCenter();
   const [videoInput, setVideoInput] = useState("");
-  const [videoId, setVideoId] = useState("");
+  const [videoId, setVideoId] = useState<string>(YOUTUBE_RECOMMENDATIONS[0].id);
+  const [videoTitle, setVideoTitle] = useState<string>(YOUTUBE_RECOMMENDATIONS[0].title);
+  const [videoChannel, setVideoChannel] = useState<string>(YOUTUBE_RECOMMENDATIONS[0].channel);
   const [captionInput, setCaptionInput] = useState("");
+  const [draftRows, setDraftRows] = useState<TranscriptDraftRow[]>([]);
+  const [importSourceKind, setImportSourceKind] = useState<TranscriptSourceKind>("paste");
+  const [transcriptOrigin, setTranscriptOrigin] = useState<"catalog" | "user" | null>(null);
+  const [transcriptSaved, setTranscriptSaved] = useState(false);
+  const [transcriptSourceKind, setTranscriptSourceKind] = useState<TranscriptSourceKind>("paste");
+  const [transcriptLoading, setTranscriptLoading] = useState(false);
+  const [reloadTranscript, setReloadTranscript] = useState(0);
   const [cues, setCues] = useState<LearningSubtitleCue[]>([]);
   const [player, setPlayer] = useState<YouTubePlayerApi | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -46,6 +62,7 @@ export default function YouTubeLearningPage() {
   const [secondaryLanguage, setSecondaryLanguage] = useState("ja");
   const [autoPause, setAutoPause] = useState(false);
   const [loopCue, setLoopCue] = useState(false);
+  const [dictationHint, setDictationHint] = useState(false);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("watch");
   const [attempt, setAttempt] = useState("");
   const [evaluation, setEvaluation] = useState<{
@@ -54,20 +71,77 @@ export default function YouTubeLearningPage() {
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [copiedCueId, setCopiedCueId] = useState("");
+  const [savedCueIds, setSavedCueIds] = useState<Set<string>>(() => new Set());
+  const [savingCueIds, setSavingCueIds] = useState<Set<string>>(() => new Set());
+  const savingCueIdsRef = useRef(new Set<string>());
+  const sentenceMutationIds = useRef(new Map<string, string>());
+  const studyRevision = useRef(0);
+  const catalogLoad = useRef<AbortController | null>(null);
+  const [transcriptDetached, setTranscriptDetached] = useState(false);
   const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [audioCaptureAvailable, setAudioCaptureAvailable] = useState(false);
   const [listening, setListening] = useState(false);
+  const [startingRecording, setStartingRecording] = useState(false);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionApi | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const recordingPendingRef = useRef(false);
+  const recordingGeneration = useRef(0);
+  const recordedAudioUrlRef = useRef<string | null>(null);
+  const recordedAudioPlayer = useRef<HTMLAudioElement | null>(null);
+  const shadowContext = useRef("");
+  const lookupRequest = useRef<AbortController | null>(null);
+  const lookupTrigger = useRef<HTMLButtonElement | null>(null);
+  const videoSwitcher = useRef<HTMLDetailsElement | null>(null);
+  const transcriptList = useRef<HTMLDivElement | null>(null);
+  const [lookup, setLookup] = useState<WordLookup | null>(null);
 
   useEffect(() => { if (ready && !user) router.replace("/"); }, [ready, router, user]);
   useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    catalogLoad.current = controller;
+    const catalog = YOUTUBE_RECOMMENDATIONS.find(item => item.id === videoId);
+    setTranscriptLoading(true);
+    setCues([]); setTranscriptOrigin(null); setTranscriptSaved(false); setActiveIndex(0); activeIndexRef.current = 0;
+    try {
+      const saved = loadSavedTranscript(window.localStorage, user.id, videoId);
+      if (saved) {
+        setCues(saved.cues); setSourceLanguage(saved.language); setTranscriptOrigin("user");
+        setTranscriptSaved(true); setTranscriptSourceKind(saved.sourceKind);
+        setTranscriptLoading(false);
+        return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
+      }
+    } catch { /* Storage may be disabled; catalog lessons can still load. */ }
+    if (!catalog?.transcriptPath) {
+      setTranscriptLoading(false);
+      return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
+    }
+    void fetch(catalog.transcriptPath, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load the curated transcript.");
+        return parseUserCaptions(await response.text());
+      }).then(parsed => {
+        if (controller.signal.aborted) return;
+        setCues(parsed); setSourceLanguage("en"); setTranscriptOrigin("catalog"); setError("");
+      }).catch(() => {
+        if (!controller.signal.aborted) setError("The curated transcript could not load. You can still add your own.");
+      }).finally(() => { if (!controller.signal.aborted) setTranscriptLoading(false); });
+    return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
+  }, [user?.id, videoId, reloadTranscript]);
+  useEffect(() => {
     const browser = window as SpeechWindow;
     setSpeechAvailable(Boolean(browser.SpeechRecognition || browser.webkitSpeechRecognition));
-    return () => recognitionRef.current?.stop();
+    setAudioCaptureAvailable(typeof navigator.mediaDevices?.getUserMedia === "function" && typeof window.MediaRecorder === "function");
+    return () => { recordingGeneration.current += 1; recordingPendingRef.current = false; releaseShadowingSession(); discardRecordedAudio(false); lookupRequest.current?.abort(); };
   }, []);
   useEffect(() => {
     if (!player) return;
     setAvailableRates(player.getAvailablePlaybackRates());
     const timer = window.setInterval(() => {
+      if (practiceMode === "shadowing" && (listening || startingRecording)) return;
       const currentTime = Math.max(0, player.getCurrentTime() * 1000);
       const previous = cues[activeIndexRef.current];
       if (previous && currentTime >= previous.endMs && currentTime < previous.endMs + 1000 &&
@@ -89,11 +163,44 @@ export default function YouTubeLearningPage() {
       }
     }, 200);
     return () => window.clearInterval(timer);
-  }, [autoPause, cues, loopCue, player]);
+  }, [autoPause, cues, listening, loopCue, player, practiceMode, startingRecording]);
 
   const cue = cues[activeIndex] || null;
+  shadowContext.current = `${videoId}:${cue?.id || ""}:${practiceMode}`;
   const result = evaluation?.cueId === cue?.id && evaluation?.mode === practiceMode ? evaluation.value : null;
-  useEffect(() => { setAttempt(""); setEvaluation(null); setMessage(""); }, [cue?.id, practiceMode]);
+  useEffect(() => {
+    resetShadowingCapture();
+    setAttempt(""); setEvaluation(null); setDictationHint(false); setLookup(null); lookupRequest.current?.abort();
+    return () => { recordingGeneration.current += 1; recordingPendingRef.current = false; releaseShadowingSession(); discardRecordedAudio(false); };
+  }, [cue?.id, practiceMode, videoId]);
+  useEffect(() => {
+    if (!lookup) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      lookupRequest.current?.abort();
+      setLookup(null);
+      lookupTrigger.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lookup]);
+  useEffect(() => {
+    const list = transcriptList.current;
+    if (!list || transcriptDetached) return;
+    const active = list.querySelector<HTMLElement>("[data-active-cue='true']");
+    if (!active) return;
+    list.scrollTo({ top: list.scrollTop + active.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3,
+      behavior: "smooth" });
+  }, [activeIndex, cues.length, transcriptDetached]);
+  function returnToActiveCue() {
+    const list = transcriptList.current;
+    const active = list?.querySelector<HTMLElement>("[data-active-cue='true']");
+    if (!list || !active) return;
+    list.scrollTo({ top: list.scrollTop + active.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3,
+      behavior: "smooth" });
+    setTranscriptDetached(false);
+    active.querySelector<HTMLElement>("button")?.focus();
+  }
   useEffect(() => {
     if (secondaryLanguage === sourceLanguage || secondaryLanguage === targetLanguage) {
       const fallback = SUPPORTED_LANGUAGES.find(lang => lang.code !== sourceLanguage && lang.code !== targetLanguage);
@@ -102,70 +209,285 @@ export default function YouTubeLearningPage() {
   }, [secondaryLanguage, sourceLanguage, targetLanguage]);
   useEffect(() => {
     if (!cue || languageMode === "original") return;
-    const languages = [targetLanguage, ...(languageMode === "multilingual" ? [secondaryLanguage] : [])]
-      .filter((language, index, all) => language !== sourceLanguage && all.indexOf(language) === index);
-    const controllers = languages.filter(language => !translations[`${cue.id}:${language}`]).map(language => {
+    const nearby = cues.slice(Math.max(0, activeIndex - 1), activeIndex + 2);
+    const requests = nearby.map(item => ({ item, language: targetLanguage }));
+    if (languageMode === "multilingual") requests.push({ item: cue, language: secondaryLanguage });
+    const pending = requests.filter(({ item, language }, index, all) => language !== sourceLanguage &&
+      !translations[`${item.id}:${language}`] && all.findIndex(candidate =>
+        candidate.item.id === item.id && candidate.language === language) === index);
+    const controllers = pending.map(({ item, language }) => {
       const controller = new AbortController();
       void fetch("/api/translate", {
         method: "POST", headers: { "content-type": "application/json" }, signal: controller.signal,
-        body: JSON.stringify({ text: cue.sourceText, sourceLanguage, targetLanguage: language, engine: "google" }),
+        body: JSON.stringify({ text: item.sourceText, sourceLanguage, targetLanguage: language, engine: "google" }),
       }).then(async response => {
         const body = (await response.json()) as { translation?: string };
         return response.ok ? body.translation : undefined;
       }).then(value => { if (!controller.signal.aborted) setTranslations(current => ({ ...current,
-        [`${cue.id}:${language}`]: value || "Translation unavailable" })); })
+        [`${item.id}:${language}`]: value || "Translation unavailable" })); })
         .catch(() => { if (!controller.signal.aborted) setTranslations(current => ({ ...current,
-          [`${cue.id}:${language}`]: "Translation unavailable" })); });
+          [`${item.id}:${language}`]: "Translation unavailable" })); });
       return controller;
     });
     return () => controllers.forEach(controller => controller.abort());
-  }, [cue?.id, languageMode, secondaryLanguage, sourceLanguage, targetLanguage]);
+  }, [activeIndex, cue?.id, cues, languageMode, secondaryLanguage, sourceLanguage, targetLanguage]);
 
   function openVideo(event: React.FormEvent) {
     event.preventDefault();
     const url = youtubeWatchUrl(videoInput);
     if (!url) { setError("Enter a valid YouTube video URL or ID."); return; }
+    resetShadowingCapture();
     setError(""); setMessage("");
-    setVideoId(new URL(url).searchParams.get("v") || "");
-    setTranslations({}); setCues([]); setCaptionInput("");
+    const id = new URL(url).searchParams.get("v") || "";
+    const known = YOUTUBE_RECOMMENDATIONS.find(item => item.id === id);
+    setVideoId(id); setVideoTitle(known?.title || "Your YouTube video"); setVideoChannel(known?.channel || "YouTube");
+    setReloadTranscript(value => value + 1);
+    videoSwitcher.current?.removeAttribute("open");
+    setTranslations({}); setCues([]); setCaptionInput(""); setDraftRows([]); setTranscriptOrigin(null);
+    setSavedCueIds(new Set()); setCopiedCueId(""); setTranscriptDetached(false);
+    studyRevision.current += 1;
+    setSavingCueIds(new Set()); savingCueIdsRef.current.clear(); sentenceMutationIds.current.clear();
     setActiveIndex(0); activeIndexRef.current = 0;
   }
-  function importCaptions(event: React.FormEvent) {
+  function selectRecommendedVideo(item: typeof YOUTUBE_RECOMMENDATIONS[number]) {
+    if (item.id === videoId) return;
+    resetShadowingCapture();
+    setVideoId(item.id); setVideoTitle(item.title); setVideoChannel(item.channel);
+    setVideoInput(""); setPlayer(null); setCues([]); setCaptionInput(""); setDraftRows([]); setTranscriptOrigin(null); setTranslations({});
+    setSavedCueIds(new Set()); setCopiedCueId(""); setTranscriptDetached(false);
+    studyRevision.current += 1;
+    setSavingCueIds(new Set()); savingCueIdsRef.current.clear(); sentenceMutationIds.current.clear();
+    setActiveIndex(0); activeIndexRef.current = 0; setError(""); setMessage("");
+  }
+  async function lookupWord(raw: string) {
+    const word = raw.replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, "");
+    if (!word || word.length > 100) return;
+    player?.pauseVideo();
+    lookupRequest.current?.abort();
+    const controller = new AbortController();
+    lookupRequest.current = controller;
+    setLookup({ word, translation: "", definition: "", example: "", loading: true, saved: false, error: "" });
+    try {
+      const [dictionaryResponse, translationResponse] = await Promise.all([
+        fetch("/api/dictionary", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ word }), signal: controller.signal }),
+        fetch("/api/translate", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: word, sourceLanguage, targetLanguage, engine: "google" }), signal: controller.signal }),
+      ]);
+      const dictionary = (await dictionaryResponse.json()) as { entry?: { meanings?: Array<{ definitions?: Array<{ definition?: string; example?: string }> }> } };
+      const translated = (await translationResponse.json()) as { translation?: string };
+      if (controller.signal.aborted) return;
+      const definition = dictionary.entry?.meanings?.[0]?.definitions?.[0];
+      setLookup({ word, translation: translationResponse.ok ? translated.translation || "" : "",
+        definition: dictionaryResponse.ok ? definition?.definition || "" : "",
+        example: dictionaryResponse.ok ? definition?.example || "" : "", loading: false, saved: false, error: "" });
+    } catch {
+      if (!controller.signal.aborted) setLookup({ word, translation: "", definition: "", example: "", loading: false,
+        saved: false, error: "Lookup unavailable. Try again." });
+    }
+  }
+  async function saveLookupWord() {
+    if (!lookup || !cue) return;
+    try {
+      const token = await getAccessToken();
+      if (!token) throw new Error("Sign in again to save this word.");
+      const response = await fetch("/api/words", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ word: lookup.word, context: cue.sourceText,
+          url: `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(cue.startMs / 1000)}s`,
+          savedAt: Date.now(), book: "YouTube" }) });
+      if (!response.ok) throw new Error("Unable to save word.");
+      setLookup(value => value ? { ...value, saved: true, error: "" } : null);
+    } catch (failure) {
+      setLookup(value => value ? { ...value, error: failure instanceof Error ? failure.message : "Unable to save word." } : null);
+    }
+  }
+  function wordButtons(text: string) {
+    return text.split(/(\s+)/u).map((part, index) => /\p{L}/u.test(part)
+      ? <button key={`${index}-${part}`} type="button" className="lc-lookup-token" onClick={event => { lookupTrigger.current = event.currentTarget; void lookupWord(part); }}>{part}</button>
+      : <span key={`${index}-${part}`}>{part}</span>);
+  }
+  function releaseShadowingSession() {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (recognition) {
+      recognition.onresult = null; recognition.onerror = null; recognition.onend = null;
+      try { recognition.stop(); } catch { /* The browser may already have ended recognition. */ }
+    }
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recorder) {
+      recorder.ondataavailable = null; recorder.onstop = null;
+      if (recorder.state !== "inactive") recorder.stop();
+    }
+    recordingStreamRef.current?.getTracks().forEach(track => track.stop());
+    recordingStreamRef.current = null;
+  }
+  function discardRecordedAudio(updateState = true) {
+    recordedAudioPlayer.current?.pause();
+    if (recordedAudioUrlRef.current) URL.revokeObjectURL(recordedAudioUrlRef.current);
+    recordedAudioUrlRef.current = null;
+    if (updateState) setRecordedAudioUrl(null);
+  }
+  function resetShadowingCapture() {
+    recordingGeneration.current += 1;
+    recordingPendingRef.current = false;
+    releaseShadowingSession(); discardRecordedAudio();
+    setListening(false); setStartingRecording(false);
+  }
+  function startSpeechTranscription(context: string) {
+    const browser = window as SpeechWindow;
+    const Constructor = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    if (!Constructor) return false;
+    const recognition = new Constructor();
+    recognition.lang = sourceLanguage;
+    recognition.onresult = event => {
+      if (shadowContext.current !== context) return;
+      setAttempt(event.results[0]?.[0]?.transcript || "");
+      setEvaluation(null);
+    };
+    recognition.onerror = () => {
+      if (shadowContext.current === context) setError("Voice transcription unavailable. You can type what you said below.");
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      if (!recorderRef.current && shadowContext.current === context) setListening(false);
+    };
+    try { recognition.start(); recognitionRef.current = recognition; return true; }
+    catch { setError("Voice transcription unavailable. You can type what you said below."); return false; }
+  }
+  async function toggleShadowingRecording() {
+    if (!cue || startingRecording) return;
+    if (listening) {
+      const recorder = recorderRef.current;
+      if (recorder?.state === "recording") recorder.stop();
+      const recognition = recognitionRef.current;
+      if (recognition) { try { recognition.stop(); } catch { /* Already stopped. */ } }
+      setListening(false);
+      return;
+    }
+    if (recordingPendingRef.current) return;
+    const context = shadowContext.current;
+    player?.pauseVideo(); setError(""); discardRecordedAudio();
+    if (!audioCaptureAvailable) {
+      if (startSpeechTranscription(context)) setListening(true);
+      else setError("Microphone recording is unavailable here. Type your transcript below to compare it.");
+      return;
+    }
+    const generation = ++recordingGeneration.current;
+    recordingPendingRef.current = true; setStartingRecording(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (shadowContext.current !== context || recordingGeneration.current !== generation || !recordingPendingRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      recordingStreamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+      recorderRef.current = recorder;
+      recorder.ondataavailable = event => { if (event.data.size > 0) chunks.push(event.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach(track => track.stop());
+        if (recorderRef.current !== recorder) return;
+        recorderRef.current = null; recordingStreamRef.current = null;
+        if (recognitionRef.current) {
+          try { recognitionRef.current.stop(); } catch { /* Recognition may already be ending. */ }
+        }
+        setListening(false);
+        if (chunks.length > 0 && shadowContext.current === context) {
+          const url = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
+          discardRecordedAudio(); recordedAudioUrlRef.current = url; setRecordedAudioUrl(url);
+        }
+      };
+      recorder.start(); setListening(true);
+      if (speechAvailable) startSpeechTranscription(context);
+    } catch {
+      if (recordingGeneration.current === generation) {
+        releaseShadowingSession();
+        if (shadowContext.current === context) setError("Microphone access failed. You can still type what you said below.");
+      }
+    } finally {
+      if (shadowContext.current === context && recordingGeneration.current === generation) {
+        recordingPendingRef.current = false; setStartingRecording(false);
+      }
+    }
+  }
+  async function playOwnRecording() {
+    try {
+      const audio = recordedAudioPlayer.current;
+      if (!audio) return;
+      player?.pauseVideo(); audio.currentTime = 0;
+      await audio.play();
+    }
+    catch { setError("Unable to play this recording. Try recording again."); }
+  }
+  function prepareCaptions(event: React.FormEvent) {
     event.preventDefault();
     try {
-      const parsed = parseUserCaptions(captionInput);
-      setCues(parsed); setActiveIndex(0); activeIndexRef.current = 0;
-      setTranslations({}); setError(""); setMessage(`${parsed.length} captions loaded.`);
+      const rows = parseTranscriptInput(captionInput);
+      setDraftRows(rows); setError(""); setMessage(`Review ${rows.length} lines and their times, then apply.`);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Invalid caption file."); }
+  }
+  function applyCaptions() {
+    try {
+      const parsed = validateTranscriptDraft(draftRows);
+      catalogLoad.current?.abort();
+      setTranscriptLoading(false);
+      resetShadowingCapture();
+      setCues(parsed); setActiveIndex(0); activeIndexRef.current = 0;
+      setSavedCueIds(new Set()); setCopiedCueId(""); setTranscriptDetached(false);
+      studyRevision.current += 1;
+      setSavingCueIds(new Set()); savingCueIdsRef.current.clear(); sentenceMutationIds.current.clear();
+      setTranslations({}); setError(""); setTranscriptOrigin("user"); setTranscriptSaved(false);
+      setTranscriptSourceKind(importSourceKind); setDraftRows([]);
+      try {
+        if (!user) throw new Error("Sign in to save this transcript.");
+        saveTranscript(window.localStorage, user.id, { videoId, language: sourceLanguage, sourceKind: importSourceKind, cues: parsed });
+        setTranscriptSaved(true);
+        setMessage(`${parsed.length} captions loaded and saved in this browser.`);
+      } catch {
+        setMessage(`${parsed.length} captions loaded for this session. Browser storage is unavailable.`);
+      }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Invalid transcript."); }
+  }
+  function removeTranscript() {
+    if (!user) return;
+    try {
+      if (transcriptSaved) removeSavedTranscript(window.localStorage, user.id, videoId);
+      resetShadowingCapture(); setDraftRows([]); setCaptionInput(""); setTranslations({});
+      setSavedCueIds(new Set()); setCopiedCueId(""); setTranscriptDetached(false);
+      studyRevision.current += 1; setSavingCueIds(new Set()); savingCueIdsRef.current.clear(); sentenceMutationIds.current.clear();
+      setCues([]); setTranscriptOrigin(null); setTranscriptSaved(false); setActiveIndex(0); activeIndexRef.current = 0;
+      setReloadTranscript(value => value + 1); setError("");
+      setMessage(transcriptSaved ? "Your transcript was removed from this browser." : "Transcript discarded.");
+    } catch { setError("Unable to remove the saved transcript from this browser."); }
   }
   function seekCue(index: number) {
     const selected = cues[index];
     if (!selected) return;
+    resetShadowingCapture();
     activeIndexRef.current = index; boundaryHandled.current = "";
     setActiveIndex(index);
     player?.seekTo(selected.startMs / 1000, true);
   }
   function replayCue() {
     if (!cue) return;
+    recordedAudioPlayer.current?.pause();
     boundaryHandled.current = "";
     player?.seekTo(cue.startMs / 1000, true);
     player?.playVideo();
   }
+  function stepCue(delta: -1 | 1) {
+    const next = activeIndex + delta;
+    if (next < 0 || next >= cues.length) return;
+    seekCue(next);
+    player?.playVideo();
+  }
   function switchPractice(mode: PracticeMode) {
+    if (mode === practiceMode) return;
+    resetShadowingCapture();
     setPracticeMode(mode); setEvaluation(null); setAttempt("");
     if (mode !== "watch") player?.pauseVideo();
-  }
-  function recordShadowing() {
-    const browser = window as SpeechWindow;
-    const Constructor = browser.SpeechRecognition || browser.webkitSpeechRecognition;
-    if (!Constructor) return;
-    const recognition = new Constructor();
-    recognitionRef.current = recognition;
-    recognition.lang = sourceLanguage;
-    recognition.onresult = event => { setAttempt(event.results[0]?.[0]?.transcript || ""); setListening(false); };
-    recognition.onerror = () => { setError("Microphone transcription unavailable. Type your transcript instead."); setListening(false); };
-    recognition.onend = () => setListening(false);
-    try { recognition.start(); setListening(true); } catch { setError("Microphone unavailable. Type your transcript instead."); }
   }
   function checkAttempt(event: React.FormEvent) {
     event.preventDefault();
@@ -174,26 +496,46 @@ export default function YouTubeLearningPage() {
       value: practiceMode === "dictation" ? evaluateDictationAttempt(cue.sourceText, attempt)
         : evaluateShadowingAttempt(cue.sourceText, attempt) });
   }
-  async function saveCue() {
-    if (!cue || !videoId) return;
+  async function copyCue(selected: LearningSubtitleCue) {
+    try {
+      await navigator.clipboard.writeText(selected.sourceText);
+      setCopiedCueId(selected.id);
+    } catch { setError("Unable to copy this sentence. Check clipboard access."); }
+  }
+  async function saveCue(selected: LearningSubtitleCue | null = cue) {
+    if (!selected || !videoId || savedCueIds.has(selected.id) || savingCueIdsRef.current.has(selected.id)) return;
+    savingCueIdsRef.current.add(selected.id);
+    setSavingCueIds(current => new Set(current).add(selected.id));
+    const revision = studyRevision.current;
+    const mutationId = sentenceMutationIds.current.get(selected.id) || crypto.randomUUID();
+    sentenceMutationIds.current.set(selected.id, mutationId);
     setMessage(""); setError("");
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Sign in again to save this sentence.");
       const response = await fetch("/api/sentences", {
         method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ sourceText: cue.sourceText,
-          translatedText: translations[`${cue.id}:${targetLanguage}`] === "Translation unavailable"
-            ? "" : translations[`${cue.id}:${targetLanguage}`] || "", sourceLanguage,
+        body: JSON.stringify({ sourceText: selected.sourceText,
+          translatedText: translations[`${selected.id}:${targetLanguage}`] === "Translation unavailable"
+            ? "" : translations[`${selected.id}:${targetLanguage}`] || "", sourceLanguage,
           targetLanguage, sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
-          timestampMs: cue.startMs, clientMutationId: crypto.randomUUID() }),
+          timestampMs: selected.startMs, clientMutationId: mutationId }),
       });
       if (!response.ok) {
         const body = (await response.json()) as { error?: string };
         throw new Error(body.error || "Unable to save this sentence.");
       }
-      setMessage("Sentence saved to your collection.");
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to save this sentence."); }
+      if (revision === studyRevision.current) {
+        setSavedCueIds(current => new Set(current).add(selected.id));
+        setMessage("Sentence saved to your collection.");
+      }
+    } catch (failure) { if (revision === studyRevision.current) setError(failure instanceof Error ? failure.message : "Unable to save this sentence."); }
+    finally {
+      if (revision === studyRevision.current) {
+        savingCueIdsRef.current.delete(selected.id);
+        setSavingCueIds(current => { const next = new Set(current); next.delete(selected.id); return next; });
+      }
+    }
   }
 
   if (!ready || !user) return null;
@@ -202,40 +544,66 @@ export default function YouTubeLearningPage() {
   const secondaryText = cue ? secondaryLanguage === sourceLanguage ? cue.sourceText
     : translations[`${cue.id}:${secondaryLanguage}`] || "Translating…" : "";
   const hideAnswer = practiceMode === "dictation" && !result;
-  return <main className="lc-shell">
+  return <main className={`lc-shell lc-youtube-page${practiceMode === "shadowing" ? " lc-shadowing-page" : ""}`}>
     <LearningCenterNav />
-    <div className="lc-topbar"><div><span className="eyebrow-badge">LEARNING CENTER / YOUTUBE</span>
-      <h1>Learn with a video</h1>
-      <p className="workspace-sub">Bring a YouTube video and an SRT/VTT transcript you are allowed to use. Practice each caption here.</p>
-    </div></div>
+    <header className="lc-topbar lc-youtube-heading">
+      <div className="lc-youtube-heading-main"><Link href="/learning" aria-label="Back to Learning" className="lc-study-back">←</Link>
+        <div><span className="lc-kicker">YOUTUBE STUDIO · {videoChannel}</span><h1>{videoTitle}</h1></div>
+      </div>
+      <div className="lc-youtube-heading-actions">
+        <details className="lc-video-switcher" ref={videoSwitcher}><summary>Change video <span aria-hidden="true">⌄</span></summary>
+          <form className="yt-import-card lc-video-form" onSubmit={openVideo}>
+            <label htmlFor="youtube-video-url">YouTube URL or video ID</label>
+            <input id="youtube-video-url" value={videoInput} onChange={event => setVideoInput(event.target.value)}
+              placeholder="Paste a YouTube link or video ID" required />
+            <button className="btn-solid" type="submit">Open video →</button>
+          </form>
+        </details>
+        <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer" className="lc-youtube-external">YouTube ↗</a>
+      </div>
+    </header>
     {error && <p className="auth-error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    <form className="yt-import-card lc-video-form" onSubmit={openVideo}>
-      <label htmlFor="youtube-video-url">YouTube video URL or ID</label>
-      <input id="youtube-video-url" value={videoInput} onChange={event => setVideoInput(event.target.value)}
-        placeholder="https://www.youtube.com/watch?v=…" required />
-      <button className="btn-solid" type="submit">Load video</button>
-    </form>
     {videoId && <div className="lc-youtube-layout lc-youtube-workspace"><div className="lc-player-column">
       <YouTubePlayer videoId={videoId} onPlayer={setPlayer} onError={setError} onRateChange={setRate} />
-      <form className="yt-import-card" onSubmit={importCaptions}>
-        <h2>Import your transcript</h2>
-        <p className="workspace-sub">Paste SRT/VTT text or choose a local subtitle file. This page does not download YouTube captions.</p>
-        <textarea value={captionInput} onChange={event => setCaptionInput(event.target.value)}
-          placeholder={"1\n00:00:01,000 --> 00:00:03,000\nA sentence to practice."}
-          rows={5} aria-label="SRT or VTT transcript" />
-        <input type="file" accept=".srt,.vtt,text/plain" aria-label="Choose subtitle file"
-          onChange={event => { const file = event.target.files?.[0]; if (file) void file.text()
-            .then(setCaptionInput).catch(() => setError("Unable to read subtitle file.")); }} />
-        <button type="submit" className="btn-solid">Use transcript</button>
-      </form>
+      {!cue && <div className="lc-caption-empty"><span>✦</span><strong>{transcriptLoading ? "Loading lesson transcript…" : "Ready when your transcript is."}</strong><p>{transcriptLoading ? "Preparing timed captions for this video." : "Add subtitles on the right to unlock replay, translation and practice."}</p></div>}
       {cue && <>
+        {practiceMode === "shadowing" ? <div className="lc-shadow-toolbar" role="group" aria-label="Shadowing controls">
+          <div className="lc-shadow-toolbar-edge">
+            <button type="button" className={loopCue ? "active" : ""} aria-pressed={loopCue} onClick={() => setLoopCue(value => !value)} aria-label="Loop this caption">↻</button>
+            <span className="lc-cue-count" aria-label={`Caption ${activeIndex + 1} of ${cues.length}`}>{String(activeIndex + 1).padStart(2, "0")} / {cues.length}</span>
+          </div>
+          <div className="lc-shadow-toolbar-center">
+            <button type="button" disabled={activeIndex <= 0} onClick={() => stepCue(-1)} aria-label="Previous caption">←</button>
+            <button type="button" disabled={listening} onClick={replayCue} aria-label="Play original caption" title="Listen to the original">▶ <span>Listen</span></button>
+            <button type="button" className={`lc-shadow-record${listening ? " recording" : ""}`} disabled={startingRecording || (!audioCaptureAvailable && !speechAvailable)}
+              aria-pressed={listening} aria-label={listening ? "Stop recording" : "Record your voice"} onClick={() => void toggleShadowingRecording()}>
+              <span aria-hidden="true">{listening ? "■" : "●"}</span><span>{startingRecording ? "Starting…" : listening ? "Stop" : "Record"}</span>
+            </button>
+            <button type="button" disabled={!recordedAudioUrl || listening} onClick={() => void playOwnRecording()} aria-label="Play your recording" title="Listen to your recording">◉ <span>My voice</span></button>
+            <button type="button" disabled={activeIndex >= cues.length - 1} onClick={() => stepCue(1)} aria-label="Next caption">→</button>
+          </div>
+          <div className="lc-shadow-toolbar-edge lc-shadow-toolbar-right">
+            <label className="lc-rate-select">Speed <select aria-label="Playback speed" value={rate} onChange={event => player?.setPlaybackRate(Number(event.target.value))}>
+              {availableRates.map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+            </select></label>
+          </div>
+          <audio ref={recordedAudioPlayer} src={recordedAudioUrl || undefined} preload="none" aria-label="Your shadowing recording" />
+        </div> : <div className="lc-cue-toolbar" role="group" aria-label="Caption playback controls">
+          <button type="button" className={loopCue ? "active" : ""} aria-pressed={loopCue} onClick={() => setLoopCue(value => !value)} aria-label="Loop this caption">↻ <span className="lc-control-label">Loop</span></button>
+          <span className="lc-cue-count" aria-label={`Caption ${activeIndex + 1} of ${cues.length}`}>{activeIndex + 1} / {cues.length}</span>
+          <button type="button" disabled={activeIndex <= 0} onClick={() => stepCue(-1)} aria-label="Previous caption">←</button>
+          <button type="button" className="lc-control-primary" onClick={replayCue} aria-label="Replay caption">▶ <span className="lc-control-label">Replay</span></button>
+          <button type="button" disabled={activeIndex >= cues.length - 1} onClick={() => stepCue(1)} aria-label="Next caption">→</button>
+          <button type="button" className={autoPause ? "active" : ""} aria-pressed={autoPause} onClick={() => setAutoPause(value => !value)} aria-label="Auto-pause after caption">⏸ <span className="lc-control-label">Auto-pause</span></button>
+          {practiceMode === "dictation" && !result && <button type="button" disabled={dictationHint} onClick={() => setDictationHint(true)} aria-label="Reveal first letter hint">✧ <span className="lc-control-label">Hint</span></button>}
+          <label className="lc-rate-select">Speed <select aria-label="Playback speed" value={rate} onChange={event => player?.setPlaybackRate(Number(event.target.value))}>
+            {availableRates.map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+          </select></label>
+          <button type="button" disabled={savedCueIds.has(cue.id) || savingCueIds.has(cue.id)} onClick={() => void saveCue()} aria-label="Save current sentence">{savedCueIds.has(cue.id) ? "✓ Saved" : savingCueIds.has(cue.id) ? "Saving…" : "♡ Save"}</button>
+        </div>}
+        <details className="lc-cue-settings"><summary>Subtitle settings <span aria-hidden="true">⌄</span></summary>
         <div className="subtitle-config-bar">
-          <div className="config-group"><span className="config-label">Playback speed</span><div className="speed-pills">
-            {SUBTITLE_SPEED_OPTIONS.map(speed => <button key={speed} type="button"
-              disabled={!availableRates.includes(speed)} className={`speed-pill${rate === speed ? " active" : ""}`}
-              onClick={() => player?.setPlaybackRate(speed)}>{speed}×</button>)}
-          </div></div>
           <div className="config-group"><span className="config-label">Subtitle display</span><div className="speed-pills">
             {(["original", "target", "bilingual", "multilingual", "blur"] as const).map(mode =>
               <button key={mode} type="button" className={`speed-pill${languageMode === mode ? " active" : ""}`}
@@ -251,61 +619,134 @@ export default function YouTubeLearningPage() {
               {SUPPORTED_LANGUAGES.filter(lang => lang.code !== sourceLanguage && lang.code !== targetLanguage)
                 .map(lang => <option key={lang.code} value={lang.code}>{lang.label}</option>)}</select></label>}
           </div>
-          <div className="config-group"><div className="hud-group">
-            <button className="hud-pill" type="button" onClick={replayCue}>Replay cue</button>
-            <button className={`hud-pill${autoPause ? " active" : ""}`} type="button" onClick={() => setAutoPause(value => !value)}>Auto-pause</button>
-            <button className={`hud-pill${loopCue ? " active" : ""}`} type="button" onClick={() => setLoopCue(value => !value)}>Loop cue</button>
-            <button className="hud-pill" type="button" onClick={() => void saveCue()}>Save sentence</button>
-          </div></div>
         </div>
+        </details>
         <div className="yt-mode-switcher" role="group" aria-label="Learning mode">
           {(["watch", "shadowing", "dictation"] as const).map(mode => <button key={mode}
             type="button" className={`yt-mode-btn${practiceMode === mode ? " active" : ""}`}
-            onClick={() => switchPractice(mode)}><span>{mode === "watch" ? "Watch" : mode === "shadowing" ? "Shadowing" : "Dictation"}</span>
+            onClick={() => switchPractice(mode)} aria-pressed={practiceMode === mode}><span>{mode === "watch" ? "Watch" : mode === "shadowing" ? "Shadowing" : "Dictation"}</span>
             <small>{mode === "watch" ? "Follow captions" : mode === "shadowing" ? "Compare a speech transcript" : "Listen and type"}</small></button>)}
         </div>
         <div className="yt-subtitle-overlay font-md" aria-live="polite">
           <div className="yt-cue-badge-row"><span className="cue-time-pill">{cue.timestampLabel}</span>
             <span className="cue-speed-pill">{rate}×</span></div>
-          {hideAnswer ? <p className="dictation-masked-banner">Listen and type {cue.sourceText.split(/\s+/).length} words. Turn off YouTube CC if captions appear in the player.</p> : <>
-            {languageMode !== "target" && <p className="yt-sub-source">{cue.sourceText}</p>}
-            {languageMode !== "original" && <div className="yt-sub-translations"><p className={`yt-sub-target${languageMode === "blur" ? " blurred-caption" : ""}`}>{targetText}</p>
+          {hideAnswer ? <div className="lc-dictation-prompt"><p className="lc-dictation-mask" aria-label="Caption answer masked">{maskDictationPrompt(cue.sourceText, dictationHint)}</p>
+            <p className="dictation-masked-banner">Listen and type what you hear. Turn off YouTube CC if captions appear in the player.</p></div> : <>
+            {languageMode !== "target" && <p className="yt-sub-source">{wordButtons(cue.sourceText)}</p>}
+            {languageMode !== "original" && <div className="yt-sub-translations"><p className={`yt-sub-target${languageMode === "blur" ? " blurred-caption" : ""}`} tabIndex={languageMode === "blur" ? 0 : undefined}>{targetText}</p>
               {languageMode === "multilingual" && secondaryLanguage !== targetLanguage && secondaryLanguage !== sourceLanguage &&
                 <p className="yt-sub-target secondary-target"><span className="lang-mini-tag">{secondaryLanguage.toUpperCase()}</span>{secondaryText}</p>}</div>}
           </>}
         </div>
         {practiceMode !== "watch" && <section className="practice-mode-panel" aria-label={`${practiceMode} practice`}>
-          <div className="practice-panel-head"><h2>{practiceMode === "shadowing" ? "Shadow this caption" : "Dictate this caption"}</h2>
-            <button type="button" className="btn-outline compact-btn" onClick={replayCue}>Listen again</button></div>
-          <p className="workspace-sub">{practiceMode === "shadowing"
-            ? "Say the line, then type the words you said or use browser speech transcription. This checks text, not pronunciation."
-            : "Listen and type the sentence. Punctuation is ignored."}</p>
+          <div className="practice-panel-head"><h2>{practiceMode === "shadowing" ? "Speak after the original" : "Dictate this caption"}</h2>
+            {practiceMode === "dictation" && <button type="button" className="btn-outline compact-btn" onClick={replayCue}>Listen again</button>}</div>
+          {practiceMode === "shadowing" ? <div className="lc-shadow-instructions" aria-label="Shadowing steps">
+            <span><b>01</b> Listen</span><span><b>02</b> Record</span><span><b>03</b> Compare</span>
+          </div> : <p className="workspace-sub">Listen and type the sentence. Punctuation is ignored.</p>}
+          {practiceMode === "shadowing" && <p className="workspace-sub lc-shadow-note">{listening ? "Recording now. Press Stop when you finish." :
+            audioCaptureAvailable ? "Record your voice, then listen back. You can edit the transcript before comparing." :
+              speechAvailable ? "Your browser can transcribe speech, but cannot save audio here. You can also type below." :
+                "Microphone recording is unavailable in this browser. Type what you said below."}</p>}
           <form className="shadow-input-row" onSubmit={checkAttempt}>
-            <input value={attempt} onChange={event => setAttempt(event.target.value)}
-              placeholder={practiceMode === "dictation" ? "Type what you hear…" : "Transcript of what you said…"} required />
-            {practiceMode === "shadowing" && speechAvailable && <button type="button"
-              className="btn-outline compact-btn" onClick={recordShadowing} disabled={listening}>{listening ? "Listening…" : "Use mic"}</button>}
-            <button className="btn-solid compact-btn" type="submit">Check</button>
+            <input value={attempt} onChange={event => { setAttempt(event.target.value); setEvaluation(null); }}
+              aria-label={practiceMode === "shadowing" ? "Transcript of what you said" : "What you heard"}
+              placeholder={practiceMode === "dictation" ? "Type what you hear…" : "What did you say? Edit or type your transcript…"} required />
+            <button className="btn-solid compact-btn" type="submit" disabled={listening}>{practiceMode === "shadowing" ? "Compare" : "Check"}</button>
           </form>
           {result && <div className="shadow-evaluation-card" role="status">
-            <strong>{practiceMode === "shadowing" ? "Transcript match" : "Dictation accuracy"}: {result.accuracyScore}%</strong>
+            <strong>{practiceMode === "shadowing" ? "Text match" : "Dictation accuracy"}: {result.accuracyScore}%</strong>
             <div className="token-diff-row">{result.tokens.map((token, index) => <span key={`${index}-${token.expected}`}
               className={`diff-token diff-${token.status}`}>
               {token.status === "extra" ? `+ ${token.actual}` : token.status === "correct" ? token.expected
                 : `${token.actual || "___"} → ${token.expected}`}</span>)}</div>
-            {"feedback" in result && <p>{result.feedback}</p>}
+            {"feedback" in result && <><p>{result.feedback}</p><small>This compares words in the transcript, not pronunciation or fluency.</small></>}
           </div>}
         </section>}
       </>}
     </div><aside className="lc-transcript-sidebar"><div className="transcript-box">
-      <div className="transcript-head"><strong>Transcript</strong><small>{cues.length} cues</small></div>
-      {!cues.length ? <p>Import a transcript to practice with this video.</p> : <div className="transcript-list">
-        {cues.map((item, index) => <button key={item.id} type="button"
-          className={`transcript-cue-item${index === activeIndex ? " active" : ""}`}
-          onClick={() => seekCue(index)}><span className="tc-meta">{item.timestampLabel}</span>
-          <span className="tc-source">{practiceMode === "dictation" && (index !== activeIndex || !result)
-            ? `Cue ${index + 1} · ${item.sourceText.split(/\s+/).length} words` : item.sourceText}</span></button>)}
+      <nav className="lc-study-sidebar-tabs" aria-label="Study collections">
+        <span aria-current="page">Subtitles <b>{cues.length || "—"}</b></span>
+        <Link href="/vocabs" title="Open saved words">Words ↗</Link>
+        <Link href="/sentences" title="Open saved sentences">Sentences ↗</Link>
+      </nav>
+      <div className="transcript-head"><div><span className="lc-kicker">FOLLOW ALONG</span><strong>Transcript</strong></div><small>{cues.length ? "Select a time or sentence to seek" : transcriptLoading ? "Loading timed captions" : "Awaiting transcript"}</small></div>
+      {cues.length > 0 && <div className="lc-transcript-source"><span>{transcriptOrigin === "catalog" ? <>Transcript: <a href="https://svs.gsfc.nasa.gov/10116/" target="_blank" rel="noopener noreferrer">NASA/Goddard ↗</a></> :
+        `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript · ${transcriptSaved ? "saved in this browser" : "this session only"}`}</span>
+        {transcriptOrigin === "user" && <button type="button" onClick={removeTranscript}>{transcriptSaved ? "Remove saved track" : "Discard transcript"}</button>}</div>}
+      {!cues.length ? <div className="lc-transcript-empty"><span aria-hidden="true">≋</span><strong>{transcriptLoading ? "Loading transcript…" : "No transcript yet"}</strong><p>{transcriptLoading ? "The lesson will be ready shortly." : "Import subtitles you have permission to use. Lines will appear here with timestamps, like a reading companion."}</p>
+        <div className="lc-quick-picks"><small>OR TRY ANOTHER VIDEO</small>{YOUTUBE_RECOMMENDATIONS.map(item => <button key={item.id} type="button"
+          onClick={() => selectRecommendedVideo(item)} aria-pressed={videoId === item.id} className="lc-quick-pick">
+          <img src={youtubeThumbnail(item.id)} alt="" loading="lazy" /><span>{item.title}<small>{item.channel} · {item.transcriptPath ? "Transcript ready" : "Add transcript"}</small></span>
+        </button>)}</div>
+      </div> : <div className="transcript-list" ref={transcriptList} tabIndex={0} aria-label="Transcript lines"
+        onWheel={() => setTranscriptDetached(true)}
+        onTouchStart={() => setTranscriptDetached(true)}
+        onKeyDown={event => { if (["PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp"].includes(event.key)) setTranscriptDetached(true); }}>
+        {cues.map((item, index) => <article key={item.id} data-active-cue={index === activeIndex ? "true" : undefined}
+          className={`transcript-cue-item${index === activeIndex ? " active" : ""}`}>
+          <div className="lc-transcript-row-head">
+            <button type="button" className="tc-meta lc-cue-seek" onClick={() => seekCue(index)} aria-label={`Seek to ${item.timestampLabel}`}>{item.timestampLabel} ↺</button>
+            <div className="lc-transcript-row-actions">
+              <button type="button" disabled={hideAnswer} onClick={() => void copyCue(item)} aria-label={`Copy caption at ${item.timestampLabel}`}>{copiedCueId === item.id ? "Copied" : "Copy"}</button>
+              <button type="button" disabled={savedCueIds.has(item.id) || savingCueIds.has(item.id)} onClick={() => void saveCue(item)} aria-label={`Save caption at ${item.timestampLabel}`}>{savedCueIds.has(item.id) ? "Saved" : savingCueIds.has(item.id) ? "Saving…" : "♡ Save"}</button>
+            </div>
+          </div>
+          {index === activeIndex && !hideAnswer ? <p className="tc-source">{wordButtons(item.sourceText)}</p> :
+            <button type="button" className="tc-source lc-transcript-line" onClick={() => seekCue(index)}>
+              {practiceMode === "dictation" ? `Cue ${index + 1} · ${item.sourceText.split(/\s+/).length} words` : item.sourceText}
+            </button>}
+          {index === activeIndex && !hideAnswer && languageMode !== "original" &&
+            <p className={`tc-target${languageMode === "blur" ? " blurred-caption" : ""}`} tabIndex={languageMode === "blur" ? 0 : undefined}>{targetText}</p>}
+          {index !== activeIndex && practiceMode !== "dictation" && languageMode !== "original" &&
+            translations[`${item.id}:${targetLanguage}`] && translations[`${item.id}:${targetLanguage}`] !== "Translation unavailable" &&
+            <p className={`tc-target${languageMode === "blur" ? " blurred-caption" : ""}`} tabIndex={languageMode === "blur" ? 0 : undefined}>{translations[`${item.id}:${targetLanguage}`]}</p>}
+        </article>)}
       </div>}
+      {transcriptDetached && cues.length > 0 && <button type="button" className="lc-back-to-active" onClick={returnToActiveCue}>↧ Back to current line</button>}
+      {lookup && <section className="lc-word-popover" aria-label={`Lookup ${lookup.word}`}>
+        <div className="lc-word-popover-head"><strong>{lookup.word}</strong><button type="button" aria-label="Close word lookup" onClick={() => { lookupRequest.current?.abort(); setLookup(null); lookupTrigger.current?.focus(); }}>×</button></div>
+        {lookup.loading ? <p>Looking up this word…</p> : <>
+          {lookup.translation && <p className="lc-word-translation">{lookup.translation}</p>}
+          {lookup.definition && <p>{lookup.definition}</p>}
+          {lookup.example && <p className="lc-word-example">“{lookup.example}”</p>}
+          {!lookup.translation && !lookup.definition && !lookup.error && <p>No definition found for this word.</p>}
+          {lookup.error && <p className="lc-word-error" role="alert">{lookup.error}</p>}
+          <button type="button" className="lc-word-save" disabled={lookup.saved} onClick={() => void saveLookupWord()}>{lookup.saved ? "Saved to YouTube words" : "♡ Save word"}</button>
+        </>}
+      </section>}
+      <details className="lc-transcript-import" open={!cues.length}>
+        <summary>{cues.length ? "Replace transcript" : "Add a transcript"} <span aria-hidden="true">⌄</span></summary>
+        <form className="yt-import-card" onSubmit={prepareCaptions}>
+          <p>Paste SRT/VTT or timestamped text copied from a transcript. Lingora does not fetch captions from YouTube.</p>
+          <label>Original language<select value={sourceLanguage} onChange={event => { setSourceLanguage(event.target.value); setTranslations({}); }}>
+            {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{lang.label}</option>)}</select></label>
+          <textarea value={captionInput} onChange={event => { setCaptionInput(event.target.value); setDraftRows([]); setImportSourceKind("paste"); }}
+            placeholder={"0:04 A sentence to practice.\n0:08 Another sentence.\n\nOr paste SRT/VTT captions."}
+            rows={5} aria-label="SRT, VTT or timestamped transcript" />
+          <input type="file" accept=".srt,.vtt,text/plain" aria-label="Choose subtitle file"
+            onChange={event => { const file = event.target.files?.[0]; if (file) void file.text()
+              .then(value => { setCaptionInput(value); setDraftRows([]); setImportSourceKind("file"); }).catch(() => setError("Unable to read subtitle file.")); }} />
+          <button type="submit" className="btn-solid">Preview transcript</button>
+        </form>
+        {draftRows.length > 0 && <div className="lc-transcript-preview" aria-label="Transcript preview">
+          <div className="lc-preview-head"><strong>Review {draftRows.length} lines</strong><small>Start and end times are editable.</small></div>
+          {draftRows.some(row => row.inferredEnd) && <p>End times were estimated from the next start time. Check them against the video.</p>}
+          <div className="lc-preview-list">{draftRows.map((row, index) => <div key={index} className="lc-preview-row">
+            <span>{index + 1}</span>
+            <label>Start<input aria-label={`Start time for line ${index + 1}`} value={row.start} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} /></label>
+            <label>End<input aria-label={`End time for line ${index + 1}`} value={row.end} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} /></label>
+            <label>Text<textarea aria-label={`Text for line ${index + 1}`} rows={2} value={row.text} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, text: event.target.value } : item))} /></label>
+          </div>)}</div>
+          <button type="button" className="btn-solid" onClick={applyCaptions}>Apply {draftRows.length} lines</button>
+        </div>}
+      </details>
     </div></aside></div>}
+    <section className="lc-video-suggestions" aria-label="Suggested YouTube videos"><div className="lc-section-heading"><div><span className="lc-kicker">A PLACE TO START</span><h2>Try one of these videos</h2></div><p>Two lessons have ready transcripts; other videos need your own captions.</p></div>
+      <div className="lc-suggestion-grid">{YOUTUBE_RECOMMENDATIONS.map(item => <button key={item.id} type="button" onClick={() => selectRecommendedVideo(item)}
+        className={`lc-suggestion-card${videoId === item.id ? " active" : ""}`} aria-pressed={videoId === item.id}>
+        <img src={youtubeThumbnail(item.id)} alt="" loading="lazy" /><span className="lc-suggestion-copy"><small>{item.channel} · {item.detail}</small><strong>{item.title}</strong><span>{videoId === item.id ? "Now playing" : item.transcriptPath ? "Ready to practice →" : "Video only · add transcript →"}</span></span>
+      </button>)}</div>
+    </section>
   </main>;
 }

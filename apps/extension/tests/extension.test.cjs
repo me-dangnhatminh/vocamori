@@ -5,6 +5,7 @@ const { execFileSync } = require("node:child_process");
 const { runInNewContext } = require("node:vm");
 const { buildSync } = require("esbuild");
 const { resolve } = require("node:path");
+const { renderUiMarkup } = require("./render-ui-markup.cjs");
 
 const root = resolve(__dirname, "..");
 const fixtureEntrypoints = {
@@ -29,9 +30,11 @@ function readExtension(name) {
   if (name === "manifest.json") return readFileSync(`${root}/dist/manifest.json`, "utf8");
   if (name === "popup.html" || name === "vocabulary.html") {
     const entry = name === "popup.html" ? "popup" : "vocabulary.sidepanel";
-    const base = name.replace(".html", "");
-    return readFileSync(`${root}/entrypoints/${entry}/index.html`, "utf8") +
-      readFileSync(`${root}/src/ui/${base}-markup.html`, "utf8");
+    const html = readFileSync(`${root}/entrypoints/${entry}/index.html`, "utf8");
+    return html.replace(
+      '<div id="root"></div>',
+      `<div id="root">${renderUiMarkup(name)}</div>`,
+    );
   }
   if (name === "popup.js" || name === "vocabulary.js") {
     return readFileSync(`${root}/src/ui/${name}`, "utf8");
@@ -54,7 +57,7 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   assert.match(popup, /src="lingora-logo-horizontal\.svg"/);
   assert.match(vocabulary, /data-panel="vocabulary"/);
   assert.match(vocabulary, /data-panel="settings"/);
-  assert.match(vocabulary, /class="top-nav"/);
+  assert.match(vocabulary, /class="side-rail top-nav"/);
   assert.doesNotMatch(popup, /Trancy/);
   assert.match(webContent, /document\.createTextNode\("Lingora"\)/);
   assert.doesNotMatch(webContent, /Trancy/);
