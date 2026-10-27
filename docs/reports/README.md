@@ -5,6 +5,7 @@ Mỗi báo cáo ghi kết quả, ngày/môi trường, bằng chứng và giới
 | Phạm vi | Báo cáo |
 | --- | --- |
 | Workspace | [monorepo và dọn dẹp](monorepo.md) |
+| Package UI độc lập | [kiểm chứng trước khi tích hợp](ui-package-staging.md) |
 | Extension | [asset](brand-assets.md) · [theme](extension-theme.md) · [React UI](extension-react-ui.md) · [trải nghiệm dịch](extension-experience.md) · [bố cục Side Panel](sidepanel-layout.md) |
 | Learning Center | [tổng thể](learning-center.md) · [luyện YouTube](youtube-practice.md) · [nguồn transcript](youtube-transcript-readiness.md) |
 | Không gian ôn từ | [Deck và active recall](active-recall-workspace.md) |

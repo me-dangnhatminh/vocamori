@@ -12,9 +12,10 @@
 | `apps/extension/src/shared/` | Adapter API, Chrome Storage, messaging và type riêng của extension |
 | `packages/shared/` | Kiểu dữ liệu hợp đồng API được cả web và extension dùng |
 | `packages/design-tokens/` | Nguồn token CSS dùng chung |
+| `packages/ui/` | Package UI được thêm để kiểm chứng độc lập; hiện chưa được app import |
 | `supabase/migrations/` | Lược đồ Postgres và chính sách RLS |
 
-Route API gọi feature module; feature module dùng `apps/web/src/lib/` và `apps/web/src/types/`. `packages/shared` chứa hợp đồng `Session`, `SavedWord`, `SavedSentence`, kiểu cue luyện tập cùng các hàm thuần túy cho lemma, phân tích câu, locale đọc và migration settings được cả hai app dùng; package không phụ thuộc Chrome, Next hoặc React DOM. Package không import app; app không import app khác. `apps/web/src/types/database.ts` chỉ phục vụ web và phản ánh migrations; migration là nguồn chuẩn của lược đồ. Test `workspace-boundaries.test.cjs` kiểm ranh giới import.
+Route API gọi feature module; feature module dùng `apps/web/src/lib/` và `apps/web/src/types/`. `packages/shared` chứa hợp đồng `Session`, `SavedWord`, `SavedSentence`, kiểu cue luyện tập cùng các hàm thuần túy cho lemma, phân tích câu, locale đọc và migration settings được cả hai app dùng; package không phụ thuộc Chrome, Next hoặc React DOM. `packages/ui` chứa component React, asset và bản sao token để thử nghiệm; `packages/design-tokens` vẫn là nguồn token CSS của các app. Package không import app; app không import app khác. `apps/web/src/types/database.ts` chỉ phục vụ web và phản ánh migrations; migration là nguồn chuẩn của lược đồ. Test `workspace-boundaries.test.cjs` kiểm ranh giới import.
 
 ## Dữ liệu và quyền truy cập
 
