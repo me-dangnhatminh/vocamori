@@ -1,0 +1,1 @@
+đây là các tài liệu tạm thời không phải source of trust, nên không nên để các nơi khác tham chiếu tới.
