@@ -42,12 +42,23 @@ export async function handleListWordsRequest(request: Request): Promise<Response
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await account.database.from("vocabs")
-          .select("word")
+          .select("word,lexeme_id")
           .eq("user_id", account.userId)
-          .order("word", { ascending: true })
+          .order("id", { ascending: true })
           .range(offset, offset + pageSize - 1);
         if (error) return unavailable();
         words.push(...data.map(row => row.word));
+        const lexemeIds = [...new Set(data.map(row => row.lexeme_id).filter((id): id is number => typeof id === "number"))];
+        if (lexemeIds.length) {
+          for (let formOffset = 0; ; formOffset += pageSize) {
+            const { data: forms, error: formError } = await account.database.from("forms")
+              .select("form").in("lexeme_id", lexemeIds).order("id", { ascending: true })
+              .range(formOffset, formOffset + pageSize - 1);
+            if (formError) return unavailable();
+            words.push(...forms.map(row => row.form));
+            if (forms.length < pageSize) break;
+          }
+        }
         if (data.length < pageSize) break;
       }
       return Response.json({ words: [...new Set(words)] });
@@ -60,6 +71,7 @@ export async function handleListWordsRequest(request: Request): Promise<Response
       .select("id,word,context,url,saved_at,deck,lexeme_id,target_language_code,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at")
       .eq("user_id", account.userId)
       .order("saved_at", { ascending: false })
+      .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) return unavailable();
     const lexemeIds = [...new Set(data.map(row => row.lexeme_id))];

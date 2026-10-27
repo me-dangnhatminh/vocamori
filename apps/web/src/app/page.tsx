@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Captions, Pause, Play, Plus, Volume2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Captions, Moon, Pause, Play, Plus, Sun, Volume2 } from "lucide-react";
 import { useLearningCenter } from "../features/learning-center/LearningCenterContext";
 
 const words = [
@@ -49,6 +49,20 @@ export default function Home() {
   const [authDestination, setAuthDestination] = useState("/home");
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("lingora-theme");
+    setTheme(savedTheme === "dark" || (savedTheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+      ? "dark" : "light");
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("lingora-theme", next);
+    setTheme(next);
+  }
 
   useEffect(() => {
     try {
@@ -114,6 +128,9 @@ export default function Home() {
           </button>
         </nav>
         <div className="topbar-actions">
+          <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Toggle theme">
+            {theme === "dark" ? <Sun aria-hidden="true" size={17} /> : <Moon aria-hidden="true" size={17} />}
+          </button>
           <button
             type="button"
             className="secondary-cta compact-cta"

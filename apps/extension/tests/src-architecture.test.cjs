@@ -9,7 +9,7 @@ const read = path => readFileSync(resolve(root, path), "utf8");
 test("existing extension and Learning Center API paths keep their methods and delegate to feature modules", () => {
   const routes = [
     ["src/app/api/auth/session/route.ts", ["POST"], "features/auth/server", ["handleSessionRequest"]],
-    ["src/app/api/words/route.ts", ["GET", "POST"], "features/vocabulary/server", ["handleListWordsRequest", "handleSaveWordsRequest"]],
+    ["src/app/api/words/route.ts", ["GET", "POST", "DELETE"], "features/vocabulary/server", ["handleListWordsRequest", "handleSaveWordsRequest", "handleDeleteWordByNameRequest"]],
     ["src/app/api/words/[id]/route.ts", ["PATCH", "DELETE"], "features/vocabulary/server", ["handleMoveWordRequest", "handleDeleteWordRequest"]],
     ["src/app/api/preferences/route.ts", ["GET", "PATCH"], "features/preferences/server", ["handleGetPreferencesRequest", "handlePatchPreferencesRequest"]],
     ["src/app/api/translate/route.ts", ["POST"], "features/translation/server", ["handleTranslationRequest"]],
@@ -19,7 +19,7 @@ test("existing extension and Learning Center API paths keep their methods and de
     ["src/app/api/reviews/route.ts", ["POST"], "features/learning-center/reviews-server", ["handleReviewRequest"]],
     ["src/app/api/sentences/route.ts", ["GET", "POST"], "features/learning-center/sentences-server", ["handleListSentencesRequest", "handleSaveSentenceRequest"]],
     ["src/app/api/sentences/[id]/route.ts", ["DELETE"], "features/learning-center/sentences-server", ["handleDeleteSentenceRequest"]],
-    ["src/app/api/decks/route.ts", ["GET", "POST"], "features/learning-center/decks-server", ["handleListDecksRequest", "handleCreateDeckRequest"]],
+    ["src/app/api/decks/route.ts", ["GET", "POST", "PATCH", "DELETE"], "features/learning-center/decks-server", ["handleListDecksRequest", "handleCreateDeckRequest", "handleRenameDeckRequest", "handleDeleteDeckRequest"]],
   ];
 
   for (const [path, methods, featureModule, handlers] of routes) {
@@ -33,7 +33,7 @@ test("existing extension and Learning Center API paths keep their methods and de
 
 test("Learning Center links have routes and YouTube work stays in the extension", () => {
   const { existsSync } = require("node:fs");
-  for (const path of ["home", "learning", "learning/vocab", "learning/youtube"]) {
+  for (const path of ["", "home", "learning", "learning/vocab", "learning/youtube", "learning/youtube/[id]"]) {
     assert.equal(existsSync(resolve(root, `src/app/${path}/page.tsx`)), true, path);
   }
   const page = read("src/app/page.tsx");

@@ -6,6 +6,8 @@
 
 ## Hợp đồng cần chốt trước khi triển khai
 
+Đợt audit đã triển khai phân trang offset ổn định, tombstone xóa offline và hàng đợi review có mutation ID theo tài khoản. Các mục dưới đây vẫn là hợp đồng cần chốt cho pha đồng bộ tổng quát; offset hiện tại chưa thay thế cursor khi dữ liệu đổi giữa các trang.
+
 1. Đọc từ vựng theo cursor, có thứ tự ổn định và đường chuyển tiếp cho client hiện tại.
 2. Ghi thao tác xóa từ cloud thành tombstone gắn với chủ sở hữu khi offline; chỉ bỏ sau xác nhận của server.
 3. Gán ID ổn định cho thao tác đang chờ để gửi lại không tạo hiệu ứng trùng.

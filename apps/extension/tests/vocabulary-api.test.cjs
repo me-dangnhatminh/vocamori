@@ -17,8 +17,8 @@ function loadServer(account) {
   return module.exports;
 }
 
-test("terms view reads every page using only the source word column", async () => {
-  const rows = Array.from({ length: 1203 }, (_, index) => ({ word: `word${index}` }));
+test("terms view reads every page and includes forms of saved lexemes", async () => {
+  const rows = Array.from({ length: 1203 }, (_, index) => ({ word: `word${index}`, lexeme_id: index === 0 ? 7 : null }));
   const selections = [];
   const ranges = [];
   const query = {
@@ -27,13 +27,16 @@ test("terms view reads every page using only the source word column", async () =
     order() { return this; },
     async range(start, end) { ranges.push([start, end]); return { data: rows.slice(start, end + 1), error: null }; },
   };
-  const { handleListWordsRequest } = loadServer({ userId: "reader", database: { from: () => query } });
+  const forms = { select() { return this; }, in() { return this; }, order() { return this; },
+    async range() { return { data: [{ form: "worded" }], error: null }; } };
+  const { handleListWordsRequest } = loadServer({ userId: "reader", database: { from: table => table === "forms" ? forms : query } });
   const response = await handleListWordsRequest(new Request("http://localhost:3000/api/words?view=terms"));
   assert.equal(response.status, 200);
   const result = await response.json();
-  assert.equal(result.words.length, 1203);
+  assert.equal(result.words.length, 1204);
   assert.equal(result.words.at(-1), "word1202");
-  assert.deepEqual(selections, ["word", "word"]);
+  assert.ok(result.words.includes("worded"));
+  assert.deepEqual(selections, ["word,lexeme_id", "word,lexeme_id"]);
   assert.deepEqual(ranges, [[0, 999], [1000, 1999]]);
 });
 

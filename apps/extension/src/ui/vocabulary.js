@@ -9,6 +9,7 @@ import {
 } from "../features/preferences/highlight-style";
 import { normalizeDomain, siteAllowed as domainAllowed } from "../features/preferences/site-rules";
 import { wordKey as key, deckOf, libraryDecks as collectDecks } from "../features/vocabulary/decks";
+import { computeSm2Review } from "../features/vocabulary/srs";
 
 const ENGINE_LABELS = {
   google: "Google",
@@ -844,12 +845,11 @@ export function mountVocabulary() {
     const bar = document.createElement("div");
     bar.className = "srs-grade-bar";
     let submitted = false;
-    const grades = [
-      ["again", "Again · 10m"],
-      ["hard", "Hard · 1d"],
-      ["good", "Good · 3d"],
-      ["easy", "Easy · 5d"],
-    ];
+    const grades = ["again", "hard", "good", "easy"].map(grade => {
+      const next = computeSm2Review(entry.srs, grade);
+      const time = next.intervalDays ? `${next.intervalDays}d` : "10m";
+      return [grade, `${grade[0].toUpperCase()}${grade.slice(1)} · ${time}`];
+    });
     for (const [grade, label] of grades) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -860,7 +860,7 @@ export function mountVocabulary() {
         submitted = true;
         for (const button of bar.children) button.disabled = true;
         try {
-          const res = await send({ type: "review-word", word: entry.word, grade });
+          const res = await send({ type: "review-word", id: entry.id, word: entry.word, grade });
           if (!res?.ok) throw new Error(res?.error || "Review unavailable");
           if (res?.srs) entry.srs = res.srs;
         } catch (error) {
@@ -945,9 +945,7 @@ export function mountVocabulary() {
     }
     try {
       if (deckAction === "rename") {
-        for (const entry of words.filter(item => deckOf(item) === currentDeck)) {
-          await send({ type: "move-word", id: entry.id, word: entry.word, deck: name });
-        }
+        await send({ type: "rename-deck", deck: currentDeck, newName: name });
         settings.vocabularyDecks = settings.vocabularyDecks.filter(deck => deck !== currentDeck);
       }
       const decks = [...new Set([...(settings.vocabularyDecks || []), name])];
@@ -963,9 +961,7 @@ export function mountVocabulary() {
     const name = currentDeck;
     if (!confirm(`Delete “${name}”? Its words will move to My words.`)) return;
     try {
-      for (const entry of words.filter(item => deckOf(item) === name)) {
-        await send({ type: "move-word", id: entry.id, word: entry.word, deck: "My words" });
-      }
+      await send({ type: "delete-deck", deck: name });
       currentDeck = "all";
       await saveSettings({
         vocabularyDecks: settings.vocabularyDecks.filter(deck => deck !== name),
@@ -1047,21 +1043,27 @@ export function mountVocabulary() {
 
   const syncSigninBtn = $("#sync-signin");
   if (syncSigninBtn) {
-    syncSigninBtn.addEventListener("click", () => {
-      setStatus("Open the Lingora extension popup in the browser toolbar to sign in.");
+    syncSigninBtn.addEventListener("click", async () => {
+      try {
+        if (chrome.action?.openPopup) await chrome.action.openPopup();
+        else await chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") });
+      } catch {
+        await chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") });
+      }
     });
   }
 
-  send({ type: "auth-state" })
+  function updateAccountStatus() {
+    return send({ type: "auth-state" })
     .then(result => {
       const label = $("#sync-status-label");
       const badge = $("#sync-badge-pill");
-      if (result?.email) {
-        if (label) label.textContent = result.email;
-        if (badge) badge.textContent = "Synced";
-      }
+      if (label) label.textContent = result?.email || "Local only";
+      if (badge) badge.textContent = result?.email ? "Synced" : "Free";
     })
     .catch(() => {});
+  }
+  void updateAccountStatus();
 
   chrome.tabs.onActivated.addListener(refreshPageWords);
   chrome.tabs.onUpdated.addListener((tabId, change) => {
@@ -1076,6 +1078,7 @@ export function mountVocabulary() {
     }
     if (area === "local" && (changes.savedWords || changes.session || changes.wordSrsMap)) {
       loadWords();
+      if (changes.session) void updateAccountStatus();
     }
   });
 

@@ -1,6 +1,7 @@
 import { createAuthService } from "../features/auth/background";
 import {
   broadcastHighlights,
+  fetchAllWordsFromApi,
   getWordLookupCount,
   handleVocabulary,
   highlightVocabulary,
@@ -27,6 +28,8 @@ const VOCABULARY_MESSAGES = [
   "list-words",
   "delete-word",
   "move-word",
+  "rename-deck",
+  "delete-deck",
 ];
 
 export function startBackground() {
@@ -35,6 +38,7 @@ export function startBackground() {
   const translation = createTranslationService();
   const auth = createAuthService({
     syncPending,
+    fetchAllWordsFromApi,
     syncPendingSentences,
     syncPreferences,
     broadcastHighlights,

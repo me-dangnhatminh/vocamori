@@ -2,7 +2,7 @@
 
 import { evaluateDictationAttempt, evaluateShadowingAttempt,
   SUPPORTED_LANGUAGES } from "@lingora/shared";
-import type { DictationEvaluationResult, LearningSubtitleCue, ShadowingEvaluationResult,
+import type { DictationEvaluationResult, LearningSubtitleCue, SavedSentence, SavedWord, ShadowingEvaluationResult,
   SubtitleLanguageMode } from "@lingora/shared";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -21,6 +21,17 @@ import { youtubeWatchUrl } from "../../../../features/learning-center/youtube";
 import { YOUTUBE_RECOMMENDATIONS } from "../../../../features/learning-center/youtube-recommendations";
 
 type PracticeMode = "watch" | "shadowing" | "dictation";
+type SidebarTab = "subtitles" | "words" | "sentences" | "sources";
+
+function videoIdFromUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (url.hostname === "youtu.be") return url.pathname.slice(1);
+    if (/(^|\.)youtube\.com$/.test(url.hostname)) return url.searchParams.get("v") ||
+      url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] || null;
+  } catch { /* Sources without a valid URL do not belong to a video. */ }
+  return null;
+}
 
 function PracticeModeIcon({ mode }: { mode: PracticeMode }) {
   if (mode === "watch") return <Video aria-hidden="true" size={15} />;
@@ -87,6 +98,9 @@ export default function YouTubeLearningPage() {
   const progressRef = useRef<HTMLInputElement | null>(null);
   const timeLabelRef = useRef<HTMLSpanElement | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>("subtitles");
+  const [savedVideoWords, setSavedVideoWords] = useState<SavedWord[]>([]);
+  const [savedVideoSentences, setSavedVideoSentences] = useState<SavedSentence[]>([]);
   const [sidebarPercent, setSidebarPercent] = useState(36.07);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const resizingSidebar = useRef(false);
@@ -150,7 +164,8 @@ export default function YouTubeLearningPage() {
     resetShadowingCapture();
     setVideoInput(""); setPlayer(null); setCues([]); setCaptionInput(""); setDraftRows([]);
     setTranscriptOrigin(null); setTranslations({}); setSavedCueIds(new Set()); setCopiedCueId("");
-    setTranscriptDetached(false); setSavingCueIds(new Set()); savingCueIdsRef.current.clear();
+    setTranscriptDetached(false); setSidebarTab("subtitles"); setSavedVideoWords([]); setSavedVideoSentences([]);
+    setSavingCueIds(new Set()); savingCueIdsRef.current.clear();
     sentenceMutationIds.current.clear(); studyRevision.current += 1;
     setActiveIndex(0); activeIndexRef.current = 0;
     setPracticeMode("watch"); setLoopCue(false);
@@ -188,6 +203,42 @@ export default function YouTubeLearningPage() {
       }).finally(() => { if (!controller.signal.aborted) setTranscriptLoading(false); });
     return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
   }, [user?.id, videoId, reloadTranscript]);
+  useEffect(() => {
+    if (!user || !videoId) return;
+    let active = true;
+    void (async () => {
+      const token = await getAccessToken();
+      if (!token) return;
+      const headers = { Authorization: `Bearer ${token}` };
+      const sentencesResponse = await fetch("/api/sentences", { headers });
+      if (!sentencesResponse.ok) throw new Error("Saved sentences unavailable");
+      const sentenceData = await sentencesResponse.json() as { sentences?: SavedSentence[] };
+      const words: SavedWord[] = [];
+      let offset: number | null = 0;
+      while (offset !== null) {
+        const response = await fetch(`/api/words?offset=${offset}`, { headers });
+        if (!response.ok) throw new Error("Saved words unavailable");
+        const data = await response.json() as { words?: SavedWord[]; nextOffset?: number | null };
+        words.push(...data.words || []);
+        offset = data.nextOffset ?? null;
+      }
+      if (active) {
+        setSavedVideoWords(words.filter(item => videoIdFromUrl(item.url) === videoId));
+        setSavedVideoSentences((sentenceData.sentences || []).filter(item => videoIdFromUrl(item.sourceUrl) === videoId));
+      }
+    })().catch(() => { if (active) setError("Saved lesson items could not load. Retry by reopening the lesson."); });
+    return () => { active = false; };
+  }, [getAccessToken, user?.id, videoId]);
+  useEffect(() => {
+    setSavedCueIds(new Set(cues.filter(cue => savedVideoSentences.some(sentence =>
+      sentence.timestampMs !== null && Math.abs(sentence.timestampMs - cue.startMs) < 500 &&
+      sentence.sourceText.trim() === cue.sourceText.trim())).map(cue => cue.id)));
+  }, [cues, savedVideoSentences]);
+  useEffect(() => {
+    if (!player) return;
+    const seconds = Number(new URLSearchParams(window.location.search).get("t"));
+    if (Number.isFinite(seconds) && seconds > 0 && seconds < 864000) player.seekTo(seconds, true);
+  }, [player, videoId]);
   useEffect(() => {
     const browser = window as SpeechWindow;
     setSpeechAvailable(Boolean(browser.SpeechRecognition || browser.webkitSpeechRecognition));
@@ -371,7 +422,8 @@ export default function YouTubeLearningPage() {
     lookupRequest.current = controller;
     setLookupPosition(null);
     const base: WordLookup = { word, context: cue?.sourceText || "", phonetic: "", audioUrl: "", partOfSpeech: "",
-      translation: "", definition: "", example: "", loading: true, saved: false, error: "" };
+      translation: "", definition: "", example: "", loading: true,
+      saved: savedVideoWords.some(item => item.word.toLocaleLowerCase() === word.toLocaleLowerCase()), error: "" };
     setLookup(base);
     try {
       const [dictionaryResponse, translationResponse] = await Promise.all([
@@ -408,6 +460,8 @@ export default function YouTubeLearningPage() {
           url: `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(cue.startMs / 1000)}s`,
           savedAt: Date.now(), deck: "YouTube" }) });
       if (!response.ok) throw new Error("Unable to save word.");
+      setSavedVideoWords(items => [...items, { word: lookup.word, context: cue.sourceText,
+        url: `https://www.youtube.com/watch?v=${videoId}`, savedAt: Date.now(), deck: "YouTube" }]);
       setLookup(value => value ? { ...value, saved: true, error: "" } : null);
     } catch (failure) {
       setLookup(value => value ? { ...value, error: failure instanceof Error ? failure.message : "Unable to save word." } : null);
@@ -654,6 +708,8 @@ export default function YouTubeLearningPage() {
         throw new Error(body.error || "Unable to save this sentence.");
       }
       if (revision === studyRevision.current) {
+        const body = await response.json() as { sentence?: SavedSentence };
+        if (body.sentence) setSavedVideoSentences(items => [...items, body.sentence!]);
         setSavedCueIds(current => new Set(current).add(selected.id));
         setMessage("Sentence saved to your collection.");
       }
@@ -707,7 +763,7 @@ export default function YouTubeLearningPage() {
               <input className="lc-dictation-input" value={attempt} onChange={event => { setAttempt(event.target.value); setEvaluation(null); }}
                 aria-label="Type the caption you hear" aria-describedby="lc-dictation-status" autoComplete="off" autoCapitalize="off" spellCheck={false} required />
             </div> : <p className="yt-sub-source">{wordButtons(cue.sourceText)}</p>}
-            <div className="lc-dictation-footer"><p id="lc-dictation-status" role="status">{result ? `Text accuracy: ${result.accuracyScore}%.` : "Tap the dots and type what you hear."}</p>
+            <div className="lc-dictation-footer"><p id="lc-dictation-status" role="status">{result ? `Text accuracy: ${result.accuracyScore}%.` : "Type below the hints. Tap the text to move the cursor."}</p>
               {result ? <button type="button" onClick={() => { setAttempt(""); setEvaluation(null); }}>Try again</button>
                 : <button type="submit" disabled={!attempt.trim()}>Check</button>}</div>
             {result && <div className="lc-dictation-result" role="status"><div className="token-diff-row">{result.tokens.map((token, index) => <span key={`${index}-${token.expected}`} className={`diff-token diff-${token.status}`}>
@@ -832,16 +888,18 @@ export default function YouTubeLearningPage() {
       onPointerCancel={() => { resizingSidebar.current = false; }}
       onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setSidebarPercent(value => Math.max(26, Math.min(57, value + (event.key === "ArrowLeft" ? 2 : -2)))); } }} />
       <div className="transcript-box">
-      <nav className="lc-study-sidebar-tabs" aria-label="Study collections">
-        <span aria-current="page"><Captions aria-hidden="true" size={18} /><span>Subtitles <b>{cues.length || "—"}</b></span></span>
-        <Link href="/learning/vocab" title="Open vocabulary review"><BookOpen aria-hidden="true" size={18} /><span>Review</span></Link>
-        <button type="button" onClick={() => { if (transcriptImport.current) { transcriptImport.current.open = true; transcriptImport.current.querySelector("textarea")?.focus(); } }}><FileText aria-hidden="true" size={18} /><span>Sources</span></button>
+      <nav className="lc-study-sidebar-tabs" role="tablist" aria-label="Study collections">
+        {([ ["subtitles", Captions, "Subtitles", cues.length], ["words", BookOpen, "Words", savedVideoWords.length],
+          ["sentences", Bookmark, "Sentences", savedVideoSentences.length], ["sources", FileText, "Sources", null] ] as const)
+          .map(([id, Icon, label, count]) => <button key={id} type="button" role="tab" aria-selected={sidebarTab === id}
+            onClick={() => setSidebarTab(id)}><Icon aria-hidden="true" size={18} /><span>{label}{count !== null && <b>{count || "—"}</b>}</span></button>)}
       </nav>
+      {sidebarTab === "subtitles" && <section className="lc-sidebar-panel" role="tabpanel" aria-label="Subtitles">
       {cues.length > 0 && <div className="lc-transcript-source"><span>{transcriptOrigin === "catalog" ? <>Transcript: <a href="https://svs.gsfc.nasa.gov/10116/" target="_blank" rel="noopener noreferrer">NASA/Goddard <ExternalLink aria-hidden="true" size={12} /></a></> :
         `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript · ${transcriptSaved ? "saved in this browser" : "this session only"}`}</span>
         {transcriptOrigin === "user" && <button type="button" onClick={removeTranscript}>{transcriptSaved ? "Remove saved track" : "Discard transcript"}</button>}</div>}
       {!cues.length ? <div className="lc-transcript-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? "Loading transcript…" : "No transcript yet"}</strong><p>{transcriptLoading ? "The lesson will be ready shortly." : "Import subtitles you have permission to use. Lines will appear here with timestamps, like a reading companion."}</p>
-        <Link className="lc-empty-transcript-link" href="/learning/youtube">Browse suggested videos</Link>
+        <button type="button" className="lc-empty-transcript-link" onClick={() => setSidebarTab("sources")}>Add a transcript</button>
       </div> : <div className="transcript-list" ref={transcriptList} tabIndex={0} aria-label="Transcript lines"
         onWheel={() => setTranscriptDetached(true)}
         onTouchStart={() => setTranscriptDetached(true)}
@@ -867,6 +925,24 @@ export default function YouTubeLearningPage() {
         </article>)}
       </div>}
       {transcriptDetached && cues.length > 0 && <button type="button" className="lc-back-to-active" onClick={returnToActiveCue}><Captions aria-hidden="true" size={14} />Back to current line</button>}
+      </section>}
+      {sidebarTab === "words" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label="Saved words in this video">
+        <header><strong>Words from this video</strong><Link href="/learning/vocab">Open library <ExternalLink aria-hidden="true" size={13} /></Link></header>
+        {savedVideoWords.length ? savedVideoWords.map((item, index) => <article key={item.id || `${item.word}-${index}`}>
+          <strong>{item.word}</strong><p>{item.context}</p><small>{item.deck}</small>
+        </article>) : <p className="lc-saved-empty">No words saved from this video yet. Select a word in the transcript to save it.</p>}
+      </section>}
+      {sidebarTab === "sentences" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label="Saved sentences in this video">
+        <header><strong>Sentences from this video</strong><Link href="/learning/vocab?tab=sentences">Open library <ExternalLink aria-hidden="true" size={13} /></Link></header>
+        {savedVideoSentences.length ? savedVideoSentences.map(item => <article key={item.id}>
+          <button type="button" className="lc-saved-seek" onClick={() => { if (item.timestampMs !== null) player?.seekTo(item.timestampMs / 1000, true); }}>
+            {item.timestampMs !== null ? formatPlaybackTime(item.timestampMs / 1000) : "Saved"}</button>
+          <strong>{item.sourceText}</strong>{item.translatedText && <p>{item.translatedText}</p>}
+        </article>) : <p className="lc-saved-empty">No sentences saved from this video yet. Use Save beside a transcript line.</p>}
+      </section>}
+      {sidebarTab === "sources" && <section className="lc-sidebar-panel lc-sources-panel" role="tabpanel" aria-label="Transcript sources">
+        <p className="lc-sources-summary">{transcriptOrigin === "catalog" ? "Curated transcript · NASA/Goddard" : transcriptOrigin === "user" ?
+          `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript` : "Add a transcript for this video."}</p>
       <details className="lc-transcript-import" ref={transcriptImport} open={!cues.length}>
         <summary>{cues.length ? "Replace transcript" : "Add a transcript"} <ChevronDown aria-hidden="true" size={14} /></summary>
         <form className="yt-import-card" onSubmit={prepareCaptions}>
@@ -892,7 +968,7 @@ export default function YouTubeLearningPage() {
           </div>)}</div>
           <button type="button" className="btn-solid" onClick={applyCaptions}>Apply {draftRows.length} lines</button>
         </div>}
-      </details>
+      </details></section>}
     </div></aside>}</div>}
     {lookup && createPortal(<section ref={lookupPopup} className="lc-word-popover" role="dialog"
       aria-label={`Lookup ${lookup.word}`}

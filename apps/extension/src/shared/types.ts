@@ -8,6 +8,22 @@ export interface PendingSentence extends Omit<SavedSentence, "id"> {
   ownerId?: string | null;
 }
 
+export interface PendingDeletion {
+  id?: string;
+  word: string;
+  ownerId: string | null;
+  deletedAt: number;
+}
+
+export interface PendingReview {
+  wordId: string;
+  word: string;
+  grade: "again" | "hard" | "good" | "easy";
+  clientMutationId: string;
+  reviewedAt: number;
+  ownerId: string;
+}
+
 export interface WordCache {
   userId: string;
   words: SavedWord[];

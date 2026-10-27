@@ -1,6 +1,7 @@
 export function VocabularyMarkup() {
   return (
     <div className="panel-shell">
+      <button type="button" className="rail-close" aria-label="Close vocabulary panel" title="Close panel">×</button>
       <main className="panel-content">
         <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
         <div className="tab-panel" id="vocabulary-tab" role="tabpanel" aria-labelledby="tab-btn-vocab" data-panel="vocabulary">
@@ -283,6 +284,9 @@ export function VocabularyMarkup() {
                     <option value="zh">{"Chinese"}</option>
                     <option value="vi">{"Vietnamese"}</option>
                     <option value="en">{"English"}</option>
+                    <option value="it">{"Italian"}</option>
+                    <option value="pt">{"Portuguese"}</option>
+                    <option value="ru">{"Russian"}</option>
                   </select>
                 </label>
               </div>

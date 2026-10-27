@@ -24,6 +24,9 @@ export function PopupMarkup() {
             <option value="es">{"Spanish"}</option>
             <option value="de">{"German"}</option>
             <option value="zh">{"Chinese"}</option>
+            <option value="it">{"Italian"}</option>
+            <option value="pt">{"Portuguese"}</option>
+            <option value="ru">{"Russian"}</option>
           </select>
         </label>
         {" "}
@@ -40,6 +43,9 @@ export function PopupMarkup() {
             <option value="es">{"Spanish"}</option>
             <option value="de">{"German"}</option>
             <option value="zh">{"Chinese"}</option>
+            <option value="it">{"Italian"}</option>
+            <option value="pt">{"Portuguese"}</option>
+            <option value="ru">{"Russian"}</option>
           </select>
         </label>
       </section>

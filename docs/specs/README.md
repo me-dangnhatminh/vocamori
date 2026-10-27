@@ -12,5 +12,6 @@
 | Deck và toàn bộ surface YouTube | [Deck, wireframe, navigation và lookup card](deck-and-youtube-wireframe.md) | Implemented / Unverified |
 | Từ điển đa ngôn ngữ | [OntoLex-Lemon](ontolex-dictionary.md) | Implemented |
 | Đồng bộ từ vựng đáng tin cậy | [vocabulary sync reliability](vocabulary-sync-reliability.md) | Planned |
+| Hoàn thiện các luồng sau audit | [ISS-01–ISS-10](audit-completion.md) | In progress |
 
 Mỗi dòng là một nguồn chuẩn cho phạm vi tương ứng. Các báo cáo có tên cũ như `youtube-studio-navigation.md` và `youtube-word-lookup.md` là hồ sơ kiểm chứng lịch sử; chúng trỏ về đặc tả YouTube đã hợp nhất.

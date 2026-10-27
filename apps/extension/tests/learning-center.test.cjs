@@ -51,21 +51,6 @@ test("active recall masks only the saved whole word in its real context", () => 
   assert.equal(maskWordInContext("learn", "We relearn daily."), null);
 });
 
-test("review session selects only eligible unique words and keeps due order", () => {
-  const { reviewSessionCandidates } = loadWebUtility("review-session.ts");
-  const now = 1000;
-  const words = [
-    { id: "one", word: "learn", context: "We learn together.", deck: "English", srs: { dueAt: 900 } },
-    { id: "one", word: "learn", context: "We learn together.", deck: "English", srs: { dueAt: 900 } },
-    { id: "two", word: "travel", context: "We travel often.", deck: "English", srs: { dueAt: 2000 } },
-    { id: "three", word: "listen", context: "Hear the sentence.", deck: "English" },
-    { id: "four", word: "bonjour", context: "Say bonjour.", deck: "French" },
-  ];
-  const options = { deck: "English", query: "", dueOnly: true, mode: "recall" };
-  assert.deepEqual(Array.from(reviewSessionCandidates(words, options, now), item => item.id), ["one"]);
-  assert.deepEqual(Array.from(reviewSessionCandidates(words, { ...options, dueOnly: false, mode: "flashcard" }, now), item => item.id), ["one", "two", "three"]);
-});
-
 test("recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility", () => {
   const { recallQueue, wordCounts, DEFAULT_RECALL_SETTINGS } = loadWebUtility("recall-deck.ts");
   const now = 10_000;

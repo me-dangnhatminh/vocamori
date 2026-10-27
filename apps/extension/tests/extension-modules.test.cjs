@@ -28,6 +28,8 @@ test("page vocabulary matches exact Unicode terms and escapes punctuation", () =
   const { wordsOnPage } = loadFeature("vocabulary/page-terms.ts");
   const words = wordsOnPage(["minute", "minutes", "C++", "猫"], "The minutes, C++ and 猫 appear here.");
   assert.deepEqual(Array.from(words), ["minutes", "C++", "猫"]);
+  assert.deepEqual(Array.from(wordsOnPage(["日本語", "勉強", "本"], "私は日本語を勉強しています")), ["日本語", "勉強"]);
+  assert.deepEqual(Array.from(wordsOnPage(["learn"], "We relearn daily")), []);
 });
 
 test("vocabulary decks keep stable, case insensitive unique names", () => {

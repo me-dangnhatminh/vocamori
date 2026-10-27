@@ -75,7 +75,7 @@ export default function LearningCenterHome() {
         <section className="lc-stats" aria-label="Learning progress">
           <Link href="/learning/vocab" className="lc-stat"><BookOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.wordCount}</strong><span>Saved words</span></Link>
           <Link href="/learning/vocab" className="lc-stat lc-stat-due"><Clock3 className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.dueCount}</strong><span>Due today</span></Link>
-          <div className="lc-stat"><MessageSquareText className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.sentenceCount}</strong><span>Saved sentences</span></div>
+          <Link href="/learning/vocab?tab=sentences" className="lc-stat"><MessageSquareText className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.sentenceCount}</strong><span>Saved sentences</span></Link>
           <Link href="/learning/vocab" className="lc-stat"><FolderOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.deckCount}</strong><span>Decks</span></Link>
         </section>
         <section className="lc-progress-card" aria-label="Review progress">

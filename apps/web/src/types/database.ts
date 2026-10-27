@@ -203,6 +203,8 @@ export type Database = {
         Returns: Array<{ language_code: string; lemma_key: string; part_of_speech: string; lexeme_id: number }>;
       };
       create_deck: { Args: { p_name: string }; Returns: Json };
+      rename_deck: { Args: { p_old_name: string; p_new_name: string }; Returns: Json };
+      delete_deck: { Args: { p_name: string }; Returns: Json };
       review_vocab: {
         Args: { p_vocab_id: string; p_grade: string; p_mutation_id: string };
         Returns: Json;
