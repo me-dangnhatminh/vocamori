@@ -14,3 +14,4 @@ Mỗi báo cáo ghi kết quả, ngày/môi trường, bằng chứng và giới
 | Thuật ngữ và giao diện YouTube | [Deck và wireframe YouTube](deck-and-youtube-wireframe.md) |
 | Từ điển đa ngôn ngữ | [OntoLex-Lemon](ontolex-dictionary.md) |
 | Audit ISS-01–ISS-10 | [Kết quả triển khai](audit-completion.md) |
+| Audit vòng 2 còn thiếu | [Logic dùng chung, YouTube và content script](round-2-cleanup.md) |

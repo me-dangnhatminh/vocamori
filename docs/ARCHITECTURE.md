@@ -14,7 +14,7 @@
 | `packages/design-tokens/` | Nguồn token CSS dùng chung |
 | `supabase/migrations/` | Lược đồ Postgres và chính sách RLS |
 
-Route API gọi feature module; feature module dùng `apps/web/src/lib/` và `apps/web/src/types/`. `packages/shared` chứa hợp đồng `Session`, `SavedWord`, `SavedSentence` và kiểu cue luyện tập được cả hai app dùng, không phụ thuộc Chrome, Next hoặc React DOM. Package không import app; app không import app khác. `apps/web/src/types/database.ts` chỉ phục vụ web và phản ánh migrations; migration là nguồn chuẩn của lược đồ. Test `workspace-boundaries.test.cjs` kiểm ranh giới import.
+Route API gọi feature module; feature module dùng `apps/web/src/lib/` và `apps/web/src/types/`. `packages/shared` chứa hợp đồng `Session`, `SavedWord`, `SavedSentence`, kiểu cue luyện tập cùng các hàm thuần túy cho lemma, phân tích câu, locale đọc và migration settings được cả hai app dùng; package không phụ thuộc Chrome, Next hoặc React DOM. Package không import app; app không import app khác. `apps/web/src/types/database.ts` chỉ phục vụ web và phản ánh migrations; migration là nguồn chuẩn của lược đồ. Test `workspace-boundaries.test.cjs` kiểm ranh giới import.
 
 ## Dữ liệu và quyền truy cập
 
@@ -28,6 +28,7 @@ Navigation Learning Center nối `/home`, hub `/learning`, danh mục `/learning
 
 Hai trang YouTube dùng `LearningCenterMenu` gọn trong header, dùng chung danh sách route và icon với `LearningCenterNav` ở Home/Learning.
 Card tra từ trong màn luyện được render qua React portal vào `document.body`, lấy vị trí từ chữ đã bấm và gọi API dictionary/translate hiện có; cách này tách card khỏi vùng cuộn player/transcript.
+Trang luyện giữ trạng thái ghi âm và dọn `MediaRecorder`/microphone trong `use-shadowing-recorder.ts`; CSS riêng của trang nằm ở `youtube-learning.css`, tải giữa `global.css` và `web-ui-theme.css` để giữ thứ tự cascade. Content script web nạp stylesheet Shadow DOM từ `web-bubble-styles.js` và các helper tạo nội dung thuần túy từ `web-bubble-helpers.js`.
 
 ## Bản dựng extension
 

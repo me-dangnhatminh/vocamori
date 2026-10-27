@@ -21,11 +21,14 @@ Cập nhật: 2026-10-27. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Còn mở
 
+- [x] Triển khai phần logic/kiến trúc còn thiếu của audit vòng 2: dùng chung logic từ điển/phân tích câu, chuẩn hóa settings/ngôn ngữ, chia lô lexeme, tách hook ghi âm và CSS/helper của content script; kiểm chứng tự động đạt. [Đặc tả](specs/round-2-cleanup.md) · [Báo cáo](reports/round-2-cleanup.md).
+
 - [x] Triển khai các luồng trong báo cáo audit ISS-01–ISS-10: đồng bộ extension, kho câu, Deck, đa ngôn ngữ, sidebar YouTube, highlight và UX. Kiểm chứng tự động đạt; kiểm chứng trực quan còn mở ở các mục bên dưới. [Đặc tả](specs/audit-completion.md) · [Báo cáo](reports/audit-completion.md).
 
 - [x] Chuẩn hóa dictionary theo OntoLex-Lemon, gắn vocab với lexeme/ngôn ngữ đích và giữ dữ liệu cũ. [Đặc tả](specs/ontolex-dictionary.md) · [Báo cáo](reports/ontolex-dictionary.md).
 - [x] Chuẩn hóa thuật ngữ thành Deck trong giao diện, hợp đồng và cơ sở dữ liệu; hoàn thiện trang YouTube theo [wireframe](wireframe/youtube-learning.html), dùng icon Lucide phù hợp. [Đặc tả](specs/deck-and-youtube-wireframe.md) · [Báo cáo](reports/deck-and-youtube-wireframe.md).
 - [-] Kiểm tra player YouTube, cue/transcript, micro Shadowing, tra từ và bố cục màn hẹp bằng Chrome/Chromium với video thật. [Báo cáo hiện tại](reports/deck-and-youtube-wireframe.md).
 - [ ] Kiểm chứng trực quan Popup/Side Panel, lưới Practice, theme, caret Dictation/mobile và các trường hợp card, kéo card, API fallback còn thiếu trong [đặc tả extension](specs/extension-surface.md) và [báo cáo audit](reports/audit-completion.md).
+- [ ] Sau khi có Chrome, đối chiếu Web bubble trước khi bỏ các declaration Shadow DOM chồng lấn; thứ tự cascade hiện được giữ nguyên trong [module CSS](../apps/extension/src/content/web-bubble-styles.js). [Báo cáo](reports/round-2-cleanup.md).
 - [ ] Chốt và triển khai [hợp đồng đồng bộ từ vựng tin cậy](specs/vocabulary-sync-reliability.md), gồm cursor, xóa offline và giải quyết xung đột.
 - [ ] Thêm podcast/nguồn học khác và chấm phát âm bằng audio nếu có nguồn đo tin cậy.

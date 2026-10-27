@@ -1,6 +1,6 @@
 import { userClient } from "../../lib/supabase/server";
 import type { Json } from "../../types/database";
-import { SUBTITLE_LANGUAGE_MODES, SUBTITLE_SPEED_OPTIONS, SUPPORTED_LANGUAGES } from "@lingora/shared";
+import { normalizeLegacyDeckSettings, SUBTITLE_LANGUAGE_MODES, SUBTITLE_SPEED_OPTIONS, SUPPORTED_LANGUAGES } from "@lingora/shared";
 
 const ALLOWED_KEYS = new Set([
   "enabled",
@@ -31,19 +31,7 @@ const ALLOWED_KEYS = new Set([
 
 export function sanitizeSettings(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const input = { ...(value as Record<string, unknown>) };
-  if (!("vocabularyDecks" in input)) {
-    if ("vocabularyDesks" in input) input.vocabularyDecks = input.vocabularyDesks;
-    else if ("vocabularyBooks" in input) input.vocabularyDecks = input.vocabularyBooks;
-  }
-  if (!("activeDeck" in input)) {
-    if ("activeDesk" in input) input.activeDeck = input.activeDesk;
-    else if ("activeBook" in input) input.activeDeck = input.activeBook;
-  }
-  delete input.vocabularyDesks;
-  delete input.vocabularyBooks;
-  delete input.activeDesk;
-  delete input.activeBook;
+  const input = normalizeLegacyDeckSettings(value as Record<string, unknown>);
   const output: Record<string, Json> = {};
   for (const [key, setting] of Object.entries(input)) {
     if (!ALLOWED_KEYS.has(key)) continue;
@@ -128,20 +116,7 @@ export function sanitizeSettings(value: unknown) {
 
 function normalizeStoredDeckSettings(value: unknown): Json {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const settings = { ...(value as Record<string, Json>) };
-  if (!("vocabularyDecks" in settings)) {
-    if ("vocabularyDesks" in settings) settings.vocabularyDecks = settings.vocabularyDesks;
-    else if ("vocabularyBooks" in settings) settings.vocabularyDecks = settings.vocabularyBooks;
-  }
-  if (!("activeDeck" in settings)) {
-    if ("activeDesk" in settings) settings.activeDeck = settings.activeDesk;
-    else if ("activeBook" in settings) settings.activeDeck = settings.activeBook;
-  }
-  delete settings.vocabularyDesks;
-  delete settings.vocabularyBooks;
-  delete settings.activeDesk;
-  delete settings.activeBook;
-  return settings as Json;
+  return normalizeLegacyDeckSettings(value as Record<string, Json>) as Json;
 }
 
 function unauthorized() {

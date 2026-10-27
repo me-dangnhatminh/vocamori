@@ -1,11 +1,10 @@
-import { evaluateDictationAttempt, evaluateShadowingAttempt, SUBTITLE_SPEED_OPTIONS } from "@lingora/shared";
+import { evaluateDictationAttempt, evaluateShadowingAttempt, SUBTITLE_SPEED_OPTIONS, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 
-const VALID_ENGINES = new Set(["google", "siliconflow", "mymemory", "libretranslate", "microsoft"]);
 const SPEEDS = SUBTITLE_SPEED_OPTIONS;
 
 function normalizeEngine(value) {
-  return typeof value === "string" && VALID_ENGINES.has(value.toLowerCase())
+  return typeof value === "string" && SUPPORTED_TRANSLATION_ENGINES.has(value.toLowerCase())
     ? value.toLowerCase()
     : "google";
 }

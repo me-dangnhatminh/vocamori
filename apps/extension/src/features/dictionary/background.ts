@@ -1,3 +1,4 @@
+import { deriveLemmaCandidates } from "@lingora/shared";
 import { API_BASE_URL, apiRequest } from "../../shared/api";
 import type { DataRecord } from "../../shared/types";
 
@@ -21,36 +22,6 @@ export interface DictionaryResult {
   synonyms?: string[];
 }
 
-function deriveLemmaCandidates(word: string): string[] {
-  const lower = word.toLowerCase();
-  const list = new Set<string>([word, lower]);
-  if (lower.length > 4) {
-    if (lower.endsWith("ies")) list.add(lower.slice(0, -3) + "y");
-    if (lower.endsWith("ves")) {
-      list.add(lower.slice(0, -3) + "f");
-      list.add(lower.slice(0, -3) + "fe");
-    }
-    if (lower.endsWith("ing") && lower.length > 5) {
-      const stem = lower.slice(0, -3);
-      list.add(stem);
-      list.add(stem + "e");
-      if (/(.)\1$/.test(stem)) list.add(stem.slice(0, -1));
-    }
-    if (lower.endsWith("ed") && lower.length > 4) {
-      const stem = lower.slice(0, -2);
-      list.add(stem);
-      list.add(lower.slice(0, -1));
-      if (/(.)\1$/.test(stem)) list.add(stem.slice(0, -1));
-    }
-    if (lower.endsWith("ly") && lower.length > 4) {
-      list.add(lower.slice(0, -2));
-      if (lower.endsWith("ily")) list.add(lower.slice(0, -3) + "y");
-    }
-    if (lower.endsWith("es")) list.add(lower.slice(0, -2));
-    if (lower.endsWith("s") && !lower.endsWith("ss")) list.add(lower.slice(0, -1));
-  }
-  return [...list].filter(Boolean);
-}
 
 async function fetchDirectDictionaryApi(word: string): Promise<DataRecord | null> {
   if (typeof fetch !== "function") return null;

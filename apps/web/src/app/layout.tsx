@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@lingora/design-tokens/tokens.css";
 import "../styles/global.css";
+import "../features/learning-center/youtube-learning.css";
 import "../styles/web-ui-theme.css";
 import { LearningCenterProvider } from "../features/learning-center/LearningCenterContext";
 

@@ -114,3 +114,57 @@ test("batch save retains every form of one lexeme while saving one vocab row", a
   assert.equal(savedRows[0].word, "walked");
   assert.equal(savedRows[0].lexeme_id, 42);
 });
+
+test("a 500-word save bounds each lexeme RPC payload before the vocab upsert", async () => {
+  const sizes = [];
+  let savedRows;
+  const preferences = { select() { return this; }, eq() { return this; },
+    async maybeSingle() { return { data: null, error: null }; } };
+  const database = {
+    from(table) { return table === "user_preferences" ? preferences : {
+      async upsert(rows) { savedRows = rows; return { error: null }; },
+    }; },
+    async rpc(name, args) {
+      assert.equal(name, "ensure_lexemes");
+      sizes.push(args.p_entries.length);
+      return { data: args.p_entries.map((entry, index) => ({
+        language_code: entry.languageCode, lemma_key: entry.lemma.toLowerCase(),
+        part_of_speech: entry.partOfSpeech, lexeme_id: sizes.length * 1000 + index,
+      })), error: null };
+    },
+  };
+  const words = Array.from({ length: 500 }, (_, index) => ({
+    word: `word${String.fromCharCode(97 + Math.floor(index / 26), 97 + index % 26)}`,
+  }));
+  const { handleSaveWordsRequest } = loadServer({ userId: "reader", database });
+  const response = await handleSaveWordsRequest(new Request("http://localhost:3000/api/words", {
+    method: "POST", body: JSON.stringify({ words }),
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(sizes, [250, 250]);
+  assert.equal(savedRows.length, 500);
+  assert.equal((await response.json()).saved, 500);
+});
+
+test("a failed later lexeme chunk leaves vocab rows unwritten", async () => {
+  let calls = 0;
+  let upserted = false;
+  const preferences = { select() { return this; }, eq() { return this; },
+    async maybeSingle() { return { data: null, error: null }; } };
+  const database = {
+    from(table) { return table === "user_preferences" ? preferences : {
+      async upsert() { upserted = true; return { error: null }; },
+    }; },
+    async rpc() { calls += 1; return calls === 2 ? { data: null, error: { message: "unavailable" } } : { data: [], error: null }; },
+  };
+  const words = Array.from({ length: 251 }, (_, index) => ({
+    word: `word${String.fromCharCode(97 + Math.floor(index / 26), 97 + index % 26)}`,
+  }));
+  const { handleSaveWordsRequest } = loadServer({ userId: "reader", database });
+  const response = await handleSaveWordsRequest(new Request("http://localhost:3000/api/words", {
+    method: "POST", body: JSON.stringify({ words }),
+  }));
+  assert.equal(response.status, 503);
+  assert.equal(calls, 2);
+  assert.equal(upserted, false);
+});

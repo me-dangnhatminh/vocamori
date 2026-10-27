@@ -1,36 +1,7 @@
+import { deriveLemmaCandidates } from "@lingora/shared";
 const ALLOWED_AUDIO_HOSTS = new Set(["api.dictionaryapi.dev", "ssl.gstatic.com"]);
 const WORD_PATTERN = /^\p{L}[\p{L}\p{M}'’\-]*$/u;
 
-function deriveLemmaCandidates(word: string): string[] {
-  const lower = word.toLowerCase();
-  const candidates = new Set<string>([word, lower]);
-  if (lower.length > 4) {
-    if (lower.endsWith("ies")) candidates.add(lower.slice(0, -3) + "y");
-    if (lower.endsWith("ves")) {
-      candidates.add(lower.slice(0, -3) + "f");
-      candidates.add(lower.slice(0, -3) + "fe");
-    }
-    if (lower.endsWith("ing") && lower.length > 5) {
-      const stem = lower.slice(0, -3);
-      candidates.add(stem);
-      candidates.add(stem + "e");
-      if (/(.)\1$/.test(stem)) candidates.add(stem.slice(0, -1));
-    }
-    if (lower.endsWith("ed") && lower.length > 4) {
-      const stem = lower.slice(0, -2);
-      candidates.add(stem);
-      candidates.add(lower.slice(0, -1));
-      if (/(.)\1$/.test(stem)) candidates.add(stem.slice(0, -1));
-    }
-    if (lower.endsWith("ly") && lower.length > 4) {
-      candidates.add(lower.slice(0, -2));
-      if (lower.endsWith("ily")) candidates.add(lower.slice(0, -3) + "y");
-    }
-    if (lower.endsWith("es")) candidates.add(lower.slice(0, -2));
-    if (lower.endsWith("s") && !lower.endsWith("ss")) candidates.add(lower.slice(0, -1));
-  }
-  return [...candidates].filter(Boolean);
-}
 
 export async function handleDictionaryLookupRequest(request: Request): Promise<Response> {
   let body: unknown;

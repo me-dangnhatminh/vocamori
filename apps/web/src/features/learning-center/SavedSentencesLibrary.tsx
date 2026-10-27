@@ -1,6 +1,6 @@
 "use client";
 
-import type { SavedSentence } from "@lingora/shared";
+import { resolveSpeechLocale, type SavedSentence } from "@lingora/shared";
 import { ExternalLink, Search, Trash2, Volume2 } from "lucide-react";
 import { useState } from "react";
 
@@ -32,7 +32,7 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete }: {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(sentence.sourceText);
-    utterance.lang = sentence.sourceLanguage;
+    utterance.lang = resolveSpeechLocale(sentence.sourceLanguage);
     window.speechSynthesis.speak(utterance);
   }
   return <>

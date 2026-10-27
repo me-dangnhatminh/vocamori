@@ -1,15 +1,10 @@
+import { analyzeSourceText, SUPPORTED_LANGUAGES, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
 import { API_BASE_URL, apiRequest } from "../../shared/api";
 import type { DataRecord } from "../../shared/types";
 import { fetchDictionaryEntry } from "../dictionary/background";
 
-const LANGUAGES = new Set(["vi", "en", "ja", "ko", "fr", "es", "de", "zh", "ru", "pt", "it"]);
-const TRANSLATION_ENGINES = new Set([
-  "google",
-  "siliconflow",
-  "mymemory",
-  "libretranslate",
-  "microsoft",
-]);
+const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
+const TRANSLATION_ENGINES = SUPPORTED_TRANSLATION_ENGINES;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 type Sender = { url?: string; tab?: { id?: number; url?: string } };
@@ -177,44 +172,6 @@ async function directFallbackTranslate(
   throw new Error("Translation unavailable");
 }
 
-function buildLocalSentenceAnalysis(text: string) {
-  const words = text.match(/[\p{L}\p{M}'’-]+/gu) || [];
-  const sentences = text.split(/(?<=[.!?。！？])\s+/u).filter(Boolean);
-  const avgLen = words.length ? words.reduce((s, w) => s + w.length, 0) / words.length : 0;
-  const estimatedLevel = avgLen >= 6.2 || words.length >= 28 ? "C1-C2" : avgLen >= 4.8 || words.length >= 14 ? "B1-B2" : "A1-A2";
-  const stop = new Set(["there", "their", "about", "which", "would", "could", "should", "where", "while", "after", "before", "other", "these", "those"]);
-  const seen = new Set<string>();
-  const keyTerms: Array<{ word: string; lemma: string; role: string }> = [];
-  for (const token of words) {
-    const lower = token.toLocaleLowerCase();
-    if (lower.length < 5 || stop.has(lower) || seen.has(lower)) continue;
-    seen.add(lower);
-    const lemma = lower.endsWith("ies")
-      ? lower.slice(0, -3) + "y"
-      : lower.endsWith("ing") && lower.length > 5
-      ? lower.slice(0, -3)
-      : lower.endsWith("ed") && lower.length > 4
-      ? lower.slice(0, -2)
-      : lower.endsWith("s") && !lower.endsWith("ss")
-      ? lower.slice(0, -1)
-      : lower;
-    const role = lower.endsWith("ly")
-      ? "adv."
-      : lower.endsWith("tion") || lower.endsWith("ment") || lower.endsWith("ence") || lower.endsWith("ance")
-      ? "n."
-      : lower.endsWith("ive") || lower.endsWith("ous") || lower.endsWith("ful") || lower.endsWith("tle")
-      ? "adj."
-      : "term";
-    keyTerms.push({ word: token, lemma, role });
-    if (keyTerms.length >= 5) break;
-  }
-  return {
-    wordCount: words.length,
-    sentenceCount: Math.max(1, sentences.length),
-    estimatedLevel,
-    keyTerms,
-  };
-}
 
 export function createTranslationService() {
   const cache = new Map<string, { translation: string; engine?: string; cachedAt: number }>();
@@ -232,7 +189,7 @@ export function createTranslationService() {
         translation: source,
         engine: "identity",
         fallback: false,
-        analysis: buildLocalSentenceAnalysis(source),
+        analysis: analyzeSourceText(source),
       };
     }
     let result: DataRecord;
@@ -268,7 +225,7 @@ export function createTranslationService() {
           );
           return {
             ...direct,
-            analysis: buildLocalSentenceAnalysis(source),
+            analysis: analyzeSourceText(source),
           };
         } catch {
           const localHint =
@@ -288,7 +245,7 @@ export function createTranslationService() {
       ...result,
       translation: String(result.translation),
       engine: typeof result.engine === "string" ? result.engine : engine,
-      analysis: result.analysis || buildLocalSentenceAnalysis(source),
+      analysis: result.analysis || analyzeSourceText(source),
     };
   };
 
@@ -383,7 +340,7 @@ export function createTranslationService() {
       fallback: Boolean(txData?.fallback),
       alternatives: txData?.alternatives || [],
       comparisons: txData?.comparisons || [],
-      analysis: txData?.analysis || buildLocalSentenceAnalysis(text),
+      analysis: txData?.analysis || analyzeSourceText(text),
       phonetic: entry?.phonetic || "",
       pronunciations: entry?.pronunciations || {},
       definitions: entry?.definitions || [],

@@ -1,3 +1,4 @@
+import { normalizeLegacyDeckSettings } from "@lingora/shared";
 import type { Session, SavedWord, PendingSentence, PendingDeletion, PendingReview, WordCache } from "./types";
 
 export const STORAGE_KEYS = {
@@ -38,20 +39,7 @@ export interface LocalStorageShape extends Record<string, unknown> {
 
 function migrateSettings(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const settings = { ...(value as Record<string, unknown>) };
-  if (!("vocabularyDecks" in settings)) {
-    if ("vocabularyDesks" in settings) settings.vocabularyDecks = settings.vocabularyDesks;
-    else if ("vocabularyBooks" in settings) settings.vocabularyDecks = settings.vocabularyBooks;
-  }
-  if (!("activeDeck" in settings)) {
-    if ("activeDesk" in settings) settings.activeDeck = settings.activeDesk;
-    else if ("activeBook" in settings) settings.activeDeck = settings.activeBook;
-  }
-  delete settings.vocabularyBooks;
-  delete settings.activeBook;
-  delete settings.vocabularyDesks;
-  delete settings.activeDesk;
-  return settings;
+  return normalizeLegacyDeckSettings(value as Record<string, unknown>);
 }
 
 function migrateWords(value: unknown): unknown {

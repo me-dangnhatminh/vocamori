@@ -86,6 +86,16 @@ export const SUPPORTED_LANGUAGES = [
   { code: "ru", label: "Russian", nativeLabel: "Русский" },
 ] as const;
 
+const SPEECH_LOCALES: Readonly<Record<string, string>> = {
+  vi: "vi-VN", en: "en-US", ja: "ja-JP", ko: "ko-KR", fr: "fr-FR",
+  es: "es-ES", de: "de-DE", zh: "zh-CN", it: "it-IT", pt: "pt-PT", ru: "ru-RU",
+};
+
+export function resolveSpeechLocale(language?: string): string {
+  const code = language?.trim().toLowerCase() || "en";
+  return SPEECH_LOCALES[code] || language?.trim() || "en-US";
+}
+
 /** Subtitle language display modes: 1 language (original or target), bilingual (2 lines), multilingual (3+ lines), or blurred target. */
 export type SubtitleLanguageMode =
   | "original"
@@ -369,4 +379,157 @@ export interface TextAnalysisSummary {
     pattern: string;
     explanation: string;
   }>;
+}
+
+/** Normalize the two legacy names without changing a current Deck setting. */
+export function normalizeLegacyDeckSettings(value: Record<string, unknown>): Record<string, unknown> {
+  const settings = { ...value };
+  if (!("vocabularyDecks" in settings)) {
+    if ("vocabularyDesks" in settings) settings.vocabularyDecks = settings.vocabularyDesks;
+    else if ("vocabularyBooks" in settings) settings.vocabularyDecks = settings.vocabularyBooks;
+  }
+  if (!("activeDeck" in settings)) {
+    if ("activeDesk" in settings) settings.activeDeck = settings.activeDesk;
+    else if ("activeBook" in settings) settings.activeDeck = settings.activeBook;
+  }
+  delete settings.vocabularyDesks;
+  delete settings.vocabularyBooks;
+  delete settings.activeDesk;
+  delete settings.activeBook;
+  return settings;
+}
+
+export function deriveLemmaCandidates(word: string): string[] {
+  const lower = word.toLowerCase();
+  const candidates = new Set<string>([word, lower]);
+  if (lower.length > 4) {
+    if (lower.endsWith("ies")) candidates.add(lower.slice(0, -3) + "y");
+    if (lower.endsWith("ves")) {
+      candidates.add(lower.slice(0, -3) + "f");
+      candidates.add(lower.slice(0, -3) + "fe");
+    }
+    if (lower.endsWith("ing") && lower.length > 5) {
+      const stem = lower.slice(0, -3);
+      candidates.add(stem);
+      candidates.add(stem + "e");
+      if (/(.)\1$/.test(stem)) candidates.add(stem.slice(0, -1));
+    }
+    if (lower.endsWith("ed") && lower.length > 4) {
+      const stem = lower.slice(0, -2);
+      candidates.add(stem);
+      candidates.add(lower.slice(0, -1));
+      if (/(.)\1$/.test(stem)) candidates.add(stem.slice(0, -1));
+    }
+    if (lower.endsWith("ly") && lower.length > 4) {
+      candidates.add(lower.slice(0, -2));
+      if (lower.endsWith("ily")) candidates.add(lower.slice(0, -3) + "y");
+    }
+    if (lower.endsWith("es")) candidates.add(lower.slice(0, -2));
+  }
+  if (lower.endsWith("s") && !lower.endsWith("ss") && lower.length > 3) candidates.add(lower.slice(0, -1));
+  return [...candidates].filter(Boolean);
+}
+
+export function lemmatizeEnglishWord(raw: string): string {
+  const word = raw.toLowerCase().replace(/[^a-z'-]/g, "");
+  if (word.length <= 3) return word;
+  const candidates = new Set(deriveLemmaCandidates(word));
+  const pick = (candidate: string) => candidates.has(candidate) ? candidate : word;
+  if (word.endsWith("ies") && word.length > 4) return pick(word.slice(0, -3) + "y");
+  if (word.endsWith("ves") && word.length > 4) return pick(word.slice(0, -3) + "f");
+  if (word.endsWith("ing") && word.length > 5) {
+    const stem = word.slice(0, -3);
+    return pick(/(.)\1$/.test(stem) ? stem.slice(0, -1) : stem);
+  }
+  if (word.endsWith("ed") && word.length > 4) {
+    const stem = word.slice(0, -2);
+    return pick(/(.)\1$/.test(stem) ? stem.slice(0, -1) : stem);
+  }
+  if (word.endsWith("es") && /(sh|ch|x|s|z)es$/.test(word)) return pick(word.slice(0, -2));
+  if (word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is")) return pick(word.slice(0, -1));
+  return word;
+}
+
+export function analyzeSourceText(text: string): TextAnalysisSummary {
+  const words = text.match(/[\p{L}\p{M}'’-]+/gu) || [];
+  const sentences = text.split(/(?<=[.!?。！？])\s+/u).filter(Boolean);
+  const avgWordLen = words.length
+    ? words.reduce((sum, w) => sum + w.length, 0) / words.length
+    : 0;
+  const estimatedLevel: "A1-A2" | "B1-B2" | "C1-C2" =
+    avgWordLen >= 6.2 || words.length >= 28 ? "C1-C2" : avgWordLen >= 4.8 || words.length >= 14 ? "B1-B2" : "A1-A2";
+
+  const stopWords = new Set([
+    "the", "and", "that", "have", "for", "not", "with", "you", "this", "but", "his",
+    "from", "they", "say", "her", "she", "will", "one", "all", "would", "there", "their",
+    "what", "out", "about", "who", "get", "which", "when", "make", "can", "like", "time",
+    "just", "him", "know", "take", "into", "year", "your", "some", "could", "them", "see",
+    "other", "than", "then", "now", "look", "only", "come", "its", "over", "think", "also",
+    "was", "were", "are", "been", "has", "had", "way", "tell",
+  ]);
+
+  const seen = new Set<string>();
+  const keyTerms: Array<{ word: string; lemma: string; role: string; note: string }> = [];
+  for (const token of words) {
+    const lower = token.toLocaleLowerCase();
+    if (lower.length < 5 || stopWords.has(lower) || seen.has(lower)) continue;
+    seen.add(lower);
+    const lemma = lemmatizeEnglishWord(lower);
+    const role = lower.endsWith("ly")
+      ? "Adverb"
+      : lower.endsWith("tion") || lower.endsWith("ment") || lower.endsWith("ness") || lower.endsWith("ence") || lower.endsWith("ance")
+      ? "Noun"
+      : lower.endsWith("ive") || lower.endsWith("ous") || lower.endsWith("ful") || lower.endsWith("able") || lower.endsWith("tle")
+      ? "Adjective"
+      : lower.endsWith("ing") || lower.endsWith("ed")
+      ? "Verb form"
+      : "Core term";
+    keyTerms.push({
+      word: token,
+      lemma,
+      role,
+      note: lemma !== lower ? `Base form: "${lemma}"` : `High-utility ${role.toLowerCase()}`,
+    });
+    if (keyTerms.length >= 5) break;
+  }
+
+  const grammarPatterns: Array<{ pattern: string; explanation: string }> = [];
+  if (/\bthere\s+(?:is|are|was|were)\b/i.test(text)) {
+    grammarPatterns.push({
+      pattern: "There + be (Existential clause)",
+      explanation: "Introduces the existence or presence of a state, idea, or distinction.",
+    });
+  }
+  if (/\b(?:have|has|had)\s+\w+(?:ed|en)\b/i.test(text)) {
+    grammarPatterns.push({
+      pattern: "Perfect Aspect (have/has + V-ed)",
+      explanation: "Connects a past action or experience to the present moment.",
+    });
+  }
+  if (/\b(?:although|however|despite|while|whereas|yet)\b/i.test(text)) {
+    grammarPatterns.push({
+      pattern: "Contrastive Discourse Marker",
+      explanation: "Signals a contrast or nuanced concession between two clauses.",
+    });
+  }
+  if (/\b(?:in the way|the way that|how)\b/i.test(text)) {
+    grammarPatterns.push({
+      pattern: "Manner Relative Clause",
+      explanation: "Describes how an action is performed ('in the way [that] + clause').",
+    });
+  }
+  if (!grammarPatterns.length && words.length > 3) {
+    grammarPatterns.push({
+      pattern: sentences.length > 1 ? "Multi-clause Discourse" : "Declarative Clause Structure",
+      explanation: `Contains ${words.length} words across ${sentences.length || 1} sentence(s) (${estimatedLevel} complexity).`,
+    });
+  }
+
+  return {
+    wordCount: words.length,
+    sentenceCount: Math.max(1, sentences.length),
+    estimatedLevel,
+    keyTerms,
+    grammarPatterns,
+  };
 }

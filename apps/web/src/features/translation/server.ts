@@ -1,5 +1,6 @@
-const LANGUAGES = new Set(["vi", "en", "ja", "ko", "fr", "es", "de", "zh", "ru", "pt", "it"]);
-const ENGINES = new Set(["google", "siliconflow", "mymemory", "libretranslate", "microsoft"]);
+import { analyzeSourceText, SUPPORTED_LANGUAGES, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
+const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
+const ENGINES = SUPPORTED_TRANSLATION_ENGINES;
 const MAX_TEXT_LENGTH = 2000;
 const PROVIDER_TIMEOUT_MS = 8000;
 
@@ -274,107 +275,7 @@ function buildProviderOrder(preferredEngine: string): Array<[string, ProviderFn]
   return ordered.map(name => [name, PROVIDER_MAP[name]!]);
 }
 
-function lemmatizeEnglishWord(raw: string): string {
-  const w = raw.toLowerCase().replace(/[^a-z'-]/g, "");
-  if (w.length <= 3) return w;
-  if (w.endsWith("ies") && w.length > 4) return w.slice(0, -3) + "y";
-  if (w.endsWith("ves") && w.length > 4) return w.slice(0, -3) + "f";
-  if (w.endsWith("ing") && w.length > 5) {
-    const stem = w.slice(0, -3);
-    return /(.)\1$/.test(stem) ? stem.slice(0, -1) : stem;
-  }
-  if (w.endsWith("ed") && w.length > 4) {
-    const stem = w.slice(0, -2);
-    return /(.)\1$/.test(stem) ? stem.slice(0, -1) : stem;
-  }
-  if (w.endsWith("es") && /(sh|ch|x|s|z)es$/.test(w)) return w.slice(0, -2);
-  if (w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us") && !w.endsWith("is")) return w.slice(0, -1);
-  return w;
-}
 
-export function analyzeSourceText(text: string) {
-  const words = text.match(/[\p{L}\p{M}'’-]+/gu) || [];
-  const sentences = text.split(/(?<=[.!?。！？])\s+/u).filter(Boolean);
-  const avgWordLen = words.length
-    ? words.reduce((sum, w) => sum + w.length, 0) / words.length
-    : 0;
-  const estimatedLevel: "A1-A2" | "B1-B2" | "C1-C2" =
-    avgWordLen >= 6.2 || words.length >= 28 ? "C1-C2" : avgWordLen >= 4.8 || words.length >= 14 ? "B1-B2" : "A1-A2";
-
-  const stopWords = new Set([
-    "the", "and", "that", "have", "for", "not", "with", "you", "this", "but", "his",
-    "from", "they", "say", "her", "she", "will", "one", "all", "would", "there", "their",
-    "what", "out", "about", "who", "get", "which", "when", "make", "can", "like", "time",
-    "just", "him", "know", "take", "into", "year", "your", "some", "could", "them", "see",
-    "other", "than", "then", "now", "look", "only", "come", "its", "over", "think", "also",
-    "was", "were", "are", "been", "has", "had", "way", "tell",
-  ]);
-
-  const seen = new Set<string>();
-  const keyTerms: Array<{ word: string; lemma: string; role: string; note: string }> = [];
-  for (const token of words) {
-    const lower = token.toLocaleLowerCase();
-    if (lower.length < 5 || stopWords.has(lower) || seen.has(lower)) continue;
-    seen.add(lower);
-    const lemma = lemmatizeEnglishWord(lower);
-    const role = lower.endsWith("ly")
-      ? "Adverb"
-      : lower.endsWith("tion") || lower.endsWith("ment") || lower.endsWith("ness") || lower.endsWith("ence") || lower.endsWith("ance")
-      ? "Noun"
-      : lower.endsWith("ive") || lower.endsWith("ous") || lower.endsWith("ful") || lower.endsWith("able") || lower.endsWith("tle")
-      ? "Adjective"
-      : lower.endsWith("ing") || lower.endsWith("ed")
-      ? "Verb form"
-      : "Core term";
-    keyTerms.push({
-      word: token,
-      lemma,
-      role,
-      note: lemma !== lower ? `Base form: "${lemma}"` : `High-utility ${role.toLowerCase()}`,
-    });
-    if (keyTerms.length >= 5) break;
-  }
-
-  const grammarPatterns: Array<{ pattern: string; explanation: string }> = [];
-  if (/\bthere\s+(?:is|are|was|were)\b/i.test(text)) {
-    grammarPatterns.push({
-      pattern: "There + be (Existential clause)",
-      explanation: "Introduces the existence or presence of a state, idea, or distinction.",
-    });
-  }
-  if (/\b(?:have|has|had)\s+\w+(?:ed|en)\b/i.test(text)) {
-    grammarPatterns.push({
-      pattern: "Perfect Aspect (have/has + V-ed)",
-      explanation: "Connects a past action or experience to the present moment.",
-    });
-  }
-  if (/\b(?:although|however|despite|while|whereas|yet)\b/i.test(text)) {
-    grammarPatterns.push({
-      pattern: "Contrastive Discourse Marker",
-      explanation: "Signals a contrast or nuanced concession between two clauses.",
-    });
-  }
-  if (/\b(?:in the way|the way that|how)\b/i.test(text)) {
-    grammarPatterns.push({
-      pattern: "Manner Relative Clause",
-      explanation: "Describes how an action is performed ('in the way [that] + clause').",
-    });
-  }
-  if (!grammarPatterns.length && words.length > 3) {
-    grammarPatterns.push({
-      pattern: sentences.length > 1 ? "Multi-clause Discourse" : "Declarative Clause Structure",
-      explanation: `Contains ${words.length} words across ${sentences.length || 1} sentence(s) (${estimatedLevel} complexity).`,
-    });
-  }
-
-  return {
-    wordCount: words.length,
-    sentenceCount: Math.max(1, sentences.length),
-    estimatedLevel,
-    keyTerms,
-    grammarPatterns,
-  };
-}
 
 export async function handleTranslationRequest(request: Request): Promise<Response> {
   let body: unknown;

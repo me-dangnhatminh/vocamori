@@ -3,6 +3,7 @@ import { SUPPORTED_LANGUAGES, type SavedWord } from "@lingora/shared";
 
 type WordInput = Pick<SavedWord, "word" | "context" | "url" | "savedAt" | "deck" | "lemma" | "sourceLanguage" | "targetLanguage" | "partOfSpeech">;
 const LANGUAGE_CODES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
+const LEXEME_CHUNK_SIZE = 250;
 
 function parseWord(value: unknown, defaults: { sourceLanguage: string; targetLanguage: string }): WordInput | null {
   if (!value || typeof value !== "object") return null;
@@ -148,10 +149,14 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
         languageCode, lemma, form: item.word, partOfSpeech,
       }];
     })).values()];
-    const { data: ensuredLexemes, error: ensureError } = await account.database.rpc("ensure_lexemes", {
-      p_entries: lexicalEntries,
-    });
-    if (ensureError || !Array.isArray(ensuredLexemes)) return unavailable();
+    const ensuredLexemes = [];
+    for (let offset = 0; offset < lexicalEntries.length; offset += LEXEME_CHUNK_SIZE) {
+      const { data, error } = await account.database.rpc("ensure_lexemes", {
+        p_entries: lexicalEntries.slice(offset, offset + LEXEME_CHUNK_SIZE),
+      });
+      if (error || !Array.isArray(data)) return unavailable();
+      ensuredLexemes.push(...data);
+    }
     const lexemeIds = new Map(ensuredLexemes.map(entry => [
       `${entry.language_code}:${entry.lemma_key}:${entry.part_of_speech}`, entry.lexeme_id,
     ]));

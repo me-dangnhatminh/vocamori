@@ -1,6 +1,6 @@
 "use client";
 
-import { SUPPORTED_LANGUAGES, type SavedSentence, type SavedWord } from "@lingora/shared";
+import { resolveSpeechLocale, SUPPORTED_LANGUAGES, type SavedSentence, type SavedWord } from "@lingora/shared";
 import {
   ArrowLeft, BarChart3, BookOpen, Check, ChevronLeft, ChevronRight,
   Clock3, Folder, Info, Menu, PanelRightClose, PanelRightOpen, Play, Plus,
@@ -27,8 +27,6 @@ type PendingReview = { wordId: string; grade: Grade; id: string };
 
 const gradeLabels: Record<Grade, string> = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
 const gradeHints: Record<Grade, string> = { again: "soon", hard: "later", good: "next", easy: "longer" };
-const speechLocales: Record<string, string> = { vi: "vi-VN", en: "en-US", ja: "ja-JP", ko: "ko-KR", fr: "fr-FR",
-  es: "es-ES", de: "de-DE", zh: "zh-CN", it: "it-IT", pt: "pt-PT", ru: "ru-RU" };
 const languageName = (code?: string) => SUPPORTED_LANGUAGES.find(language => language.code === code)?.label || code || "Source";
 
 function formatDate(timestamp?: number) {
@@ -265,7 +263,7 @@ export function RecallDeckWorkspace() {
     if (!("speechSynthesis" in window)) { setError("Trình duyệt không hỗ trợ phát âm."); return; }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = speechLocales[language] || language; utterance.rate = 0.88;
+    utterance.lang = resolveSpeechLocale(language); utterance.rate = 0.88;
     window.speechSynthesis.speak(utterance);
   }
 
