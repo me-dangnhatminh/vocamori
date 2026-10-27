@@ -1,6 +1,6 @@
 # 10 — Suggested System Architecture
 
-**Lưu ý:** Đây là kiến trúc tái dựng đề xuất, KHÔNG phải mô tả backend hoặc mã nguồn thật của Trancy.
+**Lưu ý:** Đây là kiến trúc tái dựng đề xuất, KHÔNG phải mô tả backend hoặc mã nguồn thật của sản phẩm tham khảo.
 
 ## 1. C4 level 1 — Context
 
@@ -109,7 +109,7 @@ Client local DB stores pending mutations → API validates origin/entitlement �
 | Cross-device collection sync | typical ≤10s online |
 | Document extraction | async with per-page status, no arbitrary completion promise |
 
-Targets must be tested by geography/provider and revised; they are **not** benchmarks claimed by Trancy.
+Targets must be tested by geography/provider and revised; they are **not** benchmarks claimed by sản phẩm tham khảo.
 
 ## 7. Extension-specific considerations
 

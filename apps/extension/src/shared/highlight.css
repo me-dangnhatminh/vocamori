@@ -1,4 +1,4 @@
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style]) {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style]) {
   color: inherit !important;
   background: transparent !important;
   border-radius: 4px;
@@ -8,16 +8,16 @@
   transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word]) {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word]) {
   cursor: pointer;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="annotation"] {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="annotation"] {
   background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 28%, transparent) !important;
   box-shadow: inset 0 -2px 0 var(--lingora-highlight-color, #e7853d);
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="annotation"]::after {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="annotation"]::after {
   content: "↗";
   color: var(--lingora-highlight-color, #e7853d);
   font: 700 10px Arial, sans-serif;
@@ -25,27 +25,27 @@
   margin-left: 1px;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="color"] {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="color"] {
   background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 22%, transparent) !important;
   color: var(--lingora-highlight-color, #e7853d) !important;
   font-weight: 650 !important;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="opacity"] {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="opacity"] {
   opacity: 0.58;
   background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 18%, transparent) !important;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="underline"] {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="underline"] {
   text-decoration: underline 2px var(--lingora-highlight-color, #e7853d) !important;
   text-underline-offset: 3px;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="bold"] {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="bold"] {
   color: var(--lingora-highlight-color, #e7853d) !important;
   font-weight: 800 !important;
 }
 
-:is(mark[data-trancy-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="text-color"] {
+:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style="text-color"] {
   color: var(--lingora-highlight-color, #e7853d) !important;
 }

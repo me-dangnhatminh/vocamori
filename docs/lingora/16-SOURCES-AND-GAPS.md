@@ -2,45 +2,47 @@
 
 **Research cutoff: 25/10/2026.** Sources below are official first-party pages, app stores and product changelog accessed at research time. Some pages were last updated years earlier than the October 2026 release. This is **public-surface behavior analysis**, NOT authorized decompilation or internal reverse engineering.
 
+Source URLs have been removed during the project rename; the listed observations cannot be independently checked from this document alone. They refer to an external product, not Lingora.
+
 ## 1. Primary evidence
 
 | Code | Source | Supports |
 |---|---|---|
-| S01 | https://www.trancy.org/ | web selection/full-page translation, bilingual video, sentence segmentation, collections, listening/speaking |
-| S02 | https://www.trancy.org/changelog | 7.9.5 (17/10/2026) feedback, Korean lemma, full-page improvements; 7.9.4, 7.9.3, 7.8.9, 7.8.6 |
-| S03 | https://www.trancy.org/pricing | tiers, free/premium features, PDF/ASR quota claims, shared account |
-| S04 | https://www.trancy.org/mobile | mobile subscriptions, shadowing, bilingual captions, reading mode, AI summaries |
-| S05 | https://www.trancy.org/trancy-air | system-wide translation, compare up to 5 engines, dictation, OCR, pronunciation, history |
-| S06 | https://www.trancy.org/pdf | PDF OCR/extract to Markdown, aligned bilingual PDF, screenshot AI Q&A |
-| S07 | https://chromewebstore.google.com/detail/trancy-ai-translator-dual/mjdbhokoopacimoekfgkcoogikbfgngb | extension public feature overview, version 7.9.5 |
-| S08 | https://apps.apple.com/us/app/trancy-ai-language-learning/id6475022743 | iOS/iPad YouTube/podcast, summary, shadowing, speech feedback |
-| S09 | https://play.google.com/store/apps/details?id=org.trancy.app | Android listing: YouTube AI, channel sync, wordbook, speaking |
-| S10 | https://manual.trancy.org/en/llms.txt | official docs index and current manual pages |
+| S01 | External source (URL removed) | web selection/full-page translation, bilingual video, sentence segmentation, collections, listening/speaking |
+| S02 | External source (URL removed) | 7.9.5 (17/10/2026) feedback, Korean lemma, full-page improvements; 7.9.4, 7.9.3, 7.8.9, 7.8.6 |
+| S03 | External source (URL removed) | tiers, free/premium features, PDF/ASR quota claims, shared account |
+| S04 | External source (URL removed) | mobile subscriptions, shadowing, bilingual captions, reading mode, AI summaries |
+| S05 | External source (URL removed) | system-wide translation, compare up to 5 engines, dictation, OCR, pronunciation, history |
+| S06 | External source (URL removed) | PDF OCR/extract to Markdown, aligned bilingual PDF, screenshot AI Q&A |
+| S07 | External source (URL removed) | extension public feature overview, version 7.9.5 |
+| S08 | External source (URL removed) | iOS/iPad YouTube/podcast, summary, shadowing, speech feedback |
+| S09 | External source (URL removed) | Android listing: YouTube AI, channel sync, wordbook, speaking |
+| S10 | External source (URL removed) | official docs index and current manual pages |
 
 ### Technical/user guide evidence
 
 | Code | Source | Supports |
 |---|---|---|
-| S11 | https://manual.trancy.org/en/get-started/use-extension/bilingual-subtitles/theater-mode.md | mode definition, subtitles/loop/lookup |
-| S12 | https://manual.trancy.org/en/get-started/use-extension/bilingual-subtitles/read-mode.md | scroll transcript, seek on line, save words/sentences |
-| S13 | https://manual.trancy.org/en/get-started/use-extension/bilingual-subtitles/practice-mode.md | shadowing, filling, dictation, progress and ambiguity about labels |
-| S14 | https://manual.trancy.org/en/get-started/use-extension/bilingual-subtitles/export-subtitle.md | PDF & CSV export, flags; SRT needs verification |
-| S15 | https://manual.trancy.org/en/get-started/use-extension/keyboard-shortcuts.md | default and legacy shortcuts, explicit verify warnings |
-| S16 | https://manual.trancy.org/en/get-started/use-extension/custom-translation-engine.md | engine categories & BYOK |
-| S17 | https://manual.trancy.org/en/get-started/use-learning-deck/practice-words.md | wordbook, free 100 words, flashcards, multiple contexts |
-| S18 | https://manual.trancy.org/en/get-started/use-learning-deck/practice-sentence.md | saved sentences, free 50 sentences, sync |
-| S19 | https://manual.trancy.org/en/get-started/use-learning-deck/ai-talk.md | AI talk scenarios, text/voice, TTS, assessment |
-| S20 | https://manual.trancy.org/en/get-started/use-learning-deck/watch-later.md | saved video workflow |
-| S21 | https://www.trancy.org/ai-subtitle | asynchronous Whisper-based AI captions marketing description |
-| S22 | https://www.trancy.org/download | supported extension browser downloads |
+| S11 | External source (URL removed) | mode definition, subtitles/loop/lookup |
+| S12 | External source (URL removed) | scroll transcript, seek on line, save words/sentences |
+| S13 | External source (URL removed) | shadowing, filling, dictation, progress and ambiguity about labels |
+| S14 | External source (URL removed) | PDF & CSV export, flags; SRT needs verification |
+| S15 | External source (URL removed) | default and legacy shortcuts, explicit verify warnings |
+| S16 | External source (URL removed) | engine categories & BYOK |
+| S17 | External source (URL removed) | wordbook, free 100 words, flashcards, multiple contexts |
+| S18 | External source (URL removed) | saved sentences, free 50 sentences, sync |
+| S19 | External source (URL removed) | AI talk scenarios, text/voice, TTS, assessment |
+| S20 | External source (URL removed) | saved video workflow |
+| S21 | External source (URL removed) | asynchronous Whisper-based AI captions marketing description |
+| S22 | External source (URL removed) | supported extension browser downloads |
 
 ## 2. Version-specific verified changes
 
 - **2026-10-17 v7.9.5:** in-page feedback with screenshot, new-language requests, less intrusive hover, mixed-language page detection, Korean inflected form → lemma support.
 - **2026-09-18 v7.9.4:** Vimeo, `A/S/D/Q/R` YouTube control, video word list, sense using neighboring captions, single line when same language.
-- **2026-09-08 v7.9.3:** Trancy Air macOS/Windows, global translation/dictation/OCR/compare engines, learning sync; changelog claims FSRS.
+- **2026-09-08 v7.9.3:** ứng dụng desktop tham khảo macOS/Windows, global translation/dictation/OCR/compare engines, learning sync; changelog claims FSRS.
 - **2026-07-23 v7.9.0:** subtitle hover lookup + word-level highlighting.
-- **2026-07-06 v7.8.9:** Trancy Reader 1.0, books/contextual bilingual reading.
+- **2026-07-06 v7.8.9:** ứng dụng đọc tham khảo 1.0, books/contextual bilingual reading.
 - **2026-05-29 v7.8.6:** Learning Center 2.0, YouTube/podcast player, three layouts, updated AI Talk, channel subscriptions.
 
 ## 3. Conflicts / unresolved (DO NOT state as exact parity)
@@ -81,5 +83,5 @@ Verifier/date:
 
 - Official docs are **evidence of advertised behavior**, not proof of how provider systems are built.
 - `[DESIGN]` code, schemas, thresholds, caching, privacy policies and model routing are engineering decisions suitable for an independent product.
-- No source indicates access to Trancy source repositories, private APIs, production credentials or confidential analytics.
+- No source indicates access to sản phẩm tham khảo source repositories, private APIs, production credentials or confidential analytics.
 - Before product launch check local data protection laws, platforms' ToS/licensing, intellectual property, and provider billing rules.

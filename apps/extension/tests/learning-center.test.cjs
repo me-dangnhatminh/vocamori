@@ -331,7 +331,7 @@ function startCaptionFixture() {
     window, document, chrome, MutationObserver: class { observe() {} },
     requestAnimationFrame: callback => callback(), setTimeout: () => 0,
   });
-  const host = documentElement.children.find(child => child.id === "trancy-extension-root");
+  const host = documentElement.children.find(child => child.id === "lingora-extension-root");
   return { host, messages, changes, video, storageListener };
 }
 

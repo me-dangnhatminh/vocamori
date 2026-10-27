@@ -2,11 +2,11 @@
 
 ## Mục tiêu
 
-Triển khai **sản phẩm học ngoại ngữ độc lập, tương tự về năng lực** theo các specs trong thư mục này. Không sao chép tên thương mại, giao diện đồ họa độc quyền, tài sản, mã nguồn, khóa hoặc endpoint riêng của Trancy; không vượt DRM/giới hạn nền tảng.
+Triển khai **sản phẩm học ngoại ngữ độc lập, tương tự về năng lực** theo các specs trong thư mục này. Không sao chép tên thương mại, giao diện đồ họa độc quyền, tài sản, mã nguồn, khóa hoặc endpoint riêng của sản phẩm tham khảo; không vượt DRM/giới hạn nền tảng.
 
 ## Prompt khởi động (copy vào coding agent)
 
-> Bạn là technical lead kiêm senior full-stack engineer. Hãy đọc theo thứ tự `00-README.md`, `01-PRD-AND-SCOPE.md`, `10-SYSTEM-ARCHITECTURE.md`, `11-DATA-MODEL.md`, `12-API-CONTRACTS.md`, `14-NONFUNCTIONAL-SECURITY.md`, rồi module specs của sprint hiện tại. Đừng giả định đây là công nghệ thật của Trancy; các điểm `[DESIGN]` là lựa chọn đề xuất. Trước khi code, xuất: (1) scope sprint, (2) file tree, (3) database migrations, (4) API contracts, (5) states/happy & failure flows, (6) test plan liên kết requirement IDs. Sau đó triển khai vertical slice end-to-end có dữ liệu giả/test fixture, không chỉ UI tĩnh. Đảm bảo quyền riêng tư, legal video access, i18n, accessibility, idempotency, error recovery. Không hardcode tier price/quota; dùng server entitlements. Kết thúc bằng test evidence, các TODO chưa chứng thực và chỉ rõ những gì chưa làm.
+> Bạn là technical lead kiêm senior full-stack engineer. Hãy đọc theo thứ tự `00-README.md`, `01-PRD-AND-SCOPE.md`, `10-SYSTEM-ARCHITECTURE.md`, `11-DATA-MODEL.md`, `12-API-CONTRACTS.md`, `14-NONFUNCTIONAL-SECURITY.md`, rồi module specs của sprint hiện tại. Đừng giả định đây là công nghệ thật của sản phẩm tham khảo; các điểm `[DESIGN]` là lựa chọn đề xuất. Trước khi code, xuất: (1) scope sprint, (2) file tree, (3) database migrations, (4) API contracts, (5) states/happy & failure flows, (6) test plan liên kết requirement IDs. Sau đó triển khai vertical slice end-to-end có dữ liệu giả/test fixture, không chỉ UI tĩnh. Đảm bảo quyền riêng tư, legal video access, i18n, accessibility, idempotency, error recovery. Không hardcode tier price/quota; dùng server entitlements. Kết thúc bằng test evidence, các TODO chưa chứng thực và chỉ rõ những gì chưa làm.
 
 ## Vertical slices khuyến nghị
 

@@ -1,6 +1,6 @@
 # 09 — UX Information Architecture, Screens & States
 
-**Mục đích:** Screen-level specs cho thiết kế Figma/implementation. Không yêu cầu sao chép pixel-perfect Trancy hay asset có bản quyền.
+**Mục đích:** Screen-level specs cho thiết kế Figma/implementation. Không yêu cầu sao chép pixel-perfect sản phẩm tham khảo hay asset có bản quyền.
 
 ## 1. Global design tokens `[DESIGN]`
 

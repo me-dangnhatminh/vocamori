@@ -1,6 +1,6 @@
 # 14 — Nonfunctional Requirements, Security & Compliance
 
-**Các chỉ tiêu là `[DESIGN]`; không phải công bố SLA của Trancy.**
+**Các chỉ tiêu là `[DESIGN]`; không phải công bố SLA của sản phẩm tham khảo.**
 
 ## 1. Performance / reliability
 
@@ -47,7 +47,7 @@
 - Only access subtitles/audio through APIs/interface/use cases permitted by content provider and user rights.
 - No DRM bypass, unauthorized media downloads, account credential interception or protected stream capture.
 - Copyright and licensing for imported docs/audio/video must be disclosed to user, with appropriate removal policies.
-- Avoid cloning Trancy name, icon, trademark, screenshot assets, or proprietary brand copy.
+- Avoid cloning sản phẩm tham khảo name, icon, trademark, screenshot assets, or proprietary brand copy.
 - Compliance review for app stores, browser stores, cookie/data transfer regulations, accessibility, payment providers.
 
 ## 6. Observability & support

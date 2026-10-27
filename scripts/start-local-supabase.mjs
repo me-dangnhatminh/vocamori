@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-const network = "trancy-supabase-local";
+const network = "lingora-supabase-local";
 const inspect = spawnSync("docker", ["network", "inspect", network], { encoding: "utf8" });
 
 if (inspect.status === 0) {

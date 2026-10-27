@@ -1,6 +1,6 @@
 # 11 — Conceptual & Relational Data Model (PostgreSQL recommendation)
 
-**`[DESIGN]` toàn bộ schema, không suy ra cơ sở dữ liệu Trancy thật.** Dùng `uuid` PK, timestamps UTC, `deleted_at` soft-delete nơi cần sync. `JSONB` chỉ cho flexible metadata, không thay thế relation quan trọng.
+**`[DESIGN]` toàn bộ schema, không suy ra cơ sở dữ liệu sản phẩm tham khảo thật.** Dùng `uuid` PK, timestamps UTC, `deleted_at` soft-delete nơi cần sync. `JSONB` chỉ cho flexible metadata, không thay thế relation quan trọng.
 
 ## 1. Core identity and billing
 

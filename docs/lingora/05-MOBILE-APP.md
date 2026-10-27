@@ -1,6 +1,6 @@
 # 05 — Mobile App (iOS/Android)
 
-**Mục tiêu:** chi tiết đủ để tái dựng trải nghiệm học ngoại ngữ bằng YouTube và podcast trên điện thoại, tương đồng chức năng với Trancy mobile mà không sao chép thương hiệu. `[OBS]` App Store 2026 mô tả YouTube & podcast, AI captions/summaries, shadowing, pronunciation assessment; Google Play có thể có mô tả cũ nói podcast 'coming soon'. Ưu tiên ngày cập nhật/sản phẩm thật khi verify.
+**Mục tiêu:** chi tiết đủ để tái dựng trải nghiệm học ngoại ngữ bằng YouTube và podcast trên điện thoại, tương đồng chức năng với ứng dụng di động tham khảo mà không sao chép thương hiệu. `[OBS]` App Store 2026 mô tả YouTube & podcast, AI captions/summaries, shadowing, pronunciation assessment; Google Play có thể có mô tả cũ nói podcast 'coming soon'. Ưu tiên ngày cập nhật/sản phẩm thật khi verify.
 
 ## 1. Navigation & screen tree `[DESIGN]`
 
@@ -14,7 +14,7 @@
 
 - **MOB-001** 3 bước: chọn `nativeLanguage`, `learningLanguage`, mục tiêu nhẹ (listen/speak/read). Có skip; thay đổi sau onboarding.
 - **MOB-002** Sign-in có thể sau khi trải nghiệm discover; trước cloud save yêu cầu login. Use system auth providers phù hợp app policies.
-- **MOB-003** Ask mic permission đúng lúc bắt đầu speaking, không hỏi từ splash. YouTube channel subscription sync yêu cầu OAuth scope tối thiểu và lời giải thích; có thể dùng Trancy subscription riêng không kết nối account YouTube.
+- **MOB-003** Ask mic permission đúng lúc bắt đầu speaking, không hỏi từ splash. YouTube channel subscription sync yêu cầu OAuth scope tối thiểu và lời giải thích; có thể dùng đăng ký riêng của sản phẩm tham khảo riêng không kết nối account YouTube.
 - **MOB-004** Notification opt-in riêng (new subscriptions/due reminders), mặc định off.
 
 ## 3. Discover & content

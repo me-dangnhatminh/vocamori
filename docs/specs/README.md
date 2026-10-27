@@ -4,6 +4,7 @@
 
 | Phạm vi chuẩn | Đặc tả | Trạng thái |
 | --- | --- | --- |
+| Tên dự án và đường dẫn tài liệu | [project-name](project-name.md) | Verified |
 | Workspace và build extension | [monorepo](monorepo.md) | Implemented |
 | Promote shared và UI | [tích hợp package](monorepo-package-promotion.md) | Implemented |
 | Extension TypeScript | [chuyển mã nguồn runtime](extension-typescript-migration.md) | Verified |

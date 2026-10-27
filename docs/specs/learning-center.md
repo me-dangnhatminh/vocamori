@@ -4,7 +4,7 @@
 
 ## Phạm vi
 
-Lingora dùng dữ liệu của tài khoản để dẫn người học từ trang chủ đến phiên ôn từ, bài học YouTube, kho từ, câu và deck. Tài liệu [Trancy](../trancy-rea/00-README.md) chỉ là nguồn tham khảo có nhãn quan sát/thiết kế/xác minh, không mô tả hành vi Lingora.
+Lingora dùng dữ liệu của tài khoản để dẫn người học từ trang chủ đến phiên ôn từ, bài học YouTube, kho từ, câu và deck. Tài liệu [sản phẩm tham khảo](../lingora/00-README.md) chỉ là nguồn tham khảo có nhãn quan sát/thiết kế/xác minh, không mô tả hành vi Lingora.
 
 ## Hành vi dự định
 

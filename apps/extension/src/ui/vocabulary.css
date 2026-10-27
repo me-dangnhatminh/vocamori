@@ -1228,7 +1228,7 @@ button.bento-card:hover {
   margin: 0;
 }
 
-.trancy-radio-row {
+.lingora-radio-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1238,26 +1238,26 @@ button.bento-card:hover {
   cursor: pointer;
 }
 
-.trancy-radio-row:last-child {
+.lingora-radio-row:last-child {
   border-bottom: 0;
 }
 
-.trancy-radio-text {
+.lingora-radio-text {
   display: grid;
   gap: 2px;
 }
 
-.trancy-radio-text strong {
+.lingora-radio-text strong {
   font-size: 13.5px;
   font-weight: 600;
 }
 
-.trancy-radio-text small {
+.lingora-radio-text small {
   color: var(--color-text-muted);
   font-size: 11.5px;
 }
 
-.trancy-radio-row input[type="radio"] {
+.lingora-radio-row input[type="radio"] {
   appearance: none;
   flex: none;
   width: 20px;
@@ -1271,12 +1271,12 @@ button.bento-card:hover {
   cursor: pointer;
 }
 
-.trancy-radio-row input[type="radio"]:checked {
+.lingora-radio-row input[type="radio"]:checked {
   border-color: var(--color-action-primary);
   background: var(--color-action-primary);
 }
 
-.trancy-radio-row input[type="radio"]:checked::after {
+.lingora-radio-row input[type="radio"]:checked::after {
   content: "✓";
   color: #ffffff;
   font-size: 12px;

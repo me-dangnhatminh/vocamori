@@ -1,17 +1,17 @@
-# Trancy Reverse-Engineering Specs — Bản thiết kế tái dựng hành vi
+# sản phẩm tham khảo Reverse-Engineering Specs — Bản thiết kế tái dựng hành vi
 
 **Ngày khóa phạm vi:** 25/10/2026  
 **Ngôn ngữ:** Tiếng Việt  
-**Mục đích:** Bộ đặc tả độc lập có thể chuyển thành backlog, wireframe, API contracts và test cases để xây dựng **một sản phẩm tương tự về khả năng**, không sao chép thương hiệu, tài sản hay mã nguồn của Trancy.
+**Mục đích:** Bộ đặc tả độc lập có thể chuyển thành backlog, wireframe, API contracts và test cases để xây dựng **một sản phẩm tương tự về khả năng**, không sao chép thương hiệu, tài sản hay mã nguồn của sản phẩm tham khảo.
 
 ## 1. Đọc trước khi triển khai
 
 **Độ tin cậy của mệnh đề**:
 - `[OBS]`: hành vi/tính năng được nhà cung cấp công bố trên trang chính thức, manual, changelog hoặc listing cửa hàng ứng dụng; ghi nguồn trong `16-SOURCES-AND-GAPS.md`.
-- `[DESIGN]`: giải pháp/chi tiết được nhóm reverse-engineering đề xuất, **không** khẳng định Trancy đang dùng như vậy.
+- `[DESIGN]`: giải pháp/chi tiết được nhóm reverse-engineering đề xuất, **không** khẳng định sản phẩm tham khảo đang dùng như vậy.
 - `[VERIFY]`: chưa kiểm chứng trực tiếp; cần test bằng sản phẩm đang chạy trước khi đặt mục tiêu pixel/behavior parity.
 
-**Phạm vi:** Chrome/Edge/Firefox/Safari extension; iOS/Android; web Learning Center; PDF/Reader; ứng dụng macOS/Windows (Trancy Air). Không bao gồm đọc mã đóng, lấy cắp khóa, tái sử dụng tài sản có bản quyền hoặc vượt qua DRM/hạn chế kỹ thuật của nền tảng video.
+**Phạm vi:** Chrome/Edge/Firefox/Safari extension; iOS/Android; web Learning Center; PDF/Reader; ứng dụng macOS/Windows (ứng dụng desktop tham khảo). Không bao gồm đọc mã đóng, lấy cắp khóa, tái sử dụng tài sản có bản quyền hoặc vượt qua DRM/hạn chế kỹ thuật của nền tảng video.
 
 ## 2. Tài liệu trong bộ specs
 

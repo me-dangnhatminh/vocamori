@@ -1,6 +1,6 @@
 # 12 — Proposed API Contracts v1
 
-**API là mẫu implement `[DESIGN]`, không phải endpoints của Trancy thật.** Base `/api/v1`; JSON; OAuth/OIDC signed access token; request header `X-Client-Version`; `Idempotency-Key` for mutations/jobs; RFC 3339 timestamps; API errors with stable `code`.
+**API là mẫu implement `[DESIGN]`, không phải endpoints của sản phẩm tham khảo thật.** Base `/api/v1`; JSON; OAuth/OIDC signed access token; request header `X-Client-Version`; `Idempotency-Key` for mutations/jobs; RFC 3339 timestamps; API errors with stable `code`.
 
 ## 1. Common envelopes
 

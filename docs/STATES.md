@@ -4,6 +4,7 @@ Cập nhật: 2026-10-27. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Bảo trì tài liệu
 
+- [x] Đồng bộ tên dự án, selector extension và tài liệu với Lingora. [Đặc tả](specs/project-name.md) · [Báo cáo](reports/project-name.md).
 - [x] Chuẩn hóa bản đồ tài liệu, gộp đặc tả/báo cáo chồng lấn và kiểm tra liên kết nội bộ.
 - [x] Audit và chuẩn hóa mô tả hiện trạng theo codebase, phân biệt route hiện tại với bằng chứng lịch sử.
 

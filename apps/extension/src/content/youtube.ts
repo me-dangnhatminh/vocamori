@@ -37,7 +37,7 @@ export function startYoutubeContent() {
   const cueHistory: any[] = [];
 
   const host = document.createElement("div");
-  host.id = "trancy-extension-root";
+  host.id = "lingora-extension-root";
   host.style.cssText =
     "all:initial;position:fixed;z-index:2147483646;left:50%;bottom:14%;transform:translateX(-50%);pointer-events:none";
   const shadow = host.attachShadow({ mode: "open" });
@@ -367,7 +367,7 @@ export function startYoutubeContent() {
 
   const nativeStyle = document.createElement("style");
   nativeStyle.textContent =
-    "html.trancy-captions-active .ytp-caption-window-container{opacity:0!important}";
+    "html.lingora-captions-active .ytp-caption-window-container{opacity:0!important}";
   document.documentElement.append(nativeStyle);
 
   readSyncWithCallback(
@@ -518,7 +518,7 @@ export function startYoutubeContent() {
       box.classList.add("off");
       hud.classList.add("off");
       drawer.classList.add("off");
-      document.documentElement.classList.remove("trancy-captions-active");
+      document.documentElement.classList.remove("lingora-captions-active");
       return;
     }
     if (source === lastSource) return;
@@ -546,7 +546,7 @@ export function startYoutubeContent() {
     translated.textContent = "…";
     box.classList.remove("off");
     hud.classList.remove("off");
-    document.documentElement.classList.add("trancy-captions-active");
+    document.documentElement.classList.add("lingora-captions-active");
 
     const historyEntry = { source, translation: "…", time: currentCueStart };
     cueHistory.push(historyEntry);

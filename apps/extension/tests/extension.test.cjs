@@ -58,12 +58,9 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   assert.match(vocabulary, /data-panel="vocabulary"/);
   assert.match(vocabulary, /data-panel="settings"/);
   assert.match(vocabulary, /class="side-rail top-nav"/);
-  assert.doesNotMatch(popup, /Trancy/);
   assert.match(webContent, /document\.createTextNode\("Lingora"\)/);
-  assert.doesNotMatch(webContent, /Trancy/);
   assert.match(page, /lingora-extension\.zip/);
   assert.match(page, /aria-label="Lingora home"/);
-  assert.doesNotMatch(page, /Trancy/);
   assert.match(layout, /Lingora — Learn from what you watch/);
   assert.match(packageScript, /lingora-extension\.zip/);
 
@@ -193,14 +190,14 @@ test("caption translation, saving with context, and caption removal", () => {
     requestAnimationFrame: callback => callback()
   });
 
-  const host = root.children.find(child => child.id === "trancy-extension-root");
+  const host = root.children.find(child => child.id === "lingora-extension-root");
   const box = host.shadowRoot.children[1];
   const original = box.children[0];
   assert.equal(messages[0].source, "A subtle difference");
   assert.equal(messages[0].sourceLanguage, "en");
   assert.equal(messages[0].language, "vi");
   assert.equal(box.children[1].textContent, "Một sự khác biệt tinh tế");
-  assert.equal(root.classList.contains("trancy-captions-active"), true);
+  assert.equal(root.classList.contains("lingora-captions-active"), true);
   original.children.find(child => child.textContent === "subtle").listeners.click();
   assert.equal(messages[1].type, "open-caption-word");
   assert.equal(messages[1].word, "subtle");
@@ -210,13 +207,13 @@ test("caption translation, saving with context, and caption removal", () => {
   document.caption = "";
   observer();
   assert.equal(box.classList.contains("off"), true);
-  assert.equal(root.classList.contains("trancy-captions-active"), false);
+  assert.equal(root.classList.contains("lingora-captions-active"), false);
 
   document.caption = "A new line";
   observer();
   onStorageChange({ enabled: { newValue: false } }, "sync");
   assert.equal(box.classList.contains("off"), true);
-  assert.equal(root.classList.contains("trancy-captions-active"), false);
+  assert.equal(root.classList.contains("lingora-captions-active"), false);
   onStorageChange({ enabled: { newValue: true }, sourceLanguage: { newValue: "fr" } }, "sync");
   assert.equal(messages.at(-1).sourceLanguage, "fr");
   assert.equal(box.classList.contains("off"), false);

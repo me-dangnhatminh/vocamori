@@ -33,7 +33,7 @@
 ## 3. Spaced repetition `[DESIGN]`
 
 - **LEARN-040** Each card maintains `state: new|learning|review|relearning`, `dueAt`, `stability`, `difficulty`, `reps`, `lapses`, `lastReviewedAt`.
-- **LEARN-041** When user rates `Again/Hard/Good/Easy`, scheduler computes next due; use a documented FSRS implementation or simpler SM-2 for P0, do not claim same algorithm Trancy uses.
+- **LEARN-041** When user rates `Again/Hard/Good/Easy`, scheduler computes next due; use a documented FSRS implementation or simpler SM-2 for P0, do not claim same algorithm sản phẩm tham khảo uses.
 - **LEARN-042** Review prompt hides meaning, accessible reveal, record latency optional; protect against accidental double submission.
 - **LEARN-043** Offline reviews stored with UUID and client timestamp; merge into ordered review log on sync; don't silently override progress.
 - **LEARN-044** Daily target/streak strictly optional; encourage flexible study habits, no shaming; speak/listen exercises remain accessible outside streak.

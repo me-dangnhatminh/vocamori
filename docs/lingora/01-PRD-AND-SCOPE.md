@@ -31,7 +31,7 @@
 | Learning Center `[OBS]` | Wordbook, sentence book, watch later, flashcards, YouTube/podcast subscription, AI Talk | Cross-device synced study platform |
 | Mobile `[OBS]` | iOS & Android, YouTube/podcast learning, subtitle, summary, shadowing, subscriptions | Mobile app with entitlement-aware views |
 | PDF/Reader `[OBS]` | OCR PDF → Markdown, bilingual compare, Q&A; Reader 1.0 for books | Library/import/reading engine |
-| Trancy Air `[OBS]` | macOS/Windows translate in inputs, selection lookup, screenshot OCR, dictation | Consent-driven native hotkey tool |
+| ứng dụng desktop tham khảo `[OBS]` | macOS/Windows translate in inputs, selection lookup, screenshot OCR, dictation | Consent-driven native hotkey tool |
 | Subscription `[OBS]` | Free, Premium, advanced AI, BYOK; limits depend on plan | Server-side entitlement/quota ledger |
 
 ## 4. Vai trò & quyền
@@ -66,9 +66,9 @@
 
 ## 7. Out of scope & rủi ro
 
-- Không yêu cầu tái sử dụng giao diện/logo, assets, nội dung video hay trademark Trancy.
+- Không yêu cầu tái sử dụng giao diện/logo, assets, nội dung video hay trademark sản phẩm tham khảo.
 - Không cam kết hỗ trợ mọi nền tảng DRM/streaming. Không xây cơ chế né giới hạn/nội dung bảo vệ.
-- Không kết luận công nghệ backend thật của Trancy từ bề mặt sản phẩm.
+- Không kết luận công nghệ backend thật của sản phẩm tham khảo từ bề mặt sản phẩm.
 - Không biến phản hồi pronunciation thành chẩn đoán khả năng ngôn ngữ; đó chỉ là feedback thực hành.
 
 ## 8. Ưu tiên

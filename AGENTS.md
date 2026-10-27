@@ -5,7 +5,7 @@
 1. Trước khi sửa hành vi, đọc `docs/STATES.md` và `docs/ARCHITECTURE.md`. Đánh dấu công việc: `[-]` đang làm, `[x]` đã kiểm chứng, `[ ]` chưa hoàn thành.
 2. Với hành vi hoặc hợp đồng mới, đọc/viết đặc tả trong `docs/specs/` trước khi triển khai.
 3. Sau khi kiểm chứng đặc tả, ghi báo cáo vào `docs/reports/` và liên kết từ `docs/STATES.md`.
-4. Khi đối chiếu Trancy, dùng `docs/trancy-rea/` **chỉ để tham khảo**. Phân biệt quan sát, đề xuất và thông tin chưa xác minh.
+4. Khi đối chiếu sản phẩm tham khảo, dùng `docs/lingora/` **chỉ để tham khảo**. Phân biệt quan sát, đề xuất và thông tin chưa xác minh.
 5. Cập nhật tài liệu đúng nơi theo `docs/README.md`; chạy kiểm thử tối thiểu đủ chứng minh thay đổi.
 6. Khi sửa import hoặc package boundary, tuân thủ `docs/ARCHITECTURE.md` và chạy `apps/extension/tests/workspace-boundaries.test.cjs`.
 

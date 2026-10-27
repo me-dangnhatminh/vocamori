@@ -49,7 +49,7 @@ export function startWebContent() {
   })();
 
   const host = document.createElement("div");
-  host.id = "trancy-web-tools-root";
+  host.id = "lingora-web-tools-root";
   host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
   const shadow = host.attachShadow({ mode: "open" });
   const syncTheme = () => { host.setAttribute("data-theme", document.documentElement?.dataset?.theme || "system"); };
@@ -222,7 +222,7 @@ export function startWebContent() {
     setTimeout(lookupSelection, 0);
   });
   document.addEventListener("click", event => {
-    const mark = (event.target as Element | null)?.closest?.("mark[data-lingora-new-word],mark[data-trancy-highlight]");
+    const mark = (event.target as Element | null)?.closest?.("mark[data-lingora-new-word],mark[data-lingora-highlight]");
     if (!mark) return;
     suppressSelection = true;
     const word = (mark.textContent || "").trim();
@@ -322,7 +322,7 @@ export function startWebContent() {
       const node = walker.currentNode;
       if (
         node.parentElement?.closest(
-          "script,style,noscript,textarea,input,select,option,button,[contenteditable='true'],mark,[data-trancy-highlight],[data-lingora-new-word]",
+          "script,style,noscript,textarea,input,select,option,button,[contenteditable='true'],mark,[data-lingora-highlight],[data-lingora-new-word]",
         )
       ) {
         continue;
@@ -340,7 +340,7 @@ export function startWebContent() {
   function refreshHighlights() {
     hideHoverTip();
     for (const mark of document.querySelectorAll(
-      "mark[data-trancy-highlight],mark[data-lingora-new-word]",
+      "mark[data-lingora-highlight],mark[data-lingora-new-word]",
     )) {
       mark.replaceWith(document.createTextNode(mark.textContent || ""));
     }
@@ -368,7 +368,7 @@ export function startWebContent() {
       if (
         !parent ||
         parent.closest(
-          "script,style,noscript,textarea,input,select,option,button,[contenteditable='true'],[data-trancy-highlight],[data-lingora-new-word]",
+          "script,style,noscript,textarea,input,select,option,button,[contenteditable='true'],[data-lingora-highlight],[data-lingora-new-word]",
         )
       ) {
         continue;
@@ -388,7 +388,7 @@ export function startWebContent() {
           end = start + item.word.length;
         if (start > cursor) fragment.append(document.createTextNode(value.slice(cursor, start)));
         const mark = document.createElement("mark");
-        if (kind === "saved") mark.dataset.trancyHighlight = "true";
+        if (kind === "saved") mark.dataset.lingoraHighlight = "true";
         else mark.dataset.lingoraNewWord = "true";
         mark.dataset.style = highlightStyle;
         mark.style.setProperty(
@@ -460,7 +460,7 @@ export function startWebContent() {
 
   function showSavedWordTranslation(event: any) {
     if (!savedWordHoverTranslation || hoverTip.classList.contains("word-detail-open")) return;
-    const mark = (event.target as Element | null)?.closest?.("mark[data-trancy-highlight]");
+    const mark = (event.target as Element | null)?.closest?.("mark[data-lingora-highlight]");
     if (!mark || mark === hoveredMark) return;
     hoveredMark = mark;
     const request = ++hoverRequestId;
@@ -917,7 +917,7 @@ export function startWebContent() {
   function hideSavedWordTranslation(event: any) {
     if (hoverTip.classList.contains("word-detail-open")) return;
     if (!hoveredMark) return;
-    const mark = (event.target as Element | null)?.closest?.("mark[data-trancy-highlight]");
+    const mark = (event.target as Element | null)?.closest?.("mark[data-lingora-highlight]");
     if (mark && mark !== hoveredMark) return;
     if (mark && event.relatedTarget && mark.contains(event.relatedTarget)) return;
     const current = hoveredMark;

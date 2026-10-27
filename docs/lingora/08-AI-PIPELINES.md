@@ -1,6 +1,6 @@
 # 08 — AI, Transcription, Translation, Alignment & Speaking Pipelines
 
-**Đây là technical design `[DESIGN]`; providers có thể thay đổi.** `[OBS]` Public site nêu nhiều engine, Whisper-based asynchronous captioning, word explanation/grammar, summaries, speech evaluation và TTS. Không suy ra chính xác prompt/model/threshold nội bộ Trancy.
+**Đây là technical design `[DESIGN]`; providers có thể thay đổi.** `[OBS]` Public site nêu nhiều engine, Whisper-based asynchronous captioning, word explanation/grammar, summaries, speech evaluation và TTS. Không suy ra chính xác prompt/model/threshold nội bộ sản phẩm tham khảo.
 
 ## 1. Central AI gateway
 

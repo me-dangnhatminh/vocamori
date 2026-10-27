@@ -1,11 +1,11 @@
 # 15 — Proposed Roadmap, Delivery Epics & Backlog
 
-**Mục tiêu:** xây sản phẩm có khả năng tương đương theo module, không tái sử dụng code/tài sản Trancy. Thời lượng bên dưới là tương đối và cần planning theo đội ngũ.
+**Mục tiêu:** xây sản phẩm có khả năng tương đương theo module, không tái sử dụng code/tài sản sản phẩm tham khảo. Thời lượng bên dưới là tương đối và cần planning theo đội ngũ.
 
 ## 1. MVP decision
 
 **Option A — Extension-first:** nhanh nhất để chứng minh video → words → review và immersive translation.  
-**Option B — Mobile-first:** nếu mục tiêu là "app Trancy" trên iOS/Android: ưu tiên YouTube/podcast bilingual player + shadowing + wordbook, sau đó extension.  
+**Option B — Mobile-first:** nếu mục tiêu là "app sản phẩm tham khảo" trên iOS/Android: ưu tiên YouTube/podcast bilingual player + shadowing + wordbook, sau đó extension.  
 **Khuyến nghị `[DESIGN]`:** Xây chung backend + learning model, phát hành MVP A trước nếu ít kỹ sư; chọn B nếu distribution/app-store là trọng tâm.
 
 ## 2. Phase map

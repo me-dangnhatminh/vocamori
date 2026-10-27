@@ -2,7 +2,7 @@
 
 ## Nguồn tham khảo
 
-Hai snapshot HTML Trancy do người dùng cung cấp cho thấy bố cục video, cue đang học, thanh điều khiển, transcript và chế độ ghi âm. Chúng không chứng minh logic nút, nguồn dữ liệu, đánh giá hay màn hẹp. Lingora dùng component và API của mình; không sao chép markup, icon hoặc nội dung Trancy. Nguồn transcript được quy định riêng trong [đặc tả transcript](youtube-transcript-readiness.md).
+Hai snapshot HTML sản phẩm tham khảo do người dùng cung cấp cho thấy bố cục video, cue đang học, thanh điều khiển, transcript và chế độ ghi âm. Chúng không chứng minh logic nút, nguồn dữ liệu, đánh giá hay màn hẹp. Lingora dùng component và API của mình; không sao chép markup, icon hoặc nội dung sản phẩm tham khảo. Nguồn transcript được quy định riêng trong [đặc tả transcript](youtube-transcript-readiness.md).
 
 ## Hành vi dự định
 

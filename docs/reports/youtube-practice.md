@@ -17,4 +17,4 @@ Ngày kiểm chứng: 2026-10-26. [Đặc tả](../specs/youtube-practice.md).
 
 ## Giới hạn
 
-Hai snapshot tĩnh không xác nhận hành vi runtime của Trancy. Môi trường kiểm chứng khi đó thiếu Chrome/Chromium nên chưa thao tác thật với player, micro hoặc màn hẹp. YouTube và API dịch/từ điển cần mạng; web không tự lấy phụ đề YouTube cho URL bất kỳ. Web Speech API không có trên mọi trình duyệt; khi thiếu API này, việc so khớp dùng văn bản người học nhập.
+Hai snapshot tĩnh không xác nhận hành vi runtime của sản phẩm tham khảo. Môi trường kiểm chứng khi đó thiếu Chrome/Chromium nên chưa thao tác thật với player, micro hoặc màn hẹp. YouTube và API dịch/từ điển cần mạng; web không tự lấy phụ đề YouTube cho URL bất kỳ. Web Speech API không có trên mọi trình duyệt; khi thiếu API này, việc so khớp dùng văn bản người học nhập.

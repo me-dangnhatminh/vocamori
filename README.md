@@ -52,4 +52,4 @@ Schema mới có hai phiên bản: `20261025000000_core_v1.sql` và `20261026000
 
 ## Tài liệu
 
-Xem [bản đồ tài liệu và quy ước](docs/README.md). Lingora là dự án độc lập, không liên kết với Trancy hoặc các nhà cung cấp dịch vụ nêu trên.
+Xem [bản đồ tài liệu và quy ước](docs/README.md). Lingora là dự án độc lập, không liên kết với sản phẩm tham khảo hoặc các nhà cung cấp dịch vụ nêu trên.

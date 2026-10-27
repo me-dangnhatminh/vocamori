@@ -4,6 +4,7 @@ Mỗi báo cáo ghi kết quả, ngày/môi trường, bằng chứng và giới
 
 | Phạm vi | Báo cáo |
 | --- | --- |
+| Tên dự án và đường dẫn tài liệu | [đồng bộ tên Lingora](project-name.md) |
 | Workspace | [monorepo và dọn dẹp](monorepo.md) |
 | Promote shared và UI | [tích hợp package](monorepo-package-promotion.md) |
 | Package UI độc lập | [kiểm chứng trước khi tích hợp](ui-package-staging.md) |

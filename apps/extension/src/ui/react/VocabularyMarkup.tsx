@@ -369,8 +369,8 @@ export function VocabularyMarkup() {
               <fieldset className="rule-mode">
                 <legend className="subview-section-title">{"Highlight rules"}</legend>
                 <div className="subview-card">
-                  <label className="trancy-radio-row">
-                    <span className="trancy-radio-text">
+                  <label className="lingora-radio-row">
+                    <span className="lingora-radio-text">
                       <strong id="blacklist-label">{"Blacklist (0)"}</strong>
                       {" "}
                       <small>{"Works on all sites except blocked domains"}</small>
@@ -378,8 +378,8 @@ export function VocabularyMarkup() {
                     <input type="radio" name="site-mode" defaultValue="blacklist" defaultChecked={true} />
                   </label>
                   {" "}
-                  <label className="trancy-radio-row">
-                    <span className="trancy-radio-text">
+                  <label className="lingora-radio-row">
+                    <span className="lingora-radio-text">
                       <strong id="whitelist-label">{"Whitelist (0)"}</strong>
                       {" "}
                       <small>{"Works only on domains listed below"}</small>

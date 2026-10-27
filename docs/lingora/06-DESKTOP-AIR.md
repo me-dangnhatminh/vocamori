@@ -1,6 +1,6 @@
-# 06 — Trancy Air-inspired System-wide Desktop Translation (macOS/Windows)
+# 06 — ứng dụng desktop tham khảo-inspired System-wide Desktop Translation (macOS/Windows)
 
-**Quan sát `[OBS]`:** Trancy Air 1.0 công bố 09/2026 với selection lookup, translation in place, compose, compare up to 5 engines, OCR screenshot, dictation, pronunciation and sync collection. **Đặc tả này mô tả sản phẩm tương tự, không tuyên bố stack hoặc hotkey mặc định của app thật.**
+**Quan sát `[OBS]`:** ứng dụng desktop tham khảo 1.0 công bố 09/2026 với selection lookup, translation in place, compose, compare up to 5 engines, OCR screenshot, dictation, pronunciation and sync collection. **Đặc tả này mô tả sản phẩm tương tự, không tuyên bố stack hoặc hotkey mặc định của app thật.**
 
 ## 1. Capability matrix
 
@@ -65,4 +65,4 @@ Per-feature config: `lookupEngine`, `selectionEngine`, `composeEngine`, `voiceAS
 5. OCR screenshot permission denied → clear fallback.
 6. Saved translation card appears on web Learning Center with source type `desktop` but not private app name unless user opted in.
 
-**Nguồn:** Trancy Air landing and official v7.9.3 changelog; reference `16`.
+**Nguồn:** ứng dụng desktop tham khảo landing and official v7.9.3 changelog; reference `16`.

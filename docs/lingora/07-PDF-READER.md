@@ -1,6 +1,6 @@
 # 07 — PDF Translator & Reader
 
-**Quan sát `[OBS]`:** Trancy PDF: extract PDF → Markdown, OCR scanned pages, tables/formulas, bilingual side-by-side, AI screenshot Q&A, contextual read; Reader 1.0 (07/2026) supports books with word/sentence translation, side-by-side context, saved word highlighting. **Không coi accuracy quảng cáo >95% là SLA đã độc lập kiểm chứng.**
+**Quan sát `[OBS]`:** công cụ PDF tham khảo: extract PDF → Markdown, OCR scanned pages, tables/formulas, bilingual side-by-side, AI screenshot Q&A, contextual read; Reader 1.0 (07/2026) supports books with word/sentence translation, side-by-side context, saved word highlighting. **Không coi accuracy quảng cáo >95% là SLA đã độc lập kiểm chứng.**
 
 ## 1. Scope & file support `[DESIGN]`
 
@@ -12,7 +12,7 @@
 - **DOC-006** Bilingual mode original+translated in aligned panes/paragraphs; scrolling in either pane highlights corresponding block.
 - **DOC-007** `Alt+click`/select paragraph aligns/searches corresponding source block where supported `[OBS Alt shortcut product page]`.
 - **DOC-008** AI screenshot Q&A: user selects crop → assistant uses extracted text/visual context, displays evidence page reference; no invented page cite.
-- **DOC-009** Reader ingest permitted EPUB/TXT/Markdown (proposed; exact Trancy import formats not verified), retain chapter index and bookmark.
+- **DOC-009** Reader ingest permitted EPUB/TXT/Markdown (proposed; exact sản phẩm tham khảo import formats not verified), retain chapter index and bookmark.
 - **DOC-010** Reader word/sentence selection triggers standard lookup/save/context and highlights learned vocabulary.
 
 ## 2. Processing pipeline `[DESIGN]`
