@@ -57,19 +57,19 @@ export function VocabularyMarkup() {
           </div>
           <nav className="sub-scope-bar" aria-label="Vocabulary view filter">
             <button type="button" className="scope-pill active" data-vocab-scope="library">
-              <span>{"All Library"}</span>
+              <span>{"Library"}</span>
               {" "}
-              <span id="library-count" className="scope-count">{"0 words"}</span>
+              <span id="library-count" className="scope-count">{"0"}</span>
             </button>
             {" "}
             <button type="button" className="scope-pill" data-vocab-scope="page">
-              <span>{"On This Page"}</span>
+              <span>{"On page"}</span>
               {" "}
               <span id="page-count" className="scope-count accent-count">{"0"}</span>
             </button>
             {" "}
             <button type="button" className="scope-pill" data-vocab-scope="due">
-              <span>{"Due SRS"}</span>
+              <span>{"Due"}</span>
               {" "}
               <span id="due-count" className="scope-count">{"0"}</span>
             </button>
@@ -304,6 +304,7 @@ export function VocabularyMarkup() {
                     </span>
                     {" "}
                     <strong>{"Suggest new words"}</strong>
+                    <small>Suggestions currently use English words of eight letters or more.</small>
                   </span>
                   <input id="new-words-enabled" type="checkbox" role="switch" />
                 </label>

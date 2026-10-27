@@ -81,6 +81,33 @@ test("deleting by word scopes the query to the current user", async () => {
   assert.deepEqual(filters, [["user_id", "reader"], ["normalized_word", "minutes"]]);
 });
 
+test("cursor keeps microseconds and applies the id tie breaker", async () => {
+  const filters = [];
+  const query = { select() { return this; }, eq() { return this; }, order() { return this; },
+    or(value) { filters.push(value); return this; }, async range() { return { data: [], error: null }; } };
+  const server = loadServer({ userId: "reader", database: { from: () => query } });
+  const cursor = "2026-10-26T12:34:56.123456+00:00|00000000-0000-4000-8000-000000000001";
+  assert.equal((await server.handleListWordsRequest(new Request(`http://localhost/api/words?cursor=${encodeURIComponent(cursor)}`))).status, 200);
+  assert.match(filters[0], /123456\+00:00/);
+  assert.match(filters[0], /id\.gt\.00000000-0000-4000-8000-000000000001/);
+  assert.equal((await server.handleListWordsRequest(new Request("http://localhost/api/words?cursor=invalid"))).status, 400);
+});
+
+test("partial word edits update only requested fields and preserve SRS", async () => {
+  let update;
+  const query = { update(value) { update = value; return this; }, eq() { return this; }, select() { return this; },
+    async maybeSingle() { return { data: { id: "00000000-0000-4000-8000-000000000001" }, error: null }; } };
+  const server = loadServer({ userId: "reader", database: { from: () => query } });
+  const id = "00000000-0000-4000-8000-000000000001";
+  const result = await server.handleMoveWordRequest(new Request(`http://localhost/api/words/${id}`, {
+    method: "PATCH", body: JSON.stringify({ context: "A new sentence", translation: "meaning" }),
+  }), Promise.resolve({ id }));
+  assert.equal(result.status, 200);
+  assert.equal(update.context, "A new sentence");
+  assert.equal(update.translation, "meaning");
+  for (const field of ["review_stage", "reps", "ease_factor", "due_at"]) assert.equal(field in update, false);
+});
+
 test("batch save retains every form of one lexeme while saving one vocab row", async () => {
   let lexicalEntries;
   let savedRows;
@@ -95,6 +122,7 @@ test("batch save retains every form of one lexeme while saving one vocab row", a
   const database = {
     from(table) { return table === "user_preferences" ? preferences : vocabs; },
     async rpc(name, args) {
+      if (name === "upsert_user_vocabs") { savedRows = args.p_rows; return { data: savedRows.length, error: null }; }
       assert.equal(name, "ensure_lexemes");
       lexicalEntries = args.p_entries;
       return { data: [{ language_code: "en", lemma_key: "walk", part_of_speech: "verb", lexeme_id: 42 }], error: null };
@@ -125,6 +153,7 @@ test("a 500-word save bounds each lexeme RPC payload before the vocab upsert", a
       async upsert(rows) { savedRows = rows; return { error: null }; },
     }; },
     async rpc(name, args) {
+      if (name === "upsert_user_vocabs") { savedRows = args.p_rows; return { data: savedRows.length, error: null }; }
       assert.equal(name, "ensure_lexemes");
       sizes.push(args.p_entries.length);
       return { data: args.p_entries.map((entry, index) => ({

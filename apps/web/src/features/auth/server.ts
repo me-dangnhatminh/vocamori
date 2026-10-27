@@ -31,7 +31,11 @@ export async function handleSessionRequest(request: Request): Promise<Response> 
         return error ? Response.json({ error: error.message }, { status: 400 }) : Response.json({ ok: true });
       }
       const { data, error } = await auth.refreshSession({ refresh_token: input.refreshToken });
-      if (error || !data.session) return Response.json({ error: "Session expired" }, { status: 401 });
+      if (error) {
+        const expired = error.status === 400 || error.status === 401;
+        return Response.json({ error: expired ? "Session expired" : "Authentication service unavailable" }, { status: expired ? 401 : 503 });
+      }
+      if (!data.session) return Response.json({ error: "Session expired" }, { status: 401 });
       return Response.json({ session: publicSession(data.session) });
     }
 

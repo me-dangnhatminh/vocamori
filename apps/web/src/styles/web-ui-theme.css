@@ -117,7 +117,7 @@
 .lc-youtube-page .lc-suggestion-copy > span { display: inline-flex; align-items: center; gap: 4px; color: var(--color-study-accent); }
 .lc-youtube-page .transcript-list:focus-visible { outline-color: var(--color-study-accent); }
 .lc-youtube-page .tc-source.lc-transcript-line:hover { color: var(--color-study-accent); }
-.lc-youtube-page .lc-study-sidebar-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lc-youtube-page .lc-study-sidebar-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* Word lookup floats beside its clicked token, independent of the transcript scroller. */
 .lc-word-popover {

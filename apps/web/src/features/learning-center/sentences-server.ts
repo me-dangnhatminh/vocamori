@@ -1,5 +1,5 @@
 import { userClient } from "../../lib/supabase/server";
-import { SUPPORTED_LANGUAGES } from "@lingora/shared";
+import { SUPPORTED_LANGUAGES, formatPaginationCursor, parsePaginationCursor } from "@lingora/shared";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const languages = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
@@ -41,11 +41,22 @@ export async function handleListSentencesRequest(request: Request): Promise<Resp
   try {
     const account = await userClient(request);
     if (!account) return Response.json({ error: "Sign in required" }, { status: 401 });
-    const { data, error } = await account.database.from("sentences")
+    const params = new URL(request.url).searchParams;
+    const offset = Number(params.get("offset") || "0");
+    const rawCursor = params.get("cursor");
+    const cursor = rawCursor ? parsePaginationCursor(rawCursor) : null;
+    if (!Number.isSafeInteger(offset) || offset < 0 || (rawCursor && !cursor)) return Response.json({ error: "Invalid pagination" }, { status: 400 });
+    let query = account.database.from("sentences")
       .select("id,source_text,translated_text,source_language,target_language,source_url,timestamp_ms,saved_at")
-      .eq("user_id", account.userId).order("saved_at", { ascending: false }).limit(500);
+      .eq("user_id", account.userId).order("saved_at", { ascending: false }).order("id", { ascending: true });
+    if (cursor) query = query.or(`saved_at.lt.${cursor.savedAtIso},and(saved_at.eq.${cursor.savedAtIso},id.gt.${cursor.id})`);
+    const start = cursor ? 0 : offset;
+    const { data, error } = await query.range(start, start + 499);
     if (error) throw error;
-    return Response.json({ sentences: data.map(publicSentence) }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ sentences: data.map(publicSentence),
+      nextOffset: data.length === 500 && !cursor ? offset + 500 : null,
+      nextCursor: data.length === 500 ? formatPaginationCursor(data[data.length - 1]!.saved_at, data[data.length - 1]!.id) : null,
+    }, { headers: { "cache-control": "no-store" } });
   } catch {
     return Response.json({ error: "Sentences unavailable" }, { status: 503 });
   }

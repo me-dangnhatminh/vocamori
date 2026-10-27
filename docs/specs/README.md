@@ -17,6 +17,8 @@
 | Deck và toàn bộ surface YouTube | [Deck, wireframe, navigation và lookup card](deck-and-youtube-wireframe.md) | Implemented / Unverified |
 | Từ điển đa ngôn ngữ | [OntoLex-Lemon](ontolex-dictionary.md) | Implemented |
 | Đồng bộ từ vựng đáng tin cậy | [vocabulary sync reliability](vocabulary-sync-reliability.md) | Planned |
+| Cải thiện theo kiểm toán kỹ thuật | [technical audit improvements](technical-audit-improvements.md) | In progress |
+| QA trực quan web và extension | [web extension visual QA](web-extension-visual-qa.md) | In progress |
 | Hoàn thiện các luồng sau audit | [ISS-01–ISS-10](audit-completion.md) | In progress |
 | Audit vòng 2 còn thiếu | [Logic dùng chung và content script](round-2-cleanup.md) | Implemented / Unverified visually |
 

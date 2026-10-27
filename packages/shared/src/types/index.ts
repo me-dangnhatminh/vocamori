@@ -125,6 +125,7 @@ export interface PendingSentence extends Omit<SavedSentence, "id"> {
 export interface PendingDeletion {
   id?: string;
   word: string;
+  targetLanguage?: string;
   ownerId: string | null;
   deletedAt: number;
 }

@@ -25,6 +25,10 @@ Cập nhật: 2026-10-27. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Còn mở
 
+- [-] QA trực quan web và extension bằng Chromium: đã chụp các màn hình chính và sửa lỗi có thể tái hiện; card tra từ trên trang và các tương tác tích hợp thực còn mở. [Đặc tả](specs/web-extension-visual-qa.md) · [Báo cáo](reports/web-extension-visual-qa.md) · [Ảnh](qa/README.md).
+
+- [-] Triển khai kế hoạch cải thiện từ kiểm toán kỹ thuật: [đặc tả](specs/technical-audit-improvements.md) · [báo cáo kiểm chứng](reports/technical-audit-improvements.md). Kiểm thử tự động, SQL cô lập và Chromium với dữ liệu giả đã đạt; kiểm chứng microphone/video thực và triển khai migration còn mở.
+
 - [x] Đưa bản shared mới từ `.tmp/packages-shared.zip` vào package thử nghiệm riêng, kiểm chứng trước khi tích hợp với app. [Đặc tả](specs/shared-package-staging.md) · [Báo cáo](reports/shared-package-staging.md).
 
 - [x] Thêm `@lingora/ui` từ `.tmp/packages-ui.zip` vào workspace và kiểm chứng package độc lập, chưa chuyển ứng dụng sang dùng package. [Đặc tả](specs/ui-package-staging.md) · [Báo cáo](reports/ui-package-staging.md).

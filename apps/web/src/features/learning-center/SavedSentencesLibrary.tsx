@@ -3,6 +3,7 @@
 import { resolveSpeechLocale, type SavedSentence } from "@lingora/shared";
 import { ExternalLink, Search, Trash2, Volume2 } from "lucide-react";
 import { useState } from "react";
+import { useLearningCenter } from "./LearningCenterContext";
 
 function sourceLink(sentence: SavedSentence): string | null {
   if (!sentence.sourceUrl) return null;
@@ -26,13 +27,14 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete }: {
   onDelete: (sentence: SavedSentence) => Promise<void>;
 }) {
   const [query, setQuery] = useState("");
+  const { preferences } = useLearningCenter();
   const visible = sentences.filter(item => `${item.sourceText} ${item.translatedText}`
     .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   function speak(sentence: SavedSentence) {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(sentence.sourceText);
-    utterance.lang = resolveSpeechLocale(sentence.sourceLanguage);
+    utterance.lang = resolveSpeechLocale(sentence.sourceLanguage, preferences.pronunciationAccent);
     window.speechSynthesis.speak(utterance);
   }
   return <>

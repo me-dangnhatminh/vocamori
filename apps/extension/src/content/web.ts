@@ -252,21 +252,23 @@ export function startWebContent() {
     true,
   );
 
+  const pendingMutationNodes = new Set<Node>();
   const observer = new MutationObserver(records => {
-    if ((!terms.length && !candidateTerms.length) || scheduled) return;
+    if (!terms.length && !candidateTerms.length) return;
+    for (const record of records) {
+      if (record.type === "characterData") pendingMutationNodes.add(record.target);
+      else for (const node of record.addedNodes) pendingMutationNodes.add(node);
+    }
+    if (scheduled || !pendingMutationNodes.size) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      for (const record of records) {
-        if (record.type === "characterData") {
-          highlightTree(record.target, terms, "saved");
-          highlightTree(record.target, candidateTerms, "new");
-        } else {
-          for (const node of record.addedNodes) {
-            highlightTree(node, terms, "saved");
-            highlightTree(node, candidateTerms, "new");
-          }
-        }
+      const batch = [...pendingMutationNodes];
+      pendingMutationNodes.clear();
+      for (const node of batch) {
+        if (node.isConnected === false) continue;
+        highlightTree(node, terms, "saved");
+        highlightTree(node, candidateTerms, "new");
       }
     });
   });
@@ -339,11 +341,14 @@ export function startWebContent() {
 
   function refreshHighlights() {
     hideHoverTip();
+    const parents = new Set<Node>();
     for (const mark of document.querySelectorAll(
       "mark[data-lingora-highlight],mark[data-lingora-new-word]",
     )) {
+      if (mark.parentNode) parents.add(mark.parentNode);
       mark.replaceWith(document.createTextNode(mark.textContent || ""));
     }
+    for (const parent of parents) parent.normalize();
     candidateTerms = siteAllowed() ? discoverCandidates() : [];
     if (siteAllowed() && terms.length) highlightTree(document.body, terms, "saved");
     if (candidateTerms.length) highlightTree(document.body, candidateTerms, "new");
@@ -560,7 +565,7 @@ export function startWebContent() {
     const actions = document.createElement("div");
     actions.className = "hover-actions";
     const known = makeKnownButton(word);
-    const saved = makeSavedButton(word, context);
+    const saved = makeSavedButton(word, context, result);
     const close = document.createElement("button");
     close.type = "button";
     close.className = "close";
@@ -854,11 +859,11 @@ export function startWebContent() {
     button.setAttribute("aria-pressed", String(known));
   }
 
-  function makeSavedButton(word: any, context: any) {
+  function makeSavedButton(word: any, context: any, result: any) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "saved-word-button";
-    button.addEventListener("click", () => toggleSavedWord(word, context, button));
+    button.addEventListener("click", () => toggleSavedWord(word, context, button, result));
     updateSavedButton(button, word);
     return button;
   }
@@ -892,12 +897,14 @@ export function startWebContent() {
     }
   }
 
-  function toggleSavedWord(word: any, context: any, button: any) {
+  function toggleSavedWord(word: any, context: any, button: any, result: any) {
     const saved = terms.some(term => term.toLocaleLowerCase() === word.toLocaleLowerCase());
     button.disabled = true;
     const message = saved
-      ? { type: "delete-word", word }
-      : { type: "save-word", item: { word, context, deck: activeDeck, sourceLanguage, targetLanguage } };
+      ? { type: "delete-word", word, targetLanguage }
+      : { type: "save-word", item: { word, context, deck: activeDeck, sourceLanguage, targetLanguage,
+          translation: result?.translation, phonetic: result?.phonetic, lemma: result?.lemma,
+          partOfSpeech: result?.definitions?.[0]?.partOfSpeech } };
     sendRuntimeMessage(message, response => {
       if (response?.error) {
         button.disabled = false;

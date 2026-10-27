@@ -1,13 +1,21 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Session } from "@lingora/shared";
-import { parseStoredSession, sessionNeedsRefresh } from "./session";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { sanitizePreferenceSettings, type Session } from "@lingora/shared";
+import { parseStoredSession, sessionNeedsRefresh, shouldClearStoredSession } from "./session";
 
 interface LearningCenterUser {
   id: string;
   email: string;
 }
+
+export interface UserPreferencesState {
+  sourceLanguage: string; targetLanguage: string; translationEngine: string; captionEngine: string;
+  pronunciationAccent: "US" | "UK"; subtitleMode: "bilingual" | "multilingual" | "original" | "target" | "blur";
+  subtitleSpeed: number; subtitleSecondaryLanguage: string; subtitleFontSize: "sm" | "md" | "lg";
+  autoPauseSubtitle: boolean; activeDeck: string;
+}
+const DEFAULT_PREFERENCES: UserPreferencesState = { sourceLanguage: "en", targetLanguage: "vi", translationEngine: "google", captionEngine: "google", pronunciationAccent: "US", subtitleMode: "bilingual", subtitleSpeed: 1, subtitleSecondaryLanguage: "ja", subtitleFontSize: "md", autoPauseSubtitle: false, activeDeck: "My words" };
 
 interface LearningCenterContextValue {
   user: LearningCenterUser | null;
@@ -16,6 +24,8 @@ interface LearningCenterContextValue {
   signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string | null>;
+  preferences: UserPreferencesState;
+  updatePreferences: (patch: Partial<UserPreferencesState>) => Promise<void>;
 }
 
 const LearningCenterContext = createContext<LearningCenterContextValue | null>(null);
@@ -25,6 +35,11 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const [user, setUser] = useState<LearningCenterUser | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [preferences, setPreferences] = useState<UserPreferencesState>(DEFAULT_PREFERENCES);
+  const preferenceWrites = useRef<Promise<void>>(Promise.resolve());
+  const preferenceVersion = useRef(0);
+  const ownerRef = useRef<string | undefined>(undefined);
+  ownerRef.current = user?.id;
 
   useEffect(() => {
     let active = true;
@@ -33,12 +48,18 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       try {
         restored = parseStoredSession(window.localStorage.getItem(SESSION_STORAGE_KEY));
         if (restored) {
-          const response = await fetch("/api/auth/session", {
-            method: "POST", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ action: "refresh", refreshToken: restored.refreshToken }),
-          });
-          const result = response.ok ? (await response.json()) as { session?: Session } : null;
-          restored = result?.session ?? null;
+          try {
+            const response = await fetch("/api/auth/session", {
+              method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ action: "refresh", refreshToken: restored.refreshToken }),
+            });
+            if (response.ok) {
+              const result = (await response.json()) as { session?: Session };
+              restored = result.session ?? restored;
+            } else if (shouldClearStoredSession(response.status)) {
+              restored = null;
+            }
+          } catch { /* Preserve the stored session for a later retry. */ }
         }
         if (active && restored) {
           setSession(restored);
@@ -48,9 +69,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
           window.localStorage.removeItem(SESSION_STORAGE_KEY);
         }
       } catch {
-        if (active) {
-          try { window.localStorage.removeItem(SESSION_STORAGE_KEY); } catch {}
-        }
+        // Storage can be unavailable; do not treat that as an expired session.
       } finally {
         if (active) setReady(true);
       }
@@ -94,15 +113,23 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const getAccessToken = useCallback(async (): Promise<string | null> => {
     if (!session) return null;
     if (!sessionNeedsRefresh(session)) return session.accessToken;
-    const response = await fetch("/api/auth/session", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "refresh", refreshToken: session.refreshToken }),
-    });
+    let response: Response;
+    try {
+      response = await fetch("/api/auth/session", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "refresh", refreshToken: session.refreshToken }),
+      });
+    } catch {
+      throw new Error("Connection unavailable. Please try again.");
+    }
     if (!response.ok) {
-      setSession(null);
-      setUser(null);
-      try { window.localStorage.removeItem(SESSION_STORAGE_KEY); } catch {}
-      return null;
+      if (shouldClearStoredSession(response.status)) {
+        setSession(null);
+        setUser(null);
+        try { window.localStorage.removeItem(SESSION_STORAGE_KEY); } catch {}
+        return null;
+      }
+      throw new Error("Connection unavailable. Please try again.");
     }
     const result = (await response.json()) as { session?: Session };
     if (!result.session) return null;
@@ -111,6 +138,54 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
     try { window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(result.session)); } catch {}
     return result.session.accessToken;
   }, [session]);
+
+  const tokenRef = useRef(getAccessToken);
+  tokenRef.current = getAccessToken;
+  useEffect(() => {
+    let active = true;
+    const userId = user?.id;
+    setPreferences(DEFAULT_PREFERENCES);
+    if (!userId) return () => { active = false; };
+    const key = `lingora-preferences:${userId}`;
+    const version = preferenceVersion.current;
+    try {
+      const cached = sanitizePreferenceSettings(JSON.parse(window.localStorage.getItem(key) || "{}"));
+      if (cached) setPreferences({ ...DEFAULT_PREFERENCES, ...cached });
+    } catch { /* Fall back to defaults. */ }
+    void (async () => {
+      const token = await tokenRef.current();
+      if (!token) return;
+      const response = await fetch("/api/preferences", { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) return;
+      const result = await response.json() as { settings?: unknown };
+      const settings = sanitizePreferenceSettings(result.settings);
+      if (!active || !settings || version !== preferenceVersion.current) return;
+      setPreferences({ ...DEFAULT_PREFERENCES, ...settings });
+      try { window.localStorage.setItem(key, JSON.stringify(settings)); } catch {}
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
+
+  const updatePreferences = useCallback(async (patch: Partial<UserPreferencesState>) => {
+    const owner = user?.id;
+    const clean = sanitizePreferenceSettings(patch);
+    if (!owner || !clean || !Object.keys(clean).length) throw new Error("Invalid preferences");
+    preferenceVersion.current++;
+    setPreferences(previous => ({ ...previous, ...clean }));
+    const operation = preferenceWrites.current.catch(() => {}).then(async () => {
+      if (ownerRef.current !== owner) throw new Error("Account changed.");
+      const token = await tokenRef.current();
+      if (!token) throw new Error("Sign in again to save preferences.");
+      if (ownerRef.current !== owner) throw new Error("Account changed.");
+      const response = await fetch("/api/preferences", { method: "PATCH", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(clean) });
+      const result = await response.json() as { settings?: unknown; error?: string };
+      if (!response.ok) throw new Error(result.error || "Unable to save preferences.");
+      const settings = sanitizePreferenceSettings(result.settings);
+      if (settings) try { window.localStorage.setItem(`lingora-preferences:${owner}`, JSON.stringify(settings)); } catch {}
+    });
+    preferenceWrites.current = operation;
+    return operation;
+  }, [user?.id]);
 
   async function signOut(): Promise<void> {
     const previousSession = session;
@@ -136,8 +211,10 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       signUp,
       signOut,
       getAccessToken,
+      preferences,
+      updatePreferences,
     }),
-    [getAccessToken, ready, session, user],
+    [getAccessToken, preferences, ready, session, updatePreferences, user],
   );
 
   return <LearningCenterContext.Provider value={value}>{children}</LearningCenterContext.Provider>;

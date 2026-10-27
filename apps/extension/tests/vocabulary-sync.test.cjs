@@ -42,10 +42,85 @@ function harness(initial, respond) {
 }
 const ok = body => ({ ok: true, status: 200, json: async () => body });
 
+test("invalid queued word is isolated while valid words continue syncing", async () => {
+  const item = word => ({ word, context: "", url: "", deck: "My words", savedAt: 1, ownerId: userId });
+  const { send, storage } = harness({ session, savedWords: [item("invalid"), item("valid")] }, async (path, options) => {
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/decks") return ok({ decks: [] });
+    if (path.startsWith("/api/words?")) return ok({ words: [], nextOffset: null });
+    if (path === "/api/words" && options.method === "POST") {
+      const words = JSON.parse(options.body).words;
+      if (words.some(word => word.word === "invalid")) return { ok: false, status: 400, json: async () => ({ error: "Invalid word" }) };
+      return ok({ saved: words.length });
+    }
+    throw new Error(`Unexpected request ${path}`);
+  });
+  await send({ type: "list-words" });
+  assert.equal(storage.savedWords.length, 0);
+  assert.equal(storage.rejectedSyncItems.length, 1);
+  assert.equal(storage.rejectedSyncItems[0].item.word, "invalid");
+  assert.equal(storage.rejectedSyncItems[0].ownerId, userId);
+});
+
+test("failed preference updates remain queued for their owner only", async () => {
+  let offline = true;
+  const writes = [];
+  const { send, storage } = harness({ session }, async (path, options) => {
+    if (path === "/api/preferences") {
+      if (offline) throw new Error("Offline");
+      if (options.method === "PATCH") writes.push(JSON.parse(options.body));
+      return ok({ settings: options.method === "PATCH" ? JSON.parse(options.body) : {} });
+    }
+    if (path === "/api/decks") return ok({ decks: [] });
+    if (path.startsWith("/api/words?")) return ok({ words: [], nextOffset: null });
+    throw new Error(`Unexpected request ${path}`);
+  });
+  await send({ type: "sync-preferences", patch: { targetLanguage: "ja" } });
+  assert.equal(storage.pendingPreferencesByOwner.reader.targetLanguage, "ja");
+  storage.session = { ...session, userId: "other" };
+  offline = false;
+  await send({ type: "list-words" });
+  assert.equal(writes.length, 0);
+  storage.session = session;
+  await send({ type: "list-words" });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].targetLanguage, "ja");
+  assert.equal(Object.keys(storage.pendingPreferencesByOwner.reader).length, 0);
+});
+
+test("offline edit is retried for its owner and retains an intentionally empty meaning", async () => {
+  let online = false;
+  const sent = [];
+  const word = { id: wordId, word: "subtle", context: "before", translation: "old", url: "", savedAt: 1, deck: "My words" };
+  const { send, storage } = harness({ session, wordCache: { userId, words: [word], cachedAt: Date.now() } }, async (path, options) => {
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/decks") return ok({ decks: [] });
+    if (path.startsWith("/api/words?")) return ok({ words: [word], nextOffset: null });
+    if (path === `/api/words/${wordId}` && options.method === "PATCH") {
+      sent.push(JSON.parse(options.body));
+      if (!online) throw new Error("Offline");
+      return ok({ ok: true });
+    }
+    throw new Error(`Unexpected request ${path}`);
+  });
+  assert.equal((await send({ type: "update-word", id: wordId, word: word.word, context: "after", translation: "" })).pending, true);
+  assert.equal(storage.pendingWordEdits.length, 1);
+  storage.session = { ...session, userId: "other" };
+  online = true;
+  await send({ type: "list-words" });
+  assert.equal(sent.length, 1);
+  storage.session = session;
+  await send({ type: "list-words" });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].translation, "");
+  assert.equal(storage.pendingWordEdits.length, 0);
+});
+
 test("Side Panel loads every vocabulary page after the 500-word boundary", async () => {
   const offsets = [];
   const { send, storage } = harness({ session }, async path => {
     if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/decks") return ok({ decks: [] });
     const offset = Number(new URL(path, "http://localhost").searchParams.get("offset"));
     offsets.push(offset);
     const length = offset < 1000 ? 500 : 1;
@@ -85,6 +160,31 @@ test("offline deletion stays hidden, retries, and never crosses account owners",
   await send({ type: "list-words" });
   assert.equal(deletions, 2);
   assert.equal(storage.pendingDeletions.length, 0);
+});
+
+test("deleting one language keeps a same-spelled word in another language", async () => {
+  const words = [
+    { id: wordId, word: "fine", sourceLanguage: "en", targetLanguage: "vi", context: "", url: "", savedAt: 1, deck: "My words" },
+    { id: "00000000-0000-4000-8000-000000000002", word: "fine", sourceLanguage: "en", targetLanguage: "ja", context: "", url: "", savedAt: 1, deck: "My words" },
+  ];
+  const { send, storage } = harness({ session, wordCache: { userId, words, cachedAt: Date.now() } }, async path => {
+    if (path === "/api/preferences") return ok({ settings: {} });
+    throw new Error("Offline");
+  });
+  await send({ type: "delete-word", id: wordId, word: "fine" });
+  const result = await send({ type: "list-words" });
+  assert.equal(result.words.length, 1);
+  assert.equal(result.words[0].targetLanguage, "ja");
+  assert.equal(storage.pendingDeletions.length, 1);
+});
+
+test("deleting a synced word also cancels its pending save in the same language", async () => {
+  const word = { id: wordId, word: "fine", sourceLanguage: "en", targetLanguage: "vi", context: "", url: "", savedAt: 1, deck: "My words" };
+  const { id: _id, ...queued } = word;
+  const { send, storage } = harness({ session, savedWords: [{ ...queued, ownerId: userId }], wordCache: { userId, words: [word], cachedAt: Date.now() } }, async () => { throw new Error("Offline"); });
+  await send({ type: "delete-word", id: wordId, word: "fine", targetLanguage: "vi" });
+  assert.equal(storage.savedWords.length, 0);
+  assert.equal(storage.pendingDeletions.length, 1);
 });
 
 test("review retries the same mutation ID and keeps the latest SRS", async () => {

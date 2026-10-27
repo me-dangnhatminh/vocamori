@@ -1,6 +1,6 @@
 import { apiRequest } from "../../shared/api";
 import { STORAGE_KEYS, readLocal, writeLocal } from "../../shared/storage";
-import type { DataRecord, PendingSentence, Session } from "@lingora/shared";
+import { isRecord, isSupportedLanguageCode, type DataRecord, type PendingSentence, type Session } from "@lingora/shared";
 
 const YOUTUBE_WATCH = /^https:\/\/www\.youtube\.com\/watch(?:\?|$)/;
 const MAX_PENDING_SENTENCES = 500;
@@ -8,11 +8,11 @@ const MAX_PENDING_SENTENCES = 500;
 function sentencePayload(message: DataRecord, sourceUrl: string, timestampMs: number | null) {
   const sourceText = typeof message.sourceText === "string" ? message.sourceText.trim().normalize("NFC") : "";
   const translatedText = typeof message.translatedText === "string" ? message.translatedText.trim().normalize("NFC") : "";
-  const sourceLanguage = message.sourceLanguage;
-  const targetLanguage = message.targetLanguage;
+  const sourceLanguage = typeof message.sourceLanguage === "string" ? message.sourceLanguage.trim().toLowerCase() : message.sourceLanguage;
+  const targetLanguage = typeof message.targetLanguage === "string" ? message.targetLanguage.trim().toLowerCase() : message.targetLanguage;
   if (!sourceText || sourceText.length > 2000 || !translatedText || translatedText.length > 2000 ||
       typeof sourceLanguage !== "string" || typeof targetLanguage !== "string" ||
-      !/^[a-z]{2}$/.test(sourceLanguage) || !/^[a-z]{2}$/.test(targetLanguage)) {
+      !isSupportedLanguageCode(sourceLanguage) || !isSupportedLanguageCode(targetLanguage)) {
     throw new Error("Invalid sentence");
   }
   return {
@@ -61,7 +61,7 @@ export async function syncPendingSentences(): Promise<number> {
   const pending = await pendingSentencesForSession(session);
   let synced = 0;
   for (const sentence of pending) {
-    await apiRequest("/api/sentences", {
+    try { await apiRequest("/api/sentences", {
       method: "POST",
       body: JSON.stringify({
         sourceText: sentence.sourceText,
@@ -72,7 +72,14 @@ export async function syncPendingSentences(): Promise<number> {
         timestampMs: sentence.timestampMs,
         clientMutationId: sentence.clientMutationId,
       }),
-    }, true);
+    }, true, undefined, session.userId); }
+    catch (error) {
+      if (!isRecord(error) || error.status !== 400) throw error;
+      const { rejectedSyncItems = [] } = await readLocal<{ rejectedSyncItems?: unknown[] }>({ [STORAGE_KEYS.rejectedSyncItems]: [] });
+      await writeLocal({ [STORAGE_KEYS.rejectedSyncItems]: [...rejectedSyncItems, { kind: "sentence", ownerId: session.userId, item: sentence, error: "Invalid sentence" }] });
+      await removeSyncedSentence(sentence);
+      continue;
+    }
     await removeSyncedSentence(sentence);
     synced++;
   }

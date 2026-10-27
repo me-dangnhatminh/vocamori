@@ -58,17 +58,36 @@ begin
     values (owner_id, 'A saved sentence.', gen_random_uuid());
   overview := public.learning_overview();
   if (overview->>'wordCount')::integer <> 1 or (overview->>'sentenceCount')::integer <> 1
-    or (overview->>'reviewsLast7Days')::integer <> 1 or (overview->>'deckCount')::integer <> 2 then
+    or (overview->>'reviewsLast7Days')::integer <> 1 or (overview->>'deckCount')::integer <> 2
+    or (overview->>'newCount')::integer <> 0 or (overview->>'dueCount')::integer <> 0 then
     raise exception 'Overview counts failed: %', overview;
+  end if;
+  update public.vocabs set due_at = now() - interval '1 second' where id = word_id;
+  insert into public.vocabs (user_id, word) values (owner_id, 'unreviewed');
+  overview := public.learning_overview();
+  if (overview->>'dueCount')::integer <> 1 or (overview->>'newCount')::integer <> 1 then
+    raise exception 'Due and new counts overlap: %', overview;
+  end if;
+  delete from public.vocabs where user_id = owner_id and word = 'unreviewed';
+  update public.vocabs set translation = 'newer meaning', phonetic = 'newer pronunciation',
+    context = 'Newer context', saved_at = '2026-10-26T00:00:00Z', deck = 'Empty deck' where id = word_id;
+  perform public.upsert_user_vocabs(jsonb_build_array(jsonb_build_object(
+    'lexeme_id', (select lexeme_id from public.vocabs where id = word_id), 'target_language_code', 'vi',
+    'word', 'probe', 'context', '', 'url', '', 'translation', 'old meaning', 'phonetic', '',
+    'saved_at', '2026-10-25T00:00:00Z', 'deck', 'My words')));
+  if not exists (select 1 from public.vocabs where id = word_id and context = 'Newer context'
+      and translation = 'newer meaning' and phonetic = 'newer pronunciation' and deck = 'Empty deck' and reps = 1) then
+    raise exception 'Stale sync overwrote newer content or SRS';
   end if;
   insert into public.vocabs (user_id, word, deck) values (owner_id, 'temporary', 'Auto deck');
   delete from public.vocabs where user_id = owner_id and word = 'temporary';
   update public.user_preferences set settings = jsonb_set(settings, '{vocabularyDecks}', '["My words"]'::jsonb)
     where user_id = owner_id;
-  if exists (select 1 from public.decks where user_id = owner_id and name = 'Empty deck')
+  if not exists (select 1 from public.decks where user_id = owner_id and name = 'Empty deck')
     or not exists (select 1 from public.decks where user_id = owner_id and name = 'Auto deck') then
-    raise exception 'Deck removal or empty auto-created deck preservation failed';
+    raise exception 'Stale preferences removed a deck';
   end if;
+  perform public.delete_deck('Empty deck');
   perform set_config('request.jwt.claim.sub', outsider_id::text, true);
   overview := public.learning_overview();
   if (overview->>'wordCount')::integer <> 0 or (overview->>'sentenceCount')::integer <> 0 then
@@ -118,6 +137,22 @@ begin
     raise exception 'Cross-account sentence insert unexpectedly succeeded';
   exception when insufficient_privilege then null;
   end;
+  perform public.upsert_user_vocabs(jsonb_build_array(jsonb_build_object(
+    'user_id', current_setting('test.owner_id'),
+    'lexeme_id', (select id from public.lexemes where lemma = 'probe' and language_code = 'en' limit 1),
+    'target_language_code', 'vi', 'word', 'probe', 'context', 'outsider context',
+    'saved_at', now(), 'deck', 'My words')));
+  if (select count(*) from public.vocabs) <> 1 then
+    raise exception 'RPC did not scope inserted vocab to the authenticated account';
+  end if;
+end;
+$test$;
+reset role;
+do $test$
+begin
+  if (select context from public.vocabs where user_id = current_setting('test.owner_id')::uuid and word = 'probe') <> 'Newer context' then
+    raise exception 'RPC modified another account''s vocab';
+  end if;
 end;
 $test$;
 rollback;

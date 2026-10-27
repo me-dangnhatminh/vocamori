@@ -1,4 +1,4 @@
-import { evaluateDictationAttempt, evaluateShadowingAttempt, SUBTITLE_SPEED_OPTIONS, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
+import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, SUBTITLE_SPEED_OPTIONS, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 
 const SPEEDS = SUBTITLE_SPEED_OPTIONS;
@@ -53,6 +53,13 @@ export function startYoutubeContent() {
   const translated = document.createElement("div");
   translated.className = "translation";
   box.append(original, translated);
+
+  function applyFontSize(size: unknown) {
+    const sizes = { sm: [15, 13], md: [19, 16], lg: [24, 20] } as const;
+    const selected = size === "sm" || size === "lg" ? sizes[size] : sizes.md;
+    box.style.fontSize = `${selected[0]}px`;
+    translated.style.fontSize = `${selected[1]}px`;
+  }
 
   // Deep Learning HUD & Practice/Transcript Drawer (appended after box on shadow root)
   const hud = document.createElement("div");
@@ -274,6 +281,7 @@ export function startYoutubeContent() {
     "Auto-pause after each caption (Q)",
     () => {
       autoPauseSubtitle = !autoPauseSubtitle;
+      void writeSync({ autoPauseSubtitle }).catch(() => {});
     },
     () => autoPauseSubtitle,
   );
@@ -380,6 +388,7 @@ export function startYoutubeContent() {
       subtitleMode: "bilingual",
       subtitleSpeed: 1.0,
       autoPauseSubtitle: false,
+      subtitleFontSize: "md",
     },
     settings => {
       enabled = settings.enabled;
@@ -396,6 +405,7 @@ export function startYoutubeContent() {
       if (typeof settings.autoPauseSubtitle === "boolean") {
         autoPauseSubtitle = settings.autoPauseSubtitle;
       }
+      applyFontSize(settings.subtitleFontSize);
       applySubtitleMode();
       refreshHudState();
       mountHost();
@@ -427,6 +437,7 @@ export function startYoutubeContent() {
     else if (key === "q") {
       autoPauseSubtitle = !autoPauseSubtitle;
       refreshHudState();
+      void writeSync({ autoPauseSubtitle }).catch(() => {});
     } else if (key === "r") {
       loopSubtitle = !loopSubtitle;
       refreshHudState();
@@ -466,6 +477,7 @@ export function startYoutubeContent() {
       applyPlaybackSpeed(changes.subtitleSpeed.newValue);
       refreshHudState();
     }
+    if (changes.subtitleFontSize) applyFontSize(changes.subtitleFontSize.newValue);
     if (
       changes.autoPauseSubtitle &&
       typeof changes.autoPauseSubtitle.newValue === "boolean"
@@ -577,9 +589,8 @@ export function startYoutubeContent() {
   }
 
   function renderWords(sentence: any) {
-    const pieces = sentence.split(/(\p{L}[\p{L}\p{M}'’\-]*)/gu);
-    const nodes = pieces.map((piece: any) => {
-      if (!/^\p{L}/u.test(piece)) return document.createTextNode(piece);
+    const nodes = segmentCaptionTokens(sentence, sourceLanguage).map(({ text: piece, isWord }) => {
+      if (!isWord) return document.createTextNode(piece);
       const button = document.createElement("button");
       button.type = "button";
       button.className = "word";

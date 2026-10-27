@@ -8,13 +8,15 @@ import {
 import {
   ArrowLeft, BarChart3, BookOpen, Check, ChevronLeft, ChevronRight,
   Clock3, Folder, Info, Menu, PanelRightClose, PanelRightOpen, Play, Plus,
-  Search, Settings2, Trash2, Volume2, X,
+  Search, Settings2, Trash2, Volume2, X, Pencil,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLearningCenter } from "./LearningCenterContext";
 import { SavedSentencesLibrary } from "./SavedSentencesLibrary";
+import { loadSavedSentences } from "./load-sentences";
+import { loadSavedWords } from "./load-words";
 import "./recall-deck.css";
 
 type Deck = { name: string; wordCount: number };
@@ -54,7 +56,7 @@ function Choice<T extends string | number>({ name, value, selected, title, note,
 
 export function RecallDeckWorkspace() {
   const router = useRouter();
-  const { user, ready, getAccessToken, signOut } = useLearningCenter();
+  const { user, ready, getAccessToken, signOut, preferences } = useLearningCenter();
   const [decks, setDecks] = useState<Deck[]>([]);
   const [words, setWords] = useState<SavedWord[]>([]);
   const [sentences, setSentences] = useState<SavedSentence[]>([]);
@@ -86,12 +88,24 @@ export function RecallDeckWorkspace() {
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizRetry, setQuizRetry] = useState(0);
   const [pendingReview, setPendingReview] = useState<PendingReview | null>(null);
-  const [modal, setModal] = useState<"deck" | "word" | "rename" | null>(null);
+  const [modal, setModal] = useState<"deck" | "word" | "edit-word" | "rename" | null>(null);
+  const [editingWord, setEditingWord] = useState<SavedWord | null>(null);
   const [formName, setFormName] = useState("");
   const [formContext, setFormContext] = useState("");
+  const [formTranslation, setFormTranslation] = useState("");
   const [formSourceLanguage, setFormSourceLanguage] = useState("en");
   const [formTargetLanguage, setFormTargetLanguage] = useState("vi");
   const [requestedDeckApplied, setRequestedDeckApplied] = useState(false);
+  const mobileMenu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !mobileMenu.current?.contains(event.target) && mobileMenu.current) mobileMenu.current.open = false; };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && mobileMenu.current?.open) { mobileMenu.current.open = false; mobileMenu.current.querySelector("summary")?.focus(); } };
+    document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, []);
+
+  useEffect(() => { if (!modal) { setFormSourceLanguage(preferences.sourceLanguage); setFormTargetLanguage(preferences.targetLanguage); } }, [modal, preferences.sourceLanguage, preferences.targetLanguage]);
 
   useEffect(() => { if (ready && !user) router.replace("/"); }, [ready, router, user]);
   useEffect(() => {
@@ -113,21 +127,11 @@ export function RecallDeckWorkspace() {
     const deckResponse = await fetch("/api/decks", { headers });
     const deckResult = await deckResponse.json() as { decks?: Deck[]; error?: string };
     if (!deckResponse.ok) throw new Error(deckResult.error || "Unable to load decks.");
-    const sentenceResponse = await fetch("/api/sentences", { headers });
-    const sentenceResult = await sentenceResponse.json() as { sentences?: SavedSentence[]; error?: string };
-    if (!sentenceResponse.ok) throw new Error(sentenceResult.error || "Unable to load sentences.");
-    const allWords: SavedWord[] = [];
-    let offset: number | null = 0;
-    while (offset !== null) {
-      const wordResponse = await fetch(`/api/words?offset=${offset}`, { headers });
-      const wordResult = await wordResponse.json() as { words?: SavedWord[]; nextOffset?: number | null; error?: string };
-      if (!wordResponse.ok || !Array.isArray(wordResult.words)) throw new Error(wordResult.error || "Unable to load vocabulary.");
-      allWords.push(...wordResult.words);
-      offset = wordResult.nextOffset ?? null;
-    }
+    const sentences = await loadSavedSentences(headers);
+    const allWords = await loadSavedWords(headers);
     setDecks(Array.isArray(deckResult.decks) ? deckResult.decks : []);
     setWords(allWords);
-    setSentences(Array.isArray(sentenceResult.sentences) ? sentenceResult.sentences : []);
+    setSentences(sentences);
   }, [getAccessToken]);
 
   useEffect(() => {
@@ -201,9 +205,10 @@ export function RecallDeckWorkspace() {
     if (!word.id || meanings[word.id] || word.translation || meaningLoading === word.id) return;
     setMeaningLoading(word.id); setMeaningError("");
     try {
+      const token = preferences.translationEngine === "siliconflow" ? await getAccessToken().catch(() => null) : null;
       const response = await fetch("/api/translate", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: word.word, context: word.context, sourceLanguage: word.sourceLanguage || "en", targetLanguage: word.targetLanguage || "vi", engine: "google" }),
+        method: "POST", headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ text: word.word, context: word.context, sourceLanguage: word.sourceLanguage || preferences.sourceLanguage, targetLanguage: word.targetLanguage || preferences.targetLanguage, engine: preferences.translationEngine }),
       });
       const result = await response.json() as { translation?: string };
       if (!response.ok || !result.translation) throw new Error("Không tải được nghĩa của từ.");
@@ -228,13 +233,14 @@ export function RecallDeckWorkspace() {
     const alternatives = words.filter(word => word.id && word.id !== current.id &&
       (word.targetLanguage || "vi") === (current.targetLanguage || "vi") && word.word !== current.word).slice(0, 3);
     void (async () => {
+      const token = preferences.translationEngine === "siliconflow" ? await getAccessToken().catch(() => null) : null;
       const answers = await Promise.all([current, ...alternatives].map(async word => {
         const cached = meanings[word.id || ""] || word.translation;
         if (cached) return cached;
         const response = await fetch("/api/translate", {
-          method: "POST", headers: { "content-type": "application/json" },
+          method: "POST", headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           body: JSON.stringify({ text: word.word, context: word.context, sourceLanguage: word.sourceLanguage || "en",
-            targetLanguage: word.targetLanguage || "vi", engine: "google" }),
+            targetLanguage: word.targetLanguage || preferences.targetLanguage, engine: preferences.translationEngine }),
         });
         const result = await response.json() as { translation?: string };
         if (!response.ok || !result.translation) throw new Error("Không tải được nghĩa cho Quick Quiz.");
@@ -262,7 +268,7 @@ export function RecallDeckWorkspace() {
     if (!("speechSynthesis" in window)) { setError("Trình duyệt không hỗ trợ phát âm."); return; }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = resolveSpeechLocale(language); utterance.rate = 0.88;
+    utterance.lang = resolveSpeechLocale(language, preferences.pronunciationAccent); utterance.rate = 0.88;
     window.speechSynthesis.speak(utterance);
   }
 
@@ -304,11 +310,13 @@ export function RecallDeckWorkspace() {
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Sign in again to save your changes.");
-      const response = await fetch(modal === "word" ? "/api/words" : "/api/decks", {
-        method: modal === "rename" ? "PATCH" : "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+      const response = await fetch(modal === "edit-word" ? `/api/words/${encodeURIComponent(editingWord?.id || "")}` : modal === "word" ? "/api/words" : "/api/decks", {
+        method: modal === "rename" || modal === "edit-word" ? "PATCH" : "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(modal === "deck" ? { name: formName.trim() } : modal === "rename"
-          ? { oldName: deckName, newName: formName.trim() } : {
-          word: formName.trim(), context: formContext.trim(), url: "", savedAt: Date.now(), deck: deckName,
+          ? { oldName: deckName, newName: formName.trim() } : modal === "edit-word" ? {
+          context: formContext.trim(), translation: formTranslation.trim(), sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage,
+        } : {
+          word: formName.trim(), context: formContext.trim(), translation: formTranslation.trim(), url: "", savedAt: Date.now(), deck: deckName,
           sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage, partOfSpeech: "unknown",
         }),
       });
@@ -325,7 +333,7 @@ export function RecallDeckWorkspace() {
           return next;
         });
       }
-      setModal(null); setFormName(""); setFormContext("");
+      setModal(null); setFormName(""); setFormContext(""); setFormTranslation(""); setEditingWord(null);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to save."); }
     finally { setBusy(false); }
   }
@@ -408,12 +416,12 @@ export function RecallDeckWorkspace() {
 
   const filteredDecks = decks.filter(deck => deck.name.toLocaleLowerCase().includes(deckSearch.toLocaleLowerCase()))
     .sort((a, b) => deckSort === "words" ? b.wordCount - a.wordCount : deckSort === "due"
-      ? wordCounts(words.filter(word => word.deck === b.name)).due - wordCounts(words.filter(word => word.deck === a.name)).due
+      ? words.filter(word => word.deck === b.name && isWordDue(word)).length - words.filter(word => word.deck === a.name && isWordDue(word)).length
       : a.name.localeCompare(b.name));
   const deckPages = Math.max(1, Math.ceil(filteredDecks.length / 5));
   const shownDecks = filteredDecks.slice((Math.min(deckPage, deckPages) - 1) * 5, Math.min(deckPage, deckPages) * 5);
   const filteredWords = selectedWords.filter(word => {
-    const match = `${word.word} ${word.context} ${word.partOfSpeech || ""}`.toLocaleLowerCase().includes(wordSearch.toLocaleLowerCase());
+    const match = `${word.word} ${word.translation || ""} ${word.context} ${word.partOfSpeech || ""}`.toLocaleLowerCase().includes(wordSearch.toLocaleLowerCase());
     return match && (wordFilter === "all" || (wordFilter === "due" ? isWordDue(word) : status(word).toLocaleLowerCase() === wordFilter));
   }).sort((a, b) => wordSort === "alpha" ? a.word.localeCompare(b.word) : wordSort === "due"
     ? Number(isWordDue(b)) - Number(isWordDue(a)) || (a.srs?.dueAt || Infinity) - (b.srs?.dueAt || Infinity)
@@ -430,7 +438,7 @@ export function RecallDeckWorkspace() {
       <div className="rd-header-left">
         <button className="rd-icon-button" type="button" onClick={() => view === "study" ? setView("detail") : view === "detail" ? goLibrary() : router.push("/learning")}
           disabled={Boolean(pendingReview)} aria-label="Quay lại"><ArrowLeft size={19} /></button>
-        <Link className="rd-brand" href="/home" aria-label="Lingora home"><span className="rd-brand-mark">L</span><span>lingora<span className="rd-brand-dot">.</span></span></Link>
+        <Link className="rd-brand" href="/home" aria-label="Lingora home"><img className="rd-brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" /></Link>
         <span className="rd-header-divider" />
         <nav className="rd-crumbs" aria-label="Breadcrumb">
           {view === "library" ? <strong>My Decks</strong> : <><button type="button" onClick={goLibrary}>My Decks</button><span>/</span>
@@ -441,8 +449,9 @@ export function RecallDeckWorkspace() {
         <Link href="/home" className="rd-header-link">Home</Link>
         <Link href="/learning" className="rd-header-link">Learning</Link>
         <Link href="/learning/youtube" className="rd-header-link">YouTube</Link>
+        <Link href="/learning/vocab" className="rd-header-link">Review</Link>
         <button type="button" className="rd-header-link" onClick={() => void signOut().then(() => router.replace("/"))}>Sign out</button>
-        <details className="rd-mobile-menu"><summary className="rd-icon-button" aria-label="Mở menu"><Menu size={19} /></summary><div><Link href="/home">Home</Link><Link href="/learning">Learning</Link><Link href="/learning/youtube">YouTube</Link><button type="button" onClick={() => void signOut().then(() => router.replace("/"))}>Sign out</button></div></details>
+        <details className="rd-mobile-menu" ref={mobileMenu}><summary className="rd-icon-button" aria-label="Mở menu"><Menu size={19} /></summary><div><Link href="/home">Home</Link><Link href="/learning">Learning</Link><Link href="/learning/youtube">YouTube</Link><Link href="/learning/vocab">Review</Link><span>{user?.email}</span><button type="button" onClick={() => void signOut().then(() => router.replace("/"))}>Sign out</button></div></details>
         <button className="rd-icon-button" type="button" disabled={view === "study"} onClick={() => setSideOpen(value => !value)}
           aria-label={sideOpen ? "Ẩn sidebar" : "Hiện sidebar"} aria-pressed={sideOpen}>
           {sideOpen ? <PanelRightClose size={19} /> : <PanelRightOpen size={19} />}
@@ -501,17 +510,18 @@ export function RecallDeckWorkspace() {
           </section>
           <div className="rd-callout"><Info size={19} /><div><strong>Học nhanh hoặc tùy chỉnh phiên học</strong><p>Study Setup cho phép Flashcard, Active Recall từ câu đã lưu hoặc Dictation bằng giọng đọc trình duyệt.</p></div></div>
           <section className="rd-panel" aria-label="Vocab in this Deck">
-            <div className="rd-panel-head"><div><h2>Vocab in this Deck</h2><small>Tìm kiếm, lọc và nghe từ.</small></div><button type="button" className="rd-button small" onClick={() => { setFormName(""); setFormContext(""); setModal("word"); }}><Plus size={16} /> Add Vocab</button>
+            <div className="rd-panel-head"><div><h2>Vocab in this Deck</h2><small>Tìm kiếm, lọc và nghe từ.</small></div><button type="button" className="rd-button small" onClick={() => { setFormName(""); setFormContext(""); setFormTranslation(""); setModal("word"); }}><Plus size={16} /> Add Vocab</button>
               <div className="rd-filters full"><label className="rd-search"><Search size={16} /><input aria-label="Tìm Vocab" placeholder="Tìm Vocab…" value={wordSearch} onChange={event => { setWordSearch(event.target.value); setWordPage(1); }} /></label>
                 <select aria-label="Lọc trạng thái" value={wordFilter} onChange={event => { setWordFilter(event.target.value); setWordPage(1); }}><option value="all">All status</option><option value="new">New</option><option value="learning">Learning</option><option value="due">Due now</option><option value="review">Review</option><option value="mastered">Mastered</option></select>
                 <select aria-label="Sắp xếp Vocab" value={wordSort} onChange={event => { setWordSort(event.target.value); setWordPage(1); }}><option value="saved">Mới lưu</option><option value="alpha">A–Z</option><option value="due">Due first</option></select></div></div>
             <div className="rd-word-head"><span>Vocab / Context</span><span>Status</span><span>Next review</span><span>Actions</span></div>
             {shownWords.length ? shownWords.map(word => <div className="rd-word-row" key={word.id || `${word.word}-${word.savedAt}`}>
-              <div className="rd-word-name"><strong>{word.word}</strong><small>{word.context || "Chưa có câu ví dụ"}</small></div>
+              <div className="rd-word-name"><strong>{word.word}</strong><small>{word.translation || word.context || "Chưa có câu ví dụ"}</small></div>
               <div data-label="Status"><span className={`rd-status ${status(word).toLowerCase()}`}>{status(word)}</span></div>
               <div data-label="Next review">{!word.srs || word.srs.stage === "new" ? "Chưa học" : isWordDue(word) ? "Đến hạn" : formatDate(word.srs.dueAt)}</div>
               <div className="rd-word-actions"><select aria-label={`Chuyển ${word.word} sang Deck`} value={word.deck} disabled={busy} onChange={event => void moveWord(word, event.target.value)}>
                 {decks.map(deck => <option key={deck.name} value={deck.name}>{deck.name}</option>)}</select>
+                <button type="button" aria-label={`Sửa ${word.word}`} onClick={() => { setEditingWord(word); setFormName(word.word); setFormContext(word.context || ""); setFormTranslation(word.translation || ""); setFormSourceLanguage(word.sourceLanguage || "en"); setFormTargetLanguage(word.targetLanguage || "vi"); setModal("edit-word"); }}><Pencil size={17} /></button>
                 <button type="button" aria-label={`Phát âm ${word.word}`} onClick={() => speak(word.word, word.sourceLanguage)}><Volume2 size={17} /></button><button type="button" aria-label={`Xóa ${word.word}`} onClick={() => void deleteWord(word)} disabled={busy}><Trash2 size={17} /></button></div>
             </div>) : <div className="rd-empty">{selectedWords.length ? "Không có từ phù hợp với bộ lọc." : "Deck này chưa có từ. Chọn Add Vocab để bắt đầu."}</div>}
             <div className="rd-pager"><span>{filteredWords.length} Vocab</span><div><button type="button" disabled={wordPage <= 1} onClick={() => setWordPage(page => page - 1)} aria-label="Trang trước"><ChevronLeft size={17} /></button><span>{Math.min(wordPage, wordPages)} / {wordPages}</span><button type="button" disabled={wordPage >= wordPages} onClick={() => setWordPage(page => page + 1)} aria-label="Trang sau"><ChevronRight size={17} /></button></div></div>
@@ -566,16 +576,18 @@ export function RecallDeckWorkspace() {
             </>}
           </> : tab === "activity" ? <><div className="rd-side-heading"><div><span className="rd-micro">SIDEBAR / REVIEW ACTIVITY</span><h2>Activity</h2></div><span className="rd-chip">{reviewedWords.length} WORDS</span></div>
             {view === "library" ? <div className="rd-info">Chọn một Deck để xem hoạt động ôn của các từ trong Deck.</div> : <><p className="rd-side-intro">Các từ đã ôn gần đây trong tài khoản này.</p>{reviewedWords.length ? reviewedWords.slice(0, 12).map(word => <div className="rd-activity" key={word.id}><span className="rd-activity-dot" /><div><strong>{word.word}</strong><small>{formatDate(word.srs?.lastReviewedAt)} · {word.srs?.reps || 0} lượt ôn</small></div></div>) : <div className="rd-info">Chưa có lượt ôn trong Deck này.</div>}<hr /><p className="rd-side-intro">Lịch sử chi tiết từng mức đánh giá chưa có trong dữ liệu trả về của API.</p></>}
-          </> : <><span className="rd-micro">SIDEBAR / DECK INFORMATION</span><h2 className="rd-details-title">Deck details</h2>{view === "library" ? <div className="rd-info">Chọn một Deck để xem thông tin.</div> : <><div className="rd-side-row"><span>Tên Deck</span><strong>{deckName}</strong></div><div className="rd-side-row"><span>Vocab</span><strong>{selectedDeck?.wordCount || 0}</strong></div><div className="rd-side-row"><span>Đã ôn</span><strong>{selectedWords.filter(word => (word.srs?.reps || 0) > 0).length}</strong></div><div className="rd-side-row"><span>Đến hạn</span><strong>{deckCounts.due + deckCounts.learning}</strong></div><hr /><button type="button" className="rd-button" onClick={() => { setFormName(""); setFormContext(""); setModal("word"); }}><Plus size={16} /> Add Vocab</button><div className="rd-info">Deck và từ vựng được lưu trong tài khoản Lingora. Cấu hình phiên học được lưu trên thiết bị này.</div></>}
+          </> : <><span className="rd-micro">SIDEBAR / DECK INFORMATION</span><h2 className="rd-details-title">Deck details</h2>{view === "library" ? <div className="rd-info">Chọn một Deck để xem thông tin.</div> : <><div className="rd-side-row"><span>Tên Deck</span><strong>{deckName}</strong></div><div className="rd-side-row"><span>Vocab</span><strong>{selectedDeck?.wordCount || 0}</strong></div><div className="rd-side-row"><span>Đã ôn</span><strong>{selectedWords.filter(word => (word.srs?.reps || 0) > 0).length}</strong></div><div className="rd-side-row"><span>Đến hạn</span><strong>{deckCounts.due + deckCounts.learning}</strong></div><hr /><button type="button" className="rd-button" onClick={() => { setFormName(""); setFormContext(""); setFormTranslation(""); setModal("word"); }}><Plus size={16} /> Add Vocab</button><div className="rd-info">Deck và từ vựng được lưu trong tài khoản Lingora. Cấu hình phiên học được lưu trên thiết bị này.</div></>}
           </>}
         </div></div>
       </aside>}
     </div>
-    {modal && <div className="rd-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setModal(null); }}><div className="rd-modal" role="dialog" aria-modal="true" aria-labelledby="rd-modal-title"><div className="rd-modal-head"><div><span className="rd-micro">DECK WORKSPACE / EDITOR</span><h2 id="rd-modal-title">{modal === "deck" ? "Create Deck" : modal === "rename" ? "Rename Deck" : "Add Vocab"}</h2></div><button type="button" className="rd-icon-button" onClick={() => setModal(null)} disabled={busy} aria-label="Đóng"><X size={19} /></button></div>
-      <form onSubmit={event => void submitModal(event)}><div className="rd-modal-body"><label>{modal === "word" ? "Vocab" : "Deck name"}<input className="rd-input" value={formName} onChange={event => setFormName(event.target.value)} required maxLength={modal === "word" ? 100 : 60} autoFocus placeholder={modal === "word" ? "Ví dụ: figure out" : "Ví dụ: Academic Vocabulary"} /></label>
-        {modal === "word" && <><div className="rd-language-fields"><label>Source language<select className="rd-input" value={formSourceLanguage} onChange={event => setFormSourceLanguage(event.target.value)}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}</select></label>
+    {modal && <div className="rd-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setModal(null); }}><div className="rd-modal" role="dialog" aria-modal="true" aria-labelledby="rd-modal-title"><div className="rd-modal-head"><div><span className="rd-micro">DECK WORKSPACE / EDITOR</span><h2 id="rd-modal-title">{modal === "deck" ? "Create Deck" : modal === "rename" ? "Rename Deck" : modal === "edit-word" ? "Edit Vocab" : "Add Vocab"}</h2></div><button type="button" className="rd-icon-button" onClick={() => setModal(null)} disabled={busy} aria-label="Đóng"><X size={19} /></button></div>
+      <form onSubmit={event => void submitModal(event)}><div className="rd-modal-body"><label>{modal === "word" || modal === "edit-word" ? "Vocab" : "Deck name"}<input className="rd-input" value={formName} onChange={event => setFormName(event.target.value)} readOnly={modal === "edit-word"} required maxLength={modal === "word" || modal === "edit-word" ? 100 : 60} autoFocus placeholder={modal === "word" ? "Ví dụ: figure out" : "Ví dụ: Academic Vocabulary"} /></label>
+        {(modal === "word" || modal === "edit-word") && <><div className="rd-language-fields"><label>Source language<select className="rd-input" value={formSourceLanguage} onChange={event => setFormSourceLanguage(event.target.value)}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}</select></label>
           <label>Translate to<select className="rd-input" value={formTargetLanguage} onChange={event => setFormTargetLanguage(event.target.value)}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}</select></label></div>
           <label>Example sentence <span>(optional)</span><textarea className="rd-input" value={formContext} onChange={event => setFormContext(event.target.value)} maxLength={2000} placeholder="Example in context…" /></label>
+          <label>Meaning / Translation <span>(optional)</span><input className="rd-input" value={formTranslation} onChange={event => setFormTranslation(event.target.value)} maxLength={500} /></label>
+          {formContext && !maskWordInContext(formName, formContext) && <p>Gợi ý: Câu ví dụ có chứa từ đang học sẽ mở khóa chế độ điền từ Active Recall.</p>}
           <p>Từ trùng với mục đã lưu có thể được chuyển vào Deck này.</p></>}</div><div className="rd-modal-actions"><button type="button" className="rd-button" onClick={() => setModal(null)} disabled={busy}>Cancel</button><button type="submit" className="rd-button primary" disabled={busy}><Check size={16} /> {busy ? "Saving…" : "Save"}</button></div></form>
     </div></div>}
   </main>;

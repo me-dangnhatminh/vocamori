@@ -1,4 +1,5 @@
 import { analyzeSourceText, SUPPORTED_LANGUAGES, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
+import { userClient } from "../../lib/supabase/server";
 const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
 const ENGINES = SUPPORTED_TRANSLATION_ENGINES;
 const MAX_TEXT_LENGTH = 2000;
@@ -154,7 +155,7 @@ async function siliconFlowTranslate(
   targetLanguage: string,
   options?: ProviderOptions,
 ): Promise<{ translation: string; model?: string }> {
-  const apiKey = (options?.apiKey || process.env.SILICONFLOW_API_KEY || "").trim();
+  const apiKey = (options?.apiKey || "").trim();
   const model = (options?.model || process.env.SILICONFLOW_MODEL || "Qwen/Qwen2.5-7B-Instruct").trim();
   if (!apiKey) {
     throw new Error("SiliconFlow API key not configured; falling back to free engine");
@@ -294,7 +295,10 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
   const requestedEngine = typeof input.engine === "string" ? input.engine.trim().toLowerCase() : "google";
   const engine = ENGINES.has(requestedEngine) ? requestedEngine : "google";
   const context = typeof input.context === "string" ? input.context.trim().slice(0, 500) : undefined;
-  const apiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : undefined;
+  let apiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : undefined;
+  if (!apiKey && process.env.SILICONFLOW_API_KEY && (engine === "siliconflow" || input.compare) && request.headers.has("authorization")) {
+    try { if (await userClient(request)) apiKey = process.env.SILICONFLOW_API_KEY; } catch { /* Free providers remain available. */ }
+  }
   const model = typeof input.model === "string" ? input.model.trim() : undefined;
   const compare = Boolean(input.compare);
 
@@ -321,7 +325,7 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
   }
 
   if (compare) {
-    const compareEngines = ["google", "mymemory", "libretranslate", ...(apiKey || process.env.SILICONFLOW_API_KEY ? ["siliconflow"] : [])];
+    const compareEngines = ["google", "mymemory", "libretranslate", ...(apiKey ? ["siliconflow"] : [])];
     const settled = await Promise.allSettled(
       compareEngines.map(async name => {
         const started = Date.now();

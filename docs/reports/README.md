@@ -20,3 +20,5 @@ Mỗi báo cáo ghi kết quả, ngày/môi trường, bằng chứng và giới
 | Từ điển đa ngôn ngữ | [OntoLex-Lemon](ontolex-dictionary.md) |
 | Audit ISS-01–ISS-10 | [Kết quả triển khai](audit-completion.md) |
 | Audit vòng 2 còn thiếu | [Logic dùng chung, YouTube và content script](round-2-cleanup.md) |
+| Cải thiện theo kiểm toán kỹ thuật | [Kết quả từng phần](technical-audit-improvements.md) |
+| QA trực quan web và extension | [Ảnh, lỗi và kiểm chứng](web-extension-visual-qa.md) |

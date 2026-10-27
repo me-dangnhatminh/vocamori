@@ -1,5 +1,6 @@
 import { analyzeSourceText, normalizeTranslationEngine, SUPPORTED_LANGUAGES, type DataRecord } from "@lingora/shared";
 import { API_BASE_URL, apiRequest } from "../../shared/api";
+import { readLocal, STORAGE_KEYS } from "../../shared/storage";
 import { fetchDictionaryEntry } from "../dictionary/background";
 
 const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
@@ -192,6 +193,10 @@ export function createTranslationService() {
     }
     let result: DataRecord;
     try {
+      let authenticated = false;
+      if ((engine === "siliconflow" || extra?.compare) && !extra?.apiKey) {
+        try { authenticated = Boolean((await readLocal(STORAGE_KEYS.session)).session); } catch { /* Anonymous translation remains available. */ }
+      }
       result = await apiRequest<DataRecord>(
         "/api/translate",
         {
@@ -207,7 +212,7 @@ export function createTranslationService() {
             ...(extra?.compare ? { compare: true } : {}),
           }),
         },
-        false,
+        authenticated,
         18000,
       );
     } catch (error) {

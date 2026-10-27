@@ -113,7 +113,7 @@
 .rd-hero-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 17px; }
 .rd-hero-actions > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .rd-hero-actions small { color: var(--rd-muted); font-size: 11px; }
-.rd-word-head, .rd-word-row { display: grid; grid-template-columns: minmax(160px, 1.5fr) 92px minmax(90px, .7fr) 76px; align-items: center; gap: 9px; padding: 11px 20px; }
+.rd-word-head, .rd-word-row { display: grid; grid-template-columns: minmax(145px, 1.5fr) 75px minmax(80px, .7fr) minmax(170px, 1fr); align-items: center; gap: 9px; padding: 11px 20px; }
 .rd-word-row { min-height: 81px; border-top: 1px solid var(--rd-line); color: var(--rd-secondary); font-size: 12px; }
 .rd-word-name { min-width: 0; }
 .rd-word-name strong { display: block; overflow: hidden; color: var(--rd-text); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
@@ -127,7 +127,6 @@
 .rd-word-actions button:hover { background: var(--rd-surface-3); color: var(--rd-text); }
 .rd-word-actions { align-items: center; }
 .rd-word-actions select { min-width: 0; max-width: 130px; height: 35px; padding: 0 5px; border: 1px solid var(--rd-line); border-radius: 6px; background: var(--rd-surface-2); color: var(--rd-text); font-size: 11px; }
-.rd-word-head, .rd-word-row { grid-template-columns: minmax(145px, 1.5fr) 75px minmax(80px, .7fr) minmax(170px, 1fr); }
 .rd-library-tabs { display: flex; gap: 5px; margin-bottom: 22px; border-bottom: 1px solid var(--rd-line); }
 .rd-library-tabs button { padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--rd-secondary); cursor: pointer; }
 .rd-library-tabs button[aria-current="page"] { border-bottom-color: var(--rd-accent); color: var(--rd-text); }
@@ -292,3 +291,4 @@
   .rd-tabs button { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .recall-page *, .recall-page *::before, .recall-page *::after { scroll-behavior: auto !important; transition: none !important; } }
+.rd-brand-logo { display: block; width: 110px; height: auto; filter: invert(1); }

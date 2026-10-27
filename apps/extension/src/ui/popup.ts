@@ -198,7 +198,8 @@ export function mountPopup() {
           try {
             await send({
               type: "save-word",
-              item: { word: query, context: query, deck: "My words", sourceLanguage: sourceLanguage.value, targetLanguage: language.value },
+              item: { word: query, context: query, deck: "My words", sourceLanguage: sourceLanguage.value, targetLanguage: language.value,
+                translation: res.translation, phonetic: res.phonetic, lemma: res.lemma, partOfSpeech: res.definitions?.[0]?.partOfSpeech },
             });
             saveBtn.textContent = "✓ Saved";
             await loadWords();
@@ -268,7 +269,7 @@ export function mountPopup() {
       remove.addEventListener("click", async () => {
         remove.disabled = true;
         try {
-          await send({ type: "delete-word", id: entry.id, word: entry.word });
+          await send({ type: "delete-word", id: entry.id, word: entry.word, targetLanguage: entry.targetLanguage });
           await loadWords();
         } catch (error) {
           status.textContent = errorMessage(error);

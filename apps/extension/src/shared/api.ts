@@ -67,7 +67,7 @@ export async function apiRequest<T extends DataRecord = DataRecord>(
         await removeLocal(STORAGE_KEYS.session);
       }
     }
-    throw new Error(typeof result.error === "string" ? result.error : `Request failed (${response.status})`);
+    throw Object.assign(new Error(typeof result.error === "string" ? result.error : `Request failed (${response.status})`), { status: response.status });
   }
   if (expectedUserId) {
     const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;

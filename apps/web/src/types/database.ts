@@ -106,6 +106,8 @@ export type Database = {
           word: string;
           normalized_word: string;
           context: string;
+          translation: string;
+          phonetic: string;
           url: string;
           saved_at: string;
           deck: string;
@@ -125,6 +127,8 @@ export type Database = {
           word: string;
           normalized_word?: never;
           context?: string;
+          translation?: string;
+          phonetic?: string;
           url?: string;
           saved_at?: string;
           deck?: string;
@@ -144,6 +148,8 @@ export type Database = {
           word?: string;
           normalized_word?: never;
           context?: string;
+          translation?: string;
+          phonetic?: string;
           url?: string;
           saved_at?: string;
           deck?: string;
@@ -198,6 +204,7 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      upsert_user_vocabs: { Args: { p_rows: Json }; Returns: number };
       ensure_lexemes: {
         Args: { p_entries: Json };
         Returns: Array<{ language_code: string; lemma_key: string; part_of_speech: string; lexeme_id: number }>;

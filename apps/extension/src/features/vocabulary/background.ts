@@ -13,9 +13,15 @@ type Message = DataRecord & {
   grade?: unknown;
 };
 type AuthHandler = { handle(message: DataRecord): Promise<DataRecord | null> };
+type PendingWordEdit = { mutationId: string; id: string; word: string; ownerId: string; editedAt: number; context: string; translation: string };
 
 const WORD_ID = /^[0-9a-f-]{36}$/i;
 const SINGLE_WORD = /^\p{L}[\p{L}\p{M}'’\-]*$/u;
+
+function wordIdentity(item: Pick<SavedWord, "word" | "sourceLanguage" | "lemma" | "partOfSpeech" | "targetLanguage">): string {
+  return [item.sourceLanguage || "en", item.lemma || item.word, item.partOfSpeech || "unknown", item.targetLanguage || "vi"]
+    .map(value => value.normalize("NFC").trim().toLocaleLowerCase()).join("\u0000");
+}
 
 async function attachSrsToWords(words: SavedWord[]): Promise<SavedWord[]> {
   try {
@@ -61,7 +67,7 @@ async function queueWord(item: SavedWord, ownerId?: string): Promise<void> {
   const other = entries.filter(
     entry =>
       (entry.ownerId || null) !== item.ownerId ||
-      entry.word?.toLocaleLowerCase() !== item.word.toLocaleLowerCase(),
+      wordIdentity(entry) !== wordIdentity(item),
   );
   await writeLocal({ [STORAGE_KEYS.savedWords]: [item, ...other] });
 }
@@ -69,10 +75,17 @@ async function queueWord(item: SavedWord, ownerId?: string): Promise<void> {
 export async function fetchAllWordsFromApi(): Promise<SavedWord[]> {
   const words: SavedWord[] = [];
   let offset: number | null = 0;
+  let cursor: string | null = null;
   while (offset !== null) {
-    const result: DataRecord = await apiRequest(`/api/words?offset=${offset}`, {}, true);
+    const result: DataRecord = await apiRequest(cursor ? `/api/words?cursor=${encodeURIComponent(cursor)}` : `/api/words?offset=${offset}`, {}, true);
     if (!Array.isArray(result.words)) throw new Error("Invalid vocabulary response");
     words.push(...result.words as SavedWord[]);
+    if (typeof result.nextCursor === "string" && result.nextCursor) {
+      if (result.nextCursor === cursor) throw new Error("Invalid vocabulary cursor");
+      cursor = result.nextCursor;
+      continue;
+    }
+    if (cursor) break;
     const next = result.nextOffset;
     if (next !== null && next !== undefined && (!Number.isSafeInteger(next) || Number(next) <= offset)) {
       throw new Error("Invalid vocabulary cursor");
@@ -125,26 +138,35 @@ export async function syncPendingReviews(): Promise<void> {
 }
 
 async function overlayPendingWords(remote: SavedWord[], ownerId: string): Promise<SavedWord[]> {
-  const { savedWords = [], pendingDeletions = [] } = await readLocal<{
-    savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[];
-  }>({ [STORAGE_KEYS.savedWords]: [], [STORAGE_KEYS.pendingDeletions]: [] });
-  const visible = new Map(remote.map(item => [item.word.toLocaleLowerCase(), item]));
+  const { savedWords = [], pendingDeletions = [], pendingWordEdits = [] } = await readLocal<{
+    savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[]; pendingWordEdits?: PendingWordEdit[];
+  }>({ [STORAGE_KEYS.savedWords]: [], [STORAGE_KEYS.pendingDeletions]: [], [STORAGE_KEYS.pendingWordEdits]: [] });
+  const visible = new Map(remote.map(item => [wordIdentity(item), item]));
   const actions = [
     ...savedWords.filter(item => item.ownerId === ownerId).map(item => ({ kind: "save" as const, at: item.savedAt, item })),
     ...pendingDeletions.filter(item => item.ownerId === ownerId).map(item => ({ kind: "delete" as const, at: item.deletedAt, item })),
+    ...pendingWordEdits.filter(item => item.ownerId === ownerId).map(item => ({ kind: "edit" as const, at: item.editedAt, item })),
   ].sort((a, b) => a.at - b.at);
   for (const action of actions) {
-    const key = action.item.word.toLocaleLowerCase();
-    if (action.kind === "save") visible.set(key, action.item);
-    else visible.delete(key);
+    if (action.kind === "save") visible.set(wordIdentity(action.item), action.item);
+    else if (action.kind === "edit") {
+      for (const [key, existing] of visible) if (existing.id === action.item.id) visible.set(key, { ...existing, context: action.item.context, translation: action.item.translation });
+    } else {
+      for (const [key, existing] of visible) {
+        const matches = action.item.id ? existing.id === action.item.id :
+          existing.word.toLocaleLowerCase() === action.item.word.toLocaleLowerCase() &&
+          (!action.item.targetLanguage || existing.targetLanguage === action.item.targetLanguage);
+        if (matches) visible.delete(key);
+      }
+    }
   }
   return [...visible.values()];
 }
 
 export async function syncPending(): Promise<void> {
-  const { session, savedWords = [], pendingDeletions = [] } = await readLocal<{
-    session?: Session; savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[];
-  }>({ [STORAGE_KEYS.session]: undefined, [STORAGE_KEYS.savedWords]: [], [STORAGE_KEYS.pendingDeletions]: [] });
+  const { session, savedWords = [], pendingDeletions = [], pendingWordEdits = [] } = await readLocal<{
+    session?: Session; savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[]; pendingWordEdits?: PendingWordEdit[];
+  }>({ [STORAGE_KEYS.session]: undefined, [STORAGE_KEYS.savedWords]: [], [STORAGE_KEYS.pendingDeletions]: [], [STORAGE_KEYS.pendingWordEdits]: [] });
   if (!session) return;
   // Legacy ownerless saves belong to the first account that signs in after migration.
   const claimed = savedWords.map(item => item.ownerId ? item : { ...item, ownerId: session.userId });
@@ -152,6 +174,7 @@ export async function syncPending(): Promise<void> {
   const actions = [
     ...claimed.filter(item => item.ownerId === session.userId).map(item => ({ kind: "save" as const, at: item.savedAt, item })),
     ...pendingDeletions.filter(item => item.ownerId === session.userId).map(item => ({ kind: "delete" as const, at: item.deletedAt, item })),
+    ...pendingWordEdits.filter(item => item.ownerId === session.userId).map(item => ({ kind: "edit" as const, at: item.editedAt, item })),
   ].sort((a, b) => a.at - b.at);
   for (let index = 0; index < actions.length;) {
     const action = actions[index]!;
@@ -163,12 +186,37 @@ export async function syncPending(): Promise<void> {
         batch.push(actions[index]!.item as SavedWord);
         index++;
       }
-      await apiRequest("/api/words", { method: "POST", body: JSON.stringify({ words: batch }) }, true, undefined, session.userId);
-      for (const item of batch) await removeQueued<SavedWord>(STORAGE_KEYS.savedWords, item,
-        (a, b) => a.word === b.word && a.savedAt === b.savedAt && a.ownerId === b.ownerId);
+      try {
+        await apiRequest("/api/words", { method: "POST", body: JSON.stringify({ words: batch }) }, true, undefined, session.userId);
+        for (const item of batch) await removeQueued<SavedWord>(STORAGE_KEYS.savedWords, item,
+          (a, b) => wordIdentity(a) === wordIdentity(b) && a.savedAt === b.savedAt && a.ownerId === b.ownerId);
+      } catch (error) {
+        if (!isRecord(error) || error.status !== 400) throw error;
+        for (const item of batch) {
+          try {
+            await apiRequest("/api/words", { method: "POST", body: JSON.stringify({ words: [item] }) }, true, undefined, session.userId);
+          } catch (itemError) {
+            if (!isRecord(itemError) || itemError.status !== 400) throw itemError;
+            const { rejectedSyncItems = [] } = await readLocal<{ rejectedSyncItems?: unknown[] }>({ [STORAGE_KEYS.rejectedSyncItems]: [] });
+            await writeLocal({ [STORAGE_KEYS.rejectedSyncItems]: [...rejectedSyncItems, { kind: "word", ownerId: session.userId, item, error: "Invalid word" }] });
+          }
+          await removeQueued<SavedWord>(STORAGE_KEYS.savedWords, item,
+            (a, b) => wordIdentity(a) === wordIdentity(b) && a.savedAt === b.savedAt && a.ownerId === b.ownerId);
+        }
+      }
+    } else if (action.kind === "edit") {
+      try { await apiRequest(`/api/words/${action.item.id}`, { method: "PATCH", body: JSON.stringify({ context: action.item.context, translation: action.item.translation }) }, true, undefined, session.userId); }
+      catch (error) {
+        if (!isRecord(error) || error.status !== 400) throw error;
+        const { rejectedSyncItems = [] } = await readLocal<{ rejectedSyncItems?: unknown[] }>({ [STORAGE_KEYS.rejectedSyncItems]: [] });
+        await writeLocal({ [STORAGE_KEYS.rejectedSyncItems]: [...rejectedSyncItems, { kind: "edit", ownerId: session.userId, item: action.item, error: "Invalid word update" }] });
+      }
+      const latest = await readLocal<{ pendingWordEdits?: PendingWordEdit[] }>({ [STORAGE_KEYS.pendingWordEdits]: [] });
+      await writeLocal({ [STORAGE_KEYS.pendingWordEdits]: (latest.pendingWordEdits || []).filter(item => item.mutationId !== action.item.mutationId) });
+      index++;
     } else {
       const path = action.item.id ? `/api/words/${action.item.id}` : "/api/words";
-      await apiRequest(path, { method: "DELETE", ...(action.item.id ? {} : { body: JSON.stringify({ word: action.item.word }) }) }, true, undefined, session.userId);
+      await apiRequest(path, { method: "DELETE", ...(action.item.id ? {} : { body: JSON.stringify({ word: action.item.word, targetLanguage: action.item.targetLanguage }) }) }, true, undefined, session.userId);
       await removeQueued<PendingDeletion>(STORAGE_KEYS.pendingDeletions, action.item,
         (a, b) => a.word === b.word && a.deletedAt === b.deletedAt && a.ownerId === b.ownerId);
       index++;
@@ -272,12 +320,15 @@ async function updateWordCache(action: "save" | "remove", word: string, patch: P
   if (!session) return;
   const words = wordCache?.userId === session.userId && Array.isArray(wordCache.words) ? wordCache.words : [];
   const key = word.toLocaleLowerCase();
+  const matches = (item: SavedWord) => patch.id ? item.id === patch.id :
+    action === "save" ? wordIdentity(item) === wordIdentity({ ...patch, word }) :
+      item.word?.toLocaleLowerCase() === key && (!patch.targetLanguage || item.targetLanguage === patch.targetLanguage);
   const next =
     action === "remove"
-      ? words.filter(item => item.word?.toLocaleLowerCase() !== key)
+      ? words.filter(item => !matches(item))
       : [
           {
-            ...(words.find(item => item.word?.toLocaleLowerCase() === key) || {
+            ...(words.find(matches) || {
               word,
               context: "",
               url: "",
@@ -286,13 +337,13 @@ async function updateWordCache(action: "save" | "remove", word: string, patch: P
             }),
             ...patch,
           },
-          ...words.filter(item => item.word?.toLocaleLowerCase() !== key),
+          ...words.filter(item => !matches(item)),
         ];
   const terms =
     wordCache?.userId === session.userId && Array.isArray(wordCache.terms)
       ? uniqueTerms([
           wordCache.terms.filter(item => item.toLocaleLowerCase() !== key),
-          ...(action === "save" ? [[word]] : []),
+          ...(action === "save" || next.some(item => item.word.toLocaleLowerCase() === key) ? [[word]] : []),
         ])
       : undefined;
   await writeLocal({
@@ -372,7 +423,9 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       !item.word.trim() ||
       item.word.length > 100 ||
       typeof item.context !== "string" ||
-      item.context.length > 2000
+      item.context.length > 2000 ||
+      (item.translation !== undefined && (typeof item.translation !== "string" || item.translation.length > 500)) ||
+      (item.phonetic !== undefined && (typeof item.phonetic !== "string" || item.phonetic.length > 120))
     ) {
       throw new Error("Invalid word");
     }
@@ -380,9 +433,11 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
     if (!deck || deck.length > 60) throw new Error("Invalid deck");
     const word: SavedWord = {
       word: item.word.trim().normalize("NFC"),
-      ...(typeof item.lemma === "string" ? { lemma: item.lemma.trim().normalize("NFC") } : {}),
-      ...(typeof item.partOfSpeech === "string" ? { partOfSpeech: item.partOfSpeech.trim().normalize("NFC") } : {}),
+      ...(typeof item.lemma === "string" && item.lemma.trim() ? { lemma: item.lemma.trim().normalize("NFC") } : {}),
+      ...(typeof item.partOfSpeech === "string" && item.partOfSpeech.trim() ? { partOfSpeech: item.partOfSpeech.trim().normalize("NFC") } : {}),
       context: item.context.trim(),
+      ...(typeof item.translation === "string" && item.translation.length <= 500 ? { translation: item.translation.trim() } : {}),
+      ...(typeof item.phonetic === "string" && item.phonetic.length <= 120 ? { phonetic: item.phonetic.trim() } : {}),
       url: sender.tab?.url || (typeof item.url === "string" ? item.url : "https://lingora.app"),
       savedAt: Date.now(),
       deck,
@@ -451,6 +506,11 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       try { await syncPreferences(); } catch { /* Vocabulary can still load while preferences retry. */ }
       try { await syncPending(); } catch { /* Keep queued changes visible while the server is reachable. */ }
       const words = await fetchAllWordsFromApi();
+      let decks: string[] | undefined;
+      try {
+        const result = await apiRequest("/api/decks", {}, true, undefined, session.userId);
+        if (Array.isArray(result.decks)) decks = result.decks.filter(isRecord).map(deck => deck.name).filter((name): name is string => typeof name === "string");
+      } catch { /* Cached local decks remain available offline. */ }
       if ((await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId !== session.userId) {
         throw new Error("Account changed");
       }
@@ -466,7 +526,9 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
         },
       });
       await broadcastHighlights();
-      return { words: await attachSrsToWords(await overlayPendingWords(words, session.userId)), online: true };
+      const { rejectedSyncItems = [] } = await readLocal<{ rejectedSyncItems?: Array<{ ownerId?: string }> }>({ [STORAGE_KEYS.rejectedSyncItems]: [] });
+      return { words: await attachSrsToWords(await overlayPendingWords(words, session.userId)), online: true,
+        rejectedCount: rejectedSyncItems.filter(item => item.ownerId === session.userId).length, ...(decks ? { decks } : {}) };
     } catch (error) {
       const { wordCache } = await readLocal<{ wordCache?: WordCache }>(STORAGE_KEYS.wordCache);
       const cached =
@@ -474,19 +536,8 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
           ? wordCache.words
           : [];
       const { session: currentSession } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
-      const { pendingDeletions = [] } = await readLocal<{ pendingDeletions?: PendingDeletion[] }>({
-        [STORAGE_KEYS.pendingDeletions]: [],
-      });
-      const visibleDeletions = pendingDeletions.filter(item => item.ownerId === session.userId);
       const merged = currentSession?.userId === session.userId
-        ? [
-            ...pending,
-            ...cached.filter(
-              row => !pending.some(item => item.word.toLocaleLowerCase() === row.word.toLocaleLowerCase()) &&
-                !visibleDeletions.some(item => item.word.toLocaleLowerCase() === row.word.toLocaleLowerCase() &&
-                  item.deletedAt >= Math.max(0, ...pending.filter(save => save.word.toLocaleLowerCase() === row.word.toLocaleLowerCase()).map(save => save.savedAt))),
-            ),
-          ]
+        ? await overlayPendingWords(cached, session.userId)
         : [];
       return {
         words: await attachSrsToWords(merged),
@@ -495,6 +546,46 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
         error: error instanceof Error ? error.message : String(error),
       };
     }
+  }
+  if (message.type === "create-deck") {
+    const name = normalizeWord(message.deck);
+    if (!name || name.length > 60) throw new Error("Invalid deck");
+    const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
+    if (!session) return { ok: true, pending: true };
+    try {
+      await apiRequest("/api/decks", { method: "POST", body: JSON.stringify({ name }) }, true, undefined, session.userId);
+      return { ok: true };
+    } catch (error) {
+      if (isRecord(error) && error.status === 409) return { ok: true };
+      if (!isRecord(error) || typeof error.status !== "number" || error.status === 429 || error.status >= 500) return { ok: true, pending: true };
+      throw error;
+    }
+  }
+  if (message.type === "update-word") {
+    const word = normalizeWord(message.word);
+    const context = typeof message.context === "string" ? message.context.trim() : null;
+    const translation = typeof message.translation === "string" ? message.translation.trim() : null;
+    if (!word || context === null || translation === null || context.length > 2000 || translation.length > 500) throw new Error("Invalid word update");
+    const { session, savedWords = [] } = await readLocal<{ session?: Session; savedWords?: SavedWord[] }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords]);
+    const id = typeof message.id === "string" && WORD_ID.test(message.id) ? message.id : undefined;
+    if (message.id && !id) throw new Error("Invalid word ID");
+    if (!id || !session) {
+      let found = false;
+      const updated = savedWords.map(item => {
+        if (item.word.toLocaleLowerCase() !== word.toLocaleLowerCase() || (item.ownerId && item.ownerId !== session?.userId)) return item;
+        found = true;
+        return { ...item, context, translation, savedAt: Date.now() };
+      });
+      if (!found) throw new Error("Word unavailable for editing");
+      await writeLocal({ [STORAGE_KEYS.savedWords]: updated });
+      return { ok: true, pending: true };
+    }
+    const { pendingWordEdits = [] } = await readLocal<{ pendingWordEdits?: PendingWordEdit[] }>({ [STORAGE_KEYS.pendingWordEdits]: [] });
+    const edit: PendingWordEdit = { mutationId: crypto.randomUUID(), id, word, context, translation, ownerId: session.userId, editedAt: Date.now() };
+    await writeLocal({ [STORAGE_KEYS.pendingWordEdits]: [...pendingWordEdits, edit] });
+    await updateWordCache("save", word, { id, context, translation });
+    try { await syncPending(); return { ok: true }; }
+    catch { return { ok: true, pending: true }; }
   }
   if (message.type === "move-word") {
     const word = typeof message.word === "string" ? message.word.trim().normalize("NFC") : "";
@@ -512,7 +603,7 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
         if (!cached) throw new Error("Word unavailable for offline move");
         await queueWord({ ...cached, deck, savedAt: Date.now() }, session.userId);
       }
-      await updateWordCache("save", word, { deck });
+      await updateWordCache("save", word, { id: message.id as string, deck });
     } else {
       const { savedWords = [] } = await readLocal<{ savedWords?: SavedWord[] }>({
         [STORAGE_KEYS.savedWords]: [],
@@ -555,16 +646,18 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
     const { session, savedWords = [], pendingDeletions = [], pendingReviews = [] } = await readLocal<{
       session?: Session; savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[]; pendingReviews?: PendingReview[];
     }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.pendingDeletions, STORAGE_KEYS.pendingReviews]);
-    const queued = savedWords.filter(item => item.word?.toLocaleLowerCase() !== key ||
-      (item.ownerId && item.ownerId !== session?.userId));
+    const queued = savedWords.filter(item => (item.ownerId && item.ownerId !== session?.userId) ||
+      (id && item.id ? item.id !== id : item.word?.toLocaleLowerCase() !== key ||
+        (typeof message.targetLanguage === "string" && item.targetLanguage !== message.targetLanguage)));
     const deletedAt = Date.now();
-    const deletion: PendingDeletion = { id, word, ownerId: session?.userId || null, deletedAt };
+    const deletion: PendingDeletion = { id, word, ownerId: session?.userId || null, deletedAt,
+      ...(typeof message.targetLanguage === "string" ? { targetLanguage: message.targetLanguage } : {}) };
     await writeLocal({
       [STORAGE_KEYS.savedWords]: queued,
       [STORAGE_KEYS.pendingDeletions]: session ? [...pendingDeletions, deletion] : pendingDeletions,
-      [STORAGE_KEYS.pendingReviews]: pendingReviews.filter(item => item.ownerId !== session?.userId || item.word.toLocaleLowerCase() !== key),
+      [STORAGE_KEYS.pendingReviews]: pendingReviews.filter(item => item.ownerId !== session?.userId || (id ? item.wordId !== id : item.word.toLocaleLowerCase() !== key)),
     });
-    await updateWordCache("remove", word);
+    await updateWordCache("remove", word, { id, ...(typeof message.targetLanguage === "string" ? { targetLanguage: message.targetLanguage } : {}) });
     if (session) {
       try { await syncPending(); }
       catch { /* Tombstone remains for the next connection. */ }

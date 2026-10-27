@@ -142,7 +142,7 @@ main {
 
 .rail-button.active {
   background: var(--color-bg-surface);
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
   box-shadow: var(--shadow-soft);
 }
 
@@ -184,6 +184,11 @@ main {
   display: block;
 }
 
+:root[data-theme="dark"] .brand { filter: invert(1); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand { filter: invert(1); }
+}
+
 .plan-pill {
   padding: 3px 9px;
   border: 1px solid var(--color-border-default);
@@ -200,7 +205,7 @@ main {
   padding: 9px 12px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--color-action-primary) 10%, var(--color-bg-surface));
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
   font-size: 12px;
   font-weight: 500;
 }
@@ -309,7 +314,7 @@ button.bento-card:hover {
   padding: 2px 4px;
   border: 0;
   background: none;
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -337,13 +342,14 @@ button.bento-card:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 8px;
+  white-space: nowrap;
+  gap: 2px 5px;
+  min-height: 32px;
+  padding: 5px 6px;
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 11.5px;
   font-weight: 600;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
@@ -351,7 +357,7 @@ button.bento-card:hover {
 
 .scope-pill.active {
   background: var(--color-bg-surface);
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
@@ -560,7 +566,7 @@ button.bento-card:hover {
 }
 
 .accent-count {
-  color: var(--color-action-primary);
+  color: inherit;
   font-weight: 700;
 }
 
@@ -592,6 +598,11 @@ button.bento-card:hover {
   color: var(--color-text-muted);
   pointer-events: none;
   display: inline-flex;
+}
+
+#word-search::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
 }
 
 #word-search {
@@ -723,7 +734,7 @@ button.bento-card:hover {
 
 .word-details .translation {
   margin: 0 0 6px;
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
   font-size: 15px;
   font-weight: 700;
 }
@@ -745,7 +756,7 @@ button.bento-card:hover {
   border: 0;
   border-radius: 6px;
   background: var(--color-bg-surface);
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -876,7 +887,7 @@ button.bento-card:hover {
 .mode-chip.active {
   border-color: var(--color-action-primary);
   background: color-mix(in srgb, var(--color-action-primary) 10%, var(--color-bg-surface));
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
 }
 
 .srs-card {
@@ -916,7 +927,8 @@ button.bento-card:hover {
 }
 
 .srs-reveal-btn {
-  height: 38px;
+  min-height: 38px;
+  padding: 8px 12px;
   border: 0;
   border-radius: 10px;
   background: var(--color-action-primary);
@@ -935,7 +947,7 @@ button.bento-card:hover {
 .srs-answer strong {
   display: block;
   font-size: 16px;
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
 }
 
 .srs-answer p {
@@ -948,7 +960,7 @@ button.bento-card:hover {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-action-primary);
+  color: var(--color-text-primary);
 }
 
 .srs-grade-bar {
@@ -1176,7 +1188,7 @@ button.bento-card:hover {
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: var(--color-action-primary);
+  color: var(--color-text-secondary);
 }
 
 .preview-card p {
@@ -1350,6 +1362,13 @@ button.bento-card:hover {
   display: inline-block;
   vertical-align: -0.16em;
   stroke-width: 2;
+}
+
+@media (max-width: 500px) {
+  .bento-card { gap: 6px; padding: 12px 8px; }
+  .bento-icon { width: 28px; height: 28px; }
+  .bento-meta small { overflow: visible; white-space: normal; line-height: 1.25; }
+  #deck-select { font-size: 13px; }
 }
 
 @media (max-width: 380px) {

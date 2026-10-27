@@ -26,6 +26,8 @@ const VOCABULARY_MESSAGES = [
   "sign-out",
   "sync-preferences",
   "list-words",
+  "create-deck",
+  "update-word",
   "delete-word",
   "move-word",
   "rename-deck",

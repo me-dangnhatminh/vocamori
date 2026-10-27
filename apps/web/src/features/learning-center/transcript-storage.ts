@@ -11,6 +11,7 @@ export interface SavedTranscript {
 }
 
 const PREFIX = "lingora-youtube-transcripts-v1:";
+export const MAX_SAVED_TRANSCRIPTS = 8;
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/;
 
@@ -30,7 +31,7 @@ function readAll(storage: Pick<Storage, "getItem">, userId: string): SavedTransc
         const cues = validateTranscriptDraft(toTranscriptDraft(track.cues));
         return [{ videoId: track.videoId!, language: track.language!, sourceKind: track.sourceKind!, savedAt: track.savedAt!, cues }];
       } catch { return []; }
-    }).slice(0, 8);
+    }).slice(0, MAX_SAVED_TRANSCRIPTS);
   } catch { return []; }
 }
 
@@ -40,14 +41,17 @@ export function loadSavedTranscript(storage: Pick<Storage, "getItem">, userId: s
 }
 
 export function saveTranscript(storage: Pick<Storage, "getItem" | "setItem">, userId: string,
-  track: Omit<SavedTranscript, "savedAt">, savedAt = Date.now()): void {
+  track: Omit<SavedTranscript, "savedAt">, savedAt = Date.now()): { evictedCount: number; totalSaved: number } {
   if (!userId || !VIDEO_ID.test(track.videoId) || !LANGUAGE.test(track.language)) throw new Error("Invalid transcript owner or video.");
   const cues = validateTranscriptDraft(toTranscriptDraft(track.cues));
   const other = readAll(storage, userId).filter(item =>
     !(item.videoId === track.videoId && item.language === track.language && item.sourceKind === track.sourceKind));
-  const records = [{ ...track, cues, savedAt }, ...other].sort((a, b) => b.savedAt - a.savedAt).slice(0, 8);
+  const records = [{ ...track, cues, savedAt }, ...other].sort((a, b) => b.savedAt - a.savedAt).slice(0, MAX_SAVED_TRANSCRIPTS);
   storage.setItem(transcriptStorageKey(userId), JSON.stringify(records));
+  return { evictedCount: Math.max(0, other.length + 1 - records.length), totalSaved: records.length };
 }
+
+export function countSavedTranscripts(storage: Pick<Storage, "getItem">, userId: string): number { return readAll(storage, userId).length; }
 
 export function removeSavedTranscript(storage: Pick<Storage, "getItem" | "setItem">, userId: string, videoId: string): void {
   storage.setItem(transcriptStorageKey(userId), JSON.stringify(readAll(storage, userId).filter(item => item.videoId !== videoId)));

@@ -7,6 +7,7 @@
 | Việc đã kiểm chứng và việc còn mở | [STATES.md](STATES.md) |
 | Hành vi **dự định** và tiêu chí chấp nhận | [Đặc tả](specs/README.md) |
 | Kết quả triển khai, bằng chứng và giới hạn | [Báo cáo](reports/README.md) |
+| Ảnh kiểm thử giao diện | [Ảnh QA](qa/README.md) |
 | Khảo sát kỹ thuật nguồn transcript | [Nghiên cứu](research/youtube-transcript-options.md) |
 | Quan sát/thiết kế về sản phẩm tham khảo, **chỉ đọc** | [Bộ tài liệu tham khảo](lingora/00-README.md) |
 
