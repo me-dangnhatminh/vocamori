@@ -1,4 +1,4 @@
-import "@lingora/design-tokens/tokens.css";
+import "@lingora/ui/tokens.css";
 import "../src/shared/highlight.css";
 import { startWebContent } from "../src/content/web";
 

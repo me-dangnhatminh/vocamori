@@ -15,7 +15,7 @@ import {
   syncPendingSentences,
 } from "../features/learning-center/background";
 import { syncPreferences } from "../features/preferences/background";
-import { errorMessage, isRecord, type DataRecord } from "../shared/types";
+import { errorMessage, isRecord, type DataRecord } from "@lingora/shared";
 
 const VOCABULARY_MESSAGES = [
   "save-word",

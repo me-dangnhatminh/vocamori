@@ -1,5 +1,5 @@
 import { STORAGE_KEYS, readLocal, removeLocal, writeLocal } from "./storage";
-import type { DataRecord, Session } from "./types";
+import type { DataRecord, Session } from "@lingora/shared";
 
 declare const __LINGORA_API_ORIGIN__: string;
 export const API_BASE_URL = __LINGORA_API_ORIGIN__;

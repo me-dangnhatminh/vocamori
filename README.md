@@ -4,7 +4,7 @@ Lingora là nguyên mẫu học ngoại ngữ gồm trang Next.js và tiện íc
 
 Learning Center có `/home` với số liệu thật, `/learning` để chọn hình thức học, `/learning/vocab` để quản lý Deck và phiên ôn cách quãng, `/learning/youtube` để chọn video, và `/learning/youtube/{id}` để luyện từ transcript. API `/api/words`, `/api/sentences` và `/api/decks` vẫn phục vụ dữ liệu; các page cũ `/vocabs`, `/sentences` và `/decks` đã bị gỡ. Trang YouTube mở sẵn hai video NASA có transcript VTT được biên tập kèm theo; các video khác cần người học nhập SRT/VTT hoặc văn bản có mốc thời gian. Có thể xem, sửa và lưu transcript trong trình duyệt theo tài khoản trước khi luyện. Ứng dụng không tự tải phụ đề từ YouTube cho URL bất kỳ. Phạm vi nguồn học hiện tại chỉ gồm YouTube và dịch phần văn bản được chọn trên trang HTTP(S). Trang giới thiệu dùng dữ liệu mẫu riêng trong trình duyệt. Xem [trạng thái và giới hạn](docs/STATES.md) để biết việc chưa hoàn tất.
 
-Workspace gồm `apps/web` (Next.js), `apps/extension` (WXT), `packages/shared` (type hợp đồng API đang được app dùng), `packages/shared-candidate` (bản shared mới để kiểm chứng riêng), `packages/design-tokens` (CSS token đang được app dùng) và `packages/ui` (package UI đang được kiểm chứng độc lập, chưa được app import). Extension khai báo các entrypoint mỏng trong `entrypoints/`; logic nằm trong `src/features/`, helper dùng chung trong `src/shared/`, controller và stylesheet giao diện trong `src/ui/`. Package không import từ app, app không import trực tiếp từ app khác.
+Workspace gồm `apps/web` (Next.js), `apps/extension` (WXT), `packages/shared` (hợp đồng dữ liệu và logic thuần túy dùng chung) và `packages/ui` (token CSS, asset và component React). Extension khai báo các entrypoint mỏng trong `entrypoints/`; logic nằm trong `src/features/`, adapter Chrome/API trong `src/shared/`, controller và stylesheet giao diện trong `src/ui/`. Package không import từ app, app không import trực tiếp từ app khác.
 
 ## Chạy tại máy
 
@@ -32,8 +32,8 @@ pnpm build:ext         # Chỉ build extension
 pnpm package:extension  # Chỉ tạo gói extension
 pnpm --filter @lingora/ui typecheck  # Kiểm tra kiểu package UI
 pnpm --filter @lingora/ui test       # Chạy test package UI
-pnpm --filter @lingora/shared-candidate typecheck  # Kiểm tra kiểu shared thử nghiệm
-pnpm --filter @lingora/shared-candidate test       # Chạy test shared thử nghiệm
+pnpm --filter @lingora/shared typecheck  # Kiểm tra kiểu shared
+pnpm --filter @lingora/shared test       # Chạy test shared
 ```
 
 Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm supabase:reset` xóa dữ liệu cục bộ.

@@ -1,6 +1,6 @@
 import { apiRequest } from "../../shared/api";
 import { STORAGE_KEYS, readLocal, removeLocal, writeLocal } from "../../shared/storage";
-import type { DataRecord, Session } from "../../shared/types";
+import type { DataRecord, Session } from "@lingora/shared";
 
 interface AuthDependencies {
   syncPending(): Promise<void>;

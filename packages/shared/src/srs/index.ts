@@ -1,0 +1,190 @@
+/**
+ * @lingora/shared/srs — SM-2 Spaced Repetition Scheduling, Due Checking & Active Recall Queue
+ */
+
+import { maskWordInContext } from "../practice/index.ts";
+import type { ReviewGrade, SavedWord, SrsRecord, WordReviewStats } from "../types/index.ts";
+
+export type RecallMode = "flashcard" | "recall" | "dictation" | "quiz";
+export type RecallScope = "dueOnly" | "dueNew" | "all";
+export type RecallOrder = "priority" | "sequential" | "random";
+export type RecallDirection = "envi" | "vien";
+export type RecallLimit = 5 | 10 | 20 | "all";
+
+export interface RecallSettings {
+  order: RecallOrder;
+  scope: RecallScope;
+  mode: RecallMode;
+  limit: RecallLimit;
+  direction: RecallDirection;
+}
+
+export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
+  order: "priority",
+  scope: "dueNew",
+  mode: "flashcard",
+  limit: 10,
+  direction: "envi",
+};
+
+/** Compute the next SM-2 review state for a word given a review grade. */
+export function computeSm2Review(
+  prev: WordReviewStats | SrsRecord | undefined,
+  grade: ReviewGrade,
+  now = Date.now(),
+): SrsRecord {
+  const ease = prev?.easeFactor ?? 2.5;
+  const reps = prev?.reps ?? 0;
+  const lapses = prev?.lapses ?? 0;
+  const prevInterval = prev?.intervalDays ?? 0;
+
+  if (grade === "again") {
+    return {
+      stage: "learning",
+      intervalDays: 0,
+      easeFactor: Math.max(1.3, Number((ease - 0.2).toFixed(2))),
+      reps: 0,
+      lapses: lapses + 1,
+      dueAt: now + 10 * 60 * 1000, // 10 minutes
+      lastReviewedAt: now,
+    };
+  }
+  if (grade === "hard") {
+    const nextInterval = reps === 0 ? 1 : Math.max(1, Math.round(prevInterval * 1.2));
+    return {
+      stage: nextInterval >= 14 ? "mastered" : "review",
+      intervalDays: nextInterval,
+      easeFactor: Math.max(1.3, Number((ease - 0.15).toFixed(2))),
+      reps: reps + 1,
+      lapses,
+      dueAt: now + nextInterval * 86400000,
+      lastReviewedAt: now,
+    };
+  }
+  if (grade === "good") {
+    const nextInterval = reps === 0 ? 1 : reps === 1 ? 3 : Math.max(2, Math.round(prevInterval * ease));
+    return {
+      stage: nextInterval >= 14 ? "mastered" : "review",
+      intervalDays: nextInterval,
+      easeFactor: Number(ease.toFixed(2)),
+      reps: reps + 1,
+      lapses,
+      dueAt: now + nextInterval * 86400000,
+      lastReviewedAt: now,
+    };
+  }
+  // easy
+  const nextInterval = reps === 0 ? 4 : Math.max(4, Math.round((prevInterval || 2) * ease * 1.3));
+  return {
+    stage: nextInterval >= 10 ? "mastered" : "review",
+    intervalDays: nextInterval,
+    easeFactor: Number((ease + 0.15).toFixed(2)),
+    reps: reps + 1,
+    lapses,
+    dueAt: now + nextInterval * 86400000,
+    lastReviewedAt: now,
+  };
+}
+
+/** Check whether a saved word is currently due for review. */
+export function isWordDue(word: Pick<SavedWord, "srs">, now = Date.now()): boolean {
+  return Boolean(
+    word.srs &&
+      word.srs.stage !== "new" &&
+      (word.srs.dueAt === undefined || word.srs.dueAt <= now),
+  );
+}
+
+/** Aggregate total, new, learning (due), and review/mastered (due) counts for a list of words. */
+export function wordCounts(words: readonly SavedWord[], now = Date.now()) {
+  return words.reduce(
+    (counts, word) => {
+      counts.total++;
+      if (!word.srs || word.srs.stage === "new") counts.new++;
+      else if (isWordDue(word, now)) {
+        if (word.srs.stage === "learning") counts.learning++;
+        else counts.due++;
+      }
+      return counts;
+    },
+    { total: 0, new: 0, learning: 0, due: 0 },
+  );
+}
+
+/** Build the ordered study queue for Flashcard, Active Recall, Dictation, or Quick Quiz. */
+export function recallQueue(
+  words: readonly SavedWord[],
+  settings: RecallSettings,
+  now = Date.now(),
+  random = Math.random,
+): SavedWord[] {
+  const seen = new Set<string>();
+  const languageCounts = new Map<string, number>();
+  if (settings.mode === "quiz") {
+    for (const word of words) {
+      const language = word.targetLanguage || "vi";
+      languageCounts.set(language, (languageCounts.get(language) || 0) + 1);
+    }
+  }
+  const candidates = words.filter(word => {
+    if (!word.id || seen.has(word.id)) return false;
+    if (settings.mode === "recall" && !maskWordInContext(word.word, word.context)) return false;
+    if (settings.mode === "quiz" && (languageCounts.get(word.targetLanguage || "vi") || 0) < 2) {
+      return false;
+    }
+    if (settings.scope === "dueOnly" && !isWordDue(word, now)) return false;
+    if (settings.scope === "dueNew" && word.srs?.stage !== "new" && word.srs && !isWordDue(word, now)) {
+      return false;
+    }
+    seen.add(word.id);
+    return true;
+  });
+  if (settings.order === "priority") {
+    const rank = (word: SavedWord) =>
+      word.srs?.stage !== "new" && isWordDue(word, now)
+        ? word.srs?.stage === "learning"
+          ? 1
+          : 0
+        : word.srs?.stage === "new" || !word.srs
+        ? 2
+        : 3;
+    candidates.sort((a, b) => rank(a) - rank(b));
+  } else if (settings.order === "random") {
+    for (let index = candidates.length - 1; index > 0; index--) {
+      const swap = Math.floor(random() * (index + 1));
+      [candidates[index], candidates[swap]] = [candidates[swap]!, candidates[index]!];
+    }
+  }
+  return settings.limit === "all" ? candidates : candidates.slice(0, settings.limit);
+}
+
+/** Safely parse and normalize untrusted recall settings into a valid RecallSettings object. */
+export function parseRecallSettings(value: unknown): RecallSettings {
+  if (!value || typeof value !== "object") return { ...DEFAULT_RECALL_SETTINGS };
+  const settings = value as Record<string, unknown>;
+  return {
+    order:
+      settings.order === "priority" || settings.order === "sequential" || settings.order === "random"
+        ? settings.order
+        : "priority",
+    scope:
+      settings.scope === "dueOnly" || settings.scope === "dueNew" || settings.scope === "all"
+        ? settings.scope
+        : "dueNew",
+    mode:
+      settings.mode === "flashcard" ||
+      settings.mode === "recall" ||
+      settings.mode === "dictation" ||
+      settings.mode === "quiz"
+        ? settings.mode
+        : "flashcard",
+    limit:
+      settings.limit === "all" ||
+      settings.limit === 5 ||
+      settings.limit === 10 ||
+      settings.limit === 20
+        ? settings.limit
+        : 10,
+    direction: settings.direction === "vien" ? "vien" : "envi",
+  };
+}

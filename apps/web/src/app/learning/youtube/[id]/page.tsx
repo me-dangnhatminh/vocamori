@@ -1,6 +1,6 @@
 "use client";
 
-import { evaluateDictationAttempt, evaluateShadowingAttempt,
+import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens,
   SUPPORTED_LANGUAGES } from "@lingora/shared";
 import type { DictationEvaluationResult, LearningSubtitleCue, SavedSentence, SavedWord, ShadowingEvaluationResult,
   SubtitleLanguageMode } from "@lingora/shared";
@@ -445,10 +445,10 @@ export default function YouTubeLearningPage() {
     }
   }
   function wordButtons(text: string) {
-    return text.split(/(\s+)/u).map((part, index) => /\p{L}/u.test(part)
-      ? <button key={`${index}-${part}`} type="button" className="lc-lookup-token" aria-haspopup="dialog"
-          onClick={event => { lookupTrigger.current = event.currentTarget; void lookupWord(part); }}>{part}</button>
-      : <span key={`${index}-${part}`}>{part}</span>);
+    return segmentCaptionTokens(text, sourceLanguage).map((part, index) => part.isWord
+      ? <button key={`${index}-${part.text}`} type="button" className="lc-lookup-token" aria-haspopup="dialog"
+          onClick={event => { lookupTrigger.current = event.currentTarget; void lookupWord(part.text); }}>{part.text}</button>
+      : <span key={`${index}-${part.text}`}>{part.text}</span>);
   }
   function prepareCaptions(event: React.FormEvent) {
     event.preventDefault();

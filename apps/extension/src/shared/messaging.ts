@@ -1,4 +1,4 @@
-import { errorMessage, isRecord, type DataRecord } from "./types";
+import { errorMessage, isRecord, type DataRecord } from "@lingora/shared";
 
 export function requestRuntimeMessage<T extends DataRecord = DataRecord>(message: unknown): Promise<T> {
   return new Promise((resolve, reject) => {

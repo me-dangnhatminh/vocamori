@@ -1,6 +1,6 @@
 /* ==========================================================================
    @lingora/ui — Unified Design Tokens (Single Source of Truth)
-   Backward-compatible with @lingora/design-tokens/tokens.css
+   Preserves the existing token names and values used by both apps.
    Supports Light, Dark, and Study (Learning Center) themes
    ========================================================================== */
 

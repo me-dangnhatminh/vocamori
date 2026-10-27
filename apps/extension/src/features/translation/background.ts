@@ -1,10 +1,8 @@
-import { analyzeSourceText, SUPPORTED_LANGUAGES, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
+import { analyzeSourceText, normalizeTranslationEngine, SUPPORTED_LANGUAGES, type DataRecord } from "@lingora/shared";
 import { API_BASE_URL, apiRequest } from "../../shared/api";
-import type { DataRecord } from "../../shared/types";
 import { fetchDictionaryEntry } from "../dictionary/background";
 
 const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
-const TRANSLATION_ENGINES = SUPPORTED_TRANSLATION_ENGINES;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 type Sender = { url?: string; tab?: { id?: number; url?: string } };
@@ -379,12 +377,6 @@ export function createTranslationService() {
   };
 
   return { lookupWord, translateSelection, translateCaption };
-}
-
-export function normalizeTranslationEngine(engine: unknown): string {
-  return typeof engine === "string" && TRANSLATION_ENGINES.has(engine.toLowerCase())
-    ? engine.toLowerCase()
-    : "google";
 }
 
 function translationFailure(result: PromiseSettledResult<unknown>, fallback: string): Error {

@@ -64,22 +64,15 @@ test("1. Package structure & configuration are production-ready and free of circ
   }
 });
 
-test("2. Design Tokens CSS & TypeScript exports maintain 100% backward compatibility with legacy tokens.css", () => {
+test("2. Design Tokens CSS & TypeScript exports preserve the app token contract", () => {
   const tokensCss = fs.readFileSync(path.join(uiRoot, "src", "styles", "tokens.css"), "utf8");
-  const legacyTokensPath = path.resolve(uiRoot, "..", "design-tokens", "tokens.css");
-
-  if (fs.existsSync(legacyTokensPath)) {
-    const legacyCss = fs.readFileSync(legacyTokensPath, "utf8");
-    const rootVars = (css) => {
-      const root = css.match(/:root\s*\{([^}]+)\}/)?.[1];
-      assert.ok(root, "Expected a :root token block");
-      return new Map([...root.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
-    };
-    const uiVars = rootVars(tokensCss);
-    for (const [name, value] of rootVars(legacyCss)) {
-      assert.equal(uiVars.get(name), value, `Legacy CSS variable ${name} changed or is missing`);
-    }
-  }
+  const root = tokensCss.match(/:root\s*\{([^}]+)\}/)?.[1];
+  assert.ok(root, "Expected a :root token block");
+  const rootVars = new Map([...root.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
+  assert.ok(rootVars.size >= 106, "App token names must remain available");
+  assert.equal(rootVars.get("--primitive-cream"), "#fdfcf8");
+  assert.equal(rootVars.get("--color-bg-surface"), "var(--primitive-white)");
+  assert.equal(rootVars.get("--color-study-accent"), "#a3aefc");
 
   // Check Dark Mode and Study Surface support in tokens.css
   assert.match(tokensCss, /\[data-theme="dark"\]/);

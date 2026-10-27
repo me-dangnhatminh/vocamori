@@ -54,6 +54,6 @@ test("Web and extension return the same analysis for a local identity translatio
   assert.equal(response.status, 200);
   assert.deepEqual(webResult.analysis, shared.analyzeSourceText(text));
   assert.deepEqual(extensionResult.analysis, webResult.analysis);
-  assert.equal(extension.normalizeTranslationEngine("MICROSOFT"), "microsoft");
-  assert.equal(extension.normalizeTranslationEngine("unknown"), "google");
+  assert.equal(shared.normalizeTranslationEngine("MICROSOFT"), "microsoft");
+  assert.equal(shared.normalizeTranslationEngine("unknown"), "google");
 });

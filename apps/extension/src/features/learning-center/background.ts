@@ -1,6 +1,6 @@
 import { apiRequest } from "../../shared/api";
 import { STORAGE_KEYS, readLocal, writeLocal } from "../../shared/storage";
-import type { DataRecord, PendingSentence, Session } from "../../shared/types";
+import type { DataRecord, PendingSentence, Session } from "@lingora/shared";
 
 const YOUTUBE_WATCH = /^https:\/\/www\.youtube\.com\/watch(?:\?|$)/;
 const MAX_PENDING_SENTENCES = 500;

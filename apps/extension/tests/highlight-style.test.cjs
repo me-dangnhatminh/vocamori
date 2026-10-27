@@ -8,7 +8,7 @@ const { renderUiMarkup } = require("./render-ui-markup.cjs");
 
 const root = resolve(__dirname, "..");
 const { outputFiles } = buildSync({
-  entryPoints: [`${root}/src/features/preferences/highlight-style.ts`],
+  entryPoints: [`${root}/../../packages/shared/src/index.ts`],
   bundle: true,
   write: false,
   platform: "node",
@@ -27,7 +27,7 @@ const {
   normalizeHighlightStyle,
 } = compiledModule.exports;
 const markup = renderUiMarkup("vocabulary.html");
-const controller = readFileSync(`${root}/src/ui/vocabulary.js`, "utf8");
+const controller = readFileSync(`${root}/src/ui/vocabulary.ts`, "utf8");
 const styles = readFileSync(`${root}/src/shared/highlight.css`, "utf8");
 
 test("highlight style values and colors normalize to the shared contract", () => {

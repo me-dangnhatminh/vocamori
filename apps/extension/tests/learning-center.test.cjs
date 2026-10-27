@@ -46,13 +46,13 @@ test("YouTube lesson launcher accepts only real video IDs on allowed hosts", () 
 });
 
 test("active recall masks only the saved whole word in its real context", () => {
-  const { maskWordInContext } = loadWebUtility("recall.ts");
+  const { maskWordInContext } = moduleShim.exports;
   assert.equal(maskWordInContext("learn", "We learn, then relearn."), "We _____, then relearn.");
   assert.equal(maskWordInContext("learn", "We relearn daily."), null);
 });
 
 test("recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility", () => {
-  const { recallQueue, wordCounts, DEFAULT_RECALL_SETTINGS } = loadWebUtility("recall-deck.ts");
+  const { recallQueue, wordCounts, DEFAULT_RECALL_SETTINGS } = moduleShim.exports;
   const now = 10_000;
   const words = [
     { id: "new", word: "learn", context: "We learn daily.", srs: { stage: "new", dueAt: now } },
@@ -139,7 +139,7 @@ test("saved transcripts remain isolated by user and can be removed", () => {
 });
 
 test("dictation prompt masks letters and reveals only the first hint letter", () => {
-  const { maskDictationPrompt } = loadWebUtility("dictation-mask.ts");
+  const { maskDictationPrompt } = moduleShim.exports;
   assert.equal(maskDictationPrompt("And because of this,"), "••• ••••••• •• ••••,");
   assert.equal(maskDictationPrompt("And because of this,", true), "A•• ••••••• •• ••••,");
   assert.equal(maskDictationPrompt("Don't go!"), "•••'• ••!");
@@ -147,18 +147,12 @@ test("dictation prompt masks letters and reveals only the first hint letter", ()
 
 test("subtitle preferences accept only modes, languages and speeds the player supports", () => {
   const source = readFileSync(resolve(root, "apps/web/src/features/preferences/server.ts"), "utf8");
-  const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
-  const shim = { exports: {} };
-  runInNewContext(compiled, {
-    module: shim, exports: shim.exports,
-    require: name => name === "@lingora/shared" ? moduleShim.exports : { userClient: () => null },
-    Set, Object, Number,
-  });
-  const { sanitizeSettings } = shim.exports;
-  assert.equal(sanitizeSettings({ subtitleSpeed: 0.7 }), null);
-  assert.equal(sanitizeSettings({ subtitleMode: "not-a-mode" }), null);
-  assert.equal(sanitizeSettings({ subtitleSecondaryLanguage: "unsupported" }), null);
-  assert.equal(sanitizeSettings({ subtitleSpeed: 0.75, subtitleMode: "multilingual", subtitleSecondaryLanguage: "ja" }).subtitleSpeed, 0.75);
+  assert.match(source, /sanitizePreferenceSettings\(body\)/);
+  const { sanitizePreferenceSettings } = moduleShim.exports;
+  assert.equal(sanitizePreferenceSettings({ subtitleSpeed: 0.7 }), null);
+  assert.equal(sanitizePreferenceSettings({ subtitleMode: "not-a-mode" }), null);
+  assert.equal(sanitizePreferenceSettings({ subtitleSecondaryLanguage: "unsupported" }), null);
+  assert.equal(sanitizePreferenceSettings({ subtitleSpeed: 0.75, subtitleMode: "multilingual", subtitleSecondaryLanguage: "ja" }).subtitleSpeed, 0.75);
 });
 
 test("caption sentence saving uses the YouTube sender URL and validates the cue", async () => {
@@ -299,7 +293,7 @@ class Element {
 
 function startCaptionFixture() {
   const script = buildSync({
-    stdin: { contents: 'import { startYoutubeContent } from "./src/content/youtube.js"; startYoutubeContent();', resolveDir: resolve(root, "apps/extension") },
+    stdin: { contents: 'import { startYoutubeContent } from "./src/content/youtube.ts"; startYoutubeContent();', resolveDir: resolve(root, "apps/extension") },
     bundle: true, write: false, format: "iife", platform: "browser",
   }).outputFiles[0].text;
   const documentElement = new Element();

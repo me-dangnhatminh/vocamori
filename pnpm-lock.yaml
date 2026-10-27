@@ -175,12 +175,12 @@ importers:
 
   apps/extension:
     dependencies:
-      '@lingora/design-tokens':
-        specifier: workspace:*
-        version: link:../../packages/design-tokens
       '@lingora/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@lingora/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -200,9 +200,6 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      lucide:
-        specifier: ^1.61.0
-        version: 1.61.0
       typescript:
         specifier: ^5.8.0
         version: 5.9.3
@@ -212,12 +209,12 @@ importers:
 
   apps/web:
     dependencies:
-      '@lingora/design-tokens':
-        specifier: workspace:*
-        version: link:../../packages/design-tokens
       '@lingora/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@lingora/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@supabase/supabase-js':
         specifier: ^2.118.0
         version: 2.118.0
@@ -247,15 +244,7 @@ importers:
         specifier: ^5.8.0
         version: 5.9.3
 
-  packages/design-tokens: {}
-
   packages/shared:
-    devDependencies:
-      typescript:
-        specifier: ^5.8.0
-        version: 5.9.3
-
-  packages/shared-candidate:
     devDependencies:
       esbuild:
         specifier: ^0.28.2
@@ -1310,9 +1299,6 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-
-  lucide@1.61.0:
-    resolution: {integrity: sha512-RPNMBgej6WjPKuCNEODg83CF8lnraCeDOsZ3HZ7KvUYf0O5hdJBzer/Ax/meBHl3xvrp5NmKX0IDA5myyzlvGw==}
 
   magic-string@1.4.3:
     resolution: {integrity: sha512-z12OxmaPGE0F4xlpGdjuAUckipLpQlTAuAmyGhNoD7ODpYUzvDfvtxUbjM/jwznyP178oju/KDdyi220wNJ0RQ==}
@@ -2384,8 +2370,6 @@ snapshots:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.0
-
-  lucide@1.61.0: {}
 
   magic-string@1.4.3:
     dependencies:

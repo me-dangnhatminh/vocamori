@@ -1,6 +1,6 @@
 import { deriveLemmaCandidates } from "@lingora/shared";
 import { API_BASE_URL, apiRequest } from "../../shared/api";
-import type { DataRecord } from "../../shared/types";
+import type { DataRecord } from "@lingora/shared";
 
 export interface DictionaryDefinition {
   partOfSpeech: string;

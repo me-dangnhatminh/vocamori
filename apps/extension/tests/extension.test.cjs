@@ -10,8 +10,8 @@ const { renderUiMarkup } = require("./render-ui-markup.cjs");
 const root = resolve(__dirname, "..");
 const fixtureEntrypoints = {
   "background.js": ["src/background/index.ts", "startBackground"],
-  "content.js": ["src/content/youtube.js", "startYoutubeContent"],
-  "web-content.js": ["src/content/web.js", "startWebContent"],
+  "content.js": ["src/content/youtube.ts", "startYoutubeContent"],
+  "web-content.js": ["src/content/web.ts", "startWebContent"],
 };
 const fixtures = new Map();
 function readExtension(name) {
@@ -37,7 +37,7 @@ function readExtension(name) {
     );
   }
   if (name === "popup.js" || name === "vocabulary.js") {
-    return readFileSync(`${root}/src/ui/${name}`, "utf8");
+    return readFileSync(`${root}/src/ui/${name.replace(/\.js$/, ".ts")}`, "utf8");
   }
   return readFileSync(`${root}/${name}`, "utf8");
 }
@@ -131,6 +131,11 @@ test("packaging keeps the WXT API origin and runtime assets", () => {
   }
   assert.ok(members.includes("popup.html"));
   assert.ok(members.includes("vocabulary.html"));
+  assert.equal(members.includes("icons.js"), false);
+  for (const page of ["popup.html", "vocabulary.html"]) {
+    const html = execFileSync("unzip", ["-p", zipPath, page], { encoding: "utf8" });
+    assert.doesNotMatch(html, /icons\.js/);
+  }
   assert.ok(members.some(path => path.startsWith("chunks/")));
   assert.ok(!members.some(path => path.startsWith("src/") || path.endsWith(".ts") || path.endsWith(".map")));
 });

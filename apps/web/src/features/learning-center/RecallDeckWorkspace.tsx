@@ -1,6 +1,10 @@
 "use client";
 
-import { resolveSpeechLocale, SUPPORTED_LANGUAGES, type SavedSentence, type SavedWord } from "@lingora/shared";
+import {
+  DEFAULT_RECALL_SETTINGS, isWordDue, maskWordInContext, parseRecallSettings,
+  recallQueue, resolveSpeechLocale, SUPPORTED_LANGUAGES, wordCounts,
+  type RecallSettings, type SavedSentence, type SavedWord,
+} from "@lingora/shared";
 import {
   ArrowLeft, BarChart3, BookOpen, Check, ChevronLeft, ChevronRight,
   Clock3, Folder, Info, Menu, PanelRightClose, PanelRightOpen, Play, Plus,
@@ -10,12 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLearningCenter } from "./LearningCenterContext";
-import { maskWordInContext } from "./recall";
 import { SavedSentencesLibrary } from "./SavedSentencesLibrary";
-import {
-  DEFAULT_RECALL_SETTINGS, isWordDue, parseRecallSettings, recallQueue, wordCounts,
-  type RecallSettings,
-} from "./recall-deck";
 import "./recall-deck.css";
 
 type Deck = { name: string; wordCount: number };

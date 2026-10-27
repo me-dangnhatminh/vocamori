@@ -36,7 +36,7 @@ if manifest.get("host_permissions") != expected_host_permissions:
     raise SystemExit("WXT build API origin differs from packaging origin; rebuild the extension")
 
 required = {
-    "manifest.json", "background.js", "popup.html", "vocabulary.html", "icons.js",
+    "manifest.json", "background.js", "popup.html", "vocabulary.html",
     "lingora-app-icon.png", "lingora-logo-horizontal.svg",
 }
 for script in manifest.get("content_scripts", []):

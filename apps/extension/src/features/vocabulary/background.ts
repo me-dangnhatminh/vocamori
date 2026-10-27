@@ -1,8 +1,6 @@
 import { apiRequest } from "../../shared/api";
-import { computeSm2Review } from "./srs";
-import { STORAGE_KEYS, readLocal, writeLocal, type SrsRecord } from "../../shared/storage";
-import type { DataRecord, PendingDeletion, PendingReview, SavedWord, Session, WordCache } from "../../shared/types";
-import { isRecord } from "../../shared/types";
+import { computeSm2Review, isRecord, type DataRecord, type PendingDeletion, type PendingReview, type SavedWord, type Session, type SrsRecord, type WordCache } from "@lingora/shared";
+import { STORAGE_KEYS, readLocal, writeLocal } from "../../shared/storage";
 import { syncPreferences } from "../preferences/background";
 
 type Sender = { url?: string; tab?: { id?: number; url?: string } };

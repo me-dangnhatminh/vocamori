@@ -1,6 +1,6 @@
 # `@lingora/ui` — Unified Design System & Component Library
 
-`@lingora/ui` chứa Design Tokens, Brand Assets (Logo) và Core UI Components để dùng chung trong Lingora Monorepo. Package chỉ đang được kiểm chứng độc lập; `apps/web` và `apps/extension` vẫn dùng `@lingora/design-tokens` và chưa import `@lingora/ui`. Xem [đặc tả giai đoạn này](../../docs/specs/ui-package-staging.md) trước khi áp dụng hướng dẫn migration.
+`@lingora/ui` chứa Design Tokens, Brand Assets (Logo) và Core UI Components dùng chung trong Lingora Monorepo. Web và extension import token CSS từ package này; component React sẵn sàng cho màn hình cần dùng.
 
 ---
 
@@ -11,7 +11,6 @@ packages/ui/
 ├── package.json
 ├── tsconfig.json
 ├── README.md
-├── MIGRATION.md
 ├── src/
 │   ├── index.ts                 # Barrel export toàn bộ Tokens, Hooks, Utils, Components
 │   ├── assets/                  # Official SVG Brand Assets (Single Source of Truth)

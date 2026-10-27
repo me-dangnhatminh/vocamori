@@ -1,6 +1,6 @@
 import { apiRequest } from "../../shared/api";
 import { STORAGE_KEYS, readLocal, writeLocal, writeSync } from "../../shared/storage";
-import type { DataRecord, Session } from "../../shared/types";
+import type { DataRecord, Session } from "@lingora/shared";
 
 export interface PreferencesResult extends DataRecord {
   settings?: DataRecord;

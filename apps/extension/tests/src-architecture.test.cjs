@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
+const { existsSync, readFileSync, readdirSync } = require("node:fs");
 const { resolve } = require("node:path");
 
 const root = resolve(__dirname, "../../web");
@@ -56,12 +56,26 @@ test("dynamic vocabulary IDs remain asynchronous and the account check stays ser
 
 test("web and extension consume the shared design tokens", () => {
   const packageJson = JSON.parse(read("package.json"));
-  const tokens = readFileSync(resolve(__dirname, "../../../packages/design-tokens/tokens.css"), "utf8");
+  const tokens = readFileSync(resolve(__dirname, "../../../packages/ui/src/styles/tokens.css"), "utf8");
   const webLayout = read("src/app/layout.tsx");
   const popup = readFileSync(resolve(__dirname, "../entrypoints/popup/main.tsx"), "utf8");
 
-  assert.equal(packageJson.dependencies["@lingora/design-tokens"], "workspace:*");
+  assert.equal(packageJson.dependencies["@lingora/ui"], "workspace:*");
   assert.match(tokens, /--color-bg-surface/);
-  assert.match(webLayout, /@lingora\/design-tokens\/tokens\.css/);
-  assert.match(popup, /@lingora\/design-tokens\/tokens\.css/);
+  assert.match(webLayout, /@lingora\/ui\/tokens\.css/);
+  assert.match(popup, /@lingora\/ui\/tokens\.css/);
+});
+
+test("extension runtime source stays in TypeScript and icons stay inside the UI bundle", () => {
+  const extensionRoot = resolve(__dirname, "..");
+  const sourceFiles = readdirSync(resolve(extensionRoot, "src"), { recursive: true });
+  assert.equal(sourceFiles.some(path => path.endsWith(".js")), false);
+  assert.equal(existsSync(resolve(extensionRoot, "public/icons.js")), false);
+  assert.equal(existsSync(resolve(extensionRoot, "src/ui/icons.ts")), true);
+  for (const entry of ["popup", "vocabulary.sidepanel"]) {
+    const html = readFileSync(resolve(extensionRoot, `entrypoints/${entry}/index.html`), "utf8");
+    assert.doesNotMatch(html, /icons\.js/);
+  }
+  const tsconfig = JSON.parse(readFileSync(resolve(extensionRoot, "tsconfig.json"), "utf8"));
+  assert.equal(tsconfig.compilerOptions.allowJs, undefined);
 });

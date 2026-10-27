@@ -1,5 +1,5 @@
-import { normalizeLegacyDeckSettings } from "@lingora/shared";
-import type { Session, SavedWord, PendingSentence, PendingDeletion, PendingReview, WordCache } from "./types";
+import { migrateLegacyWords, normalizeLegacyDeckSettings } from "@lingora/shared";
+import type { Session, SavedWord, PendingSentence, PendingDeletion, PendingReview, SrsRecord, WordCache } from "@lingora/shared";
 
 export const STORAGE_KEYS = {
   session: "session",
@@ -13,16 +13,6 @@ export const STORAGE_KEYS = {
   wordLookupCounts: "wordLookupCounts",
   wordSrsMap: "wordSrsMap",
 } as const;
-
-export interface SrsRecord {
-  stage: "new" | "learning" | "review" | "mastered";
-  intervalDays: number;
-  easeFactor: number;
-  reps: number;
-  lapses: number;
-  dueAt: number;
-  lastReviewedAt: number;
-}
 
 export interface LocalStorageShape extends Record<string, unknown> {
   session?: Session;
@@ -42,24 +32,9 @@ function migrateSettings(value: unknown): unknown {
   return normalizeLegacyDeckSettings(value as Record<string, unknown>);
 }
 
-function migrateWords(value: unknown): unknown {
-  if (!Array.isArray(value)) return value;
-  return value.map(item => {
-    if (!item || typeof item !== "object") return item;
-    const word = { ...item } as Record<string, unknown>;
-    if (!("deck" in word)) {
-      if ("desk" in word) word.deck = word.desk;
-      else if ("book" in word) word.deck = word.book;
-    }
-    delete word.book;
-    delete word.desk;
-    return word;
-  });
-}
-
 function migrateLocal(values: Record<string, unknown>): Record<string, unknown> {
   const result = { ...values };
-  if ("savedWords" in result) result.savedWords = migrateWords(result.savedWords);
+  if ("savedWords" in result) result.savedWords = migrateLegacyWords(result.savedWords);
   if ("pendingPreferences" in result) result.pendingPreferences = migrateSettings(result.pendingPreferences);
   if (result.preferencesCache && typeof result.preferencesCache === "object") {
     const cache = result.preferencesCache as Record<string, unknown>;
@@ -67,7 +42,7 @@ function migrateLocal(values: Record<string, unknown>): Record<string, unknown> 
   }
   if (result.wordCache && typeof result.wordCache === "object") {
     const cache = result.wordCache as Record<string, unknown>;
-    result.wordCache = { ...cache, words: migrateWords(cache.words) };
+    result.wordCache = { ...cache, words: migrateLegacyWords(cache.words) };
   }
   return result;
 }

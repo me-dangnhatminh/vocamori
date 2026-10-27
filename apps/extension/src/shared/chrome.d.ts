@@ -37,7 +37,8 @@ declare const chrome: {
   tabs: {
     query(queryInfo: Record<string, unknown>): Promise<ChromeTab[]>;
     query(queryInfo: Record<string, unknown>, callback: (tabs: ChromeTab[]) => void): void;
-    sendMessage(tabId: number, message: unknown, callback?: (response: unknown) => void): void;
+    sendMessage(tabId: number, message: unknown): Promise<unknown>;
+    sendMessage(tabId: number, message: unknown, callback: (response: unknown) => void): void;
     create(createProperties: { url: string }): Promise<ChromeTab>;
     onActivated: { addListener(listener: (info: { tabId: number }) => void): void };
     onUpdated: { addListener(listener: (tabId: number, changeInfo: { status?: string }) => void): void };
@@ -45,7 +46,7 @@ declare const chrome: {
   sidePanel: {
     open(options: { tabId: number }): Promise<void>;
   };
+  action?: {
+    openPopup?(): Promise<void>;
+  };
 };
-
-declare function lucideIcon(name: string, label?: string): string;
-declare function renderLucideIcons(root?: Document): void;

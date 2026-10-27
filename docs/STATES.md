@@ -19,6 +19,8 @@ Cập nhật: 2026-10-27. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 - [x] Thay `/learning/vocab` bằng không gian Deck và ôn tập theo [wireframe active recall](wireframe/active-recall.html), dùng dữ liệu tài khoản và review idempotent. [Đặc tả hợp nhất](specs/learning-center.md) · [Báo cáo](reports/active-recall-workspace.md).
 - [x] Gỡ ba trang `/vocabs`, `/sentences`, `/decks`; rà soát mọi route web còn lại để thống nhất token giao diện và icon, giữ bố cục. [Đặc tả](specs/web-route-and-ui-tokens.md) · [Báo cáo](reports/web-route-and-ui-tokens.md).
 - [x] Cải thiện menu điều hướng và card tra từ YouTube trên desktop/mobile. [Đặc tả hợp nhất](specs/deck-and-youtube-wireframe.md) · [Báo cáo menu](reports/youtube-studio-navigation.md) · [Báo cáo card](reports/youtube-word-lookup.md).
+- [x] Promote `@lingora/shared` và `@lingora/ui`, chuyển hai app và dọn module mồ côi; typecheck, test và build đạt. [Đặc tả](specs/monorepo-package-promotion.md) · [Báo cáo](reports/monorepo-package-promotion.md).
+- [x] Chuyển mã nguồn runtime của extension sang TypeScript, gồm content scripts, controller và icon; kiểm chứng workspace và bản đóng gói đạt. [Đặc tả](specs/extension-typescript-migration.md) · [Báo cáo](reports/extension-typescript-migration.md).
 
 ## Còn mở
 
@@ -34,6 +36,6 @@ Cập nhật: 2026-10-27. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 - [x] Chuẩn hóa thuật ngữ thành Deck trong giao diện, hợp đồng và cơ sở dữ liệu; hoàn thiện trang YouTube theo [wireframe](wireframe/youtube-learning.html), dùng icon Lucide phù hợp. [Đặc tả](specs/deck-and-youtube-wireframe.md) · [Báo cáo](reports/deck-and-youtube-wireframe.md).
 - [-] Kiểm tra player YouTube, cue/transcript, micro Shadowing, tra từ và bố cục màn hẹp bằng Chrome/Chromium với video thật. [Báo cáo hiện tại](reports/deck-and-youtube-wireframe.md).
 - [ ] Kiểm chứng trực quan Popup/Side Panel, lưới Practice, theme, caret Dictation/mobile và các trường hợp card, kéo card, API fallback còn thiếu trong [đặc tả extension](specs/extension-surface.md) và [báo cáo audit](reports/audit-completion.md).
-- [ ] Sau khi có Chrome, đối chiếu Web bubble trước khi bỏ các declaration Shadow DOM chồng lấn; thứ tự cascade hiện được giữ nguyên trong [module CSS](../apps/extension/src/content/web-bubble-styles.js). [Báo cáo](reports/round-2-cleanup.md).
+- [ ] Sau khi có Chrome, đối chiếu Web bubble trước khi bỏ các declaration Shadow DOM chồng lấn; thứ tự cascade hiện được giữ nguyên trong [module CSS](../apps/extension/src/content/web-bubble-styles.ts). [Báo cáo](reports/round-2-cleanup.md).
 - [ ] Chốt và triển khai [hợp đồng đồng bộ từ vựng tin cậy](specs/vocabulary-sync-reliability.md), gồm cursor, xóa offline và giải quyết xung đột.
 - [ ] Thêm podcast/nguồn học khác và chấm phát âm bằng audio nếu có nguồn đo tin cậy.

@@ -1,21 +1,23 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { runInNewContext } = require("node:vm");
-const { transformSync } = require("esbuild");
+const { buildSync } = require("esbuild");
 
-function loadFeature(path) {
-  const source = readFileSync(resolve(__dirname, "..", "src/features", path), "utf8");
-  const { code } = transformSync(source, { loader: "ts", format: "cjs" });
+function loadShared() {
+  const { outputFiles } = buildSync({
+    entryPoints: [resolve(__dirname, "../../../packages/shared/src/index.ts")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+  });
   const module = { exports: {} };
-  runInNewContext(code, { module, exports: module.exports, URL, Map, String, Array, RegExp });
+  new Function("module", "exports", outputFiles[0].text)(module, module.exports);
   return module.exports;
 }
 
+const shared = loadShared();
+
 test("site rules match only exact domains and their subdomains", () => {
-  const { normalizeDomain, siteAllowed } = loadFeature("preferences/site-rules.ts");
+  const { normalizeDomain, siteAllowed } = shared;
   assert.equal(normalizeDomain("HTTPS://Example.COM/lesson"), "example.com");
   assert.equal(normalizeDomain("https://user:pass@example.com"), "");
   assert.equal(siteAllowed("a.example.com", "whitelist", { whitelist: ["example.com"] }), true);
@@ -25,7 +27,7 @@ test("site rules match only exact domains and their subdomains", () => {
 });
 
 test("page vocabulary matches exact Unicode terms and escapes punctuation", () => {
-  const { wordsOnPage } = loadFeature("vocabulary/page-terms.ts");
+  const { wordsOnPage } = shared;
   const words = wordsOnPage(["minute", "minutes", "C++", "猫"], "The minutes, C++ and 猫 appear here.");
   assert.deepEqual(Array.from(words), ["minutes", "C++", "猫"]);
   assert.deepEqual(Array.from(wordsOnPage(["日本語", "勉強", "本"], "私は日本語を勉強しています")), ["日本語", "勉強"]);
@@ -33,7 +35,7 @@ test("page vocabulary matches exact Unicode terms and escapes punctuation", () =
 });
 
 test("vocabulary decks keep stable, case insensitive unique names", () => {
-  const { libraryDecks, deckOf, wordKey } = loadFeature("vocabulary/decks.ts");
+  const { libraryDecks, deckOf, wordKey } = shared;
   const names = libraryDecks(["My words", "Travel", "travel"], [
     { deck: "Lesson one" }, { deck: "Travel" }, { deck: "" },
   ]);
