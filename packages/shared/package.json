@@ -1,0 +1,26 @@
+{
+  "name": "@lingora/shared",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts",
+    "./constants": "./src/constants/index.ts",
+    "./utils": "./src/utils/index.ts",
+    "./vocabulary": "./src/vocabulary/index.ts",
+    "./srs": "./src/srs/index.ts",
+    "./linguistics": "./src/linguistics/index.ts",
+    "./practice": "./src/practice/index.ts",
+    "./preferences": "./src/preferences/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/shared.test.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^5.8.0"
+  }
+}

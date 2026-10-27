@@ -1,0 +1,479 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { buildSync } = require("esbuild");
+const { transformSync } = require("esbuild");
+const { resolve } = require("node:path");
+const { readFileSync } = require("node:fs");
+const { runInNewContext } = require("node:vm");
+
+const root = resolve(__dirname, "../../..");
+const bundled = buildSync({
+  entryPoints: [resolve(root, "packages/shared/src/index.ts")],
+  bundle: true, format: "cjs", platform: "node", write: false,
+}).outputFiles[0].text;
+const moduleShim = { exports: {} };
+runInNewContext(bundled, { module: moduleShim, exports: moduleShim.exports, Set, Math, Array, Number });
+const { evaluateDictationAttempt, evaluateShadowingAttempt } = moduleShim.exports;
+
+function loadWebUtility(path) {
+  const output = buildSync({
+    entryPoints: [resolve(root, "apps/web/src/features/learning-center", path)],
+    bundle: true, format: "cjs", platform: "node", write: false,
+  }).outputFiles[0].text;
+  const shim = { exports: {} };
+  runInNewContext(output, { module: shim, exports: shim.exports, URL, Date, Number, String });
+  return shim.exports;
+}
+
+test("stored session validation and expiry refresh are deterministic", () => {
+  const { parseStoredSession, sessionNeedsRefresh, shouldClearStoredSession } = loadWebUtility("session.ts");
+  const valid = { accessToken: "access", refreshToken: "refresh", userId: "user", email: "u@example.com", expiresAt: 200 };
+  assert.equal(parseStoredSession(JSON.stringify({ ...valid, refreshToken: null })), null);
+  assert.equal(parseStoredSession("{"), null);
+  assert.equal(parseStoredSession(JSON.stringify(valid)).userId, "user");
+  assert.equal(sessionNeedsRefresh(valid, 139), false);
+  assert.equal(sessionNeedsRefresh(valid, 140), true);
+  assert.equal(sessionNeedsRefresh({ ...valid, expiresAt: undefined }, 140), true);
+  assert.equal(shouldClearStoredSession(400), true);
+  assert.equal(shouldClearStoredSession(401), true);
+  assert.equal(shouldClearStoredSession(429), false);
+  assert.equal(shouldClearStoredSession(503), false);
+});
+
+test("auth refresh distinguishes expired tokens from upstream outages", async () => {
+  const source = readFileSync(resolve(root, "apps/web/src/features/auth/server.ts"), "utf8");
+  const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
+  let error;
+  const shim = { exports: {} };
+  runInNewContext(compiled, {
+    module: shim, exports: shim.exports, Response,
+    require: () => ({ authClient: () => ({ auth: { refreshSession: async () => ({ data: { session: null }, error }) } }) }),
+  });
+  const request = () => ({ json: async () => ({ action: "refresh", refreshToken: "token" }) });
+  error = { status: 400 };
+  assert.equal((await shim.exports.handleSessionRequest(request())).status, 401);
+  error = { status: 503 };
+  assert.equal((await shim.exports.handleSessionRequest(request())).status, 503);
+  error = { status: 0 };
+  assert.equal((await shim.exports.handleSessionRequest(request())).status, 503);
+});
+
+test("YouTube lesson launcher accepts only real video IDs on allowed hosts", () => {
+  const { youtubeWatchUrl } = loadWebUtility("youtube.ts");
+  const canonical = "https://www.youtube.com/watch?v=abcdefghijk";
+  assert.equal(youtubeWatchUrl("abcdefghijk"), canonical);
+  assert.equal(youtubeWatchUrl("https://youtu.be/abcdefghijk?t=42"), canonical);
+  assert.equal(youtubeWatchUrl("https://www.youtube.com/shorts/abcdefghijk"), canonical);
+  assert.equal(youtubeWatchUrl("https://youtube.com.evil.test/watch?v=abcdefghijk"), null);
+  assert.equal(youtubeWatchUrl("javascript:alert(1)"), null);
+});
+
+test("active recall masks only the saved whole word in its real context", () => {
+  const { maskWordInContext } = moduleShim.exports;
+  assert.equal(maskWordInContext("learn", "We learn, then relearn."), "We _____, then relearn.");
+  assert.equal(maskWordInContext("learn", "We relearn daily."), null);
+});
+
+test("recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility", () => {
+  const { recallQueue, wordCounts, DEFAULT_RECALL_SETTINGS } = moduleShim.exports;
+  const now = 10_000;
+  const words = [
+    { id: "new", word: "learn", context: "We learn daily.", srs: { stage: "new", dueAt: now } },
+    { id: "later", word: "travel", context: "We travel often.", srs: { stage: "review", dueAt: now + 1000 } },
+    { id: "learning", word: "listen", context: "Please listen.", srs: { stage: "learning", dueAt: now - 1000 } },
+    { id: "due", word: "write", context: "Please write.", srs: { stage: "review", dueAt: now - 1000 } },
+    { id: "due", word: "write", context: "Please write.", srs: { stage: "review", dueAt: now - 1000 } },
+    { id: "no-context", word: "speak", context: "There is no match.", srs: { stage: "new", dueAt: now } },
+  ];
+  assert.deepEqual(Array.from(recallQueue(words, DEFAULT_RECALL_SETTINGS, now), word => word.id), ["due", "learning", "new", "no-context"]);
+  assert.deepEqual(Array.from(recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, scope: "dueOnly", mode: "recall" }, now), word => word.id), ["due", "learning"]);
+  assert.deepEqual(Array.from(recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, scope: "all", order: "sequential", limit: 5 }, now), word => word.id), ["new", "later", "learning", "due", "no-context"]);
+  assert.deepEqual(Array.from(recallQueue([words[0]], { ...DEFAULT_RECALL_SETTINGS, mode: "quiz" }, now), word => word.id), []);
+  assert.deepEqual(Array.from(recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, mode: "quiz", limit: 5 }, now), word => word.id), ["due", "learning", "new", "no-context"]);
+  const counts = wordCounts(words.slice(0, 4), now);
+  assert.deepEqual([counts.total, counts.new, counts.learning, counts.due], [4, 1, 1, 1]);
+});
+
+test("user-provided SRT/VTT captions are parsed and selected by video time", () => {
+  const { parseUserCaptions, cueIndexAtTime } = loadWebUtility("captions.ts");
+  const cues = parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello there.\n\n00:00:02.500 --> 00:00:04.000\nHow are you?");
+  assert.equal(cues.length, 2);
+  assert.equal(cueIndexAtTime(cues, 2000), 0);
+  assert.equal(cueIndexAtTime(cues, 2700), 1, "latest overlapping cue wins");
+  assert.equal(cueIndexAtTime(cues, 4500), -1);
+  assert.equal(parseUserCaptions("1\n00:00:01,000 --> 00:00:02,000\nListen.")[0].startMs, 1000);
+  assert.throws(() => parseUserCaptions("1\n00:00:03,000 --> 00:00:02,000\nInvalid"), /Invalid caption/);
+  assert.throws(() => parseUserCaptions("00:00:03.000 --> 00:00:04.000\nLater\n\n00:00:01.000 --> 00:00:02.000\nEarlier"), /timestamps must increase/);
+  assert.throws(() => parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nValid\n\nBroken cue"), /Invalid caption/);
+});
+
+test("study selection keeps a cue before the first caption and between caption gaps", () => {
+  const { parseUserCaptions, cueIndexForStudyTime } = loadWebUtility("captions.ts");
+  const cues = parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nFirst.\n\n00:00:04.000 --> 00:00:05.000\nSecond.");
+  assert.equal(cueIndexForStudyTime([], 0), -1);
+  assert.equal(cueIndexForStudyTime(cues, 0), 0, "the lead-in keeps the first cue visible");
+  assert.equal(cueIndexForStudyTime(cues, 3000), 0, "a gap keeps the preceding cue visible");
+  assert.equal(cueIndexForStudyTime(cues, 4200), 1);
+  assert.equal(cueIndexForStudyTime(cues, 8000), 1);
+});
+
+test("curated NASA tracks contain timed, non-empty captions for their matching lessons", () => {
+  const { parseUserCaptions } = loadWebUtility("captions.ts");
+  for (const file of ["nasa-how-light-carries-information.vtt", "nasa-creating-a-black-hole.vtt"]) {
+    const track = readFileSync(resolve(root, "apps/web/public/lessons", file), "utf8");
+    const cues = parseUserCaptions(track);
+    assert.ok(cues.length > 20, `${file} should provide a usable lesson`);
+    assert.ok(cues.every(cue => cue.endMs > cue.startMs && cue.sourceText.length > 0));
+  }
+});
+
+test("timestamped transcript previews inferred ends and validates edited rows", () => {
+  const { parseTranscriptInput, validateTranscriptDraft } = loadWebUtility("captions.ts");
+  const rows = parseTranscriptInput("0:04 First sentence\n0:08\nSecond sentence\n0:12 Third sentence");
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].end, "00:00:08.000");
+  assert.equal(rows[1].text, "Second sentence");
+  assert.ok(rows.every(row => row.inferredEnd));
+  const edited = rows.map(row => ({ ...row }));
+  edited[0].text = "Edited sentence";
+  assert.equal(validateTranscriptDraft(edited)[0].sourceText, "Edited sentence");
+  edited[1].start = edited[0].start;
+  assert.throws(() => validateTranscriptDraft(edited), /Times must increase/);
+  assert.throws(() => parseTranscriptInput("0:04 First\n0:04 Duplicate"), /Timestamps must increase/);
+  assert.throws(() => parseTranscriptInput("0:04\n0:08 Second"), /needs text/);
+  assert.equal(parseTranscriptInput("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi").length, 1);
+});
+
+test("saved transcripts remain isolated by user and can be removed", () => {
+  const { parseUserCaptions } = loadWebUtility("captions.ts");
+  const { saveTranscript, loadSavedTranscript, removeSavedTranscript } = loadWebUtility("transcript-storage.ts");
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) || null, setItem: (key, value) => data.set(key, value) };
+  const cues = parseUserCaptions("1\n00:00:01,000 --> 00:00:02,000\nStudy this.");
+  const track = { videoId: "l_hKP_WhKi4", language: "en", sourceKind: "paste", cues };
+  saveTranscript(storage, "user-a", track, 100);
+  assert.equal(loadSavedTranscript(storage, "user-a", track.videoId).cues[0].sourceText, "Study this.");
+  saveTranscript(storage, "user-a", { ...track, language: "vi", sourceKind: "file" }, 200);
+  assert.equal(loadSavedTranscript(storage, "user-a", track.videoId).language, "vi", "the latest language and source are restored");
+  assert.equal(loadSavedTranscript(storage, "user-b", track.videoId), null);
+  assert.equal(loadSavedTranscript(storage, "user-a", "pcOxhdu5gh8"), null);
+  removeSavedTranscript(storage, "user-a", track.videoId);
+  assert.equal(loadSavedTranscript(storage, "user-a", track.videoId), null);
+});
+
+test("the ninth saved transcript reports the oldest eviction", () => {
+  const { parseUserCaptions } = loadWebUtility("captions.ts");
+  const { saveTranscript, countSavedTranscripts } = loadWebUtility("transcript-storage.ts");
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) || null, setItem: (key, value) => data.set(key, value) };
+  const cues = parseUserCaptions("1\n00:00:01,000 --> 00:00:02,000\nHello.");
+  let result;
+  for (let index = 0; index < 9; index++) result = saveTranscript(storage, "user", {
+    videoId: `abcdefghij${index}`, language: "en", sourceKind: "paste", cues,
+  }, index + 1);
+  assert.equal(result.evictedCount, 1);
+  assert.equal(result.totalSaved, 8);
+  assert.equal(countSavedTranscripts(storage, "user"), 8);
+});
+
+test("rate limiter separates endpoints and returns retry information", () => {
+  const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+  const shim = { exports: {} };
+  runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response });
+  const { rateLimitResponse } = shim.exports;
+  const request = new Request("http://localhost", { headers: { "x-forwarded-for": "192.0.2.1" } });
+  assert.equal(rateLimitResponse(request, "auth", 1), null);
+  const limited = rateLimitResponse(request, "auth", 1);
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get("Retry-After")) > 0);
+  assert.equal(rateLimitResponse(request, "translate", 1), null);
+});
+
+test("dictation prompt masks letters and reveals only the first hint letter", () => {
+  const { maskDictationPrompt } = moduleShim.exports;
+  assert.equal(maskDictationPrompt("And because of this,"), "••• ••••••• •• ••••,");
+  assert.equal(maskDictationPrompt("And because of this,", true), "A•• ••••••• •• ••••,");
+  assert.equal(maskDictationPrompt("Don't go!"), "•••'• ••!");
+});
+
+test("subtitle preferences accept only modes, languages and speeds the player supports", () => {
+  const source = readFileSync(resolve(root, "apps/web/src/features/preferences/server.ts"), "utf8");
+  assert.match(source, /sanitizePreferenceSettings\(body\)/);
+  const { sanitizePreferenceSettings } = moduleShim.exports;
+  assert.equal(sanitizePreferenceSettings({ subtitleSpeed: 0.7 }), null);
+  assert.equal(sanitizePreferenceSettings({ subtitleMode: "not-a-mode" }), null);
+  assert.equal(sanitizePreferenceSettings({ subtitleSecondaryLanguage: "unsupported" }), null);
+  assert.equal(sanitizePreferenceSettings({ subtitleSpeed: 0.75, subtitleMode: "multilingual", subtitleSecondaryLanguage: "ja" }).subtitleSpeed, 0.75);
+});
+
+test("caption sentence saving uses the YouTube sender URL and validates the cue", async () => {
+  const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
+  const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
+  const storage = { session: { userId: "reader" }, pendingSentences: [] };
+  const calls = [];
+  const shim = { exports: {} };
+  runInNewContext(compiled, {
+    module: shim, exports: shim.exports,
+    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../../shared/api"
+      ? { apiRequest: async (...args) => { calls.push(args); return { sentence: { id: "saved" } }; } }
+      : {
+          STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences" },
+          readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
+            : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+          writeLocal: async values => Object.assign(storage, values),
+        },
+    crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000001" },
+    URL, Date,
+  });
+  const message = { sourceText: "  A useful sentence. ", translatedText: "Một câu hữu ích.",
+    sourceLanguage: "en", targetLanguage: "vi", timestampMs: 12000 };
+  await assert.rejects(shim.exports.saveCaptionSentence(message, { tab: { url: "https://evil.test/" } }), /Invalid caption/);
+  await shim.exports.saveCaptionSentence(message, { tab: { url: "https://www.youtube.com/watch?v=abcdefghijk" } });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "/api/sentences");
+  assert.equal(calls[0][2], true);
+  assert.equal(JSON.parse(calls[0][1].body).sourceUrl, "https://www.youtube.com/watch?v=abcdefghijk");
+});
+
+test("selected sentence saving uses the sending tab URL and requires a real translation", async () => {
+  const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
+  const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
+  const calls = [];
+  const storage = { pendingSentences: [] };
+  let failUploads = true;
+  const shim = { exports: {} };
+  runInNewContext(compiled, {
+    module: shim, exports: shim.exports,
+    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../../shared/api"
+      ? { apiRequest: async (...args) => {
+          calls.push(args);
+          if (failUploads) throw new Error("Network unavailable");
+          return { sentence: { id: "saved" } };
+        } }
+      : {
+          STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences" },
+          readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
+            : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+          writeLocal: async values => Object.assign(storage, values),
+        },
+    crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000002" }, URL, Date,
+  });
+  const message = { sourceText: "  We learn together. ", translatedText: " Chúng ta học cùng nhau. ",
+    sourceLanguage: "en", targetLanguage: "vi", sourceUrl: "https://evil.test/forged" };
+  await assert.rejects(
+    shim.exports.saveSelectionSentence(message, { tab: { url: "javascript:alert(1)" } }),
+    /Invalid sentence page/,
+  );
+  await assert.rejects(
+    shim.exports.saveSelectionSentence({ ...message, translatedText: " " }, { tab: { url: "https://example.com/lesson" } }),
+    /Invalid sentence/,
+  );
+  const saved = await shim.exports.saveSelectionSentence(message, { tab: { url: "https://example.com/lesson" } });
+  assert.equal(saved.saved, true);
+  assert.equal(saved.pending, true);
+  assert.equal(calls.length, 0, "signed-out saves are kept locally without an API call");
+  assert.equal(storage.pendingSentences.length, 1);
+  assert.equal(storage.pendingSentences[0].ownerId, null);
+  assert.equal(storage.pendingSentences[0].sourceUrl, "https://example.com/lesson");
+  storage.session = { userId: "reader" };
+  storage.pendingSentences.push({
+    sourceText: "Foreign sentence", translatedText: "Câu của người khác", sourceLanguage: "en",
+    targetLanguage: "vi", sourceUrl: "https://other.test/", timestampMs: null,
+    clientMutationId: "00000000-0000-4000-8000-000000000003", savedAt: 1, ownerId: "another-user",
+  });
+  await assert.rejects(shim.exports.syncPendingSentences(), /Network unavailable/);
+  assert.equal(storage.pendingSentences.length, 2, "a failed upload keeps both queues intact");
+  failUploads = false;
+  assert.equal(await shim.exports.syncPendingSentences(), 1);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][0], "/api/sentences");
+  assert.equal(calls[0][2], true);
+  assert.deepEqual(JSON.parse(calls[0][1].body), {
+    sourceText: "We learn together.", translatedText: "Chúng ta học cùng nhau.",
+    sourceLanguage: "en", targetLanguage: "vi", sourceUrl: "https://example.com/lesson",
+    timestampMs: null, clientMutationId: "00000000-0000-4000-8000-000000000002",
+  });
+  assert.equal(storage.pendingSentences.length, 1);
+  assert.equal(storage.pendingSentences[0].ownerId, "another-user", "one account cannot sync another account's queue");
+  assert.equal(await shim.exports.syncPendingSentences(), 0);
+});
+
+test("invalid queued sentences are isolated and later sentences still sync", async () => {
+  const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
+  const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
+  const storage = { session: { userId: "reader" }, pendingSentences: [
+    { ownerId: "reader", sourceText: "invalid", clientMutationId: "bad" },
+    { ownerId: "reader", sourceText: "valid", clientMutationId: "good" },
+    { ownerId: "other", sourceText: "foreign", clientMutationId: "other" },
+  ] };
+  const saved = [];
+  const shim = { exports: {} };
+  runInNewContext(compiled, { module: shim, exports: shim.exports, Date,
+    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../../shared/api" ? {
+      apiRequest: async (_path, options, _authenticated, _timeout, expectedUser) => {
+        assert.equal(expectedUser, "reader");
+        const item = JSON.parse(options.body);
+        if (item.sourceText === "invalid") throw Object.assign(new Error("Invalid sentence"), { status: 400 });
+        saved.push(item.sourceText);
+      },
+    } : {
+      STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences", rejectedSyncItems: "rejectedSyncItems" },
+      readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
+        : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+      writeLocal: async values => Object.assign(storage, values),
+    },
+  });
+  assert.equal(await shim.exports.syncPendingSentences(), 1);
+  assert.deepEqual(saved, ["valid"]);
+  assert.equal(storage.rejectedSyncItems[0].item.sourceText, "invalid");
+  assert.equal(storage.pendingSentences.length, 1);
+  assert.equal(storage.pendingSentences[0].ownerId, "other");
+});
+
+test("dictation rejects extra words and keeps alignment after an insertion", () => {
+  const result = evaluateDictationAttempt("We learn together.", "We really learn together");
+  assert.equal(result.isExactMatch, false);
+  assert.ok(result.accuracyScore < 100);
+  assert.deepEqual(Array.from(result.tokens, token => token.status),
+    ["correct", "extra", "correct", "correct"]);
+});
+
+test("dictation does not count an empty cue or answer as a perfect match", () => {
+  assert.equal(evaluateDictationAttempt("", "").isExactMatch, false);
+  assert.equal(evaluateDictationAttempt("Listen carefully", "").accuracyScore, 0);
+});
+
+test("shadowing transcript matching penalizes added words", () => {
+  const exact = evaluateShadowingAttempt("Speak clearly", "Speak clearly");
+  const extra = evaluateShadowingAttempt("Speak clearly", "Speak clearly nonsense");
+  assert.equal(exact.overallScore, 100);
+  assert.ok(extra.overallScore < exact.overallScore);
+  assert.ok(extra.tokens.some(token => token.status === "extra"));
+});
+
+class Element {
+  constructor() {
+    this.children = [];
+    this.listeners = {};
+    this.style = {};
+    this.classes = new Set();
+    this.classList = {
+      add: name => this.classes.add(name),
+      remove: name => this.classes.delete(name),
+      contains: name => this.classes.has(name),
+    };
+  }
+  set className(value) { this.classes = new Set(value.split(/\s+/).filter(Boolean)); }
+  get className() { return [...this.classes].join(" "); }
+  append(...children) { this.children.push(...children); }
+  attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
+  replaceChildren(...children) { this.children = children; }
+  addEventListener(type, listener) { this.listeners[type] = listener; }
+  setAttribute(name, value) { this[name] = value; }
+  set textContent(value) { this._text = value; this.children = []; }
+  get textContent() { return this._text ?? this.children.map(child => child.textContent).join(""); }
+}
+
+function startCaptionFixture(caption = "We learn together", savedSettings = {}) {
+  const script = buildSync({
+    stdin: { contents: 'import { startYoutubeContent } from "./src/content/youtube.ts"; startYoutubeContent();', resolveDir: resolve(root, "apps/extension") },
+    bundle: true, write: false, format: "iife", platform: "browser",
+  }).outputFiles[0].text;
+  const documentElement = new Element();
+  const video = { currentTime: 12, playbackRate: 1, play() {}, pause() {} };
+  const messages = [];
+  const changes = [];
+  let storageListener;
+  const documentListeners = {};
+  const document = {
+    documentElement,
+    createElement: () => new Element(),
+    createTextNode: text => ({ textContent: text }),
+    querySelector: selector => selector === "video" ? video : null,
+    querySelectorAll: () => [{ textContent: caption }],
+    addEventListener: (type, listener) => { documentListeners[type] = listener; },
+  };
+  const chrome = {
+    storage: {
+      sync: {
+        get: (defaults, callback) => callback({ ...defaults, ...savedSettings }),
+        set: value => { changes.push(value); return Promise.resolve(); },
+      },
+      onChanged: { addListener: listener => { storageListener = listener; } },
+    },
+    runtime: {
+      sendMessage: (message, callback) => {
+        messages.push(message);
+        if (callback) callback(message.type === "save-caption-sentence"
+          ? { saved: true, pending: true }
+          : { translation: message.language === "ja" ? "一緒に学びます" : "Chúng ta học cùng nhau" });
+      },
+    },
+  };
+  const window = {}; window.top = window;
+  runInNewContext(script, {
+    window, document, chrome, MutationObserver: class { observe() {} },
+    requestAnimationFrame: callback => callback(), setTimeout: () => 0,
+  });
+  const host = documentElement.children.find(child => child.id === "lingora-extension-root");
+  return { host, messages, changes, video, storageListener, documentListeners };
+}
+
+test("YouTube CJK captions split into clickable words and preserve punctuation", () => {
+  const caption = "私は日本語を勉強しています。";
+  const { host } = startCaptionFixture(caption, { sourceLanguage: "ja" });
+  const words = host.shadowRoot.children[1].children[0].children;
+  assert.equal(words.map(node => node.textContent).join(""), caption);
+  assert.ok(words.filter(node => node.className === "word").length > 1);
+});
+
+test("YouTube auto-pause persists from both controls and font size follows storage", () => {
+  const { host, changes, documentListeners, storageListener } = startCaptionFixture();
+  const box = host.shadowRoot.children[1];
+  host.shadowRoot.children[2].children[5].listeners.click();
+  assert.equal(changes.at(-1).autoPauseSubtitle, true);
+  documentListeners.keydown({ key: "q", target: null });
+  assert.equal(changes.at(-1).autoPauseSubtitle, false);
+  storageListener({ subtitleFontSize: { newValue: "lg" } }, "sync");
+  assert.equal(box.style.fontSize, "24px");
+  assert.equal(box.children[1].style.fontSize, "20px");
+});
+
+test("switching a displayed cue to multilingual fetches its second translation", () => {
+  const { host, messages } = startCaptionFixture();
+  const hud = host.shadowRoot.children[2];
+  const languageButton = hud.children[4];
+  languageButton.listeners.click();
+  assert.equal(messages.filter(message => message.type === "translate-caption" && message.language === "ja").length, 1);
+  assert.match(host.shadowRoot.children[1].children[1].textContent, /一緒に学びます/);
+});
+
+test("restoring playback speed does not write it back to storage", () => {
+  const { changes, storageListener, video } = startCaptionFixture();
+  storageListener({ subtitleSpeed: { newValue: 0.75 } }, "sync");
+  assert.equal(video.playbackRate, 0.75);
+  assert.deepEqual(changes, []);
+});
+
+test("dictation hides both subtitle answers until the learner leaves practice", () => {
+  const { host } = startCaptionFixture();
+  const box = host.shadowRoot.children[1];
+  const dictationButton = host.shadowRoot.children[2].children[8];
+  dictationButton.listeners.click();
+  assert.equal(box.children[0].classList.contains("hidden-line"), true);
+  assert.equal(box.children[1].classList.contains("hidden-line"), true);
+  dictationButton.listeners.click();
+  assert.equal(box.children[0].classList.contains("hidden-line"), false);
+  assert.equal(box.children[1].classList.contains("hidden-line"), false);
+});
+
+test("saving a visible YouTube caption sends its context and timestamp", () => {
+  const { host, messages } = startCaptionFixture();
+  const saveButton = host.shadowRoot.children[2].children[10];
+  saveButton.listeners.click();
+  const save = messages.at(-1);
+  assert.equal(save.type, "save-caption-sentence");
+  assert.equal(save.sourceText, "We learn together");
+  assert.equal(save.timestampMs, 12000);
+  assert.equal(saveButton.textContent, "✓ Saved locally");
+});

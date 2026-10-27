@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import "@lingora/ui/tokens.css";
+import "../styles/global.css";
+import "../features/learning-center/youtube-learning.css";
+import "../styles/web-ui-theme.css";
+import { LearningCenterProvider } from "../features/learning-center/LearningCenterContext";
+
+export const metadata: Metadata = {
+  title: "Lingora — Learn from what you watch",
+  description:
+    "Lingora brings bilingual subtitles, word lookup, and a vocabulary shelf to your browser.",
+  icons: {
+    icon: "/assets/lingora-app-icon.png",
+    apple: "/assets/lingora-app-icon.png",
+  },
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(() => { const theme = localStorage.getItem("lingora-theme"); if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme; })()`,
+          }}
+        />
+      </head>
+      <body>
+        <LearningCenterProvider>{children}</LearningCenterProvider>
+      </body>
+    </html>
+  );
+}

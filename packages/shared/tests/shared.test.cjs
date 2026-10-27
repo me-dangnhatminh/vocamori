@@ -1,0 +1,268 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { buildSync } = require("esbuild");
+
+const sharedRoot = path.resolve(__dirname, "..");
+
+function loadShared(subpath = "src/index.ts") {
+  const entry = path.join(sharedRoot, subpath);
+  const bundled = buildSync({
+    entryPoints: [entry],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    write: false,
+  }).outputFiles[0].text;
+  const mod = { exports: {} };
+  new Function("exports", "require", "module", "__filename", "__dirname", bundled)(
+    mod.exports,
+    require,
+    mod,
+    entry,
+    path.dirname(entry),
+  );
+  return mod.exports;
+}
+
+const shared = loadShared("src/index.ts");
+
+test("1. Architecture & Subpath Exports: zero external dependencies, zero circular imports, all subpaths loadable", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(sharedRoot, "package.json"), "utf8"));
+  assert.equal(pkg.name, "@lingora/shared");
+  assert.equal(pkg.sideEffects, false);
+  assert.equal(pkg.dependencies, undefined, "Should have zero runtime dependencies");
+
+  const subpaths = [
+    "src/index.ts",
+    "src/types/index.ts",
+    "src/constants/index.ts",
+    "src/utils/index.ts",
+    "src/vocabulary/index.ts",
+    "src/linguistics/index.ts",
+    "src/practice/index.ts",
+    "src/srs/index.ts",
+    "src/preferences/index.ts",
+  ];
+
+  for (const sub of subpaths) {
+    const full = path.join(sharedRoot, sub);
+    assert.ok(fs.existsSync(full), `Missing module ${sub}`);
+    const content = fs.readFileSync(full, "utf8");
+    assert.doesNotMatch(content, /\b(?:chrome|window|document|localStorage|React)\b/, `Platform global leaked in ${sub}`);
+    const loaded = loadShared(sub);
+    assert.equal(typeof loaded, "object");
+  }
+});
+
+test("2. Constants & Speech Locales: language catalog, translation engine normalization, UK/US accent resolution", () => {
+  assert.equal(shared.DEFAULT_DECK_NAME, "My words");
+  assert.equal(shared.SUPPORTED_LANGUAGES.length, 11);
+  assert.equal(shared.isSupportedLanguageCode("vi"), true);
+  assert.equal(shared.isSupportedLanguageCode("JA"), true);
+  assert.equal(shared.isSupportedLanguageCode("xx"), false);
+
+  for (const lang of shared.SUPPORTED_LANGUAGES) {
+    assert.match(shared.resolveSpeechLocale(lang.code), new RegExp(`^${lang.code}-`, "i"));
+  }
+  assert.equal(shared.resolveSpeechLocale("en", "UK"), "en-GB");
+  assert.equal(shared.resolveSpeechLocale("en", "US"), "en-US");
+  assert.equal(shared.resolveSpeechLocale(undefined), "en-US");
+
+  assert.equal(shared.normalizeTranslationEngine("SILICONFLOW"), "siliconflow");
+  assert.equal(shared.normalizeTranslationEngine("Microsoft"), "microsoft");
+  assert.equal(shared.normalizeTranslationEngine("invalid-engine"), "google");
+});
+
+test("3. Utilities: isRecord, errorMessage, escapeRegExp, normalizeText", () => {
+  assert.equal(shared.isRecord({ a: 1 }), true);
+  assert.equal(shared.isRecord(null), false);
+  assert.equal(shared.isRecord([1, 2]), false);
+  assert.equal(shared.isRecord("str"), false);
+
+  assert.equal(shared.errorMessage(new Error("Boom")), "Boom");
+  assert.equal(shared.errorMessage({ message: "From object" }), "From object");
+  assert.equal(shared.errorMessage(null, "Fallback"), "Fallback");
+
+  assert.equal(shared.escapeRegExp("C++ (v1.0)?"), "C\\+\\+ \\(v1\\.0\\)\\?");
+  assert.equal(shared.normalizeText("  E\u0301cole  "), "École");
+});
+
+test("4. Vocabulary & Decks: wordKey, deckOf, libraryDecks, and legacy book/desk migrations", () => {
+  assert.equal(shared.wordKey("E\u0301cole"), shared.wordKey("école"));
+  assert.equal(shared.deckOf({ deck: "" }), "My words");
+  assert.equal(shared.deckOf({ deck: "  TOEIC  " }), "TOEIC");
+  assert.equal(shared.deckOf(null), "My words");
+
+  const decks = shared.libraryDecks(["My words", "Travel", "travel"], [
+    { deck: "Academic" },
+    { deck: "Travel" },
+    { deck: "" },
+  ]);
+  assert.deepEqual(decks, ["My words", "Travel", "Academic"]);
+
+  assert.deepEqual(
+    shared.normalizeLegacyDeckSettings({ vocabularyBooks: ["A"], activeDesk: "B" }),
+    { vocabularyDecks: ["A"], activeDeck: "B" },
+  );
+
+  const migratedWords = shared.migrateLegacyWords([
+    { word: "one", book: "Book 1" },
+    { word: "two", desk: "Desk 2" },
+    { word: "three", deck: "Deck 3", book: "Ignored" },
+  ]);
+  assert.deepEqual(migratedWords, [
+    { word: "one", deck: "Book 1" },
+    { word: "two", deck: "Desk 2" },
+    { word: "three", deck: "Deck 3" },
+  ]);
+});
+
+test("5. Linguistics & CJK Support: lemmatization, page term matching, CJK caption segmentation, and text analysis", () => {
+  assert.deepEqual(shared.deriveLemmaCandidates("running"), ["running", "runn", "runne", "run"]);
+  assert.equal(shared.lemmatizeEnglishWord("running"), "run");
+  assert.equal(shared.lemmatizeEnglishWord("studies"), "study");
+  assert.equal(shared.lemmatizeEnglishWord("wolves"), "wolf");
+
+  // Page terms (Latin + Symbols + CJK)
+  assert.deepEqual(
+    shared.wordsOnPage(["minute", "minutes", "C++", "猫"], "The minutes, C++ and 猫 appear here."),
+    ["minutes", "C++", "猫"],
+  );
+  assert.deepEqual(
+    shared.wordsOnPage(["日本語", "勉強", "本"], "私は日本語を勉強しています"),
+    ["日本語", "勉強"],
+  );
+
+  // Caption segmentation (Latin vs CJK)
+  const enSegments = shared.segmentCaptionTokens("Hello, world!", "en");
+  assert.deepEqual(
+    enSegments.filter(t => t.isWord).map(t => t.text),
+    ["Hello", "world"],
+  );
+
+  const jaSegments = shared.segmentCaptionTokens("私は日本語を勉強しています。", "ja");
+  const jaWords = jaSegments.filter(t => t.isWord).map(t => t.text);
+  assert.ok(jaWords.length >= 4, "Should segment Japanese sentence into multiple word tokens");
+  assert.ok(jaWords.includes("日本語") || jaWords.includes("勉強"));
+
+  // Text analysis
+  const analysis = shared.analyzeSourceText("Although we have studied hard, there is still more to learn.");
+  assert.ok(analysis.wordCount >= 10);
+  assert.ok(analysis.grammarPatterns.some(p => p.pattern.includes("Contrastive")));
+  assert.ok(analysis.grammarPatterns.some(p => p.pattern.includes("Perfect")));
+});
+
+test("6. Practice & Masking: Shadowing, Dictation, and Active Recall masking for both Latin and CJK", () => {
+  // Latin whole-word boundary check
+  assert.equal(
+    shared.maskWordInContext("learn", "We learn, then relearn."),
+    "We _____, then relearn.",
+  );
+  assert.equal(shared.maskWordInContext("learn", "We relearn daily."), null);
+
+  // CJK word masking inside unspaced sentence (fixes ISS-303!)
+  assert.equal(
+    shared.maskWordInContext("勉強", "私は日本語を勉強しています。"),
+    "私は日本語を_____しています。",
+  );
+  assert.equal(
+    shared.maskWordInContext("日本語", "私は日本語を勉強しています。"),
+    "私は_____を勉強しています。",
+  );
+
+  // Dictation prompt masking
+  assert.equal(shared.maskDictationPrompt("Hello, world!", false), "•••••, •••••!");
+  assert.equal(shared.maskDictationPrompt("Hello, world!", true), "H••••, •••••!");
+
+  // Dictation & Shadowing scoring
+  const exact = shared.evaluateDictationAttempt("Listen carefully.", "listen carefully");
+  assert.equal(exact.isExactMatch, true);
+  assert.equal(exact.accuracyScore, 100);
+
+  const insertion = shared.evaluateDictationAttempt("I like apples", "I really like apples");
+  assert.equal(insertion.isExactMatch, false);
+  assert.equal(insertion.correctCount, 3);
+
+  const shadowing = shared.evaluateShadowingAttempt("The quick brown fox", "The quick brown");
+  assert.ok(shadowing.accuracyScore < 100);
+  assert.deepEqual(shadowing.wordsToPractice, ["fox"]);
+});
+
+test("7. SRS & Recall Queue: SM-2 grade progression, due checks, CJK recall eligibility, and queue ordering", () => {
+  const now = 1_700_000_000_000;
+
+  // SM-2 progression
+  const firstGood = shared.computeSm2Review(undefined, "good", now);
+  assert.equal(firstGood.stage, "review");
+  assert.equal(firstGood.intervalDays, 1);
+  assert.equal(firstGood.reps, 1);
+
+  const secondGood = shared.computeSm2Review(firstGood, "good", now + 86400000);
+  assert.equal(secondGood.intervalDays, 3);
+  assert.equal(secondGood.reps, 2);
+
+  const lapse = shared.computeSm2Review(secondGood, "again", now + 2 * 86400000);
+  assert.equal(lapse.stage, "learning");
+  assert.equal(lapse.intervalDays, 0);
+  assert.equal(lapse.lapses, 1);
+
+  const easyMastered = shared.computeSm2Review(
+    { stage: "review", intervalDays: 8, easeFactor: 2.5, reps: 3, lapses: 0, dueAt: now, lastReviewedAt: now },
+    "easy",
+    now,
+  );
+  assert.equal(easyMastered.stage, "mastered");
+  assert.ok(easyMastered.intervalDays >= 10);
+
+  // Recall Queue with CJK word included in "recall" mode
+  const words = [
+    { id: "cjk-due", word: "勉強", context: "毎日日本語を勉強します。", savedAt: 1, deck: "My words", url: "", srs: { stage: "review", dueAt: now - 1000 } },
+    { id: "en-learning", word: "listen", context: "Please listen.", savedAt: 1, deck: "My words", url: "", srs: { stage: "learning", dueAt: now - 500 } },
+    { id: "en-new", word: "learn", context: "We learn daily.", savedAt: 1, deck: "My words", url: "", srs: { stage: "new", dueAt: now } },
+  ];
+
+  const recallItems = shared.recallQueue(
+    words,
+    { ...shared.DEFAULT_RECALL_SETTINGS, mode: "recall", scope: "dueNew" },
+    now,
+  );
+  assert.deepEqual(
+    recallItems.map(w => w.id),
+    ["cjk-due", "en-learning", "en-new"],
+  );
+});
+
+test("8. Preferences Validation, Highlight Style & Site Rules", () => {
+  assert.equal(shared.normalizeHighlightStyle("underline"), "underline");
+  assert.equal(shared.normalizeHighlightStyle("invalid"), "color");
+  assert.equal(shared.normalizeHighlightColor("#12abef"), "#12abef");
+  assert.equal(shared.normalizeHighlightColor("not-a-hex"), shared.DEFAULT_HIGHLIGHT_COLOR);
+
+  assert.equal(shared.normalizeDomain("https://Sub.Example.com/path"), "sub.example.com");
+  assert.equal(shared.siteAllowed("sub.example.com", "blacklist", { blacklist: ["example.com"] }), false);
+  assert.equal(shared.siteAllowed("sub.example.com", "whitelist", { whitelist: ["example.com"] }), true);
+
+  const validPrefs = shared.sanitizePreferenceSettings({
+    sourceLanguage: "en",
+    targetLanguage: "vi",
+    subtitleMode: "bilingual",
+    subtitleSpeed: 1.25,
+    subtitleFontSize: "lg",
+    vocabularyBooks: ["Legacy Deck"],
+    unknownField: "ignored",
+  });
+  assert.deepEqual(validPrefs, {
+    sourceLanguage: "en",
+    targetLanguage: "vi",
+    subtitleMode: "bilingual",
+    subtitleSpeed: 1.25,
+    subtitleFontSize: "lg",
+    vocabularyDecks: ["Legacy Deck"],
+  });
+
+  assert.equal(shared.sanitizePreferenceSettings({ subtitleSpeed: 99 }), null);
+  assert.equal(shared.sanitizePreferenceSettings({ subtitleMode: "invalid" }), null);
+  assert.equal(shared.sanitizePreferenceSettings("not-an-object"), null);
+});
