@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lingora.app/schemas/extension-messages.schema.json",
+  "title": "Lingora Chrome Extension Runtime Message Contracts",
+  "description": "Machine-readable contract extracted from apps/extension/src/background/index.ts, apps/extension/src/features/*/background.ts, and apps/extension/src/content/web.ts.",
+  "oneOf": [
+    {
+      "title": "OpenCaptionWordMessage",
+      "type": "object",
+      "required": ["type", "word", "rect"],
+      "properties": {
+        "type": { "const": "open-caption-word" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "context": { "type": "string", "maxLength": 2000 },
+        "rect": {
+          "type": "object",
+          "required": ["left", "top", "bottom", "width"],
+          "properties": {
+            "left": { "type": "number" },
+            "top": { "type": "number" },
+            "bottom": { "type": "number" },
+            "width": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "title": "GetHighlightWordsMessage",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "get-highlight-words" }
+      }
+    },
+    {
+      "title": "TranslateSelectionMessage",
+      "type": "object",
+      "required": ["type", "text", "sourceLanguage", "language"],
+      "properties": {
+        "type": { "const": "translate-selection" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "context": { "type": "string", "maxLength": 500 },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
+        "engine": { "type": "string" },
+        "apiKey": { "type": "string" },
+        "model": { "type": "string" },
+        "compare": { "type": "boolean" }
+      }
+    },
+    {
+      "title": "LookupWordMessage",
+      "type": "object",
+      "required": ["type", "word", "sourceLanguage", "language"],
+      "properties": {
+        "type": { "const": "lookup-word" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
+        "engine": { "type": "string" }
+      }
+    },
+    {
+      "title": "TranslateCaptionMessage",
+      "type": "object",
+      "required": ["type", "source", "sourceLanguage", "language"],
+      "properties": {
+        "type": { "const": "translate-caption" },
+        "source": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
+        "engine": { "type": "string" }
+      }
+    },
+    {
+      "title": "RecordOrGetWordLookupCountMessage",
+      "type": "object",
+      "required": ["type", "word"],
+      "properties": {
+        "type": { "enum": ["record-word-lookup", "get-word-lookup-count"] },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 }
+      }
+    },
+    {
+      "title": "SaveCaptionSentenceMessage",
+      "type": "object",
+      "required": ["type", "sourceText", "translatedText", "sourceLanguage", "targetLanguage", "timestampMs"],
+      "properties": {
+        "type": { "const": "save-caption-sentence" },
+        "sourceText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "translatedText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" },
+        "timestampMs": { "type": "integer", "minimum": 0, "maximum": 864000000 }
+      }
+    },
+    {
+      "title": "SaveSelectionSentenceMessage",
+      "type": "object",
+      "required": ["type", "sourceText", "translatedText", "sourceLanguage", "targetLanguage"],
+      "properties": {
+        "type": { "const": "save-selection-sentence" },
+        "sourceText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "translatedText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" }
+      }
+    },
+    {
+      "title": "SyncPendingSentencesMessage",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "sync-pending-sentences" }
+      }
+    },
+    {
+      "title": "SaveWordMessage",
+      "type": "object",
+      "required": ["type", "item"],
+      "properties": {
+        "type": { "const": "save-word" },
+        "item": {
+          "type": "object",
+          "required": ["word", "context"],
+          "properties": {
+            "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "context": { "type": "string", "maxLength": 2000 },
+            "translation": { "type": "string", "maxLength": 500 },
+            "phonetic": { "type": "string", "maxLength": 120 },
+            "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+            "lemma": { "type": "string", "maxLength": 100 },
+            "partOfSpeech": { "type": "string", "maxLength": 80 },
+            "sourceLanguage": { "type": "string" },
+            "targetLanguage": { "type": "string" },
+            "url": { "type": "string" }
+          }
+        }
+      }
+    },
+    {
+      "title": "ReviewWordMessage",
+      "type": "object",
+      "required": ["type", "word"],
+      "properties": {
+        "type": { "const": "review-word" },
+        "id": { "type": "string", "format": "uuid" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "grade": { "enum": ["again", "hard", "good", "easy"] }
+      }
+    },
+    {
+      "title": "AuthAndShelfPopupMessages",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "auth-state",
+            "sign-in",
+            "sign-up",
+            "sign-out",
+            "sync-preferences",
+            "list-words",
+            "create-deck",
+            "update-word",
+            "delete-word",
+            "move-word",
+            "rename-deck",
+            "delete-deck"
+          ]
+        }
+      }
+    },
+    {
+      "title": "TabContentScriptInboundMessages",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "refresh-highlights",
+            "open-word-card",
+            "get-page-vocabulary"
+          ]
+        }
+      }
+    }
+  ]
+}

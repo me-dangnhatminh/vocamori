@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lingora.app/schemas/preferences.schema.json",
+  "title": "Lingora User Preferences Schema",
+  "description": "Machine-readable JSON Schema extracted from sanitizePreferenceSettings() in packages/shared/src/preferences/index.ts.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": { "type": "boolean" },
+    "autoTranslateSelection": { "type": "boolean" },
+    "savedWordHoverTranslation": { "type": "boolean" },
+    "sourceLanguage": { "type": "string", "maxLength": 100 },
+    "targetLanguage": { "type": "string", "maxLength": 100 },
+    "translationEngine": { "type": "string", "maxLength": 100 },
+    "captionEngine": { "type": "string", "maxLength": 100 },
+    "siliconflowModel": { "type": "string", "maxLength": 100 },
+    "pronunciationAccent": { "type": "string", "maxLength": 100 },
+    "newWordsEnabled": { "type": "boolean" },
+    "siteMode": { "type": "string", "maxLength": 100 },
+    "siteRules": {
+      "type": "object",
+      "required": ["blacklist", "whitelist"],
+      "additionalProperties": false,
+      "properties": {
+        "blacklist": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "type": "string", "maxLength": 253 }
+        },
+        "whitelist": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "type": "string", "maxLength": 253 }
+        }
+      }
+    },
+    "highlightStyle": { "type": "string", "maxLength": 100 },
+    "highlightColor": { "type": "string", "maxLength": 100 },
+    "knownWords": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+    },
+    "activeDeck": { "type": "string", "maxLength": 100 },
+    "vocabularyDecks": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+    },
+    "lookupCounts": {
+      "type": "object",
+      "maxProperties": 500,
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000
+      }
+    },
+    "subtitleMode": {
+      "type": "string",
+      "enum": ["original", "target", "bilingual", "multilingual", "blur"]
+    },
+    "subtitleSpeed": {
+      "type": "number",
+      "enum": [0.5, 0.75, 1.0, 1.25, 1.5]
+    },
+    "subtitleSecondaryLanguage": {
+      "type": "string",
+      "enum": ["vi", "en", "ja", "ko", "fr", "es", "de", "zh", "it", "pt", "ru"]
+    },
+    "subtitleFontSize": {
+      "type": "string",
+      "enum": ["sm", "md", "lg"]
+    },
+    "autoPauseSubtitle": { "type": "boolean" },
+    "bilingualParagraphMode": { "type": "boolean" }
+  }
+}

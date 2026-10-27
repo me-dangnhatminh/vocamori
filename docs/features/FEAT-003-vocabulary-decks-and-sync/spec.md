@@ -1,0 +1,143 @@
+---
+id: FEAT-003
+title: Vocabulary Shelf, Deck Management & Offline-First Synchronization
+type: feature-spec
+status: draft
+owner: backend
+version: 1.0.0
+last_reviewed: 2026-10-27
+implementation_state: partial
+evidence_level: observed
+depends_on:
+  - DOC-INDEX-001
+  - DOC-PROD-003
+  - ADR-002
+  - ADR-003
+  - ADR-006
+related_docs:
+  - PLAN-003
+  - TASKS-003
+  - DOC-ARCH-002
+  - DOC-CONTRACT-001
+---
+
+# FEAT-003: Vocabulary Shelf, Deck Management & Offline-First Synchronization
+
+## 1. Metadata
+- **Feature ID**: `FEAT-003`
+- **Status**: `draft`
+- **Implementation State**: `partial` (core CRUD, OntoLex-Lemon normalization, deck management, and offline sync are complete; rejected-sync item inspection UI and SQL-aggregated deck counts have planned follow-up in [`PLAN-003`](plan.md))
+- **Evidence Level**: `observed`
+- **Owner**: `backend` / `extension`
+
+## 2. Feature Overview
+Manages the lifecycle of user-saved vocabulary words (`public.vocabs`), custom decks (`public.decks`), and saved context sentences (`public.sentences`) across the Next.js API, Web Learning Center (`/learning/vocab`), Chrome Extension Popup (`popup.html`), and Chrome Extension Side Panel (`vocabulary.html`), including offline-first queueing and conflict-safe synchronization.
+
+## 3. Goal
+Enable learners to capture words and sentences in context from any video or webpage—online or offline—organize them into decks, and keep their collection synchronized across devices without losing SRS progress or leaking data across accounts.
+
+## 4. Actors and Permissions
+- **Anonymous Extension User**: Can save, edit, move, delete, and export words locally in `chrome.storage.local.savedWords` and queue sentences in `pendingSentences`.
+- **Authenticated User (`authenticated`)**: Full CRUD access to their own `vocabs`, `decks`, and `sentences` via RLS and `security definer` RPCs (`ensure_lexemes`, `upsert_user_vocabs`, `create_deck`, `rename_deck`, `delete_deck`).
+
+## 5. Scope
+- Vocabulary API (`GET/POST/DELETE /api/words`, `PATCH/DELETE /api/words/[id]`).
+- Decks API (`GET/POST/PATCH/DELETE /api/decks`).
+- Sentences API (`GET/POST /api/sentences`, `DELETE /api/sentences/[id]`).
+- Extension background sync engine (`apps/extension/src/features/vocabulary/background.ts`, `learning-center/background.ts`).
+- Extension Side Panel (`apps/extension/src/ui/vocabulary.ts`) and Web Deck/Sentence Library (`RecallDeckWorkspace.tsx`, `SavedSentencesLibrary.tsx`).
+
+## 6. Out of Scope
+- Importing vocabulary from CSV/Anki files (currently only CSV **export** is implemented in `apps/extension/src/ui/vocabulary.ts:219`).
+- Sharing decks publicly between different user accounts.
+
+## 7. Preconditions
+- Database migrations `20261025000000` through `20261028000000` are applied.
+
+## 8. Functional Requirements
+- **`REQ-008`**: Store, list (offset, microsecond cursor, and `?view=terms`), update, and delete saved words normalized via `ensure_lexemes` and `upsert_user_vocabs`.
+- **`REQ-009`**: Create, list (with word counts), rename, and delete custom Decks, preserving the immutable `"My words"` default deck.
+- **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences.
+- **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
+- **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
+
+## 9. Business Rules
+- **`BR-VOCAB-001`**: Words are deduplicated per user by `(user_id, lexeme_id, target_language_code)` where `lexeme_id` is `(language_code, lemma_key, part_of_speech)`.
+- **`BR-VOCAB-002`**: `upsert_user_vocabs` only overwrites fields when `excluded.saved_at >= vocabs.saved_at` (or when existing optional fields are empty) and never resets SRS columns.
+- **`BR-VOCAB-003`**: Offline queues are strictly isolated by `ownerId`; legacy `ownerId: null` saves are claimed by the first account that signs in.
+- **`BR-DECK-001`**: `"My words"` cannot be renamed or deleted. Deck names are `1..60` NFC chars, case-insensitively unique per user, max 500 decks. Deleting a deck moves its words to `"My words"`.
+- **`BR-DECK-002`**: `sync_preference_decks()` only inserts new decks from `user_preferences.settings.vocabularyDecks` and never deletes existing decks.
+
+## 10. Main Flows
+1. **Batch / Single Word Save (`POST /api/words`)**:
+   - `handleSaveWordsRequest` accepts a single word object or `{ words: [...] }` (`1..500` items).
+   - Reads the user's default `sourceLanguage` and `targetLanguage` from `user_preferences`.
+   - Calls `account.database.rpc("ensure_lexemes", { p_entries })` in chunks of `LEXEME_CHUNK_SIZE = 250` (`vocabulary/server.ts:7, 134`).
+   - Maps each word to its resolved `lexeme_id` and calls `account.database.rpc("upsert_user_vocabs", { p_rows })`.
+2. **Cursor Pagination (`GET /api/words` & `GET /api/sentences`)**:
+   - Returns up to 500 rows ordered by `saved_at DESC, id ASC`.
+   - When 500 rows are returned, computes `nextCursor = formatPaginationCursor(last.saved_at, last.id)` (`<iso_timestamp_with_microseconds>|<uuid>`).
+   - Subsequent requests pass `?cursor=<nextCursor>`, filtering via `saved_at.lt.<iso>,and(saved_at.eq.<iso>,id.gt.<id>)`.
+3. **Deck Rename & Delete (`PATCH / DELETE /api/decks`)**:
+   - Calls `rename_deck(p_old_name, p_new_name)` or `delete_deck(p_name)` RPC, which locks `user_preferences`, updates `decks` and `vocabs`, and rewrites `user_preferences.settings` (`activeDeck` and `vocabularyDecks`) in a single transaction.
+
+## 11. Alternative Flows
+- **Offline Queue Replay & Poison-Item Isolation (`vocabulary/background.ts:175-232`)**:
+  - `syncPending()` sorts queued `save`, `edit`, and `delete` actions by timestamp (`a.at - b.at`).
+  - If a batch `POST /api/words` fails with HTTP `400`, `syncPending()` retries items one by one; any item still returning `400` is appended to `chrome.storage.local.rejectedSyncItems` and removed from `savedWords` so valid items succeed.
+
+## 12. Edge Cases
+- **Deleting One Target Language Preserves Another (`vocabulary-sync.test.cjs:165`)**: `DELETE /api/words` accepts optional `targetLanguage`, so deleting `"probe"` for `'ja'` does not delete `"probe"` saved for `'vi'`.
+- **Partial Word Edit Preserves SRS (`vocabulary/server.ts:160`)**: `PATCH /api/words/[id]` updates only provided fields (`deck`, `context`, `translation`, `phonetic`, `targetLanguage`, `sourceLanguage`, `lemma`, `partOfSpeech`) and `saved_at`, leaving all SRS columns untouched.
+
+## 13. Error Handling
+- `400 Bad Request`: `"Invalid words"`, `"Invalid word"`, `"Invalid word ID"`, `"Invalid word update"`, `"Invalid offset"`, `"Invalid cursor"`, `"Invalid deck name"`, `"Too many decks"`, `"Invalid sentence"`, `"Invalid pagination"`.
+- `401 Unauthorized`: `"Sign in required"`.
+- `404 Not Found`: `"Word not found"`, `"Deck not found"`, `"Sentence not found"`.
+- `409 Conflict`: `"Word already exists"` (`PATCH /api/words/[id]` on unique constraint `23505`), `"Deck already exists"`.
+- `503 Service Unavailable`: `"Vocabulary service unavailable"`, `"Decks unavailable"`, `"Sentences unavailable"`.
+
+## 14. Acceptance Criteria
+- **`AC-003-01` (`observed`)**: **Given** a 500-word batch submitted to `POST /api/words`, **When** `handleSaveWordsRequest` processes the batch, **Then** it calls `ensure_lexemes` in chunks of at most 250 entries before calling `upsert_user_vocabs`, and if a later chunk fails, no vocab rows are written.
+- **`AC-003-02` (`observed`)**: **Given** an existing saved word with `saved_at = 2026-10-26` and `reps = 1`, **When** `upsert_user_vocabs` receives a stale sync row for the same `(user_id, lexeme_id, target_language_code)` with `saved_at = 2026-10-25`, **Then** the newer `context`, `translation`, `phonetic`, `deck`, and `reps = 1` are preserved.
+- **`AC-003-03` (`observed`)**: **Given** a custom deck `"Empty deck"` and `"My words"`, **When** a user attempts to rename or delete `"My words"`, **Then** `/api/decks` returns HTTP `400` `{ error: "Invalid deck name" }`; when deleting `"Empty deck"`, its words move to `"My words"`.
+- **`AC-003-04` (`observed`)**: **Given** a batch of offline queued words or sentences containing one invalid entry (HTTP `400`), **When** `syncPending()` or `syncPendingSentences()` runs, **Then** the invalid item is moved to `rejectedSyncItems` and all valid items finish syncing.
+
+## 15. Related API/Data Contracts
+- OpenAPI: `/api/words`, `/api/words/{id}`, `/api/decks`, `/api/sentences`, `/api/sentences/{id}` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
+- Extension Messages: `save-word`, `list-words`, `update-word`, `move-word`, `delete-word`, `create-deck`, `rename-deck`, `delete-deck`, `save-caption-sentence`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
+
+## 16. Dependencies
+- `@lingora/shared` (`vocabulary`, `utils`, `types`)
+- `FEAT-001` (Auth & `userClient`)
+
+## 17. Implementation References
+- `packages/shared/src/vocabulary/index.ts`
+- `packages/shared/src/utils/index.ts`
+- `apps/web/src/features/vocabulary/server.ts`
+- `apps/web/src/features/learning-center/decks-server.ts`
+- `apps/web/src/features/learning-center/sentences-server.ts`
+- `apps/web/src/features/learning-center/load-words.ts`
+- `apps/web/src/features/learning-center/load-sentences.ts`
+- `apps/web/src/features/learning-center/SavedSentencesLibrary.tsx`
+- `apps/extension/src/features/vocabulary/background.ts`
+- `apps/extension/src/features/learning-center/background.ts`
+- `apps/extension/src/ui/vocabulary.ts`
+- `supabase/migrations/20261026000000_learning_center.sql`
+- `supabase/migrations/20261027000000_deck_management.sql`
+- `supabase/migrations/20261028000000_vocab_sync_and_crud.sql`
+
+## 18. Test References
+- `apps/extension/tests/vocabulary-api.test.cjs`
+- `apps/extension/tests/vocabulary-sync.test.cjs`
+- `apps/extension/tests/decks-api.test.cjs`
+- `apps/extension/tests/learning-center-api.test.cjs`
+- `apps/extension/tests/learning-center.test.cjs`
+- `supabase/tests/learning_center.sql`
+
+## 19. Known Gaps
+1. **Rejected Sync Items Inspection (`apps/extension/src/ui/vocabulary.ts:865`)**: The Side Panel displays `"X item(s) could not be synced and were kept separately"`, but provides no UI to inspect, retry, or clear `chrome.storage.local.rejectedSyncItems` (addressed in [`PLAN-003`](plan.md)).
+2. **Client-Side Deck Word Counting (`apps/web/src/features/learning-center/decks-server.ts:11-16`)**: `handleListDecksRequest` pages through all `public.vocabs` rows in chunks of 1,000 in Node.js to count words per deck rather than using a SQL `GROUP BY` or RPC (addressed in [`PLAN-003`](plan.md)).
+
+## 20. Open Questions
+- Should users be able to export/import `rejectedSyncItems` as JSON/CSV from the Extension Side Panel settings?

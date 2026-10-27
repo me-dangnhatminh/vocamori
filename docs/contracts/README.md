@@ -1,0 +1,116 @@
+---
+id: DOC-CONTRACT-001
+title: Lingora Interface Contracts Catalog & Provenance
+type: contract-index
+status: draft
+owner: backend
+version: 1.0.0
+last_reviewed: 2026-10-27
+implementation_state: existing
+evidence_level: observed
+depends_on:
+  - DOC-INDEX-001
+  - DOC-ARCH-001
+related_docs:
+  - FEAT-001
+  - FEAT-002
+  - FEAT-003
+  - FEAT-004
+  - FEAT-005
+  - FEAT-006
+  - FEAT-007
+  - DOC-CONFLICTS-001
+---
+
+# `docs/contracts/README.md` — Interface Contracts Catalog
+
+This directory contains machine-readable interface contracts extracted from verifiable repository implementation code.
+
+> **Contract Provenance Statement (Phase 6 Requirement)**:
+> Prior to this bootstrap, the repository defined TypeScript interfaces in `packages/shared/src/types/index.ts` and `apps/web/src/types/database.ts`, and enforced route method/delegation signatures via `apps/extension/tests/src-architecture.test.cjs`, but did not include standalone OpenAPI or JSON Schema files.
+> Therefore, the formal contracts in this directory are classified as **Representations Extracted from Verified Code (`evidence_level: observed`, `status: draft`)**. Any future modifications to endpoints, extension messages, or preference keys must update both the TypeScript implementation and these contract files atomically.
+
+---
+
+## 1. Contract Inventory
+
+| Contract File | Format | Provenance | Canonical Code Source |
+| :--- | :--- | :--- | :--- |
+| [`openapi.yaml`](openapi.yaml) | OpenAPI 3.1.0 | Extracted from verified route handlers & feature servers | `apps/web/src/app/api/**/route.ts`, `apps/web/src/features/**/server.ts` |
+| [`extension-messages.schema.json`](extension-messages.schema.json) | JSON Schema (Draft 2020-12) | Extracted from background router & content script listeners | `apps/extension/src/background/index.ts`, `apps/extension/src/features/*/background.ts`, `apps/extension/src/content/*.ts` |
+| [`preferences.schema.json`](preferences.schema.json) | JSON Schema (Draft 2020-12) | Extracted from shared validator | `packages/shared/src/preferences/index.ts` (`sanitizePreferenceSettings`) |
+
+---
+
+## 2. Next.js HTTP API Endpoint Summary (`openapi.yaml`)
+
+All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
+
+| Method & Path | Handler Function | Auth | Rate Limit | Validation & Behavior Summary |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST /api/auth/session` | `handleSessionRequest` (`features/auth/server.ts`) | Public (`sign-in`, `sign-up`) / Token (`refresh`, `sign-out`) | 30 / min / IP | Email `1..254` with `@`, password `6..256`, token `1..4096`. Returns `{ session }`, `{ confirmationRequired: true }`, or `{ ok: true }`. |
+| `POST /api/translate` | `handleTranslationRequest` (`features/translation/server.ts`) | Optional Bearer (required to use server `SILICONFLOW_API_KEY`) | 120 / min / IP | `text` (`1..2000` NFC chars), `sourceLanguage` & `targetLanguage` (11 ISO codes), optional `engine`, `context` (`<= 500`), `apiKey`, `model`, `compare`. Returns `{ translation, engine, fallback, alternatives?, comparisons?, analysis }`. |
+| `POST /api/dictionary` | `handleDictionaryLookupRequest` (`features/dictionary/server.ts`) | Public | 120 / min / IP | `word` (`1..100` chars matching `/^\p{L}[\p{L}\p{M}'’\-]*$/u`). Queries Free Dictionary API across `deriveLemmaCandidates(word)`, rewrites audio URLs to `/api/dictionary/audio`, and returns `{ entry }`. |
+| `GET /api/dictionary/audio` | `handleDictionaryAudioRequest` (`features/dictionary/server.ts`) | Public | None | Query `?url=<https_url>`. Hostname must be `api.dictionaryapi.dev` or `ssl.gstatic.com` (`BR-DICT-001`). Streams audio with `Cache-Control: public, max-age=86400`. |
+| `GET /api/words` | `handleListWordsRequest` (`features/vocabulary/server.ts`) | Bearer JWT | None | Supports `?view=terms` (returns `{ words: string[] }` including inflected `forms`), `?offset=<int>`, or `?cursor=<saved_at_iso>|<uuid>` (500 items/page). Returns `{ words: SavedWord[], nextOffset, nextCursor }`. |
+| `POST /api/words` | `handleSaveWordsRequest` (`features/vocabulary/server.ts`) | Bearer JWT | None | Single word object or `{ words: [...] }` (`1..500` items). Chunks `ensure_lexemes` at 250 items, then calls `upsert_user_vocabs`. Returns `{ saved: number }`. |
+| `DELETE /api/words` | `handleDeleteWordByNameRequest` (`features/vocabulary/server.ts`) | Bearer JWT | None | Body `{ word: string (1..100), targetLanguage?: string }`. Deletes matching `normalized_word` for `user_id`. Returns `{ ok: true }`. |
+| `PATCH /api/words/{id}` | `handleMoveWordRequest` (`features/vocabulary/server.ts`) | Bearer JWT | None | Path `id` (UUID). Partial update of `deck` (`1..60`), `context` (`<= 2000`), `translation` (`<= 500`), `phonetic` (`<= 120`), `targetLanguage`, `sourceLanguage`, `lemma`, `partOfSpeech`. Preserves SRS columns. Returns `{ ok: true, word: SavedWord }`. |
+| `DELETE /api/words/{id}` | `handleDeleteWordRequest` (`features/vocabulary/server.ts`) | Bearer JWT | None | Path `id` (UUID). Deletes row scoped to `user_id`. Returns `{ ok: true }`. |
+| `GET /api/decks` | `handleListDecksRequest` (`features/learning-center/decks-server.ts`) | Bearer JWT | None | Lists user decks ordered by `created_at ASC` with word counts: `{ decks: [{ name, wordCount }] }`. |
+| `POST /api/decks` | `handleCreateDeckRequest` (`features/learning-center/decks-server.ts`) | Bearer JWT | None | Body `{ name: string (1..60) }`. Calls `create_deck` RPC (max 500 decks). Returns `201 { deck: { name, wordCount: 0 } }`. |
+| `PATCH /api/decks` | `handleRenameDeckRequest` (`features/learning-center/decks-server.ts`) | Bearer JWT | None | Body `{ oldName, newName }` (`1..60`, `oldName != 'My words'`). Calls `rename_deck` RPC. Returns `{ deck: { name } }`. |
+| `DELETE /api/decks` | `handleDeleteDeckRequest` (`features/learning-center/decks-server.ts`) | Bearer JWT | None | Body `{ name }` (`1..60`, `name != 'My words'`). Calls `delete_deck` RPC (moves words to `"My words"`). Returns `{ result: { movedWords } }`. |
+| `GET /api/sentences` | `handleListSentencesRequest` (`features/learning-center/sentences-server.ts`) | Bearer JWT | None | Supports `?offset=<int>` or `?cursor=<saved_at_iso>|<uuid>` (500 items/page). Returns `{ sentences: SavedSentence[], nextOffset, nextCursor }`. |
+| `POST /api/sentences` | `handleSaveSentenceRequest` (`features/learning-center/sentences-server.ts`) | Bearer JWT | None | Body `{ sourceText (1..2000), translatedText (<= 2000), sourceLanguage, targetLanguage, sourceUrl (<= 2048), timestampMs (0..864000000 | null), clientMutationId (UUID) }`. Returns `{ sentence, replayed? }`. |
+| `DELETE /api/sentences/{id}` | `handleDeleteSentenceRequest` (`features/learning-center/sentences-server.ts`) | Bearer JWT | None | Path `id` (UUID). Returns `{ ok: true }` or `404 { error: "Sentence not found" }`. |
+| `POST /api/reviews` | `handleReviewRequest` (`features/learning-center/reviews-server.ts`) | Bearer JWT | None | Body `{ wordId (UUID), grade ("again"\|"hard"\|"good"\|"easy"), clientMutationId (UUID) }`. Calls `review_vocab` RPC. Returns `{ review }`. |
+| `GET /api/learning/overview` | `handleLearningOverviewRequest` (`features/learning-center/overview-server.ts`) | Bearer JWT | None | Calls `learning_overview` RPC. Returns `{ overview: { wordCount, sentenceCount, deckCount, dueCount, newCount, masteredCount, reviewsLast7Days, activity } }`. |
+| `GET /api/preferences` | `handleGetPreferencesRequest` (`features/preferences/server.ts`) | Bearer JWT | None | Returns `{ settings, updatedAt }` with legacy `book`/`desk` keys normalized. |
+| `PATCH /api/preferences` | `handlePatchPreferencesRequest` (`features/preferences/server.ts`) | Bearer JWT | None | Sanitizes body via `sanitizePreferenceSettings`, merges with existing `settings`, upserts, and returns `{ settings, updatedAt }`. |
+
+---
+
+## 3. Chrome Runtime Message Contract Summary (`extension-messages.schema.json`)
+
+### 3.1 Content Script / UI → Background Service Worker (`chrome.runtime.sendMessage`)
+| Message `type` | Allowed Senders | Handler | Payload & Response |
+| :--- | :--- | :--- | :--- |
+| `open-caption-word` | `https://www.youtube.com/*` tab | `background/index.ts` | `{ word, context, rect }` → forwards `open-word-card` to `sender.tab.id`. |
+| `get-highlight-words` | `http(s)` tab | `highlightVocabulary` | `{}` → `{ words: string[] }`. |
+| `translate-selection` | `http(s)` tab | `translation.translateSelection` | `{ text (1..1000), context?, sourceLanguage, language, engine?, apiKey?, model?, compare? }` → `{ translation, engine, fallback, alternatives, comparisons, analysis, phonetic, pronunciations, definitions, lemma, synonyms, dictionaryUnavailable }`. |
+| `lookup-word` | Popup / Side Panel / `http(s)` tab | `translation.lookupWord` | `{ word (1..100), sourceLanguage, language, engine? }` → `{ translation, engine, alternatives, phonetic, pronunciations, definitions, lemma, synonyms, dictionaryUnavailable }`. |
+| `translate-caption` | `https://www.youtube.com/*` tab | `translation.translateCaption` | `{ source (1..2000), sourceLanguage, language, engine? }` → `{ translation, engine }` (5m cache). |
+| `record-word-lookup` | `http(s)` tab | `recordWordLookup` | `{ word }` → `{ count: number }`. |
+| `get-word-lookup-count` | `http(s)` tab | `getWordLookupCount` | `{ word }` → `{ count: number }`. |
+| `save-caption-sentence` | `https://www.youtube.com/watch*` tab | `saveCaptionSentence` | `{ sourceText, translatedText, sourceLanguage, targetLanguage, timestampMs }` → `{ saved: true, pending: boolean }`. |
+| `save-selection-sentence` | `http(s)` tab | `saveSelectionSentence` | `{ sourceText, translatedText, sourceLanguage, targetLanguage }` → `{ saved: true, pending: boolean }`. |
+| `sync-pending-sentences` | `http(s)` tab | `syncPendingSentences` | `{}` → `{ synced: number }`. |
+| `save-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ item: SavedWord }` → `{ saved: true, pending?: true }`. |
+| `review-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ id?, word, grade }` → `{ ok: true, srs: SrsRecord, pending?: true }`. |
+| `delete-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ id?, word, targetLanguage? }` → `{ ok: true, pending: boolean }`. |
+| `sync-preferences` | Popup / Side Panel (`http(s)` tab allowed inside handler after popup gate) | `syncPreferences` | `{ patch?: Record<string, unknown> }` → `{ settings, updatedAt }`. |
+| `auth-state` | Popup / Side Panel only | `auth.handle` | `{}` → `{ email: string \| null }`. |
+| `sign-in` / `sign-up` | Popup / Side Panel only | `auth.handle` | `{ email, password }` → `{ email: string \| null, confirmationRequired: boolean }`. |
+| `sign-out` | Popup / Side Panel only | `auth.handle` | `{}` → `{ ok: true }`. |
+| `list-words` | Popup / Side Panel only | `handleVocabulary` | `{}` → `{ words: SavedWord[], online: boolean, decks?: string[], rejectedCount?: number, authExpired?: boolean, error?: string }`. |
+| `create-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string }` → `{ ok: true, pending?: true }`. |
+| `rename-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string, newName: string }` → `{ ok: true }`. |
+| `delete-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string }` → `{ ok: true }`. |
+| `update-word` | Popup / Side Panel only | `handleVocabulary` | `{ id?, word, context, translation }` → `{ ok: true, pending?: true }`. |
+| `move-word` | Popup / Side Panel only | `handleVocabulary` | `{ id?, word, deck }` → `{ ok: true }`. |
+
+### 3.2 Background / Side Panel → Tab Content Script (`chrome.tabs.sendMessage`)
+| Message `type` | Sender | Receiver (`src/content/web.ts`) | Payload & Response |
+| :--- | :--- | :--- | :--- |
+| `refresh-highlights` | Background (`broadcastHighlights`) | `web.ts` | `{ words: string[] }` → updates `terms` and re-runs `refreshHighlights()`. |
+| `open-word-card` | Background (relayed from `open-caption-word`) | `web.ts` | `{ word, context, rect }` → opens Word Card bubble and returns `{ ok: true }`. |
+| `get-page-vocabulary` | Side Panel (`refreshPageWords`) | `web.ts` | `{}` → returns `{ words: string[] }` (saved terms found in `document.body.innerText`). |
+
+---
+
+## 4. Documented Contract Discrepancies
+
+1. **Extension `sync-preferences` Sender Gate (`apps/extension/src/features/vocabulary/background.ts:424 vs 428`)**:
+   - Line 424 checks `if (!popup && message.type !== "delete-word") throw new Error("Popup only");` **before** line 428 checks `if (message.type === "sync-preferences")`. However, `apps/extension/src/content/web.ts:751` and `799` send `{ type: "sync-preferences", patch: { pronunciationAccent } }` and `{ type: "sync-preferences", patch: { knownWords: next } }` from the web content script after writing to `chrome.storage.sync`. Because of line 424, those background sync triggers from `web.ts` return `"Popup only"` (though `chrome.storage.sync.set` still succeeds locally and syncs to the server the next time the Popup or Side Panel opens and calls `list-words` / `syncPreferences`).
+2. **Selection Length (`CONFLICT-002`)**: `translate-selection` enforces `1..1000` chars while `/api/translate` and `save-selection-sentence` allow `1..2000` chars.

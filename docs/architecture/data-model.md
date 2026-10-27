@@ -1,0 +1,227 @@
+---
+id: DOC-ARCH-002
+title: Lingora Database Schema, RLS, Triggers, RPCs & Client Storage Model
+type: data-model
+status: draft
+owner: backend
+version: 1.0.0
+last_reviewed: 2026-10-27
+implementation_state: existing
+evidence_level: observed
+depends_on:
+  - DOC-INDEX-001
+  - DOC-ARCH-001
+related_docs:
+  - ADR-002
+  - ADR-003
+  - ADR-006
+  - FEAT-003
+  - FEAT-004
+  - FEAT-007
+---
+
+# `docs/architecture/data-model.md` — Data Model & Storage Architecture
+
+This document is the canonical reference for Lingora's PostgreSQL 17 database schema (`supabase/migrations/*.sql`, `apps/web/src/types/database.ts`) and browser client storage (`window.localStorage`, `chrome.storage.local`, and `chrome.storage.sync`).
+
+---
+
+## 1. Migration History (`Observed`)
+
+All migrations live in `supabase/migrations/` and are applied in lexical order:
+
+| Migration File | Purpose |
+| :--- | :--- |
+| `20261025000000_core_v1.sql` | Creates initial `public.user_preferences` and `public.vocabs` tables with RLS policies. |
+| `20261026000000_learning_center.sql` | Renames legacy tables (`vocabulary` → `vocabs`, `saved_sentences` → `sentences`, `review_events` → `reviews`) if present; creates shared OntoLex-Lemon dictionary tables (`languages`, `lexical_sources`, `lexemes`, `forms`, `pronunciations`, `senses`, `sense_glosses`, `sense_translations`, `sense_examples`, `example_translations`); links `vocabs` to `lexeme_id` and `target_language_code`; adds SRS columns to `vocabs`; creates `decks`, `sentences`, and `reviews` tables; creates triggers and RPCs (`ensure_lexemes`, `create_deck`, `review_vocab`, `learning_overview`). |
+| `20261027000000_deck_management.sql` | Adds transactional `public.rename_deck(p_old_name, p_new_name)` and `public.delete_deck(p_name)` RPCs. |
+| `20261028000000_vocab_sync_and_crud.sql` | Adds `translation` and `phonetic` columns to `public.vocabs`; updates `sync_preference_decks()` to never delete decks from stale preference snapshots; adds `public.upsert_user_vocabs(p_rows)` RPC; adds cursor pagination indexes (`vocabs_user_cursor_idx`, `sentences_user_cursor_idx`); updates `public.learning_overview()` so `dueCount` (`review_stage <> 'new'`) and `newCount` (`review_stage = 'new'`) are mutually exclusive. |
+
+---
+
+## 2. Entity-Relationship Diagram (`Observed`)
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--o| USER_PREFERENCES : "1:1 settings"
+  AUTH_USERS ||--o{ DECKS : "owns"
+  AUTH_USERS ||--o{ VOCABS : "saves"
+  AUTH_USERS ||--o{ SENTENCES : "saves"
+  AUTH_USERS ||--o{ REVIEWS : "logs"
+
+  LANGUAGES ||--o{ LEXEMES : "language_code"
+  LANGUAGES ||--o{ VOCABS : "target_language_code"
+  LEXICAL_SOURCES ||--o{ LEXEMES : "source_id"
+  LEXEMES ||--o{ FORMS : "has surface forms"
+  LEXEMES ||--o{ PRONUNCIATIONS : "has IPA/audio"
+  LEXEMES ||--o{ SENSES : "has senses"
+  LEXEMES ||--o{ VOCABS : "lexeme_id"
+  VOCABS ||--o{ REVIEWS : "vocab_id"
+  SENSES ||--o{ SENSE_GLOSSES : "sense_id"
+  SENSES ||--o{ SENSE_TRANSLATIONS : "source_sense_id"
+  SENSES ||--o{ SENSE_EXAMPLES : "sense_id"
+  SENSE_EXAMPLES ||--o{ EXAMPLE_TRANSLATIONS : "example_id"
+
+  USER_PREFERENCES {
+    uuid user_id PK, FK
+    jsonb settings
+    timestamptz updated_at
+  }
+  DECKS {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text name_key "generated lower(btrim(name))"
+    timestamptz created_at
+  }
+  VOCABS {
+    uuid id PK
+    uuid user_id FK
+    bigint lexeme_id FK
+    text target_language_code FK
+    text word
+    text normalized_word "generated lower(btrim(word))"
+    text context
+    text translation
+    text phonetic
+    text url
+    text deck
+    timestamptz saved_at
+    text review_stage "new|learning|review|mastered"
+    integer interval_days
+    numeric ease_factor
+    integer reps
+    integer lapses
+    timestamptz due_at
+    timestamptz last_reviewed_at
+  }
+  SENTENCES {
+    uuid id PK
+    uuid user_id FK
+    text source_text
+    text translated_text
+    text source_language
+    text target_language
+    text source_url
+    bigint timestamp_ms
+    timestamptz saved_at
+    uuid client_mutation_id
+  }
+  REVIEWS {
+    uuid id PK
+    uuid user_id FK
+    uuid vocab_id FK
+    uuid client_mutation_id
+    text grade "again|hard|good|easy"
+    timestamptz reviewed_at
+  }
+  LEXEMES {
+    bigint id PK
+    text language_code FK
+    text lemma
+    text lemma_key
+    text part_of_speech
+    bigint source_id FK
+    timestamptz created_at
+  }
+  FORMS {
+    bigint id PK
+    bigint lexeme_id FK
+    text form
+    text form_key
+    text form_kind "canonical|other"
+    text locale_tag
+    jsonb features
+  }
+```
+
+---
+
+## 3. PostgreSQL Tables, Constraints & RLS Policies (`Observed`)
+
+### 3.1 Shared OntoLex-Lemon Dictionary Tables (`public.*`)
+All 10 shared lexical tables enable RLS, revoke all privileges from `anon` and `authenticated`, and grant `SELECT` only to `authenticated` (`policy "Authenticated read lexical data" using (true)`). Direct `INSERT`/`UPDATE`/`DELETE` by authenticated users is blocked (`supabase/tests/learning_center.sql:113`).
+
+| Table | Primary Key | Key Columns & Constraints | Usage Status (`Observed`) |
+| :--- | :--- | :--- | :--- |
+| `languages` | `code` (`text`) | `code ~ '^[a-z]{2,3}$'`, `name`, `native_name`. Seeded with 11 languages: `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru`, `vi`, `zh`. | **Active** — referenced by `lexemes`, `vocabs`, `sense_glosses`, `sense_translations`, `sense_examples`, `example_translations`. |
+| `lexical_sources` | `id` (`bigint identity`) | `name` (`unique`), `homepage_url`, `license`, `attribution`. Seeded with `'Free Dictionary API'`. | **Seeded only** — not yet linked when saving lexemes. |
+| `lexemes` | `id` (`bigint identity`) | `language_code` (FK `languages`), `lemma` (`1..100` chars), `lemma_key`, `part_of_speech` (`1..80` chars, default `'unknown'`). `UNIQUE (language_code, lemma_key, part_of_speech)`. | **Active** — populated via `ensure_lexemes()` and read when listing/updating `vocabs`. |
+| `forms` | `id` (`bigint identity`) | `lexeme_id` (FK `lexemes` cascade), `form` (`1..100` chars), `form_key`, `form_kind in ('canonical', 'other')`, `locale_tag` (BCP 47 regex), `features` (JSONB object). Partial unique index `forms_single_canonical_per_lexeme_idx` ensures 1 `canonical` form per lexeme. | **Active** — populated via `ensure_lexemes()` and queried by `GET /api/words?view=terms`. |
+| `pronunciations` | `id` (`bigint identity`) | `lexeme_id`, `locale_tag`, `ipa`, `audio_url`, `check (ipa is not null or audio_url is not null)`. | **Schema provisioned; unused at runtime** (`dictionary/server.ts` fetches live from Free Dictionary API). |
+| `senses` | `id` (`bigint identity`) | `lexeme_id`, `sense_no >= 1`, `domain`, `usage_locales text[]`. `UNIQUE (lexeme_id, sense_no)`. | **Schema provisioned; unused at runtime**. |
+| `sense_glosses` | `id` (`bigint identity`) | `sense_id`, `language_code`, `gloss`, `sort_order >= 1`. `UNIQUE (sense_id, language_code, sort_order)`. | **Schema provisioned; unused at runtime**. |
+| `sense_translations` | `id` (`bigint identity`) | `source_sense_id`, `target_language_code`, `translation`, `translation_key`, `target_sense_id`, `locale_tag`, `rank >= 1`. | **Schema provisioned; unused at runtime**. |
+| `sense_examples` | `id` (`bigint identity`) | `sense_id`, `language_code`, `sentence`, `source_id`. | **Schema provisioned; unused at runtime**. |
+| `example_translations` | `(example_id, language_code)` | Composite PK; `sentence`. | **Schema provisioned; unused at runtime**. |
+
+### 3.2 User-Owned Tables (`public.*`)
+All 5 user tables reference `auth.users(id) on delete cascade`, enable RLS, revoke all privileges from `anon`, and scope `authenticated` policies to `(select auth.uid()) = user_id`:
+
+| Table | Primary Key | Unique & Check Constraints | Indexes | Granted Privileges (`authenticated`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `user_preferences` | `user_id` (`uuid`) | `settings jsonb not null default '{}'::jsonb`, `updated_at timestamptz` | PK on `user_id` | `SELECT`, `INSERT`, `UPDATE` |
+| `decks` | `id` (`uuid`) | `name` (`1..60` trimmed chars), `name_key` (`generated always as (lower(btrim(name))) stored`), `UNIQUE (user_id, name_key)` | `decks_user_name_idx (user_id, name)` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `vocabs` | `id` (`uuid`) | `word` (`1..100`), `normalized_word` (`generated lower(btrim(word))`), `context` (`<= 2000`), `translation` (`<= 500`), `phonetic` (`<= 120`), `url` (`<= 2048`), `deck` (`1..60`, default `'My words'`), `lexeme_id` (`not null` FK `lexemes`), `target_language_code` (FK `languages`, default `'vi'`), `review_stage in ('new','learning','review','mastered')`, `interval_days >= 0`, `ease_factor between 1.30 and 9.99`, `reps >= 0`, `lapses >= 0`. | `vocabs_user_lexeme_target_idx UNIQUE (user_id, lexeme_id, target_language_code)`, `vocabs_user_saved_idx`, `vocabs_user_deck_idx`, `vocabs_user_normalized_word_idx`, `vocabs_user_due_idx`, `vocabs_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `sentences` | `id` (`uuid`) | `source_text` (`1..2000`), `translated_text` (`<= 2000`), `source_language` (`2..12`), `target_language` (`2..12`), `source_url` (`<= 2048`), `timestamp_ms between 0 and 864000000`, `UNIQUE (user_id, client_mutation_id)` | `sentences_user_saved_idx`, `sentences_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`, `INSERT`, `DELETE` |
+| `reviews` | `id` (`uuid`) | `vocab_id` (FK `vocabs` cascade), `client_mutation_id not null`, `grade in ('again','hard','good','easy')`, `UNIQUE (user_id, client_mutation_id)` | `reviews_user_time_idx (user_id, reviewed_at desc)` | `SELECT` only (writes go through `review_vocab` RPC) |
+
+---
+
+## 4. Database Triggers & Security-Definer RPCs (`Observed`)
+
+### 4.1 Database Triggers
+1. **`auth_user_default_deck`** (`AFTER INSERT ON auth.users` → `public.ensure_default_deck()`):
+   - Automatically inserts the `'My words'` deck into `public.decks` for every newly created user.
+2. **`vocab_lexeme`** (`BEFORE INSERT OR UPDATE OF word, lexeme_id ON public.vocabs` → `public.ensure_vocab_lexeme()`):
+   - If `new.lexeme_id is null`, resolves the user's `sourceLanguage` from `user_preferences` (defaulting to `'en'`) and invokes `public.ensure_lexemes(...)` so direct SQL inserts into `public.vocabs` automatically link to a canonical lexeme and form.
+3. **`vocab_deck`** (`BEFORE INSERT OR UPDATE OF deck, user_id ON public.vocabs` → `public.ensure_vocab_deck()`):
+   - Trims `new.deck`, upserts `(new.user_id, new.deck)` into `public.decks`, and canonicalizes `new.deck` to the existing deck's casing (e.g., inserting `'my WORDS'` becomes `'My words'`).
+4. **`preference_decks`** (`AFTER INSERT OR UPDATE OF settings ON public.user_preferences` → `public.sync_preference_decks()`):
+   - Iterates over `new.settings->'vocabularyDecks'` and inserts any missing deck names (`1..60` chars) into `public.decks` (`on conflict do nothing`). Never deletes existing decks (`20261028000000_vocab_sync_and_crud.sql`).
+
+### 4.2 Security-Definer RPC Functions (`public.*`)
+All 7 RPC functions declare `security definer set search_path = public, pg_temp`, revoke execution from `public` and `anon`, and grant `execute` only to `authenticated`:
+
+| Function Signature | Purpose & Transactional Behavior | Error Codes Raised |
+| :--- | :--- | :--- |
+| `ensure_lexemes(p_entries jsonb)` | Accepts a JSONB array (`1..500` items) of `{ languageCode, lemma, form, partOfSpeech }`. Upserts `public.lexemes`, inserts `canonical` form (`lemma`) and `other` form (`form` if different) into `public.forms`, and returns `(language_code, lemma_key, part_of_speech, lexeme_id)`. | `42501` (unauthenticated), `22023` (invalid payload/entry) |
+| `upsert_user_vocabs(p_rows jsonb)` | Accepts `1..500` vocab rows, forces `user_id = auth.uid()`, and upserts on `(user_id, lexeme_id, target_language_code)`. Only overwrites `word`, `context`, `url`, `translation`, `phonetic`, and `deck` when `excluded.saved_at >= vocabs.saved_at` (or when existing optional fields are `''`). Preserves SRS columns. Returns count of affected rows. | `28000` (unauthenticated), `22023` (invalid rows) |
+| `create_deck(p_name text)` | Validates `1..60` NFC-trimmed chars, locks `user_preferences`, verifies deck count `< 500` and uniqueness, inserts into `public.decks`, appends to `user_preferences.settings.vocabularyDecks`, and returns `{"name": v_name, "wordCount": 0}`. | `28000` (unauthenticated), `22023` (invalid name), `23505` (duplicate), `54000` (`>= 500` decks) |
+| `rename_deck(p_old_name text, p_new_name text)` | Rejects `'My words'`. Updates `public.decks.name`, updates all matching `public.vocabs.deck`, and synchronizes `user_preferences.settings` (`activeDeck` and `vocabularyDecks`) in one transaction. | `28000`, `22023`, `P0002` (not found), `23505` (conflict) |
+| `delete_deck(p_name text)` | Rejects `'My words'`. Moves all words in `p_name` to `'My words'`, deletes the deck from `public.decks`, updates `user_preferences.settings`, and returns `{"movedWords": v_moved}`. | `28000`, `22023`, `P0002` (not found) |
+| `review_vocab(p_vocab_id uuid, p_grade text, p_mutation_id uuid)` | Locks the user's `vocabs` row. Checks `public.reviews` for `(user_id, p_mutation_id)`: if found with same `(vocab_id, grade)`, returns current state with `replayed: true`; if found with different parameters, raises `23505`. Otherwise computes next SM-2 state, updates `vocabs`, inserts into `reviews`, and returns the updated SRS record with `replayed: false`. | `28000`, `22023`, `P0002` (word not found), `23505` (mutation ID conflict) |
+| `learning_overview()` | `STABLE` function returning `{ wordCount, sentenceCount, deckCount, dueCount, newCount, masteredCount, reviewsLast7Days, activity }` where `activity` is the 12 most recent word saves, sentence saves, and reviews. | `28000` (unauthenticated) |
+
+---
+
+## 5. Browser & Extension Client Storage Model (`Observed`)
+
+### 5.1 Web Application (`window.localStorage`)
+| Key Pattern | Owner Module | Stored Shape & Purpose |
+| :--- | :--- | :--- |
+| `lingora-theme` | `apps/web/src/app/layout.tsx`, `page.tsx` | `"light"` or `"dark"` UI theme mode. |
+| `lingora-demo-saved-words` | `apps/web/src/app/page.tsx` | `string[]` — Demo words saved on the public landing page preview. |
+| `lingora-session` | `LearningCenterContext.tsx` | `Session` (`{ accessToken, refreshToken, expiresAt, email, userId }`). |
+| `lingora-preferences:{userId}` | `LearningCenterContext.tsx` | Cached sanitized `UserPreferencesState` for the signed-in user. |
+| `lingora-youtube-transcripts-v1:{userId}` | `transcript-storage.ts` | `SavedTranscript[]` (max `8` tracks per user, sorted by `savedAt desc`, auto-evicting oldest). |
+| `lingora-recall-settings-v1` | `RecallDeckWorkspace.tsx` | `Record<string, RecallSettings>` — Per-deck study setup (`order`, `scope`, `mode`, `limit`, `direction`). |
+
+### 5.2 Chrome Extension (`chrome.storage.local` & `chrome.storage.sync`)
+Defined in `apps/extension/src/shared/storage.ts`:
+
+| Storage Area | Key (`STORAGE_KEYS`) | Stored Shape & Purpose |
+| :--- | :--- | :--- |
+| `chrome.storage.local` | `session` | `Session` — Active user auth tokens and `userId`. |
+| `chrome.storage.local` | `savedWords` | `SavedWord[]` — Offline queue of pending saved words (`ownerId` or `null`). |
+| `chrome.storage.local` | `pendingWordEdits` | `PendingWordEdit[]` — Offline queue of pending context/translation edits (`mutationId`, `id`, `ownerId`, `editedAt`). |
+| `chrome.storage.local` | `pendingDeletions` | `PendingDeletion[]` — Tombstone queue of deleted words (`id`, `word`, `targetLanguage`, `ownerId`, `deletedAt`). |
+| `chrome.storage.local` | `pendingSentences` | `PendingSentence[]` — Offline queue of saved sentences (capped at `MAX_PENDING_SENTENCES = 500`). |
+| `chrome.storage.local` | `pendingReviews` | `PendingReview[]` — Offline queue of SM-2 review grades (`wordId`, `grade`, `clientMutationId`, `ownerId`). |
+| `chrome.storage.local` | `rejectedSyncItems` | `Array<{ kind: "word" \| "edit" \| "sentence", ownerId: string, item: unknown, error: string }>` — Dead-letter log of items rejected with HTTP `400`. |
+| `chrome.storage.local` | `pendingPreferences` / `pendingPreferencesByOwner` | Queued preference patches waiting to sync to `/api/preferences`. |
+| `chrome.storage.local` | `preferencesCache` | `{ userId, settings, updatedAt }` — Last synced server preferences snapshot. |
+| `chrome.storage.local` | `wordCache` | `WordCache` (`{ userId, words, cachedAt, terms, termsCachedAt }`) — 24h cache for `words` and 5m/24h cache for highlight `terms`. |
+| `chrome.storage.local` | `wordLookupCounts` | `Record<string, number>` — Per-word lookup frequency map (capped at 500 words). |
+| `chrome.storage.local` | `wordSrsMap` | `Record<string, SrsRecord>` — Local SRS state keyed by `${userId}:${wordId}` or `anonymous:${word}`. |
+| `chrome.storage.sync` | 23 preference keys | Synced extension preferences (`enabled`, `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siteMode`, `siteRules`, `highlightStyle`, `highlightColor`, `knownWords`, `activeDeck`, `vocabularyDecks`, etc.). Automatically migrates legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk`. |
