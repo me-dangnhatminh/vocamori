@@ -1,7 +1,6 @@
 export function VocabularyMarkup() {
   return (
     <div className="panel-shell">
-      <button type="button" className="rail-close" aria-label="Close vocabulary panel" title="Close panel">×</button>
       <main className="panel-content">
         <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
         <div className="tab-panel" id="vocabulary-tab" role="tabpanel" aria-labelledby="tab-btn-vocab" data-panel="vocabulary">
@@ -408,6 +407,7 @@ export function VocabularyMarkup() {
         </div>
       </main>
       <aside className="side-rail top-nav" aria-label="Sidebar navigation">
+        <button type="button" className="rail-close" aria-label="Close vocabulary panel" title="Close panel">×</button>
         <div className="rail-nav" role="tablist" aria-orientation="vertical">
           <button className="rail-button active" type="button" role="tab" id="tab-btn-vocab" data-tab="vocabulary" aria-controls="vocabulary-tab" aria-selected="true" title="Vocabulary &amp; Page">
             <span data-lucide="bookOpen" aria-hidden="true"></span>

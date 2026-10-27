@@ -51,6 +51,7 @@ Các thay đổi giữ manifest/quyền MV3 và đường dẫn API. Storage key
 - Lưu câu dùng `/api/sentences`, hỗ trợ hàng đợi local khi chưa đăng nhập hoặc offline, retry sau sign-in/network online, cách ly theo tài khoản và mutation ID chống trùng.
 - Lựa chọn nhiều từ dùng card dịch câu rộng; card tra từ đơn giữ bố cục từ vựng riêng. Card tra từ có trạng thái tải/lỗi, chi tiết, phát âm, lưu và đánh dấu đã biết.
 - Popup có nhóm điều khiển chính nhìn thấy ngay; mục nâng cao và tài khoản mở khi cần. Side Panel nhóm Website access và Highlight appearance, có preview, focus state và ba đích: trang hiện tại, sổ từ, cài đặt.
+- Side Panel đặt nội dung chính ở cột đầu của lưới hai cột; rail điều hướng, kể cả nút đóng, nằm trọn trong cột thứ hai.
 - Chuyển tab không làm mất nội dung hoặc giá trị biểu mẫu; không đổi storage keys, message types hoặc API.
 
 ## Tiêu chí chấp nhận

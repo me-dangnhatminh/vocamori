@@ -11,6 +11,7 @@ Cập nhật: 2026-10-27. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 - [x] Chuyển sang pnpm workspace, giữ WXT/MV3 và dọn tệp build cũ mà không đổi manifest, route, API/storage contract. [Đặc tả](specs/monorepo.md) · [Báo cáo](reports/monorepo.md).
 - [x] Chuẩn hóa asset, token, React UI và trải nghiệm Popup/Side Panel/selection của extension. [Đặc tả hợp nhất](specs/extension-surface.md) · [Báo cáo asset](reports/brand-assets.md) · [Báo cáo theme](reports/extension-theme.md) · [Báo cáo React UI](reports/extension-react-ui.md) · [Báo cáo trải nghiệm](reports/extension-experience.md).
+- [x] Sửa Side Panel bị ép nội dung vào cột rail do nút đóng đứng sai vị trí trong grid; kiểm chứng markup, build và Chromium headless tại 360, 500, 850 px. [Đặc tả](specs/extension-surface.md) · [Báo cáo](reports/sidepanel-layout.md).
 - [x] Learning Center có dashboard dữ liệu thật, phiên ôn từ, kho câu/deck và schema có RLS/review idempotent. [Đặc tả](specs/learning-center.md) · [Báo cáo](reports/learning-center.md).
 - [x] Màn luyện YouTube có điều khiển cue, transcript, Dictation và Shadowing bằng văn bản/ghi âm có chủ ý. [Đặc tả](specs/youtube-practice.md) · [Báo cáo](reports/youtube-practice.md).
 - [x] Hai bài NASA có VTT biên tập; video khác nhập transcript qua preview và lưu theo user/video trong trình duyệt. [Khảo sát nguồn](research/youtube-transcript-options.md) · [Đặc tả](specs/youtube-transcript-readiness.md) · [Báo cáo](reports/youtube-transcript-readiness.md).
