@@ -22,6 +22,8 @@ Cập nhật: 2026-10-27. `[ ]` chưa làm · `[-]` đang làm · `[x]` đã ki�
 
 ## Còn mở
 
+- [x] Đưa bản shared mới từ `.tmp/packages-shared.zip` vào package thử nghiệm riêng, kiểm chứng trước khi tích hợp với app. [Đặc tả](specs/shared-package-staging.md) · [Báo cáo](reports/shared-package-staging.md).
+
 - [x] Thêm `@lingora/ui` từ `.tmp/packages-ui.zip` vào workspace và kiểm chứng package độc lập, chưa chuyển ứng dụng sang dùng package. [Đặc tả](specs/ui-package-staging.md) · [Báo cáo](reports/ui-package-staging.md).
 
 - [x] Triển khai phần logic/kiến trúc còn thiếu của audit vòng 2: dùng chung logic từ điển/phân tích câu, chuẩn hóa settings/ngôn ngữ, chia lô lexeme, tách hook ghi âm và CSS/helper của content script; kiểm chứng tự động đạt. [Đặc tả](specs/round-2-cleanup.md) · [Báo cáo](reports/round-2-cleanup.md).

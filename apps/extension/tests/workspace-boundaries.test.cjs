@@ -5,7 +5,8 @@ const { resolve, relative, sep } = require("node:path");
 
 const root = resolve(__dirname, "../../..");
 const apps = ["apps/web", "apps/extension"];
-const sourceRoots = ["apps/web/src", "apps/extension/src", "apps/extension/entrypoints", "packages/shared/src"];
+const sourceRoots = ["apps/web/src", "apps/extension/src", "apps/extension/entrypoints"];
+const sharedRoots = ["packages/shared/src", "packages/shared-candidate/src"];
 
 function* sourceFiles(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -23,12 +24,14 @@ function imports(source) {
 }
 
 test("shared code has no app or browser and framework dependencies", () => {
-  for (const file of sourceFiles(resolve(root, "packages/shared/src"))) {
-    for (const specifier of imports(readFileSync(file, "utf8"))) {
-      assert.doesNotMatch(specifier, /^(?:chrome|next|react-dom|@lingora\/(?:web|extension))(?:\/|$)/, file);
-      if (specifier.startsWith(".")) {
-        const target = resolve(file, "..", specifier);
-        assert.ok(!apps.some(app => target.startsWith(resolve(root, app) + sep)), `${file} imports ${specifier}`);
+  for (const sharedRoot of sharedRoots) {
+    for (const file of sourceFiles(resolve(root, sharedRoot))) {
+      for (const specifier of imports(readFileSync(file, "utf8"))) {
+        assert.doesNotMatch(specifier, /^(?:chrome|next|react-dom|@lingora\/(?:web|extension))(?:\/|$)/, file);
+        if (specifier.startsWith(".")) {
+          const target = resolve(file, "..", specifier);
+          assert.ok(!apps.some(app => target.startsWith(resolve(root, app) + sep)), `${file} imports ${specifier}`);
+        }
       }
     }
   }

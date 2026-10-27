@@ -255,6 +255,15 @@ importers:
         specifier: ^5.8.0
         version: 5.9.3
 
+  packages/shared-candidate:
+    devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+
   packages/ui:
     dependencies:
       react:

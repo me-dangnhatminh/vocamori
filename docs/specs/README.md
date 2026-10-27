@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | Workspace và build extension | [monorepo](monorepo.md) | Implemented |
 | Package UI độc lập trong workspace | [kiểm chứng trước khi tích hợp](ui-package-staging.md) | Implemented |
+| Bản shared mới kiểm chứng độc lập | [kiểm chứng trước khi tích hợp](shared-package-staging.md) | Implemented |
 | Toàn bộ extension surface | [asset, theme, React UI và trải nghiệm](extension-surface.md) | Implemented / Unverified |
 | Learning Center | [tổng thể](learning-center.md) · [luyện YouTube](youtube-practice.md) · [nguồn transcript](youtube-transcript-readiness.md) | Implemented / Unverified |
 | Learning Center và active recall | [dashboard, Deck và review session](learning-center.md) | Implemented / Unverified |
