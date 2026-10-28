@@ -5,7 +5,7 @@ type: conflict-register
 status: draft
 owner: architecture-governance
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -32,7 +32,8 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 | Conflict ID | Severity | Category | Summary | Status | Canonical Owner |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [`CONFLICT-001`](#conflict-001-sm-2-easy-grade-interval-formula-divergence-between-ts-and-sql) | **Medium** | Implementation Drift (`TS` vs `SQL`) | `computeSm2Review` (TS) and `public.review_vocab` (SQL) diverge when `grade = 'easy'`, `reps > 0`, and `interval_days = 1`. | `open` | `FEAT-004` / `DOC-PROD-003` |
+| [`CONFLICT-001`](#conflict-001-sm-2-easy-grade-interval-formula-divergence-between-ts-and-sql) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical Easy interval and ease-cap drift; TypeScript now follows SQL. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
+| [`CONFLICT-009`](#conflict-009-sm-2-floating-point-rounding-diverges-from-sql-numeric) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical binary rounding drift; TypeScript now uses decimal-aligned integer arithmetic. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
 | [`CONFLICT-002`](#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog) | **Low** | Contract Discrepancy (`Extension` vs `API`) | `TRANSLATION_ENGINE_CATALOG` and `/api/translate` allow `2,000` chars, but Extension `translateSelection` rejects selections `> 1,000` chars. | `open` | `FEAT-002` / `DOC-CONTRACT-001` |
 | [`CONFLICT-003`](#conflict-003-siliconflow-preference-key-validated-in-shared-schema-but-absent-from-ui-and-web-preferences-state) | **Low** | Incomplete Wiring (`Shared` vs `UI`) | `ALLOWED_PREFERENCE_KEYS` includes `"siliconflowModel"`, but neither `UserPreferencesState` (Web) nor Extension UI exposes a setting control for it. | `open` | `FEAT-007` / `DOC-CONTRACT-001` |
 | [`CONFLICT-004`](#conflict-004-bilingualparagraphmode-preference-key-validated-in-shared-schema-but-unimplemented-in-content-scripts) | **Low** | Unimplemented Preference (`Shared` vs `Extension`) | `ALLOWED_PREFERENCE_KEYS` allows `"bilingualParagraphMode"`, but no content script or web view reads or acts on this setting. | `open` | `FEAT-006` / `FEAT-007` |
@@ -46,22 +47,18 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 ## 2. Detailed Conflict Records
 
 ### `CONFLICT-001`: SM-2 `easy` Grade Interval Formula Divergence Between TS and SQL
-- **Classification**: Implementation Drift (`Observed`)
-- **Conflicting Sources**:
-  1. **TypeScript (`packages/shared/src/srs/index.ts:75`)**:
-     ```ts
-     const nextInterval = reps === 0 ? 4 : Math.max(4, Math.round((prevInterval || 2) * ease * 1.3));
-     ```
-     When `reps = 1`, `prevInterval = 1`, and `ease = 2.5`, `(prevInterval || 2)` evaluates to `1`, so `1 * 2.5 * 1.3 = 3.25` → `Math.round(3.25) = 3` → `Math.max(4, 3) = 4` days.
-  2. **PostgreSQL (`supabase/migrations/20261026000000_learning_center.sql:446`)**:
-     ```sql
-     v_interval := case when v_reps = 0 then 4
-       else greatest(4, round(greatest(v_word.interval_days, 2) * v_ease * 1.3)::integer) end;
-     ```
-     When `v_reps = 1`, `v_word.interval_days = 1`, and `v_ease = 2.50`, `greatest(1, 2)` evaluates to `2`, so `2 * 2.50 * 1.3 = 6.5` → `round(6.5) = 7` → `greatest(4, 7) = 7` days.
-- **Canonical Owner**: `packages/shared/src/srs/index.ts` (client/offline SM-2) and `supabase/migrations/20261026000000_learning_center.sql` (authoritative server RPC `review_vocab`).
-- **Impact**: If an authenticated user grades a word with `reps = 1, intervalDays = 1` as `easy` in the Extension while offline, `computeSm2Review` previews/schedules `4d` locally, whereas once `syncPendingReviews()` calls `review_vocab` on the server, the confirmed `dueAt` becomes `7d`.
-- **Agent Guardrail**: Do not modify either formula without human confirmation of whether `greatest(interval_days, 2)` (SQL: 7 days) or `(prevInterval || 2)` (TS: 4 days) is the intended SM-2 progression. Note that `packages/shared/tests/shared.test.cjs` and `supabase/tests/learning_center.sql` test `good`/`again` progressions; see [`PLAN-004`](../features/FEAT-004-spaced-repetition-and-recall-workspace/plan.md).
+- **Status**: `resolved` — human confirmed PostgreSQL behavior, including 7 days for `reps = 1`, `intervalDays = 1`, `easeFactor = 2.50`, on 2026-10-28.
+- **Historical discrepancy**: TypeScript used `(prevInterval || 2)` and returned 4 days; SQL uses `greatest(interval_days, 2)` and returns 7 days. TypeScript also lacked SQL's ease-factor cap of 9.99.
+- **Resolution**: `packages/shared/src/srs/index.ts` now follows `public.review_vocab` for the minimum interval and ease cap. Existing stored schedules are not rewritten. Web and Extension previews use the shared function.
+- **Evidence**: Paired cases in `packages/shared/tests/shared.test.cjs` and `supabase/tests/learning_center.sql` cover the seven-day result and ease cap.
+
+---
+
+### `CONFLICT-009`: SM-2 Floating-Point Rounding Diverges From SQL Numeric
+- **Status**: `resolved` — human confirmed PostgreSQL numeric rounding as the intended behavior on 2026-10-28.
+- **Historical discrepancy**: binary floating-point multiplication could round `good` and `easy` intervals one day below SQL numeric arithmetic.
+- **Resolution**: Shared TypeScript computes intervals from integer hundredths of ease before rounding, matching PostgreSQL for the recorded cases without changing existing stored schedules.
+- **Evidence**: TypeScript and SQL tests both check `good` with interval 25/ease 2.30 → 58 days and `easy` with interval 175/ease 8.20 → 1866 days.
 
 ---
 

@@ -18,8 +18,8 @@ pnpm dev:web
 
 `pnpm dev:web` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local`. Để thử tiện ích:
 
-1. Chạy `pnpm build:ext` (WXT tạo `.output/chrome-mv3/` rồi copy sang `dist/` cho Chrome và bước đóng gói).
-2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/dist/`](apps/extension/dist/).
+1. Chạy `pnpm build:ext` để WXT tạo bản Extension tại `.output/chrome-mv3/`.
+2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/.output/chrome-mv3/`](apps/extension/.output/chrome-mv3/).
 3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
 
 ## Kiểm tra và đóng gói

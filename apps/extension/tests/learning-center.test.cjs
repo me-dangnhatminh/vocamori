@@ -94,6 +94,42 @@ test("recall Deck queue keeps unique IDs, SRS priority, scope and active recall 
   assert.deepEqual([counts.total, counts.new, counts.learning, counts.due], [4, 1, 1, 1]);
 });
 
+test("all-due review snapshots every due word across decks without adding new or future words", () => {
+  const { recallQueue, DEFAULT_RECALL_SETTINGS } = moduleShim.exports;
+  const now = 10_000;
+  const due = Array.from({ length: 14 }, (_, index) => ({ id: `due-${index}`, word: `word-${index}`,
+    deck: index % 2 ? "A" : "B", srs: { stage: index % 2 ? "learning" : "review", dueAt: now - 1 } }));
+  const words = [...due, { id: "new", srs: { stage: "new", dueAt: now - 1 } },
+    { id: "later", srs: { stage: "review", dueAt: now + 1 } }, due[0]];
+  const snapshot = recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, scope: "dueOnly", mode: "flashcard", limit: "all" }, now);
+  assert.equal(snapshot.length, 14);
+  assert.equal(new Set(snapshot.map(item => item.id)).size, 14);
+  due[0].srs.dueAt = now + 1000;
+  assert.equal(snapshot.length, 14);
+});
+
+test("quiz chooses unique meanings from the same deck and prefers cached translations", async () => {
+  const { buildQuizQuestion } = loadWebUtility("quiz.ts");
+  const word = (id, translation, deck = "A", targetLanguage = "vi") => ({ id, word: id, translation, deck, targetLanguage });
+  const current = word("one", "First");
+  const words = [current, word("two", " FIRST "), word("three", "Second"), word("four", "second"),
+    word("other-deck", "Wrong deck", "B"), word("other-language", "Wrong language", "A", "fr")];
+  const result = await buildQuizQuestion(current, words, item => item.translation, async () => { throw new Error("unexpected request"); }, () => 0);
+  assert.equal(result.correct, "First");
+  assert.deepEqual([...result.choices].sort(), ["First", "Second"].sort());
+  await assert.rejects(buildQuizQuestion(current, [current, words[1]], item => item.translation, async () => "", () => 0), /hai nghĩa/);
+});
+
+test("quiz respects the active target language and searches past unavailable meanings", async () => {
+  const { buildQuizQuestion } = loadWebUtility("quiz.ts");
+  const current = { id: "current", word: "current", translation: "correct", deck: "A" };
+  const candidates = Array.from({ length: 14 }, (_, index) => ({ id: `w${index}`, word: `w${index}`, deck: "A" }));
+  const otherLanguage = { id: "vi", word: "vi", translation: "wrong language", deck: "A", targetLanguage: "vi" };
+  const result = await buildQuizQuestion(current, [current, ...candidates, otherLanguage], item => item.translation,
+    async item => item.id === "w13" ? "alternative" : "", () => 0.999, "ja");
+  assert.deepEqual([...result.choices].sort(), ["alternative", "correct"]);
+});
+
 test("user-provided SRT/VTT captions are parsed and selected by video time", () => {
   const { parseUserCaptions, cueIndexAtTime } = loadWebUtility("captions.ts");
   const cues = parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello there.\n\n00:00:02.500 --> 00:00:04.000\nHow are you?");

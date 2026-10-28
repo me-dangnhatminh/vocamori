@@ -4,6 +4,7 @@ import {
   normalizeHighlightColor, normalizeHighlightStyle,
   siteAllowed as domainAllowed,
   CJK_CHAR, escapeRegExp, wordsOnPage as matchingWordsOnPage, isRecord,
+  resolveUiLanguage, t, translateFixedUi,
 } from "@lingora/shared";
 import { sendRuntimeMessageWithCallback } from "../shared/messaging";
 
@@ -17,6 +18,8 @@ import { abbreviatePartOfSpeech, isSingleWord, selectedWordToken, usesSentenceCa
 
 export function startWebContent() {
   if (window.top !== window) return;
+  let uiLanguage = resolveUiLanguage(undefined, typeof navigator === "undefined" ? "en" : navigator.language);
+  const ui = (text: string) => translateFixedUi(text, uiLanguage);
   let sourceLanguage = "en",
     targetLanguage = "vi",
     translationEngine = "google",
@@ -50,6 +53,7 @@ export function startWebContent() {
 
   const host = document.createElement("div");
   host.id = "lingora-web-tools-root";
+  host.lang = uiLanguage;
   host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
   const shadow = host.attachShadow({ mode: "open" });
   const syncTheme = () => { host.setAttribute("data-theme", document.documentElement?.dataset?.theme || "system"); };
@@ -65,6 +69,7 @@ export function startWebContent() {
   bubble.setAttribute("aria-live", "polite");
   makeDraggableCard(bubble, () => ({ width: innerWidth, height: innerHeight }));
 
+  const refreshWordCard = new WeakMap<object, () => void>();
   const hoverTip = document.createElement("aside");
   hoverTip.className = "hover-tip word-card";
   hoverTip.setAttribute("aria-live", "polite");
@@ -72,8 +77,8 @@ export function startWebContent() {
   const selectionButton = document.createElement("button");
   selectionButton.className = "selection-trigger";
   selectionButton.type = "button";
-  selectionButton.title = "Translate selected text";
-  selectionButton.setAttribute("aria-label", "Translate selected text");
+  selectionButton.title = ui("Translate selected text");
+  selectionButton.setAttribute("aria-label", ui("Translate selected text"));
   selectionButton.append(createLingoraIcon("selection-icon"));
   selectionButton.addEventListener("click", () => {
     if (!pendingSelection) return;
@@ -102,6 +107,7 @@ export function startWebContent() {
     {
       sourceLanguage: "en",
       targetLanguage: "vi",
+      uiLanguage,
       translationEngine: "google",
       pronunciationAccent: "US",
       autoTranslateSelection: true,
@@ -117,6 +123,10 @@ export function startWebContent() {
     settings => {
       sourceLanguage = settings.sourceLanguage;
       targetLanguage = settings.targetLanguage;
+      uiLanguage = resolveUiLanguage(settings.uiLanguage, typeof navigator === "undefined" ? "en" : navigator.language);
+      host.lang = uiLanguage;
+      selectionButton.title = ui("Translate selected text");
+      selectionButton.setAttribute("aria-label", ui("Translate selected text"));
       translationEngine = normalizeEngine(settings.translationEngine);
       pronunciationAccent = settings.pronunciationAccent === "UK" ? "UK" : "US";
       autoTranslateSelection = settings.autoTranslateSelection;
@@ -138,6 +148,18 @@ export function startWebContent() {
 
   onStorageChanged((changes, area) => {
     if (area === "sync") {
+      if (changes.uiLanguage) {
+        uiLanguage = resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language);
+        host.lang = uiLanguage;
+        selectionButton.title = ui("Translate selected text");
+        selectionButton.setAttribute("aria-label", ui("Translate selected text"));
+        document.querySelectorAll<HTMLElement>("[data-lingora-new-word]").forEach(mark => { mark.title = ui("Suggested word · click to look up"); });
+        if (bubble.classList.contains("open")) {
+          if (bubble.classList.contains("long")) refreshLongCardLanguage();
+          else refreshWordCard.get(bubble)?.();
+        }
+        if (hoverTip.classList.contains("open")) refreshWordCard.get(hoverTip)?.();
+      }
       if (typeof changes.sourceLanguage?.newValue === "string") sourceLanguage = changes.sourceLanguage.newValue;
       if (typeof changes.targetLanguage?.newValue === "string") targetLanguage = changes.targetLanguage.newValue;
       if (changes.translationEngine) {
@@ -400,7 +422,7 @@ export function startWebContent() {
           "--lingora-highlight-color",
           normalizeHighlightColor(highlightColor),
         );
-        if (kind === "new") mark.title = "Suggested word · click to look up";
+        if (kind === "new") mark.title = ui("Suggested word · click to look up");
         mark.textContent = value.slice(start, end);
         fragment.append(mark);
         cursor = end;
@@ -547,6 +569,7 @@ export function startWebContent() {
     recordLookup = false,
     detail = false,
   ) {
+    refreshWordCard.set(container, () => renderWordCard(container, word, context, result, error, false, detail));
     const header = document.createElement("div");
     header.className = "hover-header";
     if (detail) {
@@ -554,14 +577,14 @@ export function startWebContent() {
       back.type = "button";
       back.className = "word-back";
       back.innerHTML = wordIcon("back");
-      back.title = "Quay lại";
-      back.setAttribute("aria-label", "Quay lại card ngắn");
+      back.title = t(uiLanguage, "back");
+      back.setAttribute("aria-label", t(uiLanguage, "back"));
       back.addEventListener("click", () => renderWordCard(container, word, context, result));
       header.append(back);
     }
     const label = document.createElement("strong");
     label.className = "hover-word";
-    label.textContent = detail ? "Chi tiết từ" : word;
+    label.textContent = detail ? t(uiLanguage, "wordDetails") : word;
     const actions = document.createElement("div");
     actions.className = "hover-actions";
     const known = makeKnownButton(word);
@@ -570,7 +593,7 @@ export function startWebContent() {
     close.type = "button";
     close.className = "close";
     close.innerHTML = wordIcon("close");
-    close.setAttribute("aria-label", "Close lookup");
+    close.setAttribute("aria-label", ui("Close lookup"));
     close.addEventListener("click", container === hoverTip ? hideHoverTip : closeBubble);
     actions.append(known, saved, close);
     header.append(label, actions);
@@ -599,7 +622,7 @@ export function startWebContent() {
     } else if (error) {
       const message = document.createElement("p");
       message.className = "hover-error";
-      message.textContent = error;
+      message.textContent = ui(error);
       container.append(message);
     }
     const definitions = result?.definitions || [];
@@ -613,7 +636,7 @@ export function startWebContent() {
         if (result.lemma && result.lemma.toLocaleLowerCase() !== word.toLocaleLowerCase()) {
           const lemmaTag = document.createElement("span");
           lemmaTag.className = "morph-tag";
-          lemmaTag.textContent = `Gốc từ: ${result.lemma}`;
+          lemmaTag.textContent = t(uiLanguage, "wordRoot", { word: result.lemma });
           morphRow.append(lemmaTag);
         }
         for (const syn of (result.synonyms || []).slice(0, 3)) {
@@ -627,12 +650,12 @@ export function startWebContent() {
 
       const sectionTitle = document.createElement("h3");
       sectionTitle.className = "word-detail-section-title";
-      sectionTitle.textContent = "Định nghĩa tiếng Anh";
+      sectionTitle.textContent = t(uiLanguage, "englishDefinitions");
       container.append(sectionTitle);
       if (!definitions.length) {
         const empty = document.createElement("p");
         empty.className = "word-detail-empty";
-        empty.textContent = "Chưa có định nghĩa từ điển cho từ này.";
+        empty.textContent = t(uiLanguage, "noDefinitions");
         container.append(empty);
       }
       for (const definition of definitions) {
@@ -656,7 +679,7 @@ export function startWebContent() {
       if (definitions.length) {
         const source = document.createElement("small");
         source.className = "hover-source";
-        source.textContent = "Definitions · Free Dictionary API";
+        source.textContent = ui("Definitions · Free Dictionary API");
         container.append(source);
       }
       if (hasContext) {
@@ -677,14 +700,14 @@ export function startWebContent() {
     const countValue = document.createElement("span");
     countValue.textContent = "…";
     queryCount.append(countIcon, countValue);
-    queryCount.title = "Số lần truy vấn";
-    queryCount.setAttribute("aria-label", "Số lần truy vấn");
+    queryCount.title = t(uiLanguage, "lookupCount");
+    queryCount.setAttribute("aria-label", t(uiLanguage, "lookupCount"));
     footer.append(queryCount);
     if (error && error !== "Translating…") {
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "word-retry";
-      retry.textContent = "↻ Try again";
+      retry.textContent = `↻ ${t(uiLanguage, "tryAgain")}`;
       retry.addEventListener("click", () => {
         renderWordCard(container, word, context, null, "Translating…", false);
         if (container === bubble) {
@@ -719,8 +742,8 @@ export function startWebContent() {
       const openDetail = document.createElement("button");
       openDetail.type = "button";
       openDetail.className = "word-detail-button";
-      openDetail.innerHTML = `Chi tiết ${wordIcon("arrow")}`;
-      openDetail.setAttribute("aria-label", `Xem chi tiết từ ${word}`);
+      openDetail.innerHTML = `${t(uiLanguage, "details")} ${wordIcon("arrow")}`;
+      openDetail.setAttribute("aria-label", t(uiLanguage, "detailsFor", { word }));
       openDetail.addEventListener("click", () =>
         renderWordCard(container, word, context, result, "", false, true),
       );
@@ -781,13 +804,13 @@ export function startWebContent() {
     const accent = document.createElement(available.length > 1 ? "button" : "span");
     accent.className = "accent-chip" + (available.length > 1 ? "" : " static");
     if (available.length > 1) (accent as HTMLButtonElement).type = "button";
-    accent.title = available.length > 1 ? "Switch pronunciation accent" : "Pronunciation accent";
+    accent.title = ui(available.length > 1 ? "Switch pronunciation accent" : "Pronunciation accent");
     const phonetic = document.createElement("span");
     const speak = document.createElement("button");
     speak.type = "button";
     speak.innerHTML = wordIcon("speaker");
-    speak.title = "Play pronunciation";
-    speak.setAttribute("aria-label", "Play pronunciation");
+    speak.title = ui("Play pronunciation");
+    speak.setAttribute("aria-label", ui("Play pronunciation"));
     let currentAccent = "";
     let currentPronunciation = null;
     const update = () => {
@@ -854,7 +877,7 @@ export function startWebContent() {
     button.dataset.word = word.toLocaleLowerCase();
     button.classList.toggle("active", known);
     button.innerHTML = wordIcon(known ? "known-active" : "known");
-    button.title = known ? "Đã biết" : "Đánh dấu là đã biết";
+    button.title = t(uiLanguage, known ? "known" : "markKnown");
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-pressed", String(known));
   }
@@ -873,7 +896,7 @@ export function startWebContent() {
     button.dataset.word = word.toLocaleLowerCase();
     button.classList.toggle("active", saved);
     button.innerHTML = wordIcon("heart");
-    button.title = saved ? "Xóa từ" : "Lưu từ";
+    button.title = t(uiLanguage, saved ? "removeWord" : "saveWord");
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-pressed", String(saved));
   }
@@ -955,6 +978,7 @@ export function startWebContent() {
     bubble.replaceChildren();
     bubble.classList.remove("word-detail-open");
     const sentenceCard = usesSentenceCard(text);
+    if (sentenceCard) refreshWordCard.delete(bubble);
     const shouldTranslate = autoTranslateSelection || translateImmediately;
     bubble.classList.toggle("word-card", !sentenceCard);
     bubble.classList.toggle("long", sentenceCard);
@@ -989,7 +1013,7 @@ export function startWebContent() {
     head.className = "long-head";
     const brand = document.createElement("div");
     brand.className = "long-brand";
-    brand.title = "Drag to move this card";
+    brand.title = ui("Drag to move this card");
     const mark = document.createElement("img");
     mark.className = "long-mark";
     mark.alt = "";
@@ -997,7 +1021,7 @@ export function startWebContent() {
     brand.append(mark, document.createTextNode("Lingora"));
     const dragHint = document.createElement("span");
     dragHint.className = "drag-hint";
-    dragHint.textContent = "Drag to move";
+    dragHint.textContent = ui("Drag to move");
     brand.append(dragHint);
     const tools = document.createElement("div");
     tools.className = "long-tools";
@@ -1014,11 +1038,11 @@ export function startWebContent() {
       result
         ?.then?.(() => {
           const copyStatus = bubble.querySelector(".long-status");
-          if (copyStatus) copyStatus.textContent = "Translation copied.";
+          if (copyStatus) copyStatus.textContent = ui("Translation copied.");
         })
         .catch?.(() => {
           const copyStatus = bubble.querySelector(".long-status");
-          if (copyStatus) copyStatus.textContent = "Copy failed. Check clipboard permissions.";
+          if (copyStatus) copyStatus.textContent = ui("Copy failed. Check clipboard permissions.");
         });
     });
     const close = makeLongTool("Close translation", "×", closeBubble);
@@ -1033,8 +1057,8 @@ export function startWebContent() {
     const status = document.createElement("p");
     status.className = "long-status";
     status.textContent = shouldTranslate
-      ? "Translating…"
-      : "Use the translate button above.";
+      ? ui("Translating…")
+      : ui("Use the translate button above.");
     content.append(source, status);
     bubble.append(content);
     if (shouldTranslate) translateSelection(text, context, status);
@@ -1042,7 +1066,7 @@ export function startWebContent() {
 
   function translateSelection(text: any, context: any, status: any) {
     const currentRequest = ++requestId;
-    if (status) status.textContent = "Translating selection…";
+    if (status) status.textContent = ui("Translating selection…");
     sendRuntimeMessage(
       {
         type: "translate-selection",
@@ -1059,7 +1083,7 @@ export function startWebContent() {
             renderWordCard(bubble, text, context, null, response.error, false);
           } else if (status) {
             status.textContent =
-              response?.error || "Translation unavailable. Check your connection and try again.";
+              ui(response?.error || "Translation unavailable. Check your connection and try again.");
           }
           return;
         }
@@ -1083,8 +1107,9 @@ export function startWebContent() {
     button.type = "button";
     if (icon === "lingora") button.append(createLingoraIcon("translate-icon"));
     else button.textContent = icon;
-    button.title = label;
-    button.setAttribute("aria-label", label);
+    button.setAttribute("data-i18n-label", label);
+    button.title = ui(label);
+    button.setAttribute("aria-label", ui(label));
     button.addEventListener("click", onClick);
     return button;
   }
@@ -1103,14 +1128,14 @@ export function startWebContent() {
     const button = document.createElement("button");
     button.className = "sentence-save";
     button.type = "button";
-    button.textContent = "Save sentence";
-    button.setAttribute("aria-label", "Save sentence to Learning Center");
+    button.textContent = t(uiLanguage, "saveSentence");
+    button.setAttribute("aria-label", t(uiLanguage, "saveSentenceLabel"));
     const feedback = document.createElement("span");
     feedback.className = "sentence-save-feedback";
     feedback.setAttribute("role", "status");
     button.addEventListener("click", () => {
       button.disabled = true;
-      button.textContent = "Saving…";
+      button.textContent = t(uiLanguage, "saving");
       feedback.textContent = "";
       sendRuntimeMessage(
         {
@@ -1123,18 +1148,18 @@ export function startWebContent() {
         response => {
           if (response?.error) {
             button.disabled = false;
-            button.textContent = "Try again";
+            button.textContent = t(uiLanguage, "tryAgain");
             button.title = response.error;
             feedback.textContent = response.error;
             return;
           }
           if (response?.pending) {
-            button.textContent = "Saved locally";
-            button.setAttribute("aria-label", "Sentence saved locally and waiting to sync");
-            feedback.textContent = "Will sync after sign in or when online.";
+            button.textContent = t(uiLanguage, "savedLocally");
+            button.setAttribute("aria-label", ui("Sentence saved locally and waiting to sync"));
+            feedback.textContent = t(uiLanguage, "willSync");
           } else {
-            button.textContent = "Saved sentence";
-            button.setAttribute("aria-label", "Sentence saved to Learning Center");
+            button.textContent = t(uiLanguage, "savedSentence");
+            button.setAttribute("aria-label", ui("Sentence saved to Learning Center"));
           }
         },
       );
@@ -1155,7 +1180,7 @@ export function startWebContent() {
     const translation = document.createElement("p");
     translation.className = "long-translation";
     translation.textContent =
-      result.translation || "Translation unavailable. Check your connection and try again.";
+      result.translation || ui("Translation unavailable. Check your connection and try again.");
     content.replaceChildren(...(source ? [source] : []), translation);
     if (!result.translation) {
       translation.className = "long-status";
@@ -1172,7 +1197,10 @@ export function startWebContent() {
 
     if (result.analysis && Array.isArray(result.analysis.keyTerms) && result.analysis.keyTerms.length) {
       const levelInfo = document.createElement("span");
-      levelInfo.textContent = `${result.analysis.wordCount || 0} words · Level ${result.analysis.estimatedLevel || "B1-B2"}`;
+      levelInfo.className = "analysis-level";
+      levelInfo.dataset.wordCount = String(result.analysis.wordCount || 0);
+      levelInfo.dataset.level = String(result.analysis.estimatedLevel || "B1-B2");
+      levelInfo.textContent = t(uiLanguage, "wordLevel", { count: result.analysis.wordCount || 0, level: result.analysis.estimatedLevel || "B1-B2" });
       metaBar.append(levelInfo);
       content.append(metaBar);
 
@@ -1180,7 +1208,7 @@ export function startWebContent() {
       analysisBox.className = "analysis-box";
       const analysisHead = document.createElement("div");
       analysisHead.className = "analysis-head";
-      analysisHead.textContent = "Key Vocabulary (Click to save)";
+      analysisHead.textContent = t(uiLanguage, "keyVocabulary");
       const chipWrap = document.createElement("div");
       chipWrap.className = "term-chips";
       for (const item of result.analysis.keyTerms) {
@@ -1227,6 +1255,31 @@ export function startWebContent() {
       saveRow.append(createSentenceSaveButton(sourceText, result.translation));
       content.append(saveRow);
     }
+  }
+
+  function refreshLongCardLanguage() {
+    const brand = bubble.querySelector<HTMLElement>(".long-brand");
+    if (brand) brand.title = ui("Drag to move this card");
+    const hint = bubble.querySelector(".drag-hint");
+    if (hint) hint.textContent = ui("Drag to move");
+    for (const button of bubble.querySelectorAll<HTMLButtonElement>(".long-tool[data-i18n-label]")) {
+      const label = ui(button.dataset.i18nLabel || "");
+      button.title = label;
+      button.setAttribute("aria-label", label);
+    }
+    const status = bubble.querySelector(".long-status");
+    if (status?.textContent) status.textContent = ui(status.textContent);
+    const heading = bubble.querySelector(".analysis-head");
+    if (heading) heading.textContent = t(uiLanguage, "keyVocabulary");
+    const level = bubble.querySelector<HTMLElement>(".analysis-level");
+    if (level) level.textContent = t(uiLanguage, "wordLevel", { count: level.dataset.wordCount || 0, level: level.dataset.level || "B1-B2" });
+    const save = bubble.querySelector<HTMLButtonElement>(".sentence-save-row button");
+    if (save) {
+      if (save.textContent) save.textContent = ui(save.textContent);
+      save.setAttribute("aria-label", t(uiLanguage, "saveSentenceLabel"));
+    }
+    const feedback = bubble.querySelector(".sentence-save-action [role=status]");
+    if (feedback?.textContent) feedback.textContent = ui(feedback.textContent);
   }
 
   function speakText(text: any, language: any) {

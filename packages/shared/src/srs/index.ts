@@ -34,6 +34,8 @@ export function computeSm2Review(
   now = Date.now(),
 ): SrsRecord {
   const ease = prev?.easeFactor ?? 2.5;
+  // SQL stores ease as numeric(4,2); integer hundredths avoid binary tie errors.
+  const easeHundredths = Math.round(ease * 100);
   const reps = prev?.reps ?? 0;
   const lapses = prev?.lapses ?? 0;
   const prevInterval = prev?.intervalDays ?? 0;
@@ -42,7 +44,7 @@ export function computeSm2Review(
     return {
       stage: "learning",
       intervalDays: 0,
-      easeFactor: Math.max(1.3, Number((ease - 0.2).toFixed(2))),
+      easeFactor: Math.max(130, easeHundredths - 20) / 100,
       reps: 0,
       lapses: lapses + 1,
       dueAt: now + 10 * 60 * 1000, // 10 minutes
@@ -50,11 +52,11 @@ export function computeSm2Review(
     };
   }
   if (grade === "hard") {
-    const nextInterval = reps === 0 ? 1 : Math.max(1, Math.round(prevInterval * 1.2));
+    const nextInterval = reps === 0 ? 1 : Math.max(1, Math.round(prevInterval * 12 / 10));
     return {
       stage: nextInterval >= 14 ? "mastered" : "review",
       intervalDays: nextInterval,
-      easeFactor: Math.max(1.3, Number((ease - 0.15).toFixed(2))),
+      easeFactor: Math.max(130, easeHundredths - 15) / 100,
       reps: reps + 1,
       lapses,
       dueAt: now + nextInterval * 86400000,
@@ -62,11 +64,11 @@ export function computeSm2Review(
     };
   }
   if (grade === "good") {
-    const nextInterval = reps === 0 ? 1 : reps === 1 ? 3 : Math.max(2, Math.round(prevInterval * ease));
+    const nextInterval = reps === 0 ? 1 : reps === 1 ? 3 : Math.max(2, Math.round(prevInterval * easeHundredths / 100));
     return {
       stage: nextInterval >= 14 ? "mastered" : "review",
       intervalDays: nextInterval,
-      easeFactor: Number(ease.toFixed(2)),
+      easeFactor: easeHundredths / 100,
       reps: reps + 1,
       lapses,
       dueAt: now + nextInterval * 86400000,
@@ -74,11 +76,11 @@ export function computeSm2Review(
     };
   }
   // easy
-  const nextInterval = reps === 0 ? 4 : Math.max(4, Math.round((prevInterval || 2) * ease * 1.3));
+  const nextInterval = reps === 0 ? 4 : Math.max(4, Math.round(Math.max(prevInterval, 2) * easeHundredths * 13 / 1000));
   return {
     stage: nextInterval >= 10 ? "mastered" : "review",
     intervalDays: nextInterval,
-    easeFactor: Number((ease + 0.15).toFixed(2)),
+    easeFactor: Math.min(999, easeHundredths + 15) / 100,
     reps: reps + 1,
     lapses,
     dueAt: now + nextInterval * 86400000,

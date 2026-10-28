@@ -2,6 +2,7 @@ import { lucideIcon, renderLucideIcons } from "./icons";
 import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSync, writeSync } from "../shared/storage";
 import { createPracticeQueue } from "./practice-queue";
+import { createUiLocalizer } from "./localize";
 import {
   errorMessage,
   isRecord,
@@ -19,6 +20,9 @@ import {
   maskWordInContext,
   isWordDue as isReviewDue,
   normalizeTranslationEngine as normalizeEngine,
+  resolveUiLanguage,
+  translateFixedUi,
+  t,
 } from "@lingora/shared";
 
 const ENGINE_LABELS = {
@@ -30,12 +34,14 @@ const ENGINE_LABELS = {
 };
 
 export function mountVocabulary() {
+  const localize = createUiLocalizer(document.body);
   const defaults = {
     vocabularyDecks: ["My words"],
     activeDeck: "My words",
     knownWords: [] as string[],
     sourceLanguage: "en",
     targetLanguage: "vi",
+    uiLanguage: resolveUiLanguage(undefined, typeof navigator === "undefined" ? "en" : navigator.language),
     translationEngine: "google",
     captionEngine: "google",
     subtitleMode: "bilingual",
@@ -50,6 +56,7 @@ export function mountVocabulary() {
   };
   const $ = (selector: string): HTMLInputElement => document.querySelector<HTMLInputElement>(selector) as HTMLInputElement;
   let settings: typeof defaults & Record<string, any> = { ...defaults };
+  const ui = (text: string) => translateFixedUi(text, resolveUiLanguage(settings.uiLanguage));
   let words: any[] = [];
   let pageWords: any[] = [];
   let activeTab: ChromeTab | null = null;
@@ -215,7 +222,7 @@ export function mountVocabulary() {
       a.download = `lingora-vocabulary-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      setStatus(`Exported ${words.length} words to CSV.`);
+      setStatus(t(resolveUiLanguage(settings.uiLanguage), "exportedWords", { count: words.length }));
     });
   }
 
@@ -229,7 +236,7 @@ export function mountVocabulary() {
   function setStatus(message = "") {
     const statusEl = $("#status");
     if (!statusEl) return;
-    statusEl.textContent = message;
+    statusEl.textContent = ui(message);
     statusEl.hidden = !message;
   }
 
@@ -249,7 +256,7 @@ export function mountVocabulary() {
       await send({ type: "sync-preferences", patch });
       }
     } catch (error) {
-      setStatus(`Saved locally; sync pending. ${errorMessage(error)}`);
+      setStatus(t(resolveUiLanguage(settings.uiLanguage), "syncPendingError", { error: ui(errorMessage(error)) }));
     }
     renderSettings();
   }
@@ -259,7 +266,7 @@ export function mountVocabulary() {
     const decks = libraryDecks();
     if (currentDeck !== "all" && !decks.includes(currentDeck)) currentDeck = "all";
     select.replaceChildren(
-      new Option("All decks", "all"),
+      new Option(ui("All decks"), "all"),
       ...decks.map(name => new Option(name, name)),
     );
     select.value = currentDeck;
@@ -325,11 +332,11 @@ export function mountVocabulary() {
     const rules = settings.siteRules?.[mode] || [];
 
     const blacklistLabel = $("#blacklist-label");
-    if (blacklistLabel) blacklistLabel.textContent = `Blacklist (${blacklistRules.length})`;
+    if (blacklistLabel) blacklistLabel.textContent = t(resolveUiLanguage(settings.uiLanguage), "blacklistCount", { count: blacklistRules.length });
     const whitelistLabel = $("#whitelist-label");
-    if (whitelistLabel) whitelistLabel.textContent = `Whitelist (${whitelistRules.length})`;
+    if (whitelistLabel) whitelistLabel.textContent = t(resolveUiLanguage(settings.uiLanguage), "whitelistCount", { count: whitelistRules.length });
 
-    const modeSummaryText = `${mode === "whitelist" ? "Whitelist" : "Blacklist"} · ${rules.length}`;
+    const modeSummaryText = `${ui(mode === "whitelist" ? "Whitelist" : "Blacklist")} · ${rules.length}`;
     const ruleSummaryBadge = $("#rule-summary-badge");
     if (ruleSummaryBadge) ruleSummaryBadge.textContent = modeSummaryText;
     const menuAccessSummary = $("#menu-access-summary");
@@ -348,8 +355,8 @@ export function mountVocabulary() {
       label.textContent = rule;
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "Remove";
-      remove.setAttribute("aria-label", `Remove rule for ${rule}`);
+      remove.textContent = ui("Remove");
+      remove.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "removeRule", { rule }));
       remove.addEventListener("click", () => updateRule(mode, rule, false));
       row.append(label, remove);
       list.append(row);
@@ -388,7 +395,7 @@ export function mountVocabulary() {
     const result = lookupCache.get(key(entry.word));
     details.replaceChildren();
     if (!result) {
-      details.textContent = "Looking up…";
+      details.textContent = ui("Looking up…");
       return;
     }
     if (result.error) {
@@ -413,8 +420,8 @@ export function mountVocabulary() {
       label.textContent = `${variant?.accent ? variant.accent + "  " : ""}${ipa ? `/${ipa}/` : ""}`;
       const audio = document.createElement("button");
       audio.type = "button";
-      audio.innerHTML = `${lucideIcon("play")}<span>Listen</span>`;
-      audio.setAttribute("aria-label", `Play pronunciation for ${entry.word}`);
+      audio.innerHTML = `${lucideIcon("play")}<span>${ui("Listen")}</span>`;
+      audio.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "pronunciationFor", { word: entry.word }));
       audio.addEventListener("click", () => speak(entry.word, result));
       pronunciation.append(label, audio);
       details.append(pronunciation);
@@ -423,7 +430,7 @@ export function mountVocabulary() {
       const lemmaRow = document.createElement("p");
       lemmaRow.className = "sense";
       const b = document.createElement("b");
-      b.textContent = "base";
+      b.textContent = ui("base");
       const s = document.createElement("span");
       s.textContent = result.lemma;
       lemmaRow.append(b, s);
@@ -443,7 +450,7 @@ export function mountVocabulary() {
       details.append(row);
     }
     if (!result.translation && !(result.definitions || []).length) {
-      details.textContent = "No definition available.";
+      details.textContent = ui("No definition available.");
     }
   }
 
@@ -486,7 +493,7 @@ export function mountVocabulary() {
     expand.className = "word-expand";
     expand.type = "button";
     expand.setAttribute("aria-expanded", "false");
-    expand.setAttribute("aria-label", `Show definition for ${entry.word}`);
+    expand.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "definitionFor", { word: entry.word }));
     const word = document.createElement("strong");
     word.textContent = entry.word;
     const srsBadge = document.createElement("span");
@@ -508,8 +515,8 @@ export function mountVocabulary() {
     const knownState = (settings.knownWords || []).some(item => key(item) === key(entry.word));
     known.classList.toggle("known", knownState);
     known.textContent = knownState ? "☑" : "☐";
-    known.title = knownState ? "Known word" : "Mark as known";
-    known.setAttribute("aria-label", `${knownState ? "Unmark" : "Mark"} ${entry.word} as known`);
+    known.title = ui(knownState ? "Known word" : "Mark as known");
+    known.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), knownState ? "unmarkKnownFor" : "markKnownFor", { word: entry.word }));
     known.addEventListener("click", async () => {
       const next = new Set((settings.knownWords || []).map(key));
       if (next.has(key(entry.word))) next.delete(key(entry.word));
@@ -522,8 +529,8 @@ export function mountVocabulary() {
     save.type = "button";
     save.className = "icon-button saved";
     save.textContent = "♥";
-    save.title = "Remove saved word";
-    save.setAttribute("aria-label", `Remove ${entry.word} from vocabulary`);
+    save.title = ui("Remove saved word");
+    save.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "removeFromVocabulary", { word: entry.word }));
     save.addEventListener("click", async () => {
       save.disabled = true;
       try {
@@ -539,14 +546,14 @@ export function mountVocabulary() {
     menu.className = "row-menu";
     const summary = document.createElement("summary");
     summary.textContent = "⋮";
-    summary.setAttribute("aria-label", `More actions for ${entry.word}`);
+    summary.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "moreActions", { word: entry.word }));
     const menuContent = document.createElement("div");
     menuContent.className = "row-menu-content";
 
     const moveLabel = document.createElement("label");
-    moveLabel.textContent = "Move to deck";
+    moveLabel.textContent = ui("Move to deck");
     const move = document.createElement("select");
-    move.setAttribute("aria-label", `Move ${entry.word} to deck`);
+    move.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "moveWord", { word: entry.word }));
     move.replaceChildren(...libraryDecks().map(deck => new Option(deck, deck)));
     move.value = deckOf(entry);
     move.addEventListener("change", async () => {
@@ -564,29 +571,29 @@ export function mountVocabulary() {
 
     const copy = document.createElement("button");
     copy.type = "button";
-    copy.textContent = "Copy word";
+    copy.textContent = ui("Copy word");
     copy.addEventListener("click", async () => {
       await navigator.clipboard.writeText(entry.word);
       menu.open = false;
     });
     const edit = document.createElement("button");
     edit.type = "button";
-    edit.textContent = "Edit word & context";
+    edit.textContent = ui("Edit word & context");
     const form = document.createElement("form");
     form.hidden = true;
     const meaning = document.createElement("input");
     meaning.value = entry.translation || "";
     meaning.maxLength = 500;
-    meaning.placeholder = "Meaning";
-    meaning.setAttribute("aria-label", `Meaning of ${entry.word}`);
+    meaning.placeholder = ui("Meaning");
+    meaning.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "meaningFor", { word: entry.word }));
     const context = document.createElement("textarea");
     context.value = entry.context || "";
     context.maxLength = 2000;
-    context.placeholder = "Example sentence";
-    context.setAttribute("aria-label", `Context for ${entry.word}`);
+    context.placeholder = ui("Example sentence");
+    context.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "contextFor", { word: entry.word }));
     const submit = document.createElement("button");
     submit.type = "submit";
-    submit.textContent = "Save changes";
+    submit.textContent = ui("Save changes");
     form.append(meaning, context, submit);
     edit.addEventListener("click", () => { form.hidden = !form.hidden; if (!form.hidden) meaning.focus(); });
     form.addEventListener("submit", async event => {
@@ -603,7 +610,7 @@ export function mountVocabulary() {
     if (entry.url && /^https?:\/\//i.test(entry.url)) {
       const open = document.createElement("button");
       open.type = "button";
-      open.textContent = "Open source page";
+      open.textContent = ui("Open source page");
       open.addEventListener("click", () => chrome.tabs.create({ url: entry.url }));
       menuContent.append(open);
     }
@@ -633,10 +640,10 @@ export function mountVocabulary() {
     const titleEl = container.querySelector(".empty-title");
     const hintEl = container.querySelector(".empty-hint");
     if (titleEl && hintEl) {
-      titleEl.textContent = titleText;
-      hintEl.textContent = hintText;
+      titleEl.textContent = ui(titleText);
+      hintEl.textContent = ui(hintText);
     } else {
-      container.textContent = titleText;
+      container.textContent = ui(titleText);
     }
   }
 
@@ -648,7 +655,7 @@ export function mountVocabulary() {
     const dueCountEl = $("#due-count");
     if (dueCountEl) dueCountEl.textContent = String(dueWords.length);
     const practiceDuePill = $("#practice-due-pill");
-    if (practiceDuePill) practiceDuePill.textContent = `${dueWords.length} due`;
+    if (practiceDuePill) practiceDuePill.textContent = t(resolveUiLanguage(settings.uiLanguage), "dueCount", { count: dueWords.length });
 
     const basePool = currentScope === "due" ? dueWords : inDeck;
     const query = key($("#word-search").value.trim());
@@ -704,18 +711,23 @@ export function mountVocabulary() {
     if (!activePool.length) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
-      empty.innerHTML =
-        '<p class="empty-title">Save words to start practicing</p><p class="empty-hint">Select words on YouTube captions or webpages to unlock 3D Flashcards, Cloze Context, Audio Dictation, and Reverse Recall.</p>';
+      const title = document.createElement("p");
+      title.className = "empty-title";
+      title.textContent = ui("Save words to start practicing");
+      const hint = document.createElement("p");
+      hint.className = "empty-hint";
+      hint.textContent = ui("Select words on YouTube captions or webpages to unlock 3D Flashcards, Cloze Context, Audio Dictation, and Reverse Recall.");
+      empty.append(title, hint);
       stage.append(empty);
       return;
     }
     if (practiceIndex >= activePool.length) {
       const complete = document.createElement("div");
       complete.className = "empty-state";
-      complete.textContent = "Practice complete!";
+      complete.textContent = ui("Practice complete!");
       const restart = document.createElement("button");
       restart.type = "button";
-      restart.textContent = "Start another session";
+      restart.textContent = ui("Start another session");
       restart.addEventListener("click", () => { startPractice(); renderPracticeStage(); });
       complete.append(restart);
       stage.append(complete);
@@ -730,7 +742,7 @@ export function mountVocabulary() {
     const meta = document.createElement("div");
     meta.className = "srs-meta";
     const stepText = document.createElement("span");
-    stepText.textContent = `Card ${practiceIndex + 1} of ${activePool.length}`;
+    stepText.textContent = t(resolveUiLanguage(settings.uiLanguage), "cardPosition", { current: practiceIndex + 1, total: activePool.length });
     const deckBadge = document.createElement("span");
     deckBadge.className = "plan-pill";
     deckBadge.textContent = deckOf(current);
@@ -744,7 +756,7 @@ export function mountVocabulary() {
       const audioBtn = document.createElement("button");
       audioBtn.type = "button";
       audioBtn.className = "text-button";
-      audioBtn.innerHTML = `${lucideIcon("volume2")} Listen pronunciation`;
+      audioBtn.innerHTML = `${lucideIcon("volume2")} ${ui("Listen pronunciation")}`;
       audioBtn.addEventListener("click", () => speak(current.word, cached));
       card.append(wordTitle, audioBtn);
 
@@ -759,7 +771,7 @@ export function mountVocabulary() {
         const revealBtn = document.createElement("button");
         revealBtn.type = "button";
         revealBtn.className = "srs-reveal-btn";
-        revealBtn.textContent = "Flip Card (Show Meaning & Answer)";
+        revealBtn.textContent = ui("Flip Card (Show Meaning & Answer)");
         revealBtn.addEventListener("click", async () => {
           practiceRevealed = true;
           if (!current.translation && !lookupCache.has(key(current.word))) {
@@ -781,7 +793,7 @@ export function mountVocabulary() {
         const answerBox = document.createElement("div");
         answerBox.className = "srs-answer";
         const trans = document.createElement("strong");
-        trans.textContent = current.translation || cached?.translation || "Meaning unlocked";
+        trans.textContent = current.translation || cached?.translation || ui("Meaning unlocked");
         answerBox.append(trans);
         if (cached?.definitions?.[0]?.definition) {
           const def = document.createElement("p");
@@ -794,13 +806,13 @@ export function mountVocabulary() {
       const masked = maskWordInContext(current.word, current.context || "", "_______");
       const prompt = document.createElement("p");
       prompt.className = "srs-context";
-      prompt.textContent = masked ? `Fill in the missing word:\n“${masked}”` :
-        current.translation ? `No matching context. Recall the word from its meaning:\n${current.translation}` :
-        "No matching context is available for this word. Reveal it to continue.";
+      prompt.textContent = masked ? t(resolveUiLanguage(settings.uiLanguage), "fillContext", { context: masked }) :
+        current.translation ? t(resolveUiLanguage(settings.uiLanguage), "reverseContext", { meaning: current.translation }) :
+        ui("No matching context is available for this word. Reveal it to continue.");
       if (!masked && !current.translation) {
         const reveal = document.createElement("button");
         reveal.type = "button";
-        reveal.textContent = "Reveal word";
+        reveal.textContent = ui("Reveal word");
         reveal.addEventListener("click", () => {
           prompt.textContent = current.word;
           reveal.remove();
@@ -813,11 +825,11 @@ export function mountVocabulary() {
       const form = document.createElement("form");
       form.className = "inline-form";
       const input = document.createElement("input");
-      input.placeholder = "Type the missing word…";
+      input.placeholder = ui("Type the missing word…");
       input.autocomplete = "off";
       const checkBtn = document.createElement("button");
       checkBtn.type = "submit";
-      checkBtn.textContent = "Check";
+      checkBtn.textContent = ui("Check");
       const feedback = document.createElement("p");
       feedback.className = "srs-feedback";
       form.append(input, checkBtn);
@@ -825,9 +837,7 @@ export function mountVocabulary() {
         e.preventDefault();
         if (practiceRevealed) return;
         const ok = key(input.value.trim()) === key(current.word);
-        feedback.textContent = ok
-          ? `✓ Correct! "${current.word}"`
-          : `✗ Expected "${current.word}"`;
+        feedback.textContent = t(resolveUiLanguage(settings.uiLanguage), ok ? "answerCorrect" : "answerExpected", { word: current.word });
         practiceRevealed = true;
         card.append(buildGradeBar(current));
       });
@@ -837,13 +847,13 @@ export function mountVocabulary() {
       const prompt = document.createElement("p");
       prompt.className = "srs-context";
       prompt.textContent = hintMeaning
-        ? `Active Reverse Recall — Produce the target word:\n${hintMeaning}`
-        : "Load the meaning before starting reverse recall.";
+        ? t(resolveUiLanguage(settings.uiLanguage), "reversePrompt", { meaning: hintMeaning })
+        : ui("Load the meaning before starting reverse recall.");
       if (!hintMeaning) {
         const loadButton = document.createElement("button");
         loadButton.type = "button";
         loadButton.className = "srs-reveal-btn";
-        loadButton.textContent = "Load meaning";
+        loadButton.textContent = ui("Load meaning");
         loadButton.addEventListener("click", async () => {
           loadButton.disabled = true;
           try {
@@ -856,7 +866,7 @@ export function mountVocabulary() {
             lookupCache.set(key(current.word), res);
             if (practiceMode === "reverse") renderPracticeStage();
           } catch {
-            prompt.textContent = "Meaning unavailable. Try again later.";
+            prompt.textContent = ui("Meaning unavailable. Try again later.");
             loadButton.disabled = false;
           }
         });
@@ -867,10 +877,10 @@ export function mountVocabulary() {
       const form = document.createElement("form");
       form.className = "inline-form";
       const input = document.createElement("input");
-      input.placeholder = "Type the target word…";
+      input.placeholder = ui("Type the target word…");
       const checkBtn = document.createElement("button");
       checkBtn.type = "submit";
-      checkBtn.textContent = "Recall";
+      checkBtn.textContent = ui("Recall");
       const feedback = document.createElement("p");
       feedback.className = "srs-feedback";
       form.append(input, checkBtn);
@@ -878,9 +888,7 @@ export function mountVocabulary() {
         e.preventDefault();
         if (practiceRevealed) return;
         const ok = key(input.value.trim()) === key(current.word);
-        feedback.textContent = ok
-          ? `✓ Active recall success: "${current.word}"`
-          : `✗ Target word: "${current.word}"`;
+        feedback.textContent = t(resolveUiLanguage(settings.uiLanguage), ok ? "answerCorrect" : "answerExpected", { word: current.word });
         practiceRevealed = true;
         card.append(buildGradeBar(current));
       });
@@ -890,15 +898,15 @@ export function mountVocabulary() {
       const playPrompt = document.createElement("button");
       playPrompt.type = "button";
       playPrompt.className = "srs-reveal-btn";
-      playPrompt.innerHTML = `${lucideIcon("volume2")} Play Audio & Type Word`;
+      playPrompt.innerHTML = `${lucideIcon("volume2")} ${ui("Play Audio & Type Word")}`;
       playPrompt.addEventListener("click", () => speak(current.word, cached));
       const form = document.createElement("form");
       form.className = "inline-form";
       const input = document.createElement("input");
-      input.placeholder = "Type what you hear…";
+      input.placeholder = ui("Type what you hear…");
       const checkBtn = document.createElement("button");
       checkBtn.type = "submit";
-      checkBtn.textContent = "Verify";
+      checkBtn.textContent = ui("Verify");
       const feedback = document.createElement("p");
       feedback.className = "srs-feedback";
       form.append(input, checkBtn);
@@ -906,9 +914,7 @@ export function mountVocabulary() {
         e.preventDefault();
         if (practiceRevealed) return;
         const ok = key(input.value.trim()) === key(current.word);
-        feedback.textContent = ok
-          ? `✓ Spot on! "${current.word}"`
-          : `✗ Answer: "${current.word}"`;
+        feedback.textContent = t(resolveUiLanguage(settings.uiLanguage), ok ? "answerCorrect" : "answerExpected", { word: current.word });
         practiceRevealed = true;
         card.append(buildGradeBar(current));
       });
@@ -918,6 +924,57 @@ export function mountVocabulary() {
     stage.append(card);
   }
 
+  // Update UI-only nodes in place so a language switch does not erase a typed answer.
+  function localizePracticeStage() {
+    const stage = $("#practice-stage");
+    if (!stage) return;
+    const language = resolveUiLanguage(settings.uiLanguage, typeof navigator === "undefined" ? "en" : navigator.language);
+    const emptyTitle = stage.querySelector(".empty-title");
+    const emptyHint = stage.querySelector(".empty-hint");
+    if (emptyTitle?.textContent) emptyTitle.textContent = ui(emptyTitle.textContent);
+    if (emptyHint?.textContent) emptyHint.textContent = ui(emptyHint.textContent);
+    const current = practiceQueue[practiceIndex];
+    if (!current) {
+      const complete = stage.querySelector(".empty-state");
+      if (complete?.firstChild?.nodeType === Node.TEXT_NODE) complete.firstChild.textContent = ui(complete.firstChild.textContent || "");
+      const restart = complete?.querySelector("button");
+      if (restart) restart.textContent = ui("Start another session");
+      return;
+    }
+    const position = stage.querySelector(".srs-meta span");
+    if (position) position.textContent = t(language, "cardPosition", { current: practiceIndex + 1, total: practiceQueue.length });
+    const audio = stage.querySelector(".srs-card > .text-button");
+    if (audio) audio.innerHTML = `${lucideIcon("volume2")} ${ui("Listen pronunciation")}`;
+    const reveal = stage.querySelector(".srs-reveal-btn");
+    if (reveal) {
+      if (practiceMode === "flashcard") reveal.textContent = ui("Flip Card (Show Meaning & Answer)");
+      else if (practiceMode === "reverse") reveal.textContent = ui("Load meaning");
+      else reveal.innerHTML = `${lucideIcon("volume2")} ${ui("Play Audio & Type Word")}`;
+    }
+    const prompt = stage.querySelector(".srs-context");
+    if (prompt && practiceMode === "cloze") {
+      const masked = maskWordInContext(current.word, current.context || "", "_______");
+      if (masked) prompt.textContent = t(language, "fillContext", { context: masked });
+      else if (current.translation) prompt.textContent = t(language, "reverseContext", { meaning: current.translation });
+      else if (!stage.querySelector(".srs-grade-bar")) prompt.textContent = ui("No matching context is available for this word. Reveal it to continue.");
+    } else if (prompt && practiceMode === "reverse") {
+      const meaning = lookupCache.get(key(current.word))?.translation || current.translation;
+      prompt.textContent = meaning ? t(language, "reversePrompt", { meaning }) : ui("Load the meaning before starting reverse recall.");
+    }
+    const input = stage.querySelector(".inline-form input") as HTMLInputElement | null;
+    if (input) input.placeholder = ui(practiceMode === "cloze" ? "Type the missing word…" : practiceMode === "reverse" ? "Type the target word…" : "Type what you hear…");
+    const check = stage.querySelector(".inline-form button");
+    if (check) check.textContent = ui(practiceMode === "cloze" ? "Check" : practiceMode === "reverse" ? "Recall" : "Verify");
+    const feedback = stage.querySelector(".srs-feedback");
+    if (feedback?.textContent && input) feedback.textContent = t(language, key(input.value.trim()) === key(current.word) ? "answerCorrect" : "answerExpected", { word: current.word });
+    for (const grade of ["again", "hard", "good", "easy"] as const) {
+      const button = stage.querySelector(`.grade-${grade}`);
+      if (!button) continue;
+      const time = button.textContent?.split("·").pop()?.trim() || "";
+      button.textContent = `${ui(`${grade[0]!.toUpperCase()}${grade.slice(1)}`)} · ${time}`;
+    }
+  }
+
   function buildGradeBar(entry: any) {
     const bar = document.createElement("div");
     bar.className = "srs-grade-bar";
@@ -925,7 +982,7 @@ export function mountVocabulary() {
     const grades = (["again", "hard", "good", "easy"] as const).map(grade => {
       const next = computeSm2Review(entry.srs, grade);
       const time = next.intervalDays ? `${next.intervalDays}d` : "10m";
-      return [grade, `${grade[0]!.toUpperCase()}${grade.slice(1)} · ${time}`] as const;
+      return [grade, `${ui(`${grade[0]!.toUpperCase()}${grade.slice(1)}`)} · ${time}`] as const;
     });
     for (const [grade, label] of grades) {
       const btn = document.createElement("button");
@@ -965,7 +1022,7 @@ export function mountVocabulary() {
         await writeSync({ vocabularyDecks: settings.vocabularyDecks });
       }
       if (result.error) setStatus(result.error);
-      else if (result.rejectedCount) setStatus(`${result.rejectedCount} item(s) could not be synced and were kept separately.`);
+      else if (result.rejectedCount) setStatus(t(resolveUiLanguage(settings.uiLanguage), "rejectedItems", { count: result.rejectedCount }));
       else if (result.online === false) setStatus("Offline. Changes will sync later.");
       else setStatus();
       renderWords();
@@ -1052,7 +1109,7 @@ export function mountVocabulary() {
   });
   $("#delete-deck").addEventListener("click", async () => {
     const name = currentDeck;
-    if (!confirm(`Delete “${name}”? Its words will move to My words.`)) return;
+    if (!confirm(t(resolveUiLanguage(settings.uiLanguage), "deleteDeckPrompt", { deck: name }))) return;
     try {
       await send({ type: "delete-deck", deck: name });
       currentDeck = "all";
@@ -1151,8 +1208,8 @@ export function mountVocabulary() {
     .then(result => {
       const label = $("#sync-status-label");
       const badge = $("#sync-badge-pill");
-      if (label) label.textContent = result?.email || "Local only";
-      if (badge) badge.textContent = result?.email ? "Synced" : "Free";
+      if (label) label.textContent = result?.email || ui("Local only");
+      if (badge) badge.textContent = ui(result?.email ? "Synced" : "Free");
     })
     .catch(() => {});
   }
@@ -1165,6 +1222,12 @@ export function mountVocabulary() {
   onStorageChanged((changes, area) => {
     if (area === "sync") {
       for (const [name, change] of Object.entries(changes)) settings[name] = change.newValue;
+      if (changes.uiLanguage) {
+        settings.uiLanguage = resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language);
+        localize(settings.uiLanguage);
+        localizePracticeStage();
+        void updateAccountStatus();
+      }
       renderSettings();
       renderWords();
       if (changes.siteRules || changes.siteMode || changes.newWordsEnabled) refreshPageWords();
@@ -1185,6 +1248,7 @@ export function mountVocabulary() {
 
   (async () => {
     settings = await readSync(defaults);
+    localize(resolveUiLanguage(settings.uiLanguage));
     renderSettings();
     await loadWords();
     await refreshPageWords();

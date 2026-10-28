@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { t, translateFixedUi, type UiLanguage } from "@lingora/shared/i18n";
 
 export interface YouTubePlayerApi {
+  getIframe?(): HTMLIFrameElement;
   getCurrentTime(): number;
   getDuration(): number;
   getPlayerState(): number;
@@ -55,15 +57,26 @@ function loadPlayerApi(): Promise<YouTubeApi> {
   return apiPromise;
 }
 
-export function YouTubePlayer({ videoId, onPlayer, onError, onRateChange }: {
+export function YouTubePlayer({ videoId, onPlayer, onError, onRateChange, uiLanguage }: {
   videoId: string;
+  uiLanguage: UiLanguage;
   onPlayer: (player: YouTubePlayerApi | null) => void;
   onError: (message: string) => void;
   onRateChange: (rate: number) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onPlayer, onError, onRateChange });
-  callbacks.current = { onPlayer, onError, onRateChange };
+  const playerRef = useRef<YouTubePlayerApi | null>(null);
+  const callbacks = useRef({ onPlayer, onError, onRateChange, uiLanguage });
+  callbacks.current = { onPlayer, onError, onRateChange, uiLanguage };
+
+  useEffect(() => {
+    const iframe = playerRef.current?.getIframe?.();
+    if (iframe) {
+      const label = translateFixedUi("YouTube video player", uiLanguage);
+      iframe.title = label;
+      iframe.setAttribute("aria-label", label);
+    }
+  }, [uiLanguage]);
 
   useEffect(() => {
     let active = true;
@@ -75,14 +88,24 @@ export function YouTubePlayer({ videoId, onPlayer, onError, onRateChange }: {
         width: "100%", height: "100%", videoId,
         playerVars: { origin: window.location.origin, playsinline: 1, cc_load_policy: 0 },
         events: {
-          onReady: event => { if (active) callbacks.current.onPlayer(event.target); },
-          onError: event => { if (active) callbacks.current.onError(`YouTube cannot play this video (code ${event.data}).`); },
+          onReady: event => {
+            if (!active) return;
+            playerRef.current = event.target;
+            const iframe = event.target.getIframe?.();
+            if (iframe) {
+              const label = translateFixedUi("YouTube video player", callbacks.current.uiLanguage);
+              iframe.title = label;
+              iframe.setAttribute("aria-label", label);
+            }
+            callbacks.current.onPlayer(event.target);
+          },
+          onError: event => { if (active) callbacks.current.onError(t(callbacks.current.uiLanguage, "youtubeCannotPlay", { code: event.data })); },
           onPlaybackRateChange: event => { if (active) callbacks.current.onRateChange(event.data); },
         },
       });
     }).catch(error => { if (active) callbacks.current.onError(error instanceof Error ? error.message : "YouTube player unavailable."); });
-    return () => { active = false; callbacks.current.onPlayer(null); player?.destroy(); };
+    return () => { active = false; playerRef.current = null; callbacks.current.onPlayer(null); player?.destroy(); };
   }, [videoId]);
 
-  return <div className="yt-iframe-wrapper"><div ref={container} aria-label="YouTube video player" /></div>;
+  return <div className="yt-iframe-wrapper"><div ref={container} aria-label={translateFixedUi("YouTube video player", uiLanguage)} /></div>;
 }

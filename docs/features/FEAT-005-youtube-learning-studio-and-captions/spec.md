@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: product
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -78,6 +78,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 3. **Extension YouTube Overlay Flow (`youtube.ts`)**:
    - `MutationObserver` calls `scanCaptions()` on `requestAnimationFrame`.
    - Reads `.ytp-caption-segment`, hides `.ytp-caption-window-container` via `html.lingora-captions-active`, segments words into buttons, requests `translate-caption` (and secondary translation if `multilingual`), and appends to `cueHistory` (up to 30 cues).
+   - Clicking a caption word pauses the video before opening its lookup card.
 
 ## 11. Alternative Flows
 - **Graceful Degradation When Microphone / Speech Recognition Is Unavailable (`use-shadowing-recorder.ts`, `page.tsx:504`)**: If `getUserMedia` or `SpeechRecognition` is unsupported or denied, Shadowing mode falls back to allowing the learner to type their spoken transcript into the input field to compare against the cue.
@@ -96,6 +97,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-02` (`observed`)**: **Given** a user saving a 9th transcript track in `saveTranscript(localStorage, userId, track)`, **When** the 8-slot quota (`MAX_SAVED_TRANSCRIPTS = 8`) is exceeded, **Then** the oldest track for that `userId` is evicted and `{ evictedCount: 1, totalSaved: 8 }` is returned without affecting any other user's saved transcripts.
 - **`AC-005-03` (`observed`)**: **Given** a Japanese or Chinese caption without spaces on YouTube, **When** `segmentCaptionTokens(text, language)` runs, **Then** it uses `Intl.Segmenter` (`granularity: "word"`) to split word tokens into clickable lookup buttons while preserving non-word punctuation as text nodes.
 - **`AC-005-04` (`observed`)**: **Given** a learner in Dictation mode (either in Web Studio or Extension YouTube Drawer), **When** Dictation mode is active and unsubmitted, **Then** both source and translated caption lines are hidden/masked until checked or exited.
+- **`AC-005-05` (`observed`)**: **Given** a playing YouTube video, **When** a caption word is clicked, **Then** the video is paused before the lookup message is sent.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `POST /api/words`, `POST /api/sentences` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).

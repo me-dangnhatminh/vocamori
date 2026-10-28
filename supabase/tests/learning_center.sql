@@ -155,4 +155,27 @@ begin
   end if;
 end;
 $test$;
+-- Paired with the TypeScript SM-2 cases; no existing user schedule is modified.
+do $test$
+declare
+  owner_id uuid := current_setting('test.owner_id')::uuid;
+  word_id uuid;
+  result jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', owner_id::text, true);
+  insert into public.vocabs (user_id, word, interval_days, ease_factor, reps, review_stage)
+    values (owner_id, 'srs parity fixture', 1, 2.50, 1, 'review') returning id into word_id;
+  result := public.review_vocab(word_id, 'easy', gen_random_uuid());
+  if (result->>'intervalDays')::integer <> 7 then raise exception 'Easy parity failed: %', result; end if;
+  update public.vocabs set interval_days = 25, ease_factor = 2.30, reps = 2 where id = word_id;
+  result := public.review_vocab(word_id, 'good', gen_random_uuid());
+  if (result->>'intervalDays')::integer <> 58 then raise exception 'Good rounding parity failed: %', result; end if;
+  update public.vocabs set interval_days = 175, ease_factor = 8.20, reps = 1 where id = word_id;
+  result := public.review_vocab(word_id, 'easy', gen_random_uuid());
+  if (result->>'intervalDays')::integer <> 1866 then raise exception 'Easy rounding parity failed: %', result; end if;
+  update public.vocabs set interval_days = 1, ease_factor = 9.99, reps = 1 where id = word_id;
+  result := public.review_vocab(word_id, 'easy', gen_random_uuid());
+  if (result->>'easeFactor')::numeric <> 9.99 then raise exception 'Ease cap parity failed: %', result; end if;
+end;
+$test$;
 rollback;

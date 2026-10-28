@@ -5,7 +5,7 @@ type: contract-index
 status: draft
 owner: backend
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -90,7 +90,9 @@ All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
 | `review-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ id?, word, grade }` → `{ ok: true, srs: SrsRecord, pending?: true }`. |
 | `delete-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ id?, word, targetLanguage? }` → `{ ok: true, pending: boolean }`. |
 | `sync-preferences` | Popup / Side Panel (`http(s)` tab allowed inside handler after popup gate) | `syncPreferences` | `{ patch?: Record<string, unknown> }` → `{ settings, updatedAt }`. |
-| `auth-state` | Popup / Side Panel only | `auth.handle` | `{}` → `{ email: string \| null }`. |
+| `auth-state` | Popup / Side Panel only | `auth.handle` | `{}` → `{ email: string \| null, localWordCount: number }`. |
+| `resolve-local-words` | Popup / Side Panel only | `auth.handle` | `{ choice: "import" \| "keep" }` → retains ownerless words locally or assigns them to the signed-in account. |
+| `bridge-status`, `bridge-adopt-session`, `bridge-get-session`, `bridge-sign-out`, `bridge-resolve-local-words`, `bridge-sync-preferences` | Top-level content script on the configured Lingora origin | `auth.handleBridge` | Versioned page bridge. Status exposes account metadata only; session-bearing operations are restricted to the configured origin and matched account. `bridge-sign-out` and its `bridge-auth-changed` event can include a non-secret `sessionId` so delayed requests or events cannot sign out a newer login. An explicit same-account Web recovery can replace the Extension session after the new token is verified. |
 | `sign-in` / `sign-up` | Popup / Side Panel only | `auth.handle` | `{ email, password }` → `{ email: string \| null, confirmationRequired: boolean }`. |
 | `sign-out` | Popup / Side Panel only | `auth.handle` | `{}` → `{ ok: true }`. |
 | `list-words` | Popup / Side Panel only | `handleVocabulary` | `{}` → `{ words: SavedWord[], online: boolean, decks?: string[], rejectedCount?: number, authExpired?: boolean, error?: string }`. |
@@ -106,6 +108,7 @@ All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
 | `refresh-highlights` | Background (`broadcastHighlights`) | `web.ts` | `{ words: string[] }` → updates `terms` and re-runs `refreshHighlights()`. |
 | `open-word-card` | Background (relayed from `open-caption-word`) | `web.ts` | `{ word, context, rect }` → opens Word Card bubble and returns `{ ok: true }`. |
 | `get-page-vocabulary` | Side Panel (`refreshPageWords`) | `web.ts` | `{}` → returns `{ words: string[] }` (saved terms found in `document.body.innerText`). |
+| `bridge-auth-changed` | Background | `auth-bridge.ts` | `{ action: "signed-out", userId }` → informs linked Web pages without sending tokens. |
 
 ---
 

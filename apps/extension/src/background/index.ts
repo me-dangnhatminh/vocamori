@@ -16,11 +16,13 @@ import {
 } from "../features/learning-center/background";
 import { syncPreferences } from "../features/preferences/background";
 import { errorMessage, isRecord, type DataRecord } from "@lingora/shared";
+import { API_BASE_URL } from "../shared/api";
 
 const VOCABULARY_MESSAGES = [
   "save-word",
   "review-word",
   "auth-state",
+  "resolve-local-words",
   "sign-in",
   "sign-up",
   "sign-out",
@@ -46,11 +48,21 @@ export function startBackground() {
     broadcastHighlights,
   });
 
-  type Sender = { url?: string; tab?: { id?: number; url?: string } };
+  type Sender = { id?: string; url?: string; frameId?: number; tab?: { id?: number; url?: string } };
 
   chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
     if (!isRecord(rawMessage)) return;
     const message = rawMessage;
+    if (["bridge-status", "bridge-get-session", "bridge-adopt-session", "bridge-sign-out", "bridge-resolve-local-words", "bridge-sync-preferences"].includes(String(message.type))) {
+      let trusted = false;
+      try {
+        trusted = sender.id === chrome.runtime.id && sender.frameId === 0 && typeof sender.tab?.id === "number" &&
+          new URL(sender.url || "").origin === API_BASE_URL && new URL(sender.tab?.url || "").origin === API_BASE_URL;
+      } catch { /* Invalid sender URLs are rejected. */ }
+      if (!trusted) { sendResponse({ error: "Unsupported page" }); return; }
+      auth.handleBridge(message).then(sendResponse).catch(error => sendResponse({ error: errorMessage(error) }));
+      return true;
+    }
     if (message.type === "open-caption-word") {
       const word = typeof message.word === "string" ? message.word.trim().normalize("NFC") : "";
       const context = typeof message.context === "string" ? message.context.trim().slice(0, 2000) : "";

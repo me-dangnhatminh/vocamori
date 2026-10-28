@@ -27,7 +27,7 @@ function readExtension(name) {
     }
     return fixtures.get(name);
   }
-  if (name === "manifest.json") return readFileSync(`${root}/dist/manifest.json`, "utf8");
+  if (name === "manifest.json") return readFileSync(`${root}/.output/chrome-mv3/manifest.json`, "utf8");
   if (name === "popup.html" || name === "vocabulary.html") {
     const entry = name === "popup.html" ? "popup" : "vocabulary.sidepanel";
     const html = readFileSync(`${root}/entrypoints/${entry}/index.html`, "utf8");
@@ -60,7 +60,7 @@ test("Lingora branding and supplied assets are used on product surfaces", () => 
   assert.match(vocabulary, /class="side-rail top-nav"/);
   assert.match(webContent, /document\.createTextNode\("Lingora"\)/);
   assert.match(page, /lingora-extension\.zip/);
-  assert.match(page, /aria-label="Lingora home"/);
+  assert.match(page, /aria-label=\{ui\("Lingora home"\)\}/);
   assert.match(layout, /Lingora — Learn from what you watch/);
   assert.match(packageScript, /lingora-extension\.zip/);
 
@@ -115,6 +115,7 @@ test("packaging keeps the WXT API origin and runtime assets", () => {
   const manifest = JSON.parse(execFileSync("unzip", ["-p", zipPath, "manifest.json"], { encoding: "utf8" }));
   const members = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).trim().split("\n");
   assert.match(listing, /http:\/\/localhost:3000/);
+  assert.match(listing, /bridge-status/, "packaged background must include the current session bridge");
   assert.ok(manifest.host_permissions.includes("http://localhost:3000/*"));
   const sourceManifest = JSON.parse(readExtension("manifest.json"));
   assert.deepEqual(manifest, sourceManifest);
@@ -160,11 +161,14 @@ class Element {
 
 test("caption translation, saving with context, and caption removal", () => {
   const root = new Element();
+  const actions = [];
+  const video = { pause: () => actions.push("pause") };
   const document = {
     documentElement: root,
     caption: "A subtle difference",
     createElement: () => new Element(),
     createTextNode: text => ({ textContent: text }),
+    querySelector: selector => selector === "video" ? video : null,
     querySelectorAll: () => document.caption ? [{ textContent: document.caption }] : [],
     addEventListener: () => {}
   };
@@ -178,6 +182,7 @@ test("caption translation, saving with context, and caption removal", () => {
     },
     runtime: {
       sendMessage: (message, callback) => {
+        if (message.type === "open-caption-word") actions.push("lookup");
         messages.push(message);
         if (callback) callback({ translation: "Một sự khác biệt tinh tế" });
       }
@@ -199,6 +204,7 @@ test("caption translation, saving with context, and caption removal", () => {
   assert.equal(box.children[1].textContent, "Một sự khác biệt tinh tế");
   assert.equal(root.classList.contains("lingora-captions-active"), true);
   original.children.find(child => child.textContent === "subtle").listeners.click();
+  assert.deepEqual(actions, ["pause", "lookup"]);
   assert.equal(messages[1].type, "open-caption-word");
   assert.equal(messages[1].word, "subtle");
   assert.equal(messages[1].context, "A subtle difference");
@@ -367,14 +373,15 @@ test("selected word card saves with the heart and toggles known status separatel
   };
   const messages = [];
   const storageChanges = [];
+  let onStorageChanged;
   const playedAudio = [];
   const chrome = {
     storage: {
       sync: {
-        get: (defaults, callback) => callback({ ...defaults }),
+        get: (defaults, callback) => callback({ ...defaults, uiLanguage: "vi" }),
         set: values => { storageChanges.push(values); return Promise.resolve(); }
       },
-      onChanged: { addListener: () => {} }
+      onChanged: { addListener: callback => { onStorageChanged = callback; } }
     },
     runtime: {
       onMessage: { addListener: () => {} },
@@ -417,6 +424,12 @@ test("selected word card saves with the heart and toggles known status separatel
   assert.equal(trigger.classList.contains("open"), true);
   assert.equal(messages.some(message => message.type === "translate-selection"), false);
   trigger.listeners.click();
+  const recordedLookups = messages.filter(message => message.type === "record-word-lookup").length;
+  onStorageChanged({ uiLanguage: { newValue: "en" } }, "sync");
+  assert.equal(bubble.querySelector(".known-status").title, "Mark as known");
+  assert.equal(bubble.querySelector(".hover-translation").textContent, "phút", "dictionary data must retain its original language");
+  assert.equal(messages.filter(message => message.type === "record-word-lookup").length, recordedLookups, "language change must not count another lookup");
+  onStorageChanged({ uiLanguage: { newValue: "vi" } }, "sync");
   let known = bubble.querySelector(".known-status");
   let saved = bubble.querySelector(".saved-word-button");
   assert.equal(known.title, "Đánh dấu là đã biết");
@@ -955,6 +968,9 @@ test("offline words and sentences sync after sign-in without importing another a
   assert.equal(storage.savedWords.length, 2);
   assert.equal(storage.pendingSentences.length, 2);
   assert.equal((await send({ type: "sign-in", email: "reader@example.com", password: "password" }, popup)).email, "reader@example.com");
+  assert.equal(uploads.length, 0, "ownerless words must wait for the user's choice");
+  assert.equal((await send({ type: "auth-state" }, popup)).localWordCount, 1);
+  assert.equal((await send({ type: "resolve-local-words", choice: "import" }, popup)).ok, true);
   assert.equal(uploads.length, 1);
   assert.equal(uploads[0].words[0].word, "subtle");
   assert.equal(sentenceUploads.length, 1);

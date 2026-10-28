@@ -5,8 +5,8 @@ type: feature-spec
 status: draft
 owner: shared-domain
 version: 1.0.0
-last_reviewed: 2026-10-27
-implementation_state: existing
+last_reviewed: 2026-10-28
+implementation_state: partial
 evidence_level: observed
 depends_on:
   - DOC-INDEX-001
@@ -31,7 +31,7 @@ related_docs:
 
 ## 2. Feature Overview
 Provides:
-1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes 23 whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`).
+1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes 25 whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`).
 2. **Learning Center Overview Dashboard (`/home`)**: Displays real-time account progress metrics and recent activity (`GET /api/learning/overview` → `public.learning_overview()` RPC).
 
 ## 3. Goal
@@ -54,11 +54,12 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 - For `/api/preferences` and `/api/learning/overview`: Caller provides a valid Bearer access token.
 
 ## 8. Functional Requirements
-- **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the 23 allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
+- **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the 25 allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
 - **`REQ-022`**: Compute and display `wordCount`, `sentenceCount`, `deckCount`, `dueCount`, `newCount`, `masteredCount`, `reviewsLast7Days`, and the 12 most recent activities (`word`, `sentence`, `review`) at `/home` via `GET /api/learning/overview`.
+- **`REQ-024`**: Store an interface language independently from the translation target; choose `vi` or `en` and default from the browser language when unset. Localization coverage is partial.
 
 ## 9. Business Rules
-- **23 Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts:53-78`)**:
+- **25 Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
   - Booleans: `enabled`, `autoTranslateSelection`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.
   - Strict Enums:
@@ -66,6 +67,7 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
     - `subtitleMode`: `"original" | "target" | "bilingual" | "multilingual" | "blur"`
     - `subtitleSecondaryLanguage`: one of the 11 `SUPPORTED_LANGUAGES` codes
     - `subtitleFontSize`: `"sm" | "md" | "lg"`
+    - `uiLanguage`: `"vi" | "en"`
   - Structured Collections:
     - `knownWords` & `vocabularyDecks`: `string[]` (`<= 500` items, each `1..60` NFC chars, deduplicated).
     - `lookupCounts`: `Record<string, number>` (`<= 500` entries, key matches `/^\p{L}[\p{L}\p{M}'’\-]*$/u`, value is integer `0..1,000,000`).
@@ -102,6 +104,7 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 - **`AC-007-02` (`observed`)**: **Given** existing `user_preferences` on the server `{ sourceLanguage: "en", targetLanguage: "vi" }`, **When** `PATCH /api/preferences` is called with `{ targetLanguage: "ja" }`, **Then** `sourceLanguage: "en"` is preserved and `{ settings: { sourceLanguage: "en", targetLanguage: "ja" } }` is saved.
 - **`AC-007-03` (`observed`)**: **Given** an authenticated user with 1 reviewed word that is now due (`review_stage = 'review'`, `due_at <= now()`) and 1 unreviewed word (`review_stage = 'new'`), **When** `learning_overview()` executes, **Then** `dueCount` is `1` and `newCount` is `1` with zero overlap.
 - **`AC-007-04` (`observed`)**: **Given** a failed `PATCH /api/preferences` while User A is signed into the Extension, **When** User B signs in afterwards, **Then** User A's queued patch remains in `pendingPreferencesByOwner[userA]` and is not applied to User B's account.
+- **`AC-007-05` (`observed`)**: **Given** a `uiLanguage` preference, **When** it is validated, **Then** `vi` and `en` are accepted and other values are rejected independently of `targetLanguage`.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -129,12 +132,14 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 
 ## 18. Test References
 - `packages/shared/tests/shared.test.cjs` (Tests 4 & 8)
+- `apps/extension/tests/localize-ui.test.cjs` (catalog coverage for fixed UI strings and preservation of learner content)
 - `apps/extension/tests/learning-center-api.test.cjs` (`"preferences merge preserves existing values and rejects unsupported settings"`, `"review and overview handlers expose account and RPC failures"`)
 - `apps/extension/tests/vocabulary-sync.test.cjs` (`"failed preference updates remain queued for their owner only"`)
 - `apps/extension/tests/shared-linguistics.test.cjs` (`"legacy settings migration preserves current Deck values and drops old keys"`)
 - `supabase/tests/learning_center.sql`
 
 ## 19. Known Gaps
+- Phase 1 was closed with [`P1-DEBT-02`](../../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) still open: a full two-language audit of all Web and Extension states remains required. Chrome checks covered dynamic Popup, Side Panel practice, word-card, and YouTube controls; language changes preserve learner text and answers. Remaining application-generated errors, empty states, tooltips, accessible names and locale formatting must be inventoried and verified before claiming full coverage.
 - `CONFLICT-003`: `siliconflowModel` is validated by `sanitizePreferenceSettings` but not exposed in UI controls.
 - `CONFLICT-004`: `bilingualParagraphMode` is validated by `sanitizePreferenceSettings` but not wired to webpage rendering.
 

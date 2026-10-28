@@ -5,7 +5,7 @@ type: index
 status: draft
 owner: architecture-governance
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: existing
 evidence_level: observed
 depends_on: []
@@ -151,7 +151,7 @@ Every Markdown governance/specification document in `docs/` and root `AGENTS.md`
 | `DOC-TPL-SPEC` | [`docs/features/_templates/spec-template.md`](features/_templates/spec-template.md) | `template` | `draft` | `existing` | `proposed` |
 | `DOC-TPL-PLAN` | [`docs/features/_templates/plan-template.md`](features/_templates/plan-template.md) | `template` | `draft` | `existing` | `proposed` |
 | `DOC-TPL-TASKS` | [`docs/features/_templates/tasks-template.md`](features/_templates/tasks-template.md) | `template` | `draft` | `existing` | `proposed` |
-| `FEAT-001` | [`docs/features/FEAT-001-auth-and-session/spec.md`](features/FEAT-001-auth-and-session/spec.md) | `feature-spec` | `draft` | `existing` | `observed` |
+| `FEAT-001` | [`docs/features/FEAT-001-auth-and-session/spec.md`](features/FEAT-001-auth-and-session/spec.md) | `feature-spec` | `draft` | `partial` | `observed` |
 | `FEAT-002` | [`docs/features/FEAT-002-multi-engine-translation-and-dictionary/spec.md`](features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) | `feature-spec` | `draft` | `existing` | `observed` |
 | `FEAT-003` | [`docs/features/FEAT-003-vocabulary-decks-and-sync/spec.md`](features/FEAT-003-vocabulary-decks-and-sync/spec.md) | `feature-spec` | `draft` | `existing` | `observed` |
 | `PLAN-003` | [`docs/features/FEAT-003-vocabulary-decks-and-sync/plan.md`](features/FEAT-003-vocabulary-decks-and-sync/plan.md) | `feature-plan` | `draft` | `partial` | `proposed` |
@@ -161,7 +161,7 @@ Every Markdown governance/specification document in `docs/` and root `AGENTS.md`
 | `TASKS-004` | [`docs/features/FEAT-004-spaced-repetition-and-recall-workspace/tasks.md`](features/FEAT-004-spaced-repetition-and-recall-workspace/tasks.md) | `feature-tasks` | `draft` | `planned` | `proposed` |
 | `FEAT-005` | [`docs/features/FEAT-005-youtube-learning-studio-and-captions/spec.md`](features/FEAT-005-youtube-learning-studio-and-captions/spec.md) | `feature-spec` | `draft` | `existing` | `observed` |
 | `FEAT-006` | [`docs/features/FEAT-006-web-page-highlighting-and-selection-bubble/spec.md`](features/FEAT-006-web-page-highlighting-and-selection-bubble/spec.md) | `feature-spec` | `draft` | `existing` | `observed` |
-| `FEAT-007` | [`docs/features/FEAT-007-user-preferences-and-learning-overview/spec.md`](features/FEAT-007-user-preferences-and-learning-overview/spec.md) | `feature-spec` | `draft` | `existing` | `observed` |
+| `FEAT-007` | [`docs/features/FEAT-007-user-preferences-and-learning-overview/spec.md`](features/FEAT-007-user-preferences-and-learning-overview/spec.md) | `feature-spec` | `draft` | `partial` | `observed` |
 | `DOC-OPS-001` | [`docs/operations/runbook.md`](operations/runbook.md) | `runbook` | `draft` | `existing` | `observed` |
 | `DOC-WORKFLOW-001` | [`docs/operations/ai-workflow.md`](operations/ai-workflow.md) | `workflow` | `draft` | `existing` | `proposed` |
 | `DOC-CONFLICTS-001` | [`docs/operations/conflicts.md`](operations/conflicts.md) | `conflict-register` | `draft` | `existing` | `observed` |
@@ -169,19 +169,23 @@ Every Markdown governance/specification document in `docs/` and root `AGENTS.md`
 
 ---
 
+Temporary working-note IDs `DOC-TEMP-001` and `DOC-TEMP-002` are registered for metadata validation only. Their contents are non-authoritative and do not replace the canonical sources above.
+
+---
+
 ## 4. Feature Specification Index
 
 | Feature ID | Title | Spec | Plan & Tasks | Implementation State | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `FEAT-001` | Authentication & Cross-Context Session Management | [`spec.md`](features/FEAT-001-auth-and-session/spec.md) | N/A (stable; no evidenced backlog) | `existing` | Email/password auth, token refresh, sign-out, rate limiting, and session isolation in Web `localStorage` and Extension `chrome.storage.local`. |
+| `FEAT-001` | Authentication & Cross-Context Session Management | [`spec.md`](features/FEAT-001-auth-and-session/spec.md) | [Phase 1 debt](STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) | `partial` | Cross-context bridge and linked sign-out are implemented; automatic Web recovery after linked token expiry and a worker-restart browser scenario remain open. |
 | `FEAT-002` | Multi-Engine Translation, Dictionary Lookup & Text Analysis | [`spec.md`](features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) | N/A (stable; no evidenced backlog) | `existing` | 5-engine translation (`google`, `siliconflow`, `mymemory`, `libretranslate`, `microsoft`), compare mode, Free Dictionary API lookup, audio proxy, and CEFR/key-term analysis. |
 | `FEAT-003` | Vocabulary Shelf, Deck Management & Offline-First Sync | [`spec.md`](features/FEAT-003-vocabulary-decks-and-sync/spec.md) | [`plan.md`](features/FEAT-003-vocabulary-decks-and-sync/plan.md), [`tasks.md`](features/FEAT-003-vocabulary-decks-and-sync/tasks.md) | `partial` | Saving words/sentences, OntoLex-Lemon lexeme/form normalization, Deck CRUD, cursor pagination, and offline-first sync queues (has evidenced remediation items for rejected sync inspection and deck word-count scaling). |
 | `FEAT-004` | SM-2 Spaced Repetition, Active Recall & Study Workspace | [`spec.md`](features/FEAT-004-spaced-repetition-and-recall-workspace/spec.md) | [`plan.md`](features/FEAT-004-spaced-repetition-and-recall-workspace/plan.md), [`tasks.md`](features/FEAT-004-spaced-repetition-and-recall-workspace/tasks.md) | `partial` | SM-2 scheduling, idempotent `review_vocab` RPC, Web `/learning/vocab` workspace (Flashcard, Active Recall, Dictation, Quick Quiz), and Extension Side Panel practice (has evidenced backlog for per-grade review history in Activity tab). |
 | `FEAT-005` | YouTube Learning Studio, Curated/Imported Captions & Extension HUD | [`spec.md`](features/FEAT-005-youtube-learning-studio-and-captions/spec.md) | N/A (architectural constraint documented) | `existing` | Web `/learning/youtube` studio (NASA VTT tracks, SRT/VTT/timestamp import, browser transcript slots, Watch/Shadowing/Dictation) and Extension YouTube HUD/drawer overlay. |
 | `FEAT-006` | Web Page Vocabulary Highlighting, Hover Card & Selection Bubble | [`spec.md`](features/FEAT-006-web-page-highlighting-and-selection-bubble/spec.md) | N/A (stable; no evidenced backlog) | `existing` | Shadow DOM content script on HTTP(S) pages, saved & suggested (`8+` char English) word highlighting, 6 highlight styles, site blacklist/whitelist, draggable selection/word cards, and lookup counters. |
-| `FEAT-007` | User Preferences Synchronization & Learning Center Dashboard | [`spec.md`](features/FEAT-007-user-preferences-and-learning-overview/spec.md) | N/A (stable; no evidenced backlog) | `existing` | 23 whitelisted preference keys in `sanitizePreferenceSettings`, legacy `book`/`desk` migration, `chrome.storage.sync` + Supabase `user_preferences` sync, and `/home` `learning_overview()` dashboard. |
+| `FEAT-007` | User Preferences Synchronization & Learning Center Dashboard | [`spec.md`](features/FEAT-007-user-preferences-and-learning-overview/spec.md) | [Phase 1 debt](STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) | `partial` | Preference sync and dashboard are implemented; full English/Vietnamese interface coverage remains open. |
 
-> **Why `plan.md` and `tasks.md` are omitted for `FEAT-001`, `FEAT-002`, `FEAT-005`, `FEAT-006`, `FEAT-007`**: Per Core Principle 5 and Phase 5 instructions, historical implementation plans are never fabricated for already-implemented features. `plan.md` and `tasks.md` are generated only for `FEAT-003` and `FEAT-004` where repository evidence (such as UI notices or conflict findings) explicitly identifies unfinished or follow-up work. Reusable templates for future features are provided in [`docs/features/_templates/`](features/_templates/spec-template.md).
+> **Why `plan.md` and `tasks.md` are omitted for `FEAT-001`, `FEAT-002`, `FEAT-005`, `FEAT-006`, `FEAT-007`**: Historical implementation plans are not fabricated. Phase 1 was closed with the remaining `FEAT-001` and `FEAT-007` work recorded in [`docs/STATES.md`](STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28); no follow-up implementation has been authorized by that closure. Existing `PLAN-003` and `PLAN-004` cover their separate evidenced backlogs. Reusable templates for future features are provided in [`docs/features/_templates/`](features/_templates/spec-template.md).
 
 ---
 

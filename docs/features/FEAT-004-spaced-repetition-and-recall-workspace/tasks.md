@@ -5,8 +5,8 @@ type: feature-tasks
 status: draft
 owner: shared-domain
 version: 1.0.0
-last_reviewed: 2026-10-27
-implementation_state: planned
+last_reviewed: 2026-10-28
+implementation_state: partial
 evidence_level: proposed
 depends_on:
   - PLAN-004
@@ -17,11 +17,11 @@ related_docs:
 
 # TASKS-004: FEAT-004 Actionable Task Breakdown
 
-## Milestone 1: Resolve `CONFLICT-001` (SM-2 `easy` Parity) (`Proposed — Requires Human Approval`)
-- [ ] **TASK-004-01**: Confirm with human maintainer whether SQL `greatest(interval_days, 2)` is canonical, then update `computeSm2Review` in `packages/shared/src/srs/index.ts:75` to `Math.max(prevInterval, 2)` and `Math.min(9.99, Number((ease + 0.15).toFixed(2)))`.
+## Milestone 1: Resolve `CONFLICT-001` and `CONFLICT-009` (completed)
+- [x] **TASK-004-01**: Following human confirmation, align shared SM-2 minimum interval, ease cap and decimal rounding with PostgreSQL; add paired parity tests.
   - **Requirements**: `REQ-013`, `CONFLICT-001`
   - **Target Files**: `packages/shared/src/srs/index.ts`, `packages/shared/tests/shared.test.cjs`, `docs/operations/conflicts.md`
-  - **Verification**: `pnpm --filter @lingora/shared test`
+  - **Verification**: `pnpm --filter @lingora/shared test` and `supabase/tests/learning_center.sql`
 
 ## Milestone 2: Per-Grade Review Activity History in `/learning/vocab` (`Proposed — Requires Human Approval`)
 - [ ] **TASK-004-02**: Implement `handleListReviewsRequest` in `apps/web/src/features/learning-center/reviews-server.ts` and expose `GET` in `apps/web/src/app/api/reviews/route.ts`.

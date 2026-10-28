@@ -577,6 +577,7 @@ paths:
     patch:
       summary: Validate and merge a partial user preferences update
       operationId: handlePatchPreferencesRequest
+      description: The settings payload supports uiLanguage, restricted to en or vi; see preferences.schema.json for the complete contract.
       security:
         - BearerAuth: []
       responses:

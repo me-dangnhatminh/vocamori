@@ -13,6 +13,9 @@ export function PopupMarkup() {
         </button>
       </header>
       <section className="language-section card-surface" aria-label="Languages">
+        <label className="language-row" htmlFor="ui-language"><span id="ui-language-label">{"Interface language"}</span>
+          <select id="ui-language"><option value="en">{"English"}</option><option value="vi">{"Tiếng Việt"}</option></select>
+        </label>
         <label className="language-row" htmlFor="source-language">
           <span>{"Learning"}</span>
           <select id="source-language">
@@ -155,6 +158,11 @@ export function PopupMarkup() {
                 <span id="account-email"></span>
                 {" "}
                 <button type="button" id="sign-out" className="btn-secondary">{"Sign out"}</button>
+                <div id="local-words-choice" hidden={true}>
+                  <p id="local-words-message"></p>
+                  <button type="button" id="import-local-words" className="btn-primary">{"Import into account"}</button>{" "}
+                  <button type="button" id="keep-local-words" className="btn-secondary">{"Keep locally"}</button>
+                </div>
               </div>
               <p id="account-status" role="status" aria-live="polite"></p>
             </div>

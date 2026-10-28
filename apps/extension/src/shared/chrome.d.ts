@@ -14,6 +14,8 @@ interface ChromeTab {
 }
 
 interface ChromeMessageSender {
+  id?: string;
+  frameId?: number;
   url?: string;
   tab?: ChromeTab;
 }
@@ -27,6 +29,7 @@ declare const chrome: {
     };
   };
   runtime: {
+    id: string;
     getURL(path: string): string;
     lastError?: { message?: string };
     onMessage: {

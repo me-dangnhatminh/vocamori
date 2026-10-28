@@ -1,7 +1,8 @@
 import { renderLucideIcons } from "./icons";
-import { errorMessage } from "@lingora/shared";
+import { errorMessage, resolveUiLanguage, t, translateFixedUi, type UiLanguage } from "@lingora/shared";
 import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
+import { createUiLocalizer } from "./localize";
 
 const ENGINE_LABELS: Record<string, string> = {
   google: "Google",
@@ -22,12 +23,16 @@ function qs(selector: string): HTMLInputElement {
 }
 
 export function mountPopup() {
+  const localize = createUiLocalizer(document.body);
   const enabled = qs("#enabled");
   renderLucideIcons();
   const autoTranslateSelection = qs("#auto-translate-selection");
   const savedWordHoverTranslation = qs("#saved-word-hover-translation");
   const sourceLanguage = qs("#source-language");
   const language = qs("#language");
+  const interfaceLanguage = qs("#ui-language");
+  let uiLanguage: UiLanguage = resolveUiLanguage(undefined, typeof navigator === "undefined" ? "en" : navigator.language);
+  const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const swapLanguages = qs("#swap-languages");
   const translationEngine = qs("#translation-engine");
   const captionEngine = qs("#caption-engine");
@@ -42,10 +47,13 @@ export function mountPopup() {
   const status = qs("#account-status");
   const signedIn = qs("#signed-in");
   const signedOut = qs("#signed-out");
+  const localWordsChoice = qs("#local-words-choice");
+  const localWordsMessage = qs("#local-words-message");
   const quickLookupForm = qs("#quick-lookup-form");
   const quickLookupInput = qs("#quick-lookup-input");
   const quickLookupResult = qs("#quick-lookup-result");
   let currentEmail: any = null;
+  let localWordCount = 0;
   let savedItems: any[] = [];
 
   // Purposeful Popup Tab Switcher
@@ -70,12 +78,43 @@ export function mountPopup() {
       await chrome.sidePanel.open({ tabId: tab.id });
       window.close();
     } catch (error) {
-      status.textContent = errorMessage(error);
+      status.textContent = ui(errorMessage(error));
     }
   });
 
   function send(message: unknown) {
     return requestRuntimeMessage<Record<string, any>>(message);
+  }
+
+  function showLocalWords(count: number) {
+    localWordCount = count;
+    localWordsChoice.hidden = !count;
+    localWordsMessage.textContent = count ? t(uiLanguage, "localWordsPrompt", { count, email: currentEmail || "" }) : "";
+  }
+
+  function renderLanguage(language: UiLanguage) {
+    uiLanguage = language;
+    interfaceLanguage.value = language;
+    localize(language);
+    qs("#ui-language-label").textContent = t(language, "language");
+    qs("#import-local-words").textContent = t(language, "importing");
+    qs("#keep-local-words").textContent = t(language, "keepLocal");
+    showLocalWords(localWordCount);
+    showAccount(currentEmail);
+    render(savedItems);
+    if (status.textContent) status.textContent = ui(status.textContent);
+    const lookupSave = quickLookupResult.querySelector?.(".ql-save-btn");
+    if (lookupSave?.textContent) lookupSave.textContent = ui(lookupSave.textContent);
+  }
+
+  for (const [selector, choice] of [["#import-local-words", "import"], ["#keep-local-words", "keep"]] as const) {
+    qs(selector).addEventListener("click", async () => {
+      try {
+        await send({ type: "resolve-local-words", choice });
+        showLocalWords(0);
+        await loadWords();
+      } catch (error) { status.textContent = ui(errorMessage(error)); }
+    });
   }
 
   function updateEngineSummary() {
@@ -91,7 +130,7 @@ export function mountPopup() {
     try {
       await send({ type: "sync-preferences", patch });
     } catch (error) {
-      status.textContent = `Saved locally; sync pending. ${errorMessage(error)}`;
+      status.textContent = t(uiLanguage, "syncPendingError", { error: ui(errorMessage(error)) });
     }
   }
 
@@ -102,6 +141,7 @@ export function mountPopup() {
       savedWordHoverTranslation: true,
       sourceLanguage: "en",
       targetLanguage: "vi",
+      uiLanguage,
       translationEngine: "google",
       captionEngine: "google",
     },
@@ -111,6 +151,7 @@ export function mountPopup() {
       savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
       sourceLanguage.value = settings.sourceLanguage;
       language.value = settings.targetLanguage;
+      renderLanguage(resolveUiLanguage(settings.uiLanguage));
       translationEngine.value = normalizeEngine(settings.translationEngine);
       captionEngine.value = normalizeEngine(settings.captionEngine);
       updateEngineSummary();
@@ -130,6 +171,11 @@ export function mountPopup() {
   language.addEventListener("change", () =>
     savePreference({ targetLanguage: language.value }),
   );
+  interfaceLanguage.addEventListener("change", () => {
+    const next = resolveUiLanguage(interfaceLanguage.value);
+    renderLanguage(next);
+    void savePreference({ uiLanguage: next });
+  });
 
   if (swapLanguages) {
     swapLanguages.addEventListener("click", () => {
@@ -157,7 +203,7 @@ export function mountPopup() {
       event.preventDefault();
       const query = quickLookupInput.value.trim();
       if (!query) return;
-      quickLookupResult.textContent = "Translating…";
+      quickLookupResult.textContent = ui("Translating…");
       try {
         const res = await send({
           type: "lookup-word",
@@ -173,7 +219,7 @@ export function mountPopup() {
         strong.textContent = res.translation || query;
         const badge = document.createElement("span");
         badge.className = "plan-badge";
-        badge.textContent = ENGINE_LABELS[res.engine || translationEngine.value] || "Engine";
+        badge.textContent = ENGINE_LABELS[res.engine || translationEngine.value] || ui("Engine");
         head.append(strong, badge);
         quickLookupResult.append(head);
 
@@ -192,7 +238,7 @@ export function mountPopup() {
         const saveBtn = document.createElement("button");
         saveBtn.type = "button";
         saveBtn.className = "ql-save-btn";
-        saveBtn.textContent = "＋ Save to word shelf";
+        saveBtn.textContent = ui("＋ Save to word shelf");
         saveBtn.addEventListener("click", async () => {
           saveBtn.disabled = true;
           try {
@@ -201,7 +247,7 @@ export function mountPopup() {
               item: { word: query, context: query, deck: "My words", sourceLanguage: sourceLanguage.value, targetLanguage: language.value,
                 translation: res.translation, phonetic: res.phonetic, lemma: res.lemma, partOfSpeech: res.definitions?.[0]?.partOfSpeech },
             });
-            saveBtn.textContent = "✓ Saved";
+            saveBtn.textContent = ui("✓ Saved");
             await loadWords();
           } catch {
             saveBtn.disabled = false;
@@ -209,7 +255,7 @@ export function mountPopup() {
         });
         quickLookupResult.append(saveBtn);
       } catch (err) {
-        quickLookupResult.textContent = errorMessage(err) || "Lookup unavailable.";
+        quickLookupResult.textContent = ui(errorMessage(err) || "Lookup unavailable.");
       }
     });
   }
@@ -220,10 +266,10 @@ export function mountPopup() {
     signedOut.hidden = Boolean(email);
     qs("#account-email").textContent = email || "";
     if (accountSummaryLabel) {
-      accountSummaryLabel.textContent = email ? email.split("@")[0] : "Sign in";
+      accountSummaryLabel.textContent = email ? email.split("@")[0] : ui("Sign in");
     }
     if (popupSyncPill) {
-      popupSyncPill.textContent = email ? "Synced" : "Free";
+      popupSyncPill.textContent = ui(email ? "Synced" : "Free");
     }
   }
 
@@ -233,14 +279,14 @@ export function mountPopup() {
       render(result.words || []);
       if (result.authExpired) {
         showAccount(null);
-        status.textContent = "Session expired. Sign in again.";
+        status.textContent = ui("Session expired. Sign in again.");
       } else if (currentEmail && !result.online) {
-        status.textContent = "Offline. Pending words will sync when the service is available.";
+        status.textContent = ui("Offline. Pending words will sync when the service is available.");
       } else if (!result.error) {
         status.textContent = "";
       }
     } catch (error) {
-      status.textContent = errorMessage(error);
+      status.textContent = ui(errorMessage(error));
     }
   }
 
@@ -261,18 +307,18 @@ export function mountPopup() {
       const context = document.createElement("small");
       const remove = document.createElement("button");
       word.textContent = entry.word;
-      context.textContent = entry.context || "Saved from a video caption";
+      context.textContent = entry.context || ui("Saved from a video caption");
       remove.type = "button";
       remove.className = "remove";
-      remove.textContent = "Remove";
-      remove.setAttribute("aria-label", `Remove ${entry.word}`);
+      remove.textContent = ui("Remove");
+      remove.setAttribute("aria-label", t(uiLanguage, "deleteWord", { word: entry.word }));
       remove.addEventListener("click", async () => {
         remove.disabled = true;
         try {
           await send({ type: "delete-word", id: entry.id, word: entry.word, targetLanguage: entry.targetLanguage });
           await loadWords();
         } catch (error) {
-          status.textContent = errorMessage(error);
+          status.textContent = ui(errorMessage(error));
           remove.disabled = false;
         }
       });
@@ -288,21 +334,22 @@ export function mountPopup() {
     const email = qs("#email").value.trim();
     const password = qs("#password").value;
     if (!email || password.length < 6) {
-      status.textContent = "Enter an email and a password of at least 6 characters.";
+      status.textContent = ui("Enter an email and a password of at least 6 characters.");
       return;
     }
-    status.textContent = "Connecting…";
+    status.textContent = ui("Connecting…");
     try {
       const result = await send({ type: action, email, password });
       qs("#password").value = "";
       if (result.confirmationRequired) {
-        status.textContent = "Check your email to confirm the account, then sign in.";
+        status.textContent = ui("Check your email to confirm the account, then sign in.");
         return;
       }
       showAccount(result.email);
+      showLocalWords(result.localWordCount || 0);
       await loadWords();
     } catch (error) {
-      status.textContent = errorMessage(error);
+      status.textContent = ui(errorMessage(error));
     }
   }
 
@@ -315,22 +362,28 @@ export function mountPopup() {
     try {
       await send({ type: "sign-out" });
       showAccount(null);
+      showLocalWords(0);
       await loadWords();
     } catch (error) {
-      status.textContent = errorMessage(error);
+      status.textContent = ui(errorMessage(error));
     }
   });
   onStorageChanged((changes, area) => {
+    if (area === "sync" && changes.uiLanguage) renderLanguage(resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language));
     if (area === "local" && changes.savedWords) loadWords();
+    if (area === "local" && changes.session) {
+      void send({ type: "auth-state" }).then(result => { showAccount(result.email); showLocalWords(result.localWordCount || 0); loadWords(); });
+    }
   });
 
   send({ type: "auth-state" })
     .then(result => {
       showAccount(result.email);
+      showLocalWords(result.localWordCount || 0);
       loadWords();
     })
     .catch(error => {
-      status.textContent = errorMessage(error);
+      status.textContent = ui(errorMessage(error));
       loadWords();
     });
 }

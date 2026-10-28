@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: shared-domain
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -59,16 +59,17 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 ## 9. Business Rules
 - **`BR-SRS-001`**: `isWordDue(word, now)` is `true` only when `word.srs` exists, `word.srs.stage !== "new"`, and `word.srs.dueAt <= now`.
 - **`BR-SRS-002`**: `review_vocab` is idempotent for `(user_id, client_mutation_id)` when `(vocab_id, grade)` match (`replayed: true`), and raises `23505` (`409 Conflict`) if the same `client_mutation_id` is reused for a different word or grade.
+- **`BR-SRS-004`**: Shared previews follow PostgreSQL numeric arithmetic, including the Easy minimum and ease cap; Web shows predicted intervals.
 - **`BR-SRS-003`**: `recallQueue` filters out words without a matchable context (`!maskWordInContext(word.word, word.context)`) when `mode === "recall"`, and filters out words whose `targetLanguage` has `< 2` words when `mode === "quiz"`.
 - **SM-2 Grade Progression Rules (`Observed`)**:
   - `again`: `stage = 'learning'`, `intervalDays = 0`, `easeFactor = max(1.30, ease - 0.20)`, `reps = 0`, `lapses = lapses + 1`, `dueAt = now + 10 minutes`.
   - `hard`: `intervalDays = reps === 0 ? 1 : max(1, round(prevInterval * 1.2))`, `easeFactor = max(1.30, ease - 0.15)`, `reps = reps + 1`, `stage = intervalDays >= 14 ? 'mastered' : 'review'`.
   - `good`: `intervalDays = reps === 0 ? 1 : reps === 1 ? 3 : max(2, round(prevInterval * ease))`, `easeFactor = ease`, `reps = reps + 1`, `stage = intervalDays >= 14 ? 'mastered' : 'review'`.
-  - `easy`: `easeFactor = min(9.99, ease + 0.15)` (SQL caps at `9.99`), `reps = reps + 1`, `stage = intervalDays >= 10 ? 'mastered' : 'review'`. (See `CONFLICT-001` regarding `prevInterval = 1` when `reps >= 1`).
+  - `easy`: `intervalDays = reps === 0 ? 4 : max(4, round(max(prevInterval, 2) * ease * 1.3))`, `easeFactor = min(9.99, ease + 0.15)`, `reps = reps + 1`, `stage = intervalDays >= 10 ? 'mastered' : 'review'`.
 
 ## 10. Main Flows
 1. **Web Recall Session Flow (`RecallDeckWorkspace.tsx`)**:
-   - Learner clicks **Quick Learn** (uses `DEFAULT_RECALL_SETTINGS`: `priority`, `dueNew`, `flashcard`, `10`, `envi`) or configures **Study Setup** (persisted in `localStorage["lingora-recall-settings-v1"]`) and clicks **Start Learning**.
+   - Learner clicks **Quick Learn** using saved per-deck settings (defaults when absent), configures **Study Setup**, or opens `?start=due` for a snapshot of all due words across decks.
    - `recallQueue(selectedWords, settings)` builds the ordered word list.
    - For each card, the learner reveals the flashcard (`Space`) or checks their typed/selected answer (`recall`, `dictation`, `quiz`).
    - If `meaning` is missing on a flashcard or quiz choice, the workspace fetches it on demand from `POST /api/translate`.
@@ -97,6 +98,9 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`AC-004-02` (`observed`)**: **Given** a saved word `"learn"` with context `"We relearn daily"`, **When** `maskWordInContext("learn", "We relearn daily")` runs, **Then** it returns `null` and excludes the word from `mode: "recall"` queues; whereas for `"勉強"` in `"毎日日本語を勉強します"`, it returns `"毎日日本語を_____します"`.
 - **`AC-004-03` (`observed`)**: **Given** a deck with `review` due words, `learning` due words, and `new` words, **When** `recallQueue` runs with `order: "priority"` and `scope: "dueNew"`, **Then** it orders `review` due words first (`rank 0`), `learning` due words second (`rank 1`), and `new` words third (`rank 2`).
 - **`AC-004-04` (`observed`)**: **Given** an active practice session in the Extension Side Panel (`createPracticeQueue`), **When** a learner grades a card so it is no longer due, **Then** the snapshotted `practiceQueue` length remains unchanged for the rest of the session.
+- **`AC-004-05` (`observed`)**: **Given** due words across multiple decks plus new and future words, **When** all-due review starts, **Then** all due words appear once and the other words are excluded from the snapshot.
+- **`AC-004-06` (`observed`)**: **Given** a Quick Quiz question, **When** options are built, **Then** distractors come from the same deck and target language and their meanings are distinct.
+- **`AC-004-07` (`observed`)**: **Given** matching review state, **When** a grade is computed by TypeScript and PostgreSQL, **Then** the interval and ease match, including Easy's two-day minimum, 9.99 ease cap and decimal ties; Web grading buttons display the interval calculated from the shared scheduler.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -128,7 +132,6 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 ## 19. Known Gaps
 1. **Detailed Per-Grade Review History (`RecallDeckWorkspace.tsx:419`)**: The Deck Activity sidebar tab explicitly notes: *"Lịch sử chi tiết từng mức đánh giá chưa có trong dữ liệu trả về của API"* because `GET /api/words` returns only current `vocabs` SRS columns and not historical rows from `public.reviews` (see [`PLAN-004`](plan.md)).
-2. **SM-2 `easy` Formula Drift (`CONFLICT-001`)**: Minor difference between TS `(prevInterval || 2)` and SQL `greatest(v_word.interval_days, 2)` when `reps >= 1` and `interval_days = 1`.
 
 ## 20. Open Questions
-- Should `computeSm2Review` in `packages/shared/src/srs/index.ts` be updated to `Math.max(prevInterval, 2)` (and `Math.min(9.99, ease + 0.15)`) so TypeScript matches PostgreSQL `review_vocab` 100%?
+- None currently recorded for SM-2 parity.

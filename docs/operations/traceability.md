@@ -5,7 +5,7 @@ type: traceability
 status: draft
 owner: architecture-governance
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -31,7 +31,7 @@ This document connects every product requirement (`REQ-XXX`, `REQ-NFR-XXX`), fea
 ## 1. Traceability Classification Legend
 
 - **`Verified`**: Requirement, implementation, and direct automated test assertions all exist and are verified in the repository.
-- **`Partial`**: Core logic and API/data paths are tested, but interactive browser UI rendering (e.g., Next.js client page navigation or Web Speech / MediaRecorder browser hardware APIs) relies on unit/integration coverage of its underlying helpers rather than a full headless browser E2E test.
+- **`Partial`**: A requirement is implemented or verified only in part; this includes missing browser coverage or an explicitly recorded behavior gap. The evidence column and `docs/STATES.md` identify what remains.
 - **`Missing Test Coverage`**: Implemented in code, but lacks a dedicated automated test assertion.
 
 ---
@@ -43,6 +43,7 @@ This document connects every product requirement (`REQ-XXX`, `REQ-NFR-XXX`), fea
 | `REQ-001` | [`FEAT-001`](../features/FEAT-001-auth-and-session/spec.md) | `BR-AUTH-001`, `BR-DECK-001` | `AC-001-01` | `apps/web/src/app/api/auth/session/route.ts`<br>`apps/web/src/features/auth/server.ts`<br>`supabase/migrations/20261026000000_learning_center.sql` | `apps/extension/tests/learning-center-api.test.cjs` (`"auth validates credentials and handles sign-in, sign-up and sign-out"`)<br>`supabase/tests/learning_center.sql` (default deck trigger) | **Verified** |
 | `REQ-002` | [`FEAT-001`](../features/FEAT-001-auth-and-session/spec.md) | `BR-AUTH-001` | `AC-001-02`, `AC-001-03` | `apps/web/src/features/learning-center/session.ts`<br>`apps/web/src/features/learning-center/LearningCenterContext.tsx`<br>`apps/extension/src/shared/api.ts` | `apps/extension/tests/learning-center.test.cjs` (`"stored session validation and expiry refresh are deterministic"`, `"auth refresh distinguishes expired tokens from upstream outages"`) | **Verified** |
 | `REQ-003` | [`FEAT-001`](../features/FEAT-001-auth-and-session/spec.md) | `BR-VOCAB-003` | `AC-001-04` | `apps/extension/src/features/auth/background.ts`<br>`apps/extension/src/features/vocabulary/background.ts` | `apps/extension/tests/extension.test.cjs` (`"offline words and sentences sync after sign-in without importing another account's queue"`) | **Verified** |
+| `REQ-023` | [`FEAT-001`](../features/FEAT-001-auth-and-session/spec.md) | `BR-AUTH-001` | `AC-001-05`, `AC-001-06`, `AC-001-07` | `apps/extension/src/content/auth-bridge.ts`<br>`apps/extension/src/features/auth/background.ts`<br>`apps/web/src/features/learning-center/LearningCenterContext.tsx` | `apps/extension/tests/auth-bridge.test.cjs` (origin isolation, refresh serialization, queued sign-out and recovery); manual packaged-Extension checks. [`P1-DEBT-01` and `P1-DEBT-03`](../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) remain. | **Partial** |
 | `REQ-004` | [`FEAT-002`](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) | `BR-AUTH-002` | `AC-002-01`, `AC-002-02` | `packages/shared/src/constants/index.ts`<br>`apps/web/src/app/api/translate/route.ts`<br>`apps/web/src/features/translation/server.ts` | `apps/extension/tests/learning-center-api.test.cjs` (`"anonymous translation cannot consume the server SiliconFlow key"`, `"authenticated translation can use the server SiliconFlow key"`)<br>`apps/extension/tests/extension.test.cjs` (`"free translation engines can be configured separately for web text and captions"`) | **Verified** |
 | `REQ-005` | [`FEAT-002`](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) | `BR-ARCH-004` | `AC-002-01` | `apps/extension/src/features/translation/background.ts`<br>`apps/extension/src/features/dictionary/background.ts` | `apps/extension/tests/extension.test.cjs` (`"background falls back when the primary provider rate limits"`, `"background tries the selected free engine first"`, `"selection explains when the configured Lingora API cannot be reached"`) | **Verified** |
 | `REQ-006` | [`FEAT-002`](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) | `BR-DICT-001` | `AC-002-03`, `AC-002-04` | `packages/shared/src/linguistics/index.ts`<br>`apps/web/src/app/api/dictionary/route.ts`<br>`apps/web/src/app/api/dictionary/audio/route.ts`<br>`apps/web/src/features/dictionary/server.ts` | `apps/extension/tests/shared-linguistics.test.cjs` (`"dictionary candidates and sentence analysis use the same English stems"`)<br>`apps/extension/tests/extension.test.cjs` (`"web lookup keeps available US and UK pronunciation variants"`) | **Verified** |
@@ -62,6 +63,7 @@ This document connects every product requirement (`REQ-XXX`, `REQ-NFR-XXX`), fea
 | `REQ-020` | [`FEAT-006`](../features/FEAT-006-web-page-highlighting-and-selection-bubble/spec.md) | `BR-SITE-001` | `AC-006-02`, `AC-006-03`, `AC-006-04` | `apps/extension/src/content/web.ts`<br>`apps/extension/src/content/drag-card.ts`<br>`apps/extension/src/content/web-bubble-helpers.ts` | `apps/extension/tests/extension.test.cjs` (`"selected word card saves with the heart and toggles known status separately"`, `"manual selection mode shows a Lingora button..."`, `"web vocabulary can be removed by heart and lookup counts are per word"`)<br>`apps/extension/tests/drag-card.test.cjs` | **Verified** |
 | `REQ-021` | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) | `BR-DECK-002` | `AC-007-01`, `AC-007-02`, `AC-007-04` | `packages/shared/src/preferences/index.ts`<br>`apps/web/src/app/api/preferences/route.ts`<br>`apps/web/src/features/preferences/server.ts`<br>`apps/extension/src/features/preferences/background.ts` | `packages/shared/tests/shared.test.cjs` (`"8. Preferences Validation, Highlight Style & Site Rules"`)<br>`apps/extension/tests/learning-center-api.test.cjs` (`"preferences merge preserves existing values..."`)<br>`apps/extension/tests/vocabulary-sync.test.cjs` (`"failed preference updates remain queued for their owner only"`)<br>`supabase/tests/learning_center.sql` (stale preferences deck protection) | **Verified** |
 | `REQ-022` | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) | `BR-SRS-001` | `AC-007-03` | `apps/web/src/app/api/learning/overview/route.ts`<br>`apps/web/src/features/learning-center/overview-server.ts`<br>`apps/web/src/app/home/page.tsx`<br>`supabase/migrations/20261028000000_vocab_sync_and_crud.sql` | `supabase/tests/learning_center.sql` (`learning_overview` counts, `dueCount` vs `newCount` non-overlap, cross-account isolation)<br>`apps/extension/tests/learning-center-api.test.cjs` (`"review and overview handlers expose account and RPC failures"`) | **Verified** |
+| `REQ-024` | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) | `BR-DECK-002` | `AC-007-05` | `packages/shared/src/i18n/index.ts`<br>`packages/shared/src/preferences/index.ts`<br>`apps/web/src/features/learning-center/LanguagePicker.tsx`<br>`apps/extension/src/ui/localize.ts` | `packages/shared/tests/shared.test.cjs` (language preference validation)<br>`apps/extension/tests/localize-ui.test.cjs` (fixed markup catalog); manual Chrome switching checks. Full dynamic/error audit remains [`P1-DEBT-02`](../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28). | **Partial** |
 | `REQ-NFR-001` | `FEAT-001`, `FEAT-002` | Rate Limiting | N/A | `apps/web/src/lib/rate-limit.ts` | `apps/extension/tests/learning-center.test.cjs` (`"rate limiter separates endpoints and returns retry information"`) | **Verified** |
 | `REQ-NFR-002` | All Features | `BR-AUTH-001`, `ADR-006` | N/A | `supabase/migrations/*.sql`<br>`apps/web/src/lib/supabase/server.ts` | `supabase/tests/learning_center.sql` (RLS cross-account read/write blocks, dictionary direct write block)<br>`apps/extension/tests/src-architecture.test.cjs` | **Verified** |
 | `REQ-NFR-003` | Deployment | Security Headers | N/A | `apps/web/vercel.json` | Inspected statically in `apps/web/vercel.json` *(no automated test assertion)* | **Missing Test Coverage** |
@@ -71,6 +73,10 @@ This document connects every product requirement (`REQ-XXX`, `REQ-NFR-XXX`), fea
 
 ## 3. Identified Test Coverage Gaps (`Observed`)
 
+Phase 1 is closed with debt recorded in [`docs/STATES.md`](../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28). `REQ-023` / `AC-001-05` maps to `apps/extension/tests/auth-bridge.test.cjs` and `apps/extension/tests/extension.test.cjs`; automatic Web recovery after linked access-token expiry and the worker-restart browser scenario remain `P1-DEBT-01` / `P1-DEBT-03`. `REQ-024` / `AC-007-05` maps to `packages/shared/tests/shared.test.cjs` and `apps/extension/tests/localize-ui.test.cjs`; full dynamic/error localization remains `P1-DEBT-02`.
+
+`REQ-014` / `AC-004-05` and `AC-004-06` map to the all-due and Quiz scenarios in `apps/extension/tests/learning-center.test.cjs`. `REQ-018` / `AC-005-05` maps to the caption-click scenario in `apps/extension/tests/extension.test.cjs`.
+
 While backend handlers, shared domain modules, SQL migrations/RPCs, and Chrome Extension content/background flows have extensive automated coverage, the following specific areas have partial or missing automated test coverage:
 1. **Next.js Client Component Interactive Rendering (`apps/web/src/app/**/page.tsx`, `RecallDeckWorkspace.tsx`, `use-shadowing-recorder.ts`)**:
    - `apps/web/package.json` does not define a `"test"` script; all automated tests covering `apps/web` modules live in `apps/extension/tests/learning-center*.test.cjs`, `vocabulary-api.test.cjs`, `decks-api.test.cjs`, and `src-architecture.test.cjs`.
@@ -79,3 +85,12 @@ While backend handlers, shared domain modules, SQL migrations/RPCs, and Chrome E
    - The `#export-words-btn` click handler generating a CSV `Blob` is not directly asserted in `apps/extension/tests/extension.test.cjs`.
 3. **Vercel Security Headers (`apps/web/vercel.json`)**:
    - Static configuration is present (`REQ-NFR-003`), but not asserted in `src-architecture.test.cjs`.
+
+`REQ-013` / `BR-SRS-004` / `AC-004-07`: paired SM-2 parity scenarios in `packages/shared/tests/shared.test.cjs` and `supabase/tests/learning_center.sql`; Web interval previews use `computeSm2Review`.
+
+`REQ-023` / `AC-001-06`: queued Extension sign-out and same-account session races are covered by `apps/extension/tests/auth-bridge.test.cjs`.
+`REQ-023` / `AC-001-07`: same-account recovery and old-session sign-out event isolation are covered by `apps/extension/tests/auth-bridge.test.cjs`.
+
+Manual Chrome verification with a packaged Extension and two disposable local Supabase accounts covered Extension-to-Web continuation, Web-to-Extension adoption, different-account isolation, explicit account switching, and linked sign-out in two Web tabs; the fixture accounts were deleted after verification. A separate local Supabase check interrupted the page bridge, reauthenticated Web, and verified safe relinking to the Extension.
+
+`REQ-024` / `AC-007-05`: fixed Web and Extension markup is checked against the two-language catalog in `apps/extension/tests/localize-ui.test.cjs`; interactive language switching and preservation of learner content have also been checked in Chrome.

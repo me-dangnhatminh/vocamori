@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BookOpenCheck, House, Layers3, Video } from "lucide-react";
 import { useLearningCenter } from "./LearningCenterContext";
+import { LanguagePicker } from "./LanguagePicker";
+import { t, translateFixedUi } from "@lingora/shared/i18n";
 
 export const learningCenterDestinations = [
   { href: "/home", label: "Home", icon: House, matches: (path: string) => path === "/home" },
@@ -15,19 +17,20 @@ export const learningCenterDestinations = [
 export function LearningCenterNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const { signOut } = useLearningCenter();
+  const { signOut, uiLanguage } = useLearningCenter();
   return (
-    <nav className="lc-nav" aria-label="Learning Center navigation">
-      <Link className="lc-nav-brand" href="/home" aria-label="Lingora Learning Center home">
+    <nav className="lc-nav" aria-label={translateFixedUi("Learning Center navigation", uiLanguage)}>
+      <Link className="lc-nav-brand" href="/home" aria-label={translateFixedUi("Lingora Learning Center home", uiLanguage)}>
         <img src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
       </Link>
       <div className="lc-nav-links">
         {learningCenterDestinations.map(item => <Link key={item.href} href={item.href}
           className={item.matches(pathname) ? "lc-nav-link active" : "lc-nav-link"}
-          aria-current={item.matches(pathname) ? "page" : undefined}><item.icon aria-hidden="true" size={16} strokeWidth={1.8} />{item.label}</Link>)}
+          aria-current={item.matches(pathname) ? "page" : undefined}><item.icon aria-hidden="true" size={16} strokeWidth={1.8} />{item.label === "Home" ? t(uiLanguage, "home") : item.label === "Learning" ? t(uiLanguage, "learning") : item.label === "Review" ? t(uiLanguage, "review") : item.label}</Link>)}
       </div>
+      <LanguagePicker />
       <button type="button" className="lc-nav-signout" onClick={() => void signOut().then(() => router.replace("/"))}>
-        Sign out
+        {t(uiLanguage, "signOut")}
       </button>
     </nav>
   );

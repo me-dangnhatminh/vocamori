@@ -58,11 +58,11 @@ pnpm dev:web
 ```sh
 pnpm build:ext
 ```
-- Runs `wxt build -b chrome --mv3`, producing the unpacked extension in `apps/extension/dist/` (and `.output/chrome-mv3/`).
+- Runs `wxt build -b chrome --mv3`, producing the unpacked extension in `apps/extension/.output/chrome-mv3/`.
 - In Chrome:
   1. Open `chrome://extensions`.
   2. Enable **Developer mode**.
-  3. Click **Load unpacked** and select `apps/extension/dist/`.
+  3. Click **Load unpacked** and select `apps/extension/.output/chrome-mv3/`.
 
 ---
 

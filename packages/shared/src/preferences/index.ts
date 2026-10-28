@@ -67,6 +67,7 @@ export const ALLOWED_PREFERENCE_KEYS = new Set([
   "savedWordHoverTranslation",
   "sourceLanguage",
   "targetLanguage",
+  "uiLanguage",
   "translationEngine",
   "captionEngine",
   "siliconflowModel",
@@ -165,6 +166,11 @@ export function sanitizePreferenceSettings(value: unknown): Record<string, unkno
       ) {
         return null;
       }
+      output[key] = setting;
+      continue;
+    }
+    if (key === "uiLanguage") {
+      if (setting !== "vi" && setting !== "en") return null;
       output[key] = setting;
       continue;
     }

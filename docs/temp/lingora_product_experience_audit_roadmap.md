@@ -1,3 +1,17 @@
+---
+id: DOC-TEMP-002
+title: Product Experience Audit and Roadmap Working Draft
+type: working-note
+status: draft
+owner: product
+version: 1.0.0
+last_reviewed: 2026-10-28
+implementation_state: existing
+evidence_level: inferred
+depends_on: []
+related_docs: []
+---
+
 # Báo Cáo Đánh Giá Toàn Diện Trải Nghiệm Sản Phẩm & Lộ Trình Chuyển Đổi Chiến Lược (Product Experience Audit & Transformation Roadmap) — Dự Án Lingora
 
 ## Tóm Tắt Điều Hành & Tổng Quan Chất Lượng Sản Phẩm Hiện Tại
@@ -646,6 +660,8 @@ Người dùng thường chỉ yêu cầu *"sửa nút bấm này"* hoặc *"là
 | **Giai đoạn 2A: Cross-Surface Cohesion**<br>*(Tuần 3 – Tuần 4)* | **Mở khóa YouTube Studio & liên kết luồng lưu từ** | - **P05 (Cốt lõi)**: Nút **`Open in Lingora Studio`** trên YouTube Extension truyền thẳng phụ đề sang `/learning/youtube/[id]` mà không cần file `.srt`.<br>- **P06**: Chọn Deck tức thì (`Inline Deck Picker`) trên mọi thẻ tra từ; tự động điền nghĩa/phiên âm (`Auto-fill`) trong modal `Add Vocab`.<br>- **P08**: Hoàn tất `PLAN-003` (Rejected Sync Inspector UI) và thay thế `window.confirm` bằng `Undo Toast (5s)`. | - Tỷ lệ người dùng sử dụng thành công Web YouTube Studio cho video bất kỳ tăng gấp `10x`.<br>- Xóa bỏ 100% thao tác chuyển Deck thủ công sau khi lưu từ. |
 | **Giai đoạn 2B: Design System & Scale**<br>*(Tuần 5 – Tuần 6)* | **Hoàn thiện `@lingora/ui`, Theme Sáng/Tối & tối ưu SQL** | - **P09**: Hợp nhất thanh điều hướng Web, mở khóa chuyển đổi giao diện Sáng/Tối trong Learning Center, thêm `Settings Drawer` trên Web và áp dụng `@lingora/ui` (`CONFLICT-006`).<br>- **P10**: Optimistic UI cho CRUD từ vựng, SQL RPC `list_decks_with_counts` và `GET /api/reviews` (`PLAN-004`). | - Thời gian phản hồi khi thêm/sửa/xóa từ giảm xuống `< 16ms` (Optimistic UI).<br>- Giải quyết toàn bộ `CONFLICT-001`..`006`. |
 | **Giai đoạn 3: Transformational Differentiation**<br>*(Tuần 7 – Tuần 12)* | **Đột phá trí tuệ sư phạm & tạo lợi thế cạnh tranh dài hạn** | - **P11**: Phòng luyện nói Shadowing tự động chấm điểm kèm biểu đồ sóng âm (`Waveform`) và phát nối tiếp *Giọng bản xứ $\rightarrow$ Giọng người học*.<br>- **P12**: Gợi ý từ vựng trên web theo cấp độ CEFR cá nhân hóa; kích hoạt Read-Through Caching vào 6 bảng từ điển OntoLex-Lemon (`CONFLICT-005`).<br>- **Đột phá 4.1 – 4.4**: *Time-Machine Video Clip Replay* ngay trên thẻ Flashcard; *In-the-Wild SRS Grading* khi đọc báo; *Gentle Catch-Up Mode* cho người quay lại; xuất/nhập Anki & luyện tập Kho câu (`Saved Sentences SRS`). | - Nâng điểm trưởng thành trải nghiệm tổng thể từ **5.6/10 lên 9.1/10**.<br>- Xây dựng kho từ điển OntoLex-Lemon tự làm giàu.<br>- Tối ưu hóa tỷ lệ giữ chân người dùng D30. |
+
+> **Chốt Giai đoạn 1 (2026-10-28): Đã đóng, còn nợ được ghi nhận.** P02, P04 và P07 (phần đầu) đã được triển khai; P01 và P03 còn các giới hạn và khoảng trống kiểm chứng được liệt kê trong [`docs/STATES.md`](../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) (`P1-DEBT-01`..`03`). Việc đóng giai đoạn không xác nhận đã đạt toàn bộ deliverable hoặc KPI trong hàng kế hoạch trên. Hai KPI về số thao tác và tỷ lệ hoàn thành phiên đầu cần dữ liệu sau phát hành; chưa có analytics để kết luận. Không triển khai thêm code theo quyết định đóng giai đoạn này.
 
 ---
 

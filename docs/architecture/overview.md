@@ -198,7 +198,7 @@ sequenceDiagram
    - Injects `__LINGORA_API_ORIGIN__` (`process.env.EXTENSION_API_ORIGIN`, `https://${process.env.VERCEL_URL}`, or `http://localhost:3000`) via Vite `define` and into `manifest.json` `host_permissions` (`apps/extension/wxt.config.ts`).
 2. **Extension Packaging (`pnpm package:extension`)**:
    - Runs `pnpm build:ext && python3 apps/extension/scripts/package_extension.py`.
-   - Validates `apps/extension/dist/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `apps/web/public/lingora-extension.zip`.
+   - Validates `apps/extension/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `apps/web/public/lingora-extension.zip`.
 3. **Web Prebuild & Vercel Deployment (`pnpm build:web`)**:
    - `apps/web/package.json` defines `"prebuild": "pnpm --dir ../.. package:extension"`.
    - Every `next build` automatically packages the extension into `apps/web/public/lingora-extension.zip` so users can download the extension directly from the web landing page (`/lingora-extension.zip`).

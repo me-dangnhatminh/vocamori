@@ -22,6 +22,7 @@ import { YOUTUBE_RECOMMENDATIONS } from "../../../../features/learning-center/yo
 import { useShadowingRecorder } from "../../../../features/learning-center/use-shadowing-recorder";
 import { loadSavedSentences } from "../../../../features/learning-center/load-sentences";
 import { loadSavedWords } from "../../../../features/learning-center/load-words";
+import { t, translateFixedUi } from "@lingora/shared/i18n";
 
 type PracticeMode = "watch" | "shadowing" | "dictation";
 type SidebarTab = "subtitles" | "words" | "sentences" | "sources";
@@ -70,7 +71,8 @@ type LookupPosition = { left: number; top: number; maxHeight: number };
 export default function YouTubeLearningPage() {
   const router = useRouter();
   const { id: videoId } = useParams<{ id: string }>();
-  const { user, ready, getAccessToken, preferences, updatePreferences } = useLearningCenter();
+  const { user, ready, getAccessToken, preferences, updatePreferences, uiLanguage } = useLearningCenter();
+  const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const [videoInput, setVideoInput] = useState("");
   const recommendation = YOUTUBE_RECOMMENDATIONS.find(item => item.id === videoId);
   const videoTitle = recommendation?.title || "Your YouTube video";
@@ -461,7 +463,7 @@ export default function YouTubeLearningPage() {
     event.preventDefault();
     try {
       const rows = parseTranscriptInput(captionInput);
-      setDraftRows(rows); setError(""); setMessage(`Review ${rows.length} lines and their times, then apply.`);
+      setDraftRows(rows); setError(""); setMessage(t(uiLanguage, "reviewCaptionLines", { count: rows.length }));
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Invalid caption file."); }
   }
   function applyCaptions() {
@@ -480,9 +482,9 @@ export default function YouTubeLearningPage() {
         if (!user) throw new Error("Sign in to save this transcript.");
         const saved = saveTranscript(window.localStorage, user.id, { videoId, language: sourceLanguage, sourceKind: importSourceKind, cues: parsed });
         setTranscriptSaved(true);
-        setMessage(`${parsed.length} captions loaded and saved (${saved.totalSaved}/${MAX_SAVED_TRANSCRIPTS} browser slots used${saved.evictedCount ? "; oldest saved track was replaced" : ""}).`);
+        setMessage(t(uiLanguage, "captionsSaved", { count: parsed.length, used: saved.totalSaved, max: MAX_SAVED_TRANSCRIPTS, evicted: saved.evictedCount ? t(uiLanguage, "trackReplaced") : "" }));
       } catch {
-        setMessage(`${parsed.length} captions loaded for this session. Browser storage is unavailable.`);
+        setMessage(t(uiLanguage, "captionsSession", { count: parsed.length }));
       }
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Invalid transcript."); }
   }
@@ -617,29 +619,29 @@ export default function YouTubeLearningPage() {
   const hideAnswer = practiceMode === "dictation" && !result;
   return <main className={`lc-shell lc-youtube-page${practiceMode === "shadowing" ? " lc-shadowing-page" : ""}`}>
     <header className="lc-topbar lc-youtube-heading">
-      <div className="lc-youtube-heading-main"><Link href="/learning/youtube" aria-label="Back to YouTube videos" className="lc-study-back"><ArrowLeft aria-hidden="true" size={18} /></Link>
+      <div className="lc-youtube-heading-main"><Link href="/learning/youtube" aria-label={ui("Back to YouTube videos")} className="lc-study-back"><ArrowLeft aria-hidden="true" size={18} /></Link>
         <div><h1 title={videoTitle}>{videoTitle}</h1><span className="lc-study-channel">{videoChannel}</span></div>
       </div>
       <div className="lc-youtube-heading-actions">
         <LearningCenterMenu />
-        <details className="lc-video-switcher" ref={videoSwitcher}><summary title="Change video"><Video aria-hidden="true" size={16} /><span>Change video</span></summary>
+        <details className="lc-video-switcher" ref={videoSwitcher}><summary title={ui("Change video")}><Video aria-hidden="true" size={16} /><span>{ui("Change video")}</span></summary>
           <form className="yt-import-card lc-video-form" onSubmit={openVideo}>
-            <label htmlFor="youtube-video-url">YouTube URL or video ID</label>
+            <label htmlFor="youtube-video-url">{ui("YouTube URL or video ID")}</label>
             <input id="youtube-video-url" value={videoInput} onChange={event => setVideoInput(event.target.value)}
-              placeholder="Paste a YouTube link or video ID" required />
-            <button className="btn-solid" type="submit">Open video <Play aria-hidden="true" size={15} /></button>
+              placeholder={ui("Paste a YouTube link or video ID")} required />
+            <button className="btn-solid" type="submit">{ui("Open video")} <Play aria-hidden="true" size={15} /></button>
           </form>
         </details>
-        <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer" className="lc-youtube-external" aria-label="Open video on YouTube" title="Open on YouTube"><ExternalLink aria-hidden="true" size={17} /></a>
-        <button type="button" className="lc-youtube-sidebar-toggle" aria-label={sidebarVisible ? "Hide transcript sidebar" : "Show transcript sidebar"} aria-pressed={sidebarVisible} onClick={() => setSidebarVisible(value => !value)}>{sidebarVisible ? <PanelRightClose aria-hidden="true" size={17} /> : <PanelRightOpen aria-hidden="true" size={17} />}</button>
+        <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer" className="lc-youtube-external" aria-label={ui("Open video on YouTube")} title={ui("Open on YouTube")}><ExternalLink aria-hidden="true" size={17} /></a>
+        <button type="button" className="lc-youtube-sidebar-toggle" aria-label={sidebarVisible ? ui("Hide transcript sidebar") : ui("Show transcript sidebar")} aria-pressed={sidebarVisible} onClick={() => setSidebarVisible(value => !value)}>{sidebarVisible ? <PanelRightClose aria-hidden="true" size={17} /> : <PanelRightOpen aria-hidden="true" size={17} />}</button>
       </div>
     </header>
-    {error && <p className="lc-study-notice error" role="alert">{error}</p>}
-    {message && <p className="lc-study-notice" role="status">{message}</p>}
+    {error && <p className="lc-study-notice error" role="alert">{ui(error)}</p>}
+    {message && <p className="lc-study-notice" role="status">{ui(message)}</p>}
     {videoId && <div className={`lc-youtube-layout lc-youtube-workspace${sidebarVisible ? "" : " sidebar-hidden"}`} ref={workspaceRef} style={{ "--yt-sidebar-width": `${sidebarPercent}%` } as React.CSSProperties}><div className="lc-player-column">
       <div className="lc-media-area"><div className="lc-media-inner">
-      <YouTubePlayer videoId={videoId} onPlayer={setPlayer} onError={setError} onRateChange={setRate} />
-      {!cue && <div className="lc-caption-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? "Loading lesson transcript…" : cues.length ? "Press play to follow the transcript." : "Ready when your transcript is."}</strong><p>{transcriptLoading ? "Preparing timed captions for this video." : cues.length ? "Choose a timestamp on the right to jump to a line." : "Add subtitles on the right to unlock replay, translation and practice."}</p></div>}
+      <YouTubePlayer uiLanguage={uiLanguage} videoId={videoId} onPlayer={setPlayer} onError={setError} onRateChange={setRate} />
+      {!cue && <div className="lc-caption-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? ui("Loading lesson transcript…") : cues.length ? ui("Press play to follow the transcript.") : ui("Ready when your transcript is.")}</strong><p>{transcriptLoading ? ui("Preparing timed captions for this video.") : cues.length ? ui("Choose a timestamp on the right to jump to a line.") : ui("Add subtitles on the right to unlock replay, translation and practice.")}</p></div>}
       {cue && <>
         <div className={`yt-subtitle-overlay font-${preferences.subtitleFontSize}${practiceMode === "dictation" ? " is-dictation" : ""}`} aria-live={practiceMode === "dictation" ? "off" : "polite"}>
           <div className="yt-cue-badge-row"><span className="cue-time-pill">{cue.timestampLabel}</span>
@@ -648,11 +650,11 @@ export default function YouTubeLearningPage() {
             {hideAnswer ? <div className="lc-dictation-target">
               <DictationMask source={cue.sourceText} attempt={attempt} hintCount={dictationHintCount} />
               <input className="lc-dictation-input" value={attempt} onChange={event => { setAttempt(event.target.value); setEvaluation(null); }}
-                aria-label="Type the caption you hear" aria-describedby="lc-dictation-status" autoComplete="off" autoCapitalize="off" spellCheck={false} required />
+                aria-label={ui("Type the caption you hear")} aria-describedby="lc-dictation-status" autoComplete="off" autoCapitalize="off" spellCheck={false} required />
             </div> : <p className="yt-sub-source">{wordButtons(cue.sourceText)}</p>}
-            <div className="lc-dictation-footer"><p id="lc-dictation-status" role="status">{result ? `Text accuracy: ${result.accuracyScore}%.` : "Type below the hints. Tap the text to move the cursor."}</p>
-              {result ? <button type="button" onClick={() => { setAttempt(""); setEvaluation(null); }}>Try again</button>
-                : <button type="submit" disabled={!attempt.trim()}>Check</button>}</div>
+            <div className="lc-dictation-footer"><p id="lc-dictation-status" role="status">{result ? t(uiLanguage, "textAccuracy", { score: result.accuracyScore }) : ui("Type below the hints. Tap the text to move the cursor.")}</p>
+              {result ? <button type="button" onClick={() => { setAttempt(""); setEvaluation(null); }}>{ui("Try again")}</button>
+                : <button type="submit" disabled={!attempt.trim()}>{ui("Check")}</button>}</div>
             {result && <div className="lc-dictation-result" role="status"><div className="token-diff-row">{result.tokens.map((token, index) => <span key={`${index}-${token.expected}`} className={`diff-token diff-${token.status}`}>
               {token.status === "extra" ? `+ ${token.actual}` : token.status === "correct" ? token.expected : `${token.actual || "___"} → ${token.expected}`}</span>)}</div></div>}
           </form> : <>
@@ -662,148 +664,148 @@ export default function YouTubeLearningPage() {
                 <p className="yt-sub-target secondary-target"><span className="lang-mini-tag">{secondaryLanguage.toUpperCase()}</span>{secondaryText}</p>}</div>}
           </>}
         </div>
-        {practiceMode === "shadowing" && <section className="practice-mode-panel" aria-label="Shadowing practice">
-          <div className="practice-panel-head"><h2>Speak after the original</h2></div>
-          <div className="lc-shadow-instructions" aria-label="Shadowing steps">
-            <span><b>01</b> Listen</span><span><b>02</b> Record</span><span><b>03</b> Compare</span>
+        {practiceMode === "shadowing" && <section className="practice-mode-panel" aria-label={ui("Shadowing practice")}>
+          <div className="practice-panel-head"><h2>{ui("Speak after the original")}</h2></div>
+          <div className="lc-shadow-instructions" aria-label={ui("Shadowing steps")}>
+            <span><b>01</b> {ui("Listen")}</span><span><b>02</b> {ui("Record")}</span><span><b>03</b> {ui("Compare")}</span>
           </div>
-          <p className="workspace-sub lc-shadow-note">{listening ? "Recording now. Press Stop when you finish." :
-            audioCaptureAvailable ? "Record your voice, then listen back. You can edit the transcript before comparing." :
-              speechAvailable ? "Your browser can transcribe speech, but cannot save audio here. You can also type below." :
-                "Microphone recording is unavailable in this browser. Type what you said below."}</p>
+          <p className="workspace-sub lc-shadow-note">{listening ? ui("Recording now. Press Stop when you finish.") :
+            audioCaptureAvailable ? ui("Record your voice, then listen back. You can edit the transcript before comparing.") :
+              speechAvailable ? ui("Your browser can transcribe speech, but cannot save audio here. You can also type below.") :
+                ui("Microphone recording is unavailable in this browser. Type what you said below.")}</p>
           <form className="shadow-input-row" onSubmit={checkAttempt}>
             <input value={attempt} onChange={event => { setAttempt(event.target.value); setEvaluation(null); }}
-              aria-label="Transcript of what you said" placeholder="What did you say? Edit or type your transcript…" required />
-            <button className="btn-solid compact-btn" type="submit" disabled={listening}>Compare</button>
+              aria-label={ui("Transcript of what you said")} placeholder={ui("What did you say? Edit or type your transcript…")} required />
+            <button className="btn-solid compact-btn" type="submit" disabled={listening}>{ui("Compare")}</button>
           </form>
           {result && <div className="shadow-evaluation-card" ref={shadowResultRef} role="status">
-            <strong>Text match: {result.accuracyScore}%</strong>
+            <strong>{ui("Text match:")} {result.accuracyScore}%</strong>
             <div className="token-diff-row">{result.tokens.map((token, index) => <span key={`${index}-${token.expected}`}
               className={`diff-token diff-${token.status}`}>
               {token.status === "extra" ? `+ ${token.actual}` : token.status === "correct" ? token.expected
                 : `${token.actual || "___"} → ${token.expected}`}</span>)}</div>
-            {"feedback" in result && <><p>{result.feedback}</p><small>This compares words in the transcript, not pronunciation or fluency.</small></>}
+            {"feedback" in result && <><p>{result.overallScore >= 60 && result.overallScore < 85 ? t(uiLanguage, "checkWords", { words: result.wordsToPractice.slice(0, 3).join(", ") }) : ui(result.feedback)}</p><small>{ui("This compares words in the transcript, not pronunciation or fluency.")}</small></>}
           </div>}
         </section>}
       </>}
       </div></div>
-      <div className={"lc-player-controls " + (practiceMode === "watch" ? "is-watch" : "is-practice")} aria-label="Practice controls">
+      <div className={"lc-player-controls " + (practiceMode === "watch" ? "is-watch" : "is-practice")} aria-label={ui("Practice controls")}>
         {practiceMode === "watch" && <div className="lc-video-progress">
           <input ref={progressRef} type="range" min={0} max={1} defaultValue={0} step={0.1}
-            onChange={event => seekVideo(Number(event.target.value))} aria-label="Seek video" />
+            onChange={event => seekVideo(Number(event.target.value))} aria-label={ui("Seek video")} />
         </div>}
         <div className="lc-controls-row">
-          {practiceMode === "watch" ? <div className="lc-controls-left" role="group" aria-label="Video playback">
+          {practiceMode === "watch" ? <div className="lc-controls-left" role="group" aria-label={ui("Video playback")}>
             <button type="button" onClick={() => isPlaying ? player?.pauseVideo() : player?.playVideo()}
-              aria-label={isPlaying ? "Pause video" : "Play video"}>{isPlaying ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}</button>
-            <button type="button" disabled={!cue || activeIndex <= 0} onClick={() => stepCue(-1)} aria-label="Previous caption"><SkipBack aria-hidden="true" size={17} /></button>
-            <button type="button" disabled={!cue || activeIndex >= cues.length - 1} onClick={() => stepCue(1)} aria-label="Next caption"><SkipForward aria-hidden="true" size={17} /></button>
+              aria-label={isPlaying ? ui("Pause video") : ui("Play video")}>{isPlaying ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}</button>
+            <button type="button" disabled={!cue || activeIndex <= 0} onClick={() => stepCue(-1)} aria-label={ui("Previous caption")}><SkipBack aria-hidden="true" size={17} /></button>
+            <button type="button" disabled={!cue || activeIndex >= cues.length - 1} onClick={() => stepCue(1)} aria-label={ui("Next caption")}><SkipForward aria-hidden="true" size={17} /></button>
             <button type="button" className={autoPause ? "active" : ""} disabled={!cue} aria-pressed={autoPause}
-              onClick={() => { setAutoPause(!autoPause); savePreference({ autoPauseSubtitle: !autoPause }); }} aria-label="Auto-pause after caption"><Repeat aria-hidden="true" size={17} /></button>
+              onClick={() => { setAutoPause(!autoPause); savePreference({ autoPauseSubtitle: !autoPause }); }} aria-label={ui("Auto-pause after caption")}><Repeat aria-hidden="true" size={17} /></button>
             <span className="lc-control-time" ref={timeLabelRef}>0:00 / 0:00</span>
           </div> : <>
-            <div className="lc-controls-left" role="group" aria-label="Caption loop">
+            <div className="lc-controls-left" role="group" aria-label={ui("Caption loop")}>
               <button type="button" className={loopCue ? "active" : ""} disabled={!cue} aria-pressed={loopCue}
-                onClick={() => setLoopCue(value => !value)} aria-label="Loop this caption"><Repeat aria-hidden="true" size={17} /></button>
-              <span className="lc-control-time" aria-label={"Caption " + (cue ? activeIndex + 1 : 0) + " of " + cues.length}>
+                onClick={() => setLoopCue(value => !value)} aria-label={ui("Loop this caption")}><Repeat aria-hidden="true" size={17} /></button>
+              <span className="lc-control-time" aria-label={t(uiLanguage, "captionPosition", { current: cue ? activeIndex + 1 : 0, total: cues.length })}>
                 {String(cue ? activeIndex + 1 : 0).padStart(2, "0")} / {cues.length}
               </span>
-              {listening && <span className="lc-record-indicator">REC</span>}
+              {listening && <span className="lc-record-indicator">{ui("REC")}</span>}
             </div>
-            <div className="lc-controls-center" role="group" aria-label="Practice playback">
-              <button type="button" disabled={!cue || activeIndex <= 0} onClick={() => stepCue(-1)} aria-label="Previous caption"><SkipBack aria-hidden="true" size={17} /></button>
-              <button type="button" disabled={!cue || listening} onClick={replayCue} aria-label="Play original caption"><Play aria-hidden="true" size={17} /></button>
+            <div className="lc-controls-center" role="group" aria-label={ui("Practice playback")}>
+              <button type="button" disabled={!cue || activeIndex <= 0} onClick={() => stepCue(-1)} aria-label={ui("Previous caption")}><SkipBack aria-hidden="true" size={17} /></button>
+              <button type="button" disabled={!cue || listening} onClick={replayCue} aria-label={ui("Play original caption")}><Play aria-hidden="true" size={17} /></button>
               {practiceMode === "shadowing" ? <>
                 <button type="button" className={"lc-shadow-record" + (listening ? " recording" : "")}
                   disabled={!cue || startingRecording || (!audioCaptureAvailable && !speechAvailable)}
-                  aria-pressed={listening} aria-label={listening ? "Stop recording" : "Record your voice"}
+                  aria-pressed={listening} aria-label={listening ? ui("Stop recording") : ui("Record your voice")}
                   onClick={() => void toggleShadowingRecording()}>
                   {listening ? <CircleStop aria-hidden="true" size={17} /> : <Mic aria-hidden="true" size={17} />}
                 </button>
                 <button type="button" disabled={!recordedAudioUrl || listening} onClick={() => void playOwnRecording()}
-                  aria-label="Play your recording"><AudioLines aria-hidden="true" size={17} /></button>
+                  aria-label={ui("Play your recording")}><AudioLines aria-hidden="true" size={17} /></button>
               </> : <button type="button" disabled={!cue || dictationHintCount >= cue.sourceText.trim().split(/\s+/u).length || Boolean(result)}
-                onClick={() => setDictationHintCount(value => value + 1)} aria-label="Reveal next word hint"><Lightbulb aria-hidden="true" size={17} /></button>}
-              <button type="button" disabled={!cue || activeIndex >= cues.length - 1} onClick={() => stepCue(1)} aria-label="Next caption"><SkipForward aria-hidden="true" size={17} /></button>
+                onClick={() => setDictationHintCount(value => value + 1)} aria-label={ui("Reveal next word hint")}><Lightbulb aria-hidden="true" size={17} /></button>}
+              <button type="button" disabled={!cue || activeIndex >= cues.length - 1} onClick={() => stepCue(1)} aria-label={ui("Next caption")}><SkipForward aria-hidden="true" size={17} /></button>
             </div>
           </>}
           <div className="lc-controls-right">
-            <label className="lc-rate-select"><span className="lc-sr-only">Playback speed</span>
-              <select aria-label="Playback speed" value={rate} onChange={event => { const speed = Number(event.target.value); player?.setPlaybackRate(speed); savePreference({ subtitleSpeed: speed }); }}>
+            <label className="lc-rate-select"><span className="lc-sr-only">{ui("Playback speed")}</span>
+              <select aria-label={ui("Playback speed")} value={rate} onChange={event => { const speed = Number(event.target.value); player?.setPlaybackRate(speed); savePreference({ subtitleSpeed: speed }); }}>
                 {availableRates.map(speed => <option key={speed} value={speed}>{speed}×</option>)}
               </select>
             </label>
-            {cue && <details className="lc-cue-settings"><summary aria-label="Subtitle settings" title="Subtitle settings"><Captions aria-hidden="true" size={18} /></summary>
+            {cue && <details className="lc-cue-settings"><summary aria-label={ui("Subtitle settings")} title={ui("Subtitle settings")}><Captions aria-hidden="true" size={18} /></summary>
               <div className="subtitle-config-bar">
-                <div className="config-group"><span className="config-label">Subtitle display</span><div className="speed-pills">
+                <div className="config-group"><span className="config-label">{ui("Subtitle display")}</span><div className="speed-pills">
                   {(["original", "target", "bilingual", "multilingual", "blur"] as const).map(mode =>
                     <button key={mode} type="button" className={"speed-pill" + (languageMode === mode ? " active" : "")}
-                      onClick={() => { setLanguageMode(mode); savePreference({ subtitleMode: mode }); }}>{mode}</button>)}
+                      onClick={() => { setLanguageMode(mode); savePreference({ subtitleMode: mode }); }}>{ui(mode)}</button>)}
                 </div></div>
-                <div className="config-group"><span className="config-label">Font size</span><div className="speed-pills">{(["sm", "md", "lg"] as const).map(size => <button key={size} type="button" className={"speed-pill" + (preferences.subtitleFontSize === size ? " active" : "")} onClick={() => savePreference({ subtitleFontSize: size })}>{size}</button>)}</div></div>
+                <div className="config-group"><span className="config-label">{ui("Font size")}</span><div className="speed-pills">{(["sm", "md", "lg"] as const).map(size => <button key={size} type="button" className={"speed-pill" + (preferences.subtitleFontSize === size ? " active" : "")} onClick={() => savePreference({ subtitleFontSize: size })}>{size}</button>)}</div></div>
                 <div className="config-group lc-language-controls">
-                  <label>Original<select value={sourceLanguage} onChange={event => { setSourceLanguage(event.target.value); setTranslations({}); savePreference({ sourceLanguage: event.target.value }); }}>
-                    {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{lang.label}</option>)}</select></label>
-                  <label>Translation<select value={targetLanguage} onChange={event => { setTargetLanguage(event.target.value); savePreference({ targetLanguage: event.target.value }); }}>
-                    {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{lang.label}</option>)}</select></label>
-                  {languageMode === "multilingual" && <label>Additional<select value={secondaryLanguage}
+                  <label>{ui("Original")}<select value={sourceLanguage} onChange={event => { setSourceLanguage(event.target.value); setTranslations({}); savePreference({ sourceLanguage: event.target.value }); }}>
+                    {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{ui(lang.label)}</option>)}</select></label>
+                  <label>{ui("Translation")}<select value={targetLanguage} onChange={event => { setTargetLanguage(event.target.value); savePreference({ targetLanguage: event.target.value }); }}>
+                    {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{ui(lang.label)}</option>)}</select></label>
+                  {languageMode === "multilingual" && <label>{ui("Additional")}<select value={secondaryLanguage}
                     onChange={event => { setSecondaryLanguage(event.target.value); savePreference({ subtitleSecondaryLanguage: event.target.value }); }}>
                     {SUPPORTED_LANGUAGES.filter(lang => lang.code !== sourceLanguage && lang.code !== targetLanguage)
-                      .map(lang => <option key={lang.code} value={lang.code}>{lang.label}</option>)}</select></label>}
+                      .map(lang => <option key={lang.code} value={lang.code}>{ui(lang.label)}</option>)}</select></label>}
                 </div>
               </div>
             </details>}
             <details className="yt-mode-picker" ref={modePicker}>
-              <summary aria-label={"Choose learning mode, current: " + (practiceMode === "watch" ? "Video" : practiceMode)}
-                title="Choose learning mode"><PracticeModeIcon mode={practiceMode} /><ChevronDown aria-hidden="true" size={13} /></summary>
-              <div className="yt-mode-switcher" role="group" aria-label="Learning mode">
+              <summary aria-label={t(uiLanguage, "currentMode", { mode: ui(practiceMode === "watch" ? "Video" : practiceMode === "shadowing" ? "Shadowing" : "Dictation") })}
+                title={ui("Choose learning mode")}><PracticeModeIcon mode={practiceMode} /><ChevronDown aria-hidden="true" size={13} /></summary>
+              <div className="yt-mode-switcher" role="group" aria-label={ui("Learning mode")}>
                 {(["watch", "shadowing", "dictation"] as const).map(mode => <button key={mode} type="button"
                   className={"yt-mode-btn" + (practiceMode === mode ? " active" : "")}
                   disabled={!cue && mode !== "watch"} onClick={() => switchPractice(mode)} aria-pressed={practiceMode === mode}>
-                  <PracticeModeIcon mode={mode} /><span>{mode === "watch" ? "Video" : mode === "shadowing" ? "Shadowing" : "Dictation"}</span>
-                  <small>{mode === "watch" ? "Follow captions" : mode === "shadowing" ? "Compare a speech transcript" : "Listen and type"}</small>
+                  <PracticeModeIcon mode={mode} /><span>{mode === "watch" ? "Video" : mode === "shadowing" ? ui("Shadowing") : ui("Dictation")}</span>
+                  <small>{mode === "watch" ? ui("Follow captions") : mode === "shadowing" ? ui("Compare a speech transcript") : ui("Listen and type")}</small>
                 </button>)}
               </div>
             </details>
           </div>
         </div>
-        <audio ref={recordedAudioPlayer} src={recordedAudioUrl || undefined} preload="none" aria-label="Your shadowing recording" />
+        <audio ref={recordedAudioPlayer} src={recordedAudioUrl || undefined} preload="none" aria-label={ui("Your shadowing recording")} />
       </div>
-    </div>{sidebarVisible && <aside className="lc-transcript-sidebar" aria-label="Study content"><div className="lc-sidebar-resizer" role="separator" tabIndex={0} aria-label="Resize transcript sidebar" aria-orientation="vertical" aria-valuemin={26} aria-valuemax={57} aria-valuenow={Math.round(sidebarPercent)}
+    </div>{sidebarVisible && <aside className="lc-transcript-sidebar" aria-label={ui("Study content")}><div className="lc-sidebar-resizer" role="separator" tabIndex={0} aria-label={ui("Resize transcript sidebar")} aria-orientation="vertical" aria-valuemin={26} aria-valuemax={57} aria-valuenow={Math.round(sidebarPercent)}
       onPointerDown={event => { if (window.innerWidth <= 700) return; resizingSidebar.current = true; event.currentTarget.setPointerCapture(event.pointerId); }}
       onPointerMove={event => { if (resizingSidebar.current) resizeSidebar(event.clientX); }}
       onPointerUp={event => { resizingSidebar.current = false; event.currentTarget.releasePointerCapture(event.pointerId); }}
       onPointerCancel={() => { resizingSidebar.current = false; }}
       onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setSidebarPercent(value => Math.max(26, Math.min(57, value + (event.key === "ArrowLeft" ? 2 : -2)))); } }} />
       <div className="transcript-box">
-      <nav className="lc-study-sidebar-tabs" role="tablist" aria-label="Study collections">
-        {([ ["subtitles", Captions, "Subtitles", cues.length], ["words", BookOpen, "Words", savedVideoWords.length],
-          ["sentences", Bookmark, "Sentences", savedVideoSentences.length], ["sources", FileText, "Sources", null] ] as const)
+      <nav className="lc-study-sidebar-tabs" role="tablist" aria-label={ui("Study collections")}>
+        {([ ["subtitles", Captions, ui("Subtitles"), cues.length], ["words", BookOpen, ui("Words"), savedVideoWords.length],
+          ["sentences", Bookmark, ui("Sentences"), savedVideoSentences.length], ["sources", FileText, ui("Sources"), null] ] as const)
           .map(([id, Icon, label, count]) => <button key={id} type="button" role="tab" aria-selected={sidebarTab === id}
             onClick={() => setSidebarTab(id)}><Icon aria-hidden="true" size={18} /><span>{label}{count !== null && <b>{count || "—"}</b>}</span></button>)}
       </nav>
-      {sidebarTab === "subtitles" && <section className="lc-sidebar-panel" role="tabpanel" aria-label="Subtitles">
-      {cues.length > 0 && <div className="lc-transcript-source"><span>{transcriptOrigin === "catalog" ? <>Transcript: <a href="https://svs.gsfc.nasa.gov/10116/" target="_blank" rel="noopener noreferrer">NASA/Goddard <ExternalLink aria-hidden="true" size={12} /></a></> :
-        `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript · ${transcriptSaved ? "saved in this browser" : "this session only"}`}</span>
-        {transcriptOrigin === "user" && <button type="button" onClick={removeTranscript}>{transcriptSaved ? "Remove saved track" : "Discard transcript"}</button>}</div>}
-      {!cues.length ? <div className="lc-transcript-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? "Loading transcript…" : "No transcript yet"}</strong><p>{transcriptLoading ? "The lesson will be ready shortly." : "Import subtitles you have permission to use. Lines will appear here with timestamps, like a reading companion."}</p>
-        <button type="button" className="lc-empty-transcript-link" onClick={() => setSidebarTab("sources")}>Add a transcript</button>
-      </div> : <div className="transcript-list" ref={transcriptList} tabIndex={0} aria-label="Transcript lines"
+      {sidebarTab === "subtitles" && <section className="lc-sidebar-panel" role="tabpanel" aria-label={ui("Subtitles")}>
+      {cues.length > 0 && <div className="lc-transcript-source"><span>{transcriptOrigin === "catalog" ? <>{ui("Transcript:")} <a href="https://svs.gsfc.nasa.gov/10116/" target="_blank" rel="noopener noreferrer">NASA/Goddard <ExternalLink aria-hidden="true" size={12} /></a></> :
+        t(uiLanguage, "transcriptOrigin", { kind: t(uiLanguage, transcriptSourceKind === "file" ? "transcriptFile" : "transcriptPasted"), storage: t(uiLanguage, transcriptSaved ? "transcriptSaved" : "transcriptSession") })}</span>
+        {transcriptOrigin === "user" && <button type="button" onClick={removeTranscript}>{transcriptSaved ? ui("Remove saved track") : ui("Discard transcript")}</button>}</div>}
+      {!cues.length ? <div className="lc-transcript-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? ui("Loading transcript…") : ui("No transcript yet")}</strong><p>{transcriptLoading ? ui("The lesson will be ready shortly.") : ui("Import subtitles you have permission to use. Lines will appear here with timestamps, like a reading companion.")}</p>
+        <button type="button" className="lc-empty-transcript-link" onClick={() => setSidebarTab("sources")}>{ui("Add a transcript")}</button>
+      </div> : <div className="transcript-list" ref={transcriptList} tabIndex={0} aria-label={ui("Transcript lines")}
         onWheel={() => setTranscriptDetached(true)}
         onTouchStart={() => setTranscriptDetached(true)}
         onKeyDown={event => { if (["PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp"].includes(event.key)) setTranscriptDetached(true); }}>
         {cues.map((item, index) => <article key={item.id} data-active-cue={index === activeIndex ? "true" : undefined}
           className={`transcript-cue-item${index === activeIndex ? " active" : ""}`}>
           <div className="lc-transcript-row-head">
-            <button type="button" className="tc-meta lc-cue-seek" onClick={() => seekCue(index)} aria-label={`Seek to ${item.timestampLabel}`}><Play aria-hidden="true" size={12} />{item.timestampLabel}</button>
+            <button type="button" className="tc-meta lc-cue-seek" onClick={() => seekCue(index)} aria-label={t(uiLanguage, "seekTo", { time: item.timestampLabel })}><Play aria-hidden="true" size={12} />{item.timestampLabel}</button>
             <div className="lc-transcript-row-actions">
-              <button type="button" disabled={hideAnswer} onClick={() => void copyCue(item)} aria-label={`Copy caption at ${item.timestampLabel}`}>{copiedCueId === item.id ? <><Check aria-hidden="true" size={13} />Copied</> : <><Copy aria-hidden="true" size={13} />Copy</>}</button>
-              <button type="button" disabled={savedCueIds.has(item.id) || savingCueIds.has(item.id)} onClick={() => void saveCue(item)} aria-label={`Save caption at ${item.timestampLabel}`}>{savedCueIds.has(item.id) ? <Check aria-hidden="true" size={13} /> : <Bookmark aria-hidden="true" size={13} />}{savedCueIds.has(item.id) ? "Saved" : savingCueIds.has(item.id) ? "Saving…" : "Save"}</button>
+              <button type="button" disabled={hideAnswer} onClick={() => void copyCue(item)} aria-label={t(uiLanguage, "copyCaption", { time: item.timestampLabel })}>{copiedCueId === item.id ? <><Check aria-hidden="true" size={13} />{ui("Copied")}</> : <><Copy aria-hidden="true" size={13} />{ui("Copy")}</>}</button>
+              <button type="button" disabled={savedCueIds.has(item.id) || savingCueIds.has(item.id)} onClick={() => void saveCue(item)} aria-label={t(uiLanguage, "saveCaption", { time: item.timestampLabel })}>{savedCueIds.has(item.id) ? <Check aria-hidden="true" size={13} /> : <Bookmark aria-hidden="true" size={13} />}{savedCueIds.has(item.id) ? ui("Saved") : savingCueIds.has(item.id) ? ui("Saving…") : ui("Save")}</button>
             </div>
           </div>
           {index === activeIndex && !hideAnswer ? <p className="tc-source">{wordButtons(item.sourceText)}</p> :
             <button type="button" className="tc-source lc-transcript-line" onClick={() => seekCue(index)}>
-              {practiceMode === "dictation" ? `Cue ${index + 1} · ${item.sourceText.split(/\s+/).length} words` : item.sourceText}
+              {practiceMode === "dictation" ? t(uiLanguage, "cueWords", { index: index + 1, count: item.sourceText.split(/\s+/).length }) : item.sourceText}
             </button>}
           {index === activeIndex && !hideAnswer && languageMode !== "original" &&
             <p className={`tc-target${languageMode === "blur" ? " blurred-caption" : ""}`} tabIndex={languageMode === "blur" ? 0 : undefined}>{targetText}</p>}
@@ -812,88 +814,88 @@ export default function YouTubeLearningPage() {
             <p className={`tc-target${languageMode === "blur" ? " blurred-caption" : ""}`} tabIndex={languageMode === "blur" ? 0 : undefined}>{translations[`${item.id}:${targetLanguage}`]}</p>}
         </article>)}
       </div>}
-      {transcriptDetached && cues.length > 0 && <button type="button" className="lc-back-to-active" onClick={returnToActiveCue}><Captions aria-hidden="true" size={14} />Back to current line</button>}
+      {transcriptDetached && cues.length > 0 && <button type="button" className="lc-back-to-active" onClick={returnToActiveCue}><Captions aria-hidden="true" size={14} />{ui("Back to current line")}</button>}
       </section>}
-      {sidebarTab === "words" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label="Saved words in this video">
-        <header><strong>Words from this video</strong><Link href="/learning/vocab">Open library <ExternalLink aria-hidden="true" size={13} /></Link></header>
+      {sidebarTab === "words" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label={ui("Saved words in this video")}>
+        <header><strong>{ui("Words from this video")}</strong><Link href="/learning/vocab">{ui("Open library")} <ExternalLink aria-hidden="true" size={13} /></Link></header>
         {savedVideoWords.length ? savedVideoWords.map((item, index) => <article key={item.id || `${item.word}-${index}`}>
           <strong>{item.word}</strong><p>{item.translation || item.context}</p><small>{item.deck}</small>
-          <button type="button" aria-label={`Listen to ${item.word}`} onClick={() => speakSaved(item.word, item.sourceLanguage || sourceLanguage)}><Volume2 size={16} /></button>
-          <button type="button" aria-label={`Delete ${item.word}`} onClick={() => void deleteSaved("words", item.id)}><Trash2 size={16} /></button>
-        </article>) : <p className="lc-saved-empty">No words saved from this video yet. Select a word in the transcript to save it.</p>}
+          <button type="button" aria-label={t(uiLanguage, "pronunciationFor", { word: item.word })} onClick={() => speakSaved(item.word, item.sourceLanguage || sourceLanguage)}><Volume2 size={16} /></button>
+          <button type="button" aria-label={t(uiLanguage, "deleteWord", { word: item.word })} onClick={() => void deleteSaved("words", item.id)}><Trash2 size={16} /></button>
+        </article>) : <p className="lc-saved-empty">{ui("No words saved from this video yet. Select a word in the transcript to save it.")}</p>}
       </section>}
-      {sidebarTab === "sentences" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label="Saved sentences in this video">
-        <header><strong>Sentences from this video</strong><Link href="/learning/vocab?tab=sentences">Open library <ExternalLink aria-hidden="true" size={13} /></Link></header>
+      {sidebarTab === "sentences" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label={ui("Saved sentences in this video")}>
+        <header><strong>{ui("Sentences from this video")}</strong><Link href="/learning/vocab?tab=sentences">{ui("Open library")} <ExternalLink aria-hidden="true" size={13} /></Link></header>
         {savedVideoSentences.length ? savedVideoSentences.map(item => <article key={item.id}>
           <button type="button" className="lc-saved-seek" onClick={() => { if (item.timestampMs !== null) player?.seekTo(item.timestampMs / 1000, true); }}>
-            {item.timestampMs !== null ? formatPlaybackTime(item.timestampMs / 1000) : "Saved"}</button>
+            {item.timestampMs !== null ? formatPlaybackTime(item.timestampMs / 1000) : ui("Saved")}</button>
           <strong>{item.sourceText}</strong>{item.translatedText && <p>{item.translatedText}</p>}
-          <button type="button" aria-label="Listen to sentence" onClick={() => speakSaved(item.sourceText, item.sourceLanguage)}><Volume2 size={16} /></button>
-          <button type="button" aria-label="Delete sentence" onClick={() => void deleteSaved("sentences", item.id)}><Trash2 size={16} /></button>
-        </article>) : <p className="lc-saved-empty">No sentences saved from this video yet. Use Save beside a transcript line.</p>}
+          <button type="button" aria-label={ui("Listen to sentence")} onClick={() => speakSaved(item.sourceText, item.sourceLanguage)}><Volume2 size={16} /></button>
+          <button type="button" aria-label={ui("Delete sentence")} onClick={() => void deleteSaved("sentences", item.id)}><Trash2 size={16} /></button>
+        </article>) : <p className="lc-saved-empty">{ui("No sentences saved from this video yet. Use Save beside a transcript line.")}</p>}
       </section>}
-      {sidebarTab === "sources" && <section className="lc-sidebar-panel lc-sources-panel" role="tabpanel" aria-label="Transcript sources">
-        <p className="lc-sources-summary">{transcriptOrigin === "catalog" ? "Curated transcript · NASA/Goddard" : transcriptOrigin === "user" ?
-          `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript` : "Add a transcript for this video."}</p>
+      {sidebarTab === "sources" && <section className="lc-sidebar-panel lc-sources-panel" role="tabpanel" aria-label={ui("Transcript sources")}>
+        <p className="lc-sources-summary">{transcriptOrigin === "catalog" ? ui("Curated transcript · NASA/Goddard") : transcriptOrigin === "user" ?
+          `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript` : ui("Add a transcript for this video.")}</p>
       <details className="lc-transcript-import" ref={transcriptImport} open={!cues.length}>
-        <summary>{cues.length ? "Replace transcript" : "Add a transcript"} <ChevronDown aria-hidden="true" size={14} /></summary>
+        <summary>{cues.length ? ui("Replace transcript") : ui("Add a transcript")} <ChevronDown aria-hidden="true" size={14} /></summary>
         <form className="yt-import-card" onSubmit={prepareCaptions}>
-          <p>Paste SRT/VTT or timestamped text copied from a transcript. Lingora does not fetch captions from YouTube.</p>
-          <label>Original language<select value={sourceLanguage} onChange={event => { setSourceLanguage(event.target.value); setTranslations({}); }}>
-            {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{lang.label}</option>)}</select></label>
+          <p>{ui("Paste SRT/VTT or timestamped text copied from a transcript. Lingora does not fetch captions from YouTube.")}</p>
+          <label>{ui("Original language")}<select value={sourceLanguage} onChange={event => { setSourceLanguage(event.target.value); setTranslations({}); }}>
+            {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{ui(lang.label)}</option>)}</select></label>
           <textarea value={captionInput} onChange={event => { setCaptionInput(event.target.value); setDraftRows([]); setImportSourceKind("paste"); }}
-            placeholder={"0:04 A sentence to practice.\n0:08 Another sentence.\n\nOr paste SRT/VTT captions."}
-            rows={5} aria-label="SRT, VTT or timestamped transcript" />
-          <input type="file" accept=".srt,.vtt,text/plain" aria-label="Choose subtitle file"
+            placeholder={t(uiLanguage, "captionExample")}
+            rows={5} aria-label={ui("SRT, VTT or timestamped transcript")} />
+          <input type="file" accept=".srt,.vtt,text/plain" aria-label={ui("Choose subtitle file")}
             onChange={event => { const file = event.target.files?.[0]; if (file) void file.text()
               .then(value => { setCaptionInput(value); setDraftRows([]); setImportSourceKind("file"); }).catch(() => setError("Unable to read subtitle file.")); }} />
-          <button type="submit" className="btn-solid">Preview transcript</button>
+          <button type="submit" className="btn-solid">{ui("Preview transcript")}</button>
         </form>
-        {draftRows.length > 0 && <div className="lc-transcript-preview" aria-label="Transcript preview">
-          <div className="lc-preview-head"><strong>Review {draftRows.length} lines</strong><small>Start and end times are editable.</small></div>
-          {draftRows.some(row => row.inferredEnd) && <p>End times were estimated from the next start time. Check them against the video.</p>}
+        {draftRows.length > 0 && <div className="lc-transcript-preview" aria-label={ui("Transcript preview")}>
+          <div className="lc-preview-head"><strong>{ui("Review")} {draftRows.length} {ui("lines")}</strong><small>{ui("Start and end times are editable.")}</small></div>
+          {draftRows.some(row => row.inferredEnd) && <p>{ui("End times were estimated from the next start time. Check them against the video.")}</p>}
           <div className="lc-preview-list">{draftRows.map((row, index) => <div key={index} className="lc-preview-row">
             <span>{index + 1}</span>
-            <label>Start<input aria-label={`Start time for line ${index + 1}`} value={row.start} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} /></label>
-            <label>End<input aria-label={`End time for line ${index + 1}`} value={row.end} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} /></label>
-            <label>Text<textarea aria-label={`Text for line ${index + 1}`} rows={2} value={row.text} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, text: event.target.value } : item))} /></label>
+            <label>{ui("Start")}<input aria-label={t(uiLanguage, "lineStart", { index: index + 1 })} value={row.start} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} /></label>
+            <label>{ui("End")}<input aria-label={t(uiLanguage, "lineEnd", { index: index + 1 })} value={row.end} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} /></label>
+            <label>{ui("Text")}<textarea aria-label={t(uiLanguage, "lineText", { index: index + 1 })} rows={2} value={row.text} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, text: event.target.value } : item))} /></label>
           </div>)}</div>
-          <button type="button" className="btn-solid" onClick={applyCaptions}>Apply {draftRows.length} lines</button>
+          <button type="button" className="btn-solid" onClick={applyCaptions}>{ui("Apply")} {draftRows.length} {ui("lines")}</button>
         </div>}
       </details></section>}
     </div></aside>}</div>}
     {lookup && createPortal(<section ref={lookupPopup} className="lc-word-popover" role="dialog"
-      aria-label={`Lookup ${lookup.word}`}
+      aria-label={t(uiLanguage, "lookup", { word: lookup.word })}
       style={lookupPosition ? { left: lookupPosition.left, top: lookupPosition.top, maxHeight: lookupPosition.maxHeight } : { left: 0, top: 0, visibility: "hidden" }}>
       <header className="lc-word-popover-head">
-        <div><small>WORD LOOKUP</small><strong>{lookup.word}</strong></div>
-        <button type="button" aria-label="Close word lookup" onClick={() => { lookupRequest.current?.abort(); setLookup(null); lookupTrigger.current?.focus(); }}><X aria-hidden="true" size={17} /></button>
+        <div><small>{ui("WORD LOOKUP")}</small><strong>{lookup.word}</strong></div>
+        <button type="button" aria-label={ui("Close word lookup")} onClick={() => { lookupRequest.current?.abort(); setLookup(null); lookupTrigger.current?.focus(); }}><X aria-hidden="true" size={17} /></button>
       </header>
       {(lookup.phonetic || lookup.audioUrl) && <div className="lc-word-phonetic">
         {lookup.phonetic && <span>{lookup.phonetic}</span>}
-        {lookup.audioUrl && <button type="button" aria-label={`Play pronunciation of ${lookup.word}`} onClick={() => {
+        {lookup.audioUrl && <button type="button" aria-label={t(uiLanguage, "pronunciationFor", { word: lookup.word })} onClick={() => {
           void new Audio(lookup.audioUrl).play().catch(() => setLookup(current => current ? { ...current, error: "Audio unavailable." } : null));
         }}><Volume2 aria-hidden="true" size={16} /></button>}
       </div>}
-      {lookup.loading ? <p className="lc-word-loading" role="status">Looking up this word…</p> : <>
+      {lookup.loading ? <p className="lc-word-loading" role="status">{ui("Looking up this word…")}</p> : <>
         {lookup.translation ? <div className="lc-word-translation-row"><span>{targetLanguage.toUpperCase()}</span><p>{lookup.translation}</p></div> :
-          !lookup.error && <p className="lc-word-empty">No translation found for this word.</p>}
-        {lookup.error && <p className="lc-word-error" role="alert">{lookup.error}</p>}
+          !lookup.error && <p className="lc-word-empty">{ui("No translation found for this word.")}</p>}
+        {lookup.error && <p className="lc-word-error" role="alert">{ui(lookup.error)}</p>}
         {(lookup.definition || lookup.example || lookup.context) && <details key={lookup.word} className="lc-word-details">
-          <summary>Details <ChevronDown aria-hidden="true" size={16} /></summary>
+          <summary>{ui("Details")} <ChevronDown aria-hidden="true" size={16} /></summary>
           <div>
             {lookup.definition && <div className="lc-word-definition">
               {lookup.partOfSpeech && <span>{lookup.partOfSpeech}</span>}
               <p>{lookup.definition}</p>
             </div>}
             {lookup.example && <blockquote>“{lookup.example}”</blockquote>}
-            {lookup.context && <p className="lc-word-context"><small>IN THIS LESSON</small>“{lookup.context}”</p>}
+            {lookup.context && <p className="lc-word-context"><small>{ui("IN THIS LESSON")}</small>“{lookup.context}”</p>}
           </div>
         </details>}
         <div className="lc-word-popover-actions">
           <button type="button" className="lc-word-save" disabled={lookup.saved} onClick={() => void saveLookupWord()}>
             {lookup.saved ? <Check aria-hidden="true" size={15} /> : <Bookmark aria-hidden="true" size={15} />}
-            {lookup.saved ? "Saved" : "Save word"}
+            {lookup.saved ? ui("Saved") : ui("Save word")}
           </button>
         </div>
       </>}

@@ -41,3 +41,23 @@ export function parsePaginationCursor(raw: string): { savedAtIso: string; id: st
       !Number.isFinite(Date.parse(savedAtIso)) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   return { savedAtIso, id };
 }
+
+/** Read the non-secret Supabase session ID from an access-token payload for local session matching.
+ * This does not verify the JWT and must never be used to authorize a request. */
+export function sessionIdFromAccessToken(token: unknown): string | null {
+  if (typeof token !== "string" || token.length > 8192) return null;
+  const encoded = token.split(".")[1];
+  if (!encoded || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  let bits = 0, buffer = 0, decoded = "";
+  for (const char of encoded) {
+    buffer = (buffer << 6) | alphabet.indexOf(char);
+    bits += 6;
+    if (bits >= 8) { bits -= 8; decoded += String.fromCharCode((buffer >> bits) & 255); }
+  }
+  try {
+    const payload: unknown = JSON.parse(decoded);
+    const id = isRecord(payload) ? payload.session_id : null;
+    return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null;
+  } catch { return null; }
+}

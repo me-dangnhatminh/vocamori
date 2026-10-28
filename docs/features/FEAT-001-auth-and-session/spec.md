@@ -5,8 +5,8 @@ type: feature-spec
 status: draft
 owner: backend
 version: 1.0.0
-last_reviewed: 2026-10-27
-implementation_state: existing
+last_reviewed: 2026-10-28
+implementation_state: partial
 evidence_level: observed
 depends_on:
   - DOC-INDEX-001
@@ -56,6 +56,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - **`REQ-001`**: Support `sign-in`, `sign-up`, `refresh`, and `sign-out` via `POST /api/auth/session`.
 - **`REQ-002`**: Validate stored sessions, refresh tokens expiring within 60 seconds, and preserve stored sessions on `503` upstream outages while clearing them on `400`/`401`.
 - **`REQ-003`**: Trigger offline queue synchronization (`syncPending`, `syncPendingSentences`, `syncPreferences`, `fetchAllWordsFromApi`, `broadcastHighlights`) immediately after extension sign-in.
+- **`REQ-023`**: Link Web and Extension sessions only on the configured origin; coordinate refresh and linked sign-out, and require a user choice before switching a different account.
 
 ## 9. Business Rules
 - **`BR-AUTH-001`**: Email must be `1..254` trimmed chars containing `@`; password must be `6..256` chars; `refreshToken` and `accessToken` must be non-empty strings `<= 4096` chars (`apps/web/src/features/auth/server.ts:20-45`).
@@ -70,12 +71,13 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
    - If email confirmation is required (`!result.data.session` on `sign-up`), returns `200 { confirmationRequired: true }`.
    - Otherwise returns `200 { session: { accessToken, refreshToken, expiresAt, email, userId } }`.
    - Web stores session in `localStorage["lingora-session"]` and navigates to `/home` (or requested destination). Extension stores session in `chrome.storage.local.session` and runs post-login sync (`REQ-003`).
+   - The origin-restricted content bridge links a Web session to the Extension, or offers one-click continuation from Extension to Web. Ownerless words stay local until the user chooses to import them.
 2. **Proactive Token Refresh Flow**:
    - Before making an authenticated API call, Web `getAccessToken()` (`sessionNeedsRefresh` in `session.ts:20`) or Extension `apiRequest()` (`apps/extension/src/shared/api.ts:20`) checks if `!session.expiresAt || session.expiresAt <= nowSeconds + 60`.
    - If expiring, posts `{ action: "refresh", refreshToken }` to `/api/auth/session` and persists the rotated `Session`.
 
 ## 11. Alternative Flows
-- **Offline Sign-Out**: Both Web (`LearningCenterContext.tsx:218`) and Extension (`auth/background.ts:49`) clear local session storage even if the remote `/api/auth/session` `sign-out` call fails due to network disconnection.
+- **Offline Sign-Out**: Web and Extension clear their local sessions even if remote sign-out fails. If the linked Extension is unreachable, Web stores only the non-secret session ID and retries on the next Web page load or focus. The background checks both owner and session ID before clearing; a newer login is retained.
 - **Transient Auth Service Outage during Refresh**: If `refreshSession` fails with a status other than `400`/`401` (or throws a network error), `/api/auth/session` returns `503 { error: "Authentication service unavailable" }`, and the client keeps its stored session for later retry (`shouldClearStoredSession(503) === false`).
 
 ## 12. Edge Cases
@@ -91,7 +93,12 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - **`AC-001-01` (`observed`)**: **Given** an unauthenticated user submitting an email without `@` or a password shorter than 6 characters to `POST /api/auth/session`, **When** `handleSessionRequest` processes the payload, **Then** it returns HTTP `400` with `{ error: "Enter a valid email and password (at least 6 characters)" }` without calling Supabase Auth.
 - **`AC-001-02` (`observed`)**: **Given** a stored session whose `expiresAt` is within 60 seconds of current time, **When** `sessionNeedsRefresh(session)` or `apiRequest(..., true)` runs, **Then** it requests `{ action: "refresh", refreshToken }` from `POST /api/auth/session` before issuing the protected API request.
 - **`AC-001-03` (`observed`)**: **Given** a refresh request where Supabase Auth is unreachable or returns a `5xx` error, **When** `handleSessionRequest` catches the failure, **Then** it returns HTTP `503` `{ error: "Authentication service unavailable" }` and `shouldClearStoredSession(503)` returns `false` so the client session is not wiped.
-- **`AC-001-04` (`observed`)**: **Given** local ownerless words (`ownerId: null`) queued in `chrome.storage.local.savedWords`, **When** User A signs in via the extension (`type: "sign-in"`), **Then** User A claims and syncs those words, and if User B later signs in on the same browser, User A's remaining queues are not imported into User B's account.
+- **`AC-001-04` (`observed`)**: **Given** ownerless words, **When** a user signs in, **Then** the words remain local until that user chooses import; owned queues cannot be imported into a different account.
+- **`AC-001-05` (`observed`)**: **Given** a bridge message from an unrelated origin, a subframe, or another extension, **When** the background receives it, **Then** it rejects the request without exposing a session.
+
+- **`AC-001-06` (`observed`)**: **Given** a linked Web session whose Extension cannot be reached, **When** the user signs out and later opens or focuses Web after the Extension reconnects, **Then** the queued session identifier causes sign-out of that same Extension session; a newer same-account login remains untouched.
+
+- **`AC-001-07` (`observed`)**: **Given** a linked Extension is unavailable and the Web token has expired, **When** the learner explicitly signs in again on Web and the Extension reconnects, **Then** the newly verified same-account session replaces the older Extension session and old-session sign-out events cannot clear the new one.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/auth/session` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -115,11 +122,13 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - `apps/extension/tests/learning-center-api.test.cjs` (`"auth validates credentials and handles sign-in, sign-up and sign-out"`)
 - `apps/extension/tests/learning-center.test.cjs` (`"stored session validation and expiry refresh are deterministic"`, `"auth refresh distinguishes expired tokens from upstream outages"`)
 - `apps/extension/tests/extension.test.cjs` (`"offline words and sentences sync after sign-in without importing another account's queue"`)
+- `apps/extension/tests/auth-bridge.test.cjs` (queued sign-out, session replacement races and account isolation)
 - `apps/extension/tests/src-architecture.test.cjs` (`"dynamic vocabulary IDs remain asynchronous and the account check stays server-side"`)
 
 ## 19. Known Gaps
 - No password reset / forgot-password flow is implemented in UI or `/api/auth/session`.
-- Web and Extension sessions are signed in independently (signing into the Web app does not automatically populate `chrome.storage.local.session` in the Extension).
+- Phase 1 was closed with recorded debt on 2026-10-28; these gaps remain open under [`P1-DEBT-01` and `P1-DEBT-03`](../../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28). Chrome manual checks with a packaged Extension and two disposable local Supabase accounts covered one-click continuation, Web-to-Extension adoption, account isolation, explicit switching, and linked sign-out across two Web tabs. Offline retry was exercised with a simulated bridge. Reauthentication and relinking were exercised in Chrome against local Supabase with bridge messages deliberately interrupted; service-worker shutdown still needs an automated browser scenario.
+- If the linked Extension is unavailable and the Web access token has expired, the stale shared refresh token is not reused independently. The user can explicitly sign in again on Web; this creates a separate session, and Web replaces the old same-account Extension session after reconnection and token validation. This recovery requires the user's credentials and is not automatic. If the access token has no parseable session ID or browser storage is unavailable, Web cannot queue a session-specific Extension sign-out and asks the user to sign out there separately. Closing Phase 1 does not waive the original automatic-recovery goal.
 
 ## 20. Open Questions
-- Should future iterations add a message bridge from the Web Learning Center domain to the Chrome Extension to share login state automatically, or keep Web and Extension sessions independent?
+- None.

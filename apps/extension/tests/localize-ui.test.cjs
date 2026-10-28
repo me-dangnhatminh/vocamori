@@ -1,0 +1,70 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { buildSync } = require("esbuild");
+const { runInNewContext } = require("node:vm");
+const { resolve } = require("node:path");
+
+test("language changes translate captured UI labels without touching later user content", () => {
+  const uiText = { data: "Saved words", parentElement: { tagName: "SPAN" } };
+  const userText = { data: "Saved words", parentElement: { tagName: "SPAN" } };
+  const nodes = [uiText];
+  const label = { attrs: { "aria-label": "Search saved words" }, getAttribute(name) { return this.attrs[name] || null; },
+    setAttribute(name, value) { this.attrs[name] = value; } };
+  const document = { documentElement: {}, createTreeWalker() {
+    let index = -1;
+    return { nextNode() { return ++index < nodes.length; }, get currentNode() { return nodes[index]; } };
+  } };
+  const root = { querySelectorAll: () => [label] };
+  const module = { exports: {} };
+  const code = buildSync({ entryPoints: [resolve(__dirname, "../src/ui/localize.ts")], bundle: true, write: false, format: "cjs", platform: "node" }).outputFiles[0].text;
+  runInNewContext(code, { module, exports: module.exports, document, NodeFilter: { SHOW_TEXT: 4 } });
+  const localize = module.exports.createUiLocalizer(root);
+  nodes.push(userText);
+  localize("vi");
+  assert.equal(uiText.data, "Từ đã lưu");
+  assert.equal(label.attrs["aria-label"], "Tìm từ đã lưu");
+  assert.equal(userText.data, "Saved words");
+  assert.equal(document.documentElement.lang, "vi");
+  localize("en");
+  assert.equal(uiText.data, "Saved words");
+  assert.equal(label.attrs["aria-label"], "Search saved words");
+});
+
+test("fixed UI text is localized across Web and Extension markup", () => {
+  const ts = require("typescript");
+  const { readFileSync } = require("node:fs");
+  const repo = resolve(__dirname, "../../..");
+  const module = { exports: {} };
+  const code = buildSync({ entryPoints: [resolve(repo, "packages/shared/src/i18n/index.ts")], bundle: true, write: false, format: "cjs", platform: "node" }).outputFiles[0].text;
+  runInNewContext(code, { module, exports: module.exports });
+  const translate = module.exports.translateFixedUi;
+  // Product/provider names, symbols and example lesson content intentionally keep their language.
+  const neutral = new Set(["Lingora", "LINGORA", "YouTube", "Learning Center", "English", "Tiếng Việt", "Email", "Extension",
+    "Google", "Google Translate", "SiliconFlow AI", "SiliconFlow AI (LLM)", "MyMemory", "LibreTranslate", "Microsoft Edge",
+    "CC", "文A", "AI", "A", "A–Z", "×", "NASA/Goddard", "chrome://extensions", "/home", "video", "subtle",
+    "There is a subtle difference in the way they tell the story.", "Có một khác biệt tinh tế trong cách họ kể câu chuyện.",
+    "There is a", "difference in the way they tell the story.", "change in meaning."]);
+  const extensionFiles = ["apps/extension/src/ui/react/PopupMarkup.tsx", "apps/extension/src/ui/react/VocabularyMarkup.tsx"];
+  const webFiles = ["apps/web/src/app/page.tsx", "apps/web/src/app/home/page.tsx", "apps/web/src/app/learning/page.tsx",
+    "apps/web/src/app/learning/youtube/page.tsx", "apps/web/src/app/learning/youtube/[id]/page.tsx",
+    ...["RecallDeckWorkspace", "LearningCenterContext", "LearningCenterNav", "LearningCenterMenu", "SavedSentencesLibrary", "YouTubePlayer", "LanguagePicker"].map(name => `apps/web/src/features/learning-center/${name}.tsx`)];
+  const errors = [];
+  for (const file of [...extensionFiles, ...webFiles]) {
+    const source = ts.createSourceFile(file, readFileSync(resolve(repo, file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const extensionMarkup = extensionFiles.includes(file);
+    const check = (raw, direct) => {
+      const text = raw.replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      if (!text || !/[A-Za-zÀ-ỹ]/.test(text) || neutral.has(text)) return;
+      if ((direct && !extensionMarkup) || translate(text, "en") === translate(text, "vi")) errors.push(`${file}: ${text}`);
+    };
+    function visit(node) {
+      if (ts.isJsxText(node)) check(node.text, true);
+      if (ts.isJsxExpression(node) && node.expression && ts.isStringLiteral(node.expression) && !ts.isJsxAttribute(node.parent)) check(node.expression.text, true);
+      if (ts.isJsxAttribute(node) && ["title", "aria-label", "placeholder", "alt"].includes(node.name.text) && node.initializer && ts.isStringLiteral(node.initializer)) check(node.initializer.text, true);
+      if (ts.isCallExpression(node) && node.expression.getText(source) === "ui" && node.arguments.length && ts.isStringLiteral(node.arguments[0])) check(node.arguments[0].text, false);
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  assert.deepEqual(errors, [], `Fixed UI copy must use the two-language catalog:\n${errors.join("\n")}`);
+});

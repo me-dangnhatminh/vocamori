@@ -234,7 +234,27 @@ test("7. SRS & Recall Queue: SM-2 grade progression, due checks, CJK recall elig
   );
 });
 
+test("SRS parity with SQL for Easy, decimal rounding and ease cap", () => {
+  const base = { stage: "review", intervalDays: 1, easeFactor: 2.5, reps: 1, lapses: 0 };
+  const now = 1000000;
+  const easy = shared.computeSm2Review(base, "easy", now);
+  assert.equal(easy.intervalDays, 7);
+  assert.equal(easy.dueAt, now + 7 * 86400000);
+  assert.equal(shared.computeSm2Review({ ...base, intervalDays: 25, easeFactor: 2.30, reps: 2 }, "good", now).intervalDays, 58);
+  assert.equal(shared.computeSm2Review({ ...base, intervalDays: 175, easeFactor: 8.20 }, "easy", now).intervalDays, 1866);
+  assert.equal(shared.computeSm2Review({ ...base, easeFactor: 9.99 }, "easy", now).easeFactor, 9.99);
+  assert.equal(shared.computeSm2Review(base, "again", now).dueAt, now + 600000);
+});
+
 test("8. Preferences Validation, Highlight Style & Site Rules", () => {
+  assert.equal(shared.resolveUiLanguage(undefined, "vi-VN"), "vi");
+  assert.equal(shared.resolveUiLanguage(undefined, "fr-FR"), "en");
+  assert.equal(shared.resolveUiLanguage("en", "vi-VN"), "en");
+  assert.equal(shared.t("vi", "reviewAllDue", { count: 3 }), "Ôn tất cả từ đến hạn (3)");
+  assert.equal(shared.translateFixedUi("Song ngữ (2 dòng: Gốc + Dịch)", "en"), "Bilingual (2 lines: original + translation)");
+  assert.equal(shared.translateFixedUi("user-written content", "vi"), "user-written content");
+  assert.deepEqual(shared.sanitizePreferenceSettings({ uiLanguage: "vi" }), { uiLanguage: "vi" });
+  assert.equal(shared.sanitizePreferenceSettings({ uiLanguage: "fr" }), null);
   assert.equal(shared.normalizeHighlightStyle("underline"), "underline");
   assert.equal(shared.normalizeHighlightStyle("invalid"), "color");
   assert.equal(shared.normalizeHighlightColor("#12abef"), "#12abef");

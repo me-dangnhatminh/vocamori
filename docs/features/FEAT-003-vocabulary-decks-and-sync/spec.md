@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: backend
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -64,7 +64,7 @@ Enable learners to capture words and sentences in context from any video or webp
 ## 9. Business Rules
 - **`BR-VOCAB-001`**: Words are deduplicated per user by `(user_id, lexeme_id, target_language_code)` where `lexeme_id` is `(language_code, lemma_key, part_of_speech)`.
 - **`BR-VOCAB-002`**: `upsert_user_vocabs` only overwrites fields when `excluded.saved_at >= vocabs.saved_at` (or when existing optional fields are empty) and never resets SRS columns.
-- **`BR-VOCAB-003`**: Offline queues are strictly isolated by `ownerId`; legacy `ownerId: null` saves are claimed by the first account that signs in.
+- **`BR-VOCAB-003`**: Account-owned queues are isolated by `ownerId`; ownerless words are imported only after an explicit user choice, or retained locally. Ownerless sentence behavior remains unchanged.
 - **`BR-DECK-001`**: `"My words"` cannot be renamed or deleted. Deck names are `1..60` NFC chars, case-insensitively unique per user, max 500 decks. Deleting a deck moves its words to `"My words"`.
 - **`BR-DECK-002`**: `sync_preference_decks()` only inserts new decks from `user_preferences.settings.vocabularyDecks` and never deletes existing decks.
 

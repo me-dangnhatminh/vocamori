@@ -11,6 +11,7 @@
     "savedWordHoverTranslation": { "type": "boolean" },
     "sourceLanguage": { "type": "string", "maxLength": 100 },
     "targetLanguage": { "type": "string", "maxLength": 100 },
+    "uiLanguage": { "type": "string", "enum": ["vi", "en"] },
     "translationEngine": { "type": "string", "maxLength": 100 },
     "captionEngine": { "type": "string", "maxLength": 100 },
     "siliconflowModel": { "type": "string", "maxLength": 100 },

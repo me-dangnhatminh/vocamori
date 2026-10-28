@@ -173,6 +173,45 @@
       }
     },
     {
+      "title": "BridgeStatusMessage",
+      "type": "object", "required": ["type"],
+      "properties": { "type": { "const": "bridge-status" } }
+    },
+    {
+      "title": "BridgeSessionActionMessage",
+      "type": "object", "required": ["type", "userId"],
+      "properties": { "type": { "enum": ["bridge-get-session", "bridge-sync-preferences"] }, "userId": { "type": "string", "minLength": 1 } }
+    },
+    {
+      "title": "BridgeSignOutMessage",
+      "type": "object", "required": ["type", "userId"],
+      "properties": { "type": { "const": "bridge-sign-out" }, "userId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }
+    },
+    {
+      "title": "BridgeAdoptSessionMessage",
+      "type": "object", "required": ["type", "session"],
+      "properties": { "type": { "const": "bridge-adopt-session" }, "replace": { "type": "boolean" },
+        "session": { "type": "object", "required": ["userId", "accessToken", "refreshToken"],
+          "properties": { "userId": { "type": "string", "minLength": 1 },
+            "accessToken": { "type": "string", "minLength": 1, "maxLength": 4096 },
+            "refreshToken": { "type": "string", "minLength": 1, "maxLength": 4096 } } } }
+    },
+    {
+      "title": "ResolveLocalWordsMessage",
+      "type": "object", "required": ["type", "choice"],
+      "properties": { "type": { "enum": ["resolve-local-words", "bridge-resolve-local-words"] },
+        "userId": { "type": "string", "minLength": 1 }, "choice": { "enum": ["import", "keep"] } },
+      "allOf": [{ "if": { "properties": { "type": { "const": "bridge-resolve-local-words" } } }, "then": { "required": ["userId"] } }]
+    },
+    {
+      "title": "BridgeAuthChangedMessage",
+      "type": "object", "required": ["type", "action", "userId"],
+      "properties": { "type": { "const": "bridge-auth-changed" }, "action": { "const": "signed-out" },
+        "userId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }
+    },
+    {
       "title": "TabContentScriptInboundMessages",
       "type": "object",
       "required": ["type"],

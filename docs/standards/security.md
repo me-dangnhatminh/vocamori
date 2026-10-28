@@ -5,7 +5,7 @@ type: standard
 status: draft
 owner: security
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-10-28
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -79,6 +79,7 @@ This document records all security controls observed in the repository and manda
    - Calls `chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })` so untrusted content script contexts cannot read raw `session` tokens directly from `chrome.storage.local`.
 2. **Sender Context Validation (`apps/extension/src/background/index.ts`)**:
    - Account-mutating and management messages (`auth-state`, `sign-in`, `sign-up`, `sign-out`, `list-words`, `create-deck`, `update-word`, `move-word`, `rename-deck`, `delete-deck`) are restricted to extension popup/sidepanel senders (`isPopup(sender.url)`), rejecting calls from web content scripts (`"Popup only"`).
+   - The separate `bridge-*` messages are accepted only from this extension's top-level content script on the exact configured API origin. The page bridge checks origin and `event.source`; status and sign-out notifications never carry tokens.
    - `open-caption-word`, `translate-caption`, and `save-caption-sentence` verify `sender.tab.url` starts with `https://www.youtube.com/`.
 3. **Build-Time & Packaging Verification (`apps/extension/scripts/package_extension.py`)**:
    - Enforces exact MV3 permissions `["storage", "tabs", "sidePanel"]`.

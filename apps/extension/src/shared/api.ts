@@ -4,6 +4,41 @@ import type { DataRecord, Session } from "@lingora/shared";
 declare const __LINGORA_API_ORIGIN__: string;
 export const API_BASE_URL = __LINGORA_API_ORIGIN__;
 const REQUEST_TIMEOUT_MS = 8000;
+let refreshing: Promise<Session> | null = null;
+
+/** Serialize refreshes in the background so callers cannot rotate the same token concurrently. */
+export async function getCurrentSession(expectedUserId?: string): Promise<Session> {
+  const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
+  if (!session) throw new Error("Sign in required");
+  if (expectedUserId && session.userId !== expectedUserId) throw new Error("Account changed");
+  if (session.expiresAt && session.expiresAt * 1000 >= Date.now() + 60000) return session;
+  if (!refreshing) {
+    const previous = session;
+    refreshing = (async () => {
+      let refreshed: { session: Session };
+      try {
+        refreshed = await apiRequest("/api/auth/session", {
+          method: "POST", body: JSON.stringify({ action: "refresh", refreshToken: previous.refreshToken }),
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === "Session expired") {
+          const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+          if (current?.userId === previous.userId && current.refreshToken === previous.refreshToken) await removeLocal(STORAGE_KEYS.session);
+        }
+        throw error;
+      }
+      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+      if (current?.userId !== previous.userId || current.refreshToken !== previous.refreshToken || refreshed.session.userId !== previous.userId) {
+        throw new Error("Account changed");
+      }
+      await writeLocal({ [STORAGE_KEYS.session]: refreshed.session });
+      return refreshed.session;
+    })().finally(() => { refreshing = null; });
+  }
+  const updated = await refreshing;
+  if (expectedUserId && updated.userId !== expectedUserId) throw new Error("Account changed");
+  return updated;
+}
 
 export async function apiRequest<T extends DataRecord = DataRecord>(
   path: string,
@@ -15,36 +50,8 @@ export async function apiRequest<T extends DataRecord = DataRecord>(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   let requestSession: Session | undefined;
   if (authenticated) {
-    let { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
-    if (!session) throw new Error("Sign in required");
-    if (expectedUserId && session.userId !== expectedUserId) throw new Error("Account changed");
-    if (!session.expiresAt || session.expiresAt * 1000 < Date.now() + 60000) {
-      const previousRefreshToken = session.refreshToken;
-      let refreshed: { session: Session };
-      try {
-        refreshed = await apiRequest("/api/auth/session", {
-          method: "POST",
-          body: JSON.stringify({ action: "refresh", refreshToken: session.refreshToken }),
-        });
-      } catch (error) {
-        if (error instanceof Error && error.message === "Session expired") {
-          const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
-          if (current?.userId === session.userId && current.refreshToken === session.refreshToken) {
-            await removeLocal(STORAGE_KEYS.session);
-          }
-        }
-        throw error;
-      }
-      session = refreshed.session;
-      if (expectedUserId && session.userId !== expectedUserId) throw new Error("Account changed");
-      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
-      if (current?.userId !== session.userId || current.refreshToken !== previousRefreshToken) {
-        throw new Error("Account changed");
-      }
-      await writeLocal({ [STORAGE_KEYS.session]: session });
-    }
-    requestSession = session;
-    headers.Authorization = `Bearer ${session.accessToken}`;
+    requestSession = await getCurrentSession(expectedUserId);
+    headers.Authorization = `Bearer ${requestSession.accessToken}`;
   }
 
   const controller = typeof AbortController === "function" ? new AbortController() : null;
