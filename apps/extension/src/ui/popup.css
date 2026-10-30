@@ -219,6 +219,16 @@ a:focus-visible {
   font-size: 12px;
 }
 
+.ql-deck-select {
+  width: 100%;
+  margin: 6px 0;
+  padding: 7px 9px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+}
+
 .ql-save-btn {
   margin-top: 8px;
   padding: 5px 10px;

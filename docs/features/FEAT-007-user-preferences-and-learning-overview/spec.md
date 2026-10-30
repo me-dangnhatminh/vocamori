@@ -59,6 +59,8 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 - **`REQ-024`**: Store an interface language independently from the translation target; choose `vi` or `en` and default from the browser language when unset. Localization coverage is partial.
 
 ## 9. Business Rules
+
+The existing `activeDeck` preference is also changed by lookup Deck pickers. Web refreshes it on focus and asks the linked Extension to sync it after a successful Web update; Extension changes use the existing owner-scoped preference queue.
 - **25 Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
   - Booleans: `enabled`, `autoTranslateSelection`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.

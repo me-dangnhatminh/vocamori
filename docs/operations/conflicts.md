@@ -34,6 +34,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`CONFLICT-001`](#conflict-001-sm-2-easy-grade-interval-formula-divergence-between-ts-and-sql) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical Easy interval and ease-cap drift; TypeScript now follows SQL. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
 | [`CONFLICT-009`](#conflict-009-sm-2-floating-point-rounding-diverges-from-sql-numeric) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical binary rounding drift; TypeScript now uses decimal-aligned integer arithmetic. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
+| [`CONFLICT-010`](#conflict-010-chrome-storage-drops-undefined-session-default) | **High** | Runtime discrepancy (Chrome vs test mock) | Offline sync could omit the session when Chrome serialized an `undefined` storage default. | `resolved` | `FEAT-003` / `REQ-011` |
 | [`CONFLICT-002`](#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog) | **Low** | Contract Discrepancy (`Extension` vs `API`) | `TRANSLATION_ENGINE_CATALOG` and `/api/translate` allow `2,000` chars, but Extension `translateSelection` rejects selections `> 1,000` chars. | `open` | `FEAT-002` / `DOC-CONTRACT-001` |
 | [`CONFLICT-003`](#conflict-003-siliconflow-preference-key-validated-in-shared-schema-but-absent-from-ui-and-web-preferences-state) | **Low** | Incomplete Wiring (`Shared` vs `UI`) | `ALLOWED_PREFERENCE_KEYS` includes `"siliconflowModel"`, but neither `UserPreferencesState` (Web) nor Extension UI exposes a setting control for it. | `open` | `FEAT-007` / `DOC-CONTRACT-001` |
 | [`CONFLICT-004`](#conflict-004-bilingualparagraphmode-preference-key-validated-in-shared-schema-but-unimplemented-in-content-scripts) | **Low** | Unimplemented Preference (`Shared` vs `Extension`) | `ALLOWED_PREFERENCE_KEYS` allows `"bilingualParagraphMode"`, but no content script or web view reads or acts on this setting. | `open` | `FEAT-006` / `FEAT-007` |
@@ -45,6 +46,14 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 ---
 
 ## 2. Detailed Conflict Records
+
+### `CONFLICT-010`: Chrome Storage Drops Undefined Session Default
+
+- **Status**: `resolved` — the existing offline-sync and ownerless-import requirements determine the intended behavior.
+- **Evidence**: Chrome removed `session: undefined` from the defaults passed to `chrome.storage.local.get`, so sync could treat an authenticated user as signed out while queue entries remained pending. Earlier in-memory mocks preserved the undefined property and missed the discrepancy.
+- **Resolution**: `apps/extension/src/features/vocabulary/background.ts` and `apps/extension/src/features/auth/background.ts` explicitly request the session key in a key array. The vocabulary sync mock now models Chrome's serialization; `apps/extension/tests/cross-surface.test.cjs` and `scripts/test-phase-2a-browser.cjs` cover replay after worker restart.
+
+---
 
 ### `CONFLICT-001`: SM-2 `easy` Grade Interval Formula Divergence Between TS and SQL
 - **Status**: `resolved` — human confirmed PostgreSQL behavior, including 7 days for `reps = 1`, `intervalDays = 1`, `easeFactor = 2.50`, on 2026-10-28.

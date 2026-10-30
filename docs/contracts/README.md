@@ -88,19 +88,31 @@ All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
 | `sync-pending-sentences` | `http(s)` tab | `syncPendingSentences` | `{}` → `{ synced: number }`. |
 | `save-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ item: SavedWord }` → `{ saved: true, pending?: true }`. |
 | `review-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ id?, word, grade }` → `{ ok: true, srs: SrsRecord, pending?: true }`. |
-| `delete-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ id?, word, targetLanguage? }` → `{ ok: true, pending: boolean }`. |
+| `delete-word` | Popup / Side Panel / `http(s)` tab | `handleVocabulary` | `{ word, id?, revision?, wordIdentity?, queueMutationId?, queuedSavedAt?, operationId? }` → `{ ok: true, pending: boolean }`. A remote ID requires its captured revision; a local deletion requires lexical identity and only removes the captured queue version. |
+| `open-caption-studio` | Top-level YouTube watch tab | `handleStudioBridge` | `{ transfer: { videoId, language, positionMs, cues, truncated } }` → opens a Studio tab; cues are observed DOM captions only. |
+| `read-studio-caption-transfer`, `ack-studio-caption-transfer` | Assigned top-level Studio tab on the configured origin | `handleStudioBridge` | `{ id, userId }` → `{ transfer, expiresAt }` or `{ ok: true }`; owner and target tab must match. The expiry is an epoch-millisecond timestamp 15 minutes after creation, checked again when Studio applies a pending transfer. |
+| `list-save-decks`, `select-save-deck` | Popup / Side Panel / top-level `http(s)` tab | `handleSaveDecks` | List refreshes account-scoped names online and falls back to the owner's cache offline; select accepts `{ deck }` and queues preference sync for that owner. |
+| `list-rejected-sync`, `retry-rejected-sync`, `clear-rejected-sync` | Popup / Side Panel only | `handleRejectedSync` | List is scoped to the current owner; retry accepts `{ id, patch }` with editable source, language and lexical fields as applicable; clear accepts `{ id }` or `{ ids }`. |
+| `list-word-deletion-candidates` | Popup / Side Panel / top-level `http(s)` tab | `handleUndoDeletion` | `{ word, targetLanguage? }` → `{ ownerId, items }`; each item identifies a saved lexeme and includes its revision or local mutation identifier where available. |
+| `stage-word-deletion`, `cancel-word-deletion`, `list-pending-undo` | Popup / Side Panel / top-level `http(s)` tab | `handleUndoDeletion` | Stage accepts the selected candidate's `{ word, id?, targetLanguage?, sourceLanguage?, lemma?, partOfSpeech?, revision?, savedAt?, queueMutationId?, expectedOwnerId? }`. The UI supplies the owner captured when listing candidates (including `null` for a local owner), preventing a stale choice from crossing an account change. Cancel accepts `{ operationId }`; list returns `{ items, notices }`, scoped to the current owner. |
+| `dismiss-undo-notice` | Popup / Side Panel / top-level `http(s)` tab | `handleUndoDeletion` | `{ id }` dismisses a deletion notice belonging to the current owner. |
 | `sync-preferences` | Popup / Side Panel (`http(s)` tab allowed inside handler after popup gate) | `syncPreferences` | `{ patch?: Record<string, unknown> }` → `{ settings, updatedAt }`. |
 | `auth-state` | Popup / Side Panel only | `auth.handle` | `{}` → `{ email: string \| null, localWordCount: number }`. |
 | `resolve-local-words` | Popup / Side Panel only | `auth.handle` | `{ choice: "import" \| "keep" }` → retains ownerless words locally or assigns them to the signed-in account. |
 | `bridge-status`, `bridge-adopt-session`, `bridge-get-session`, `bridge-sign-out`, `bridge-resolve-local-words`, `bridge-sync-preferences` | Top-level content script on the configured Lingora origin | `auth.handleBridge` | Versioned page bridge. Status exposes account metadata only; session-bearing operations are restricted to the configured origin and matched account. `bridge-sign-out` and its `bridge-auth-changed` event can include a non-secret `sessionId` so delayed requests or events cannot sign out a newer login. An explicit same-account Web recovery can replace the Extension session after the new token is verified. |
 | `sign-in` / `sign-up` | Popup / Side Panel only | `auth.handle` | `{ email, password }` → `{ email: string \| null, confirmationRequired: boolean }`. |
 | `sign-out` | Popup / Side Panel only | `auth.handle` | `{}` → `{ ok: true }`. |
-| `list-words` | Popup / Side Panel only | `handleVocabulary` | `{}` → `{ words: SavedWord[], online: boolean, decks?: string[], rejectedCount?: number, authExpired?: boolean, error?: string }`. |
+| `list-words` | Popup / Side Panel only | `handleVocabulary` | `{}` → `{ ownerId: string \| null, words: SavedWord[], online: boolean, decks?: string[], rejectedCount?: number, authExpired?: boolean, error?: string }`. |
 | `create-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string }` → `{ ok: true, pending?: true }`. |
 | `rename-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string, newName: string }` → `{ ok: true }`. |
 | `delete-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string }` → `{ ok: true }`. |
 | `update-word` | Popup / Side Panel only | `handleVocabulary` | `{ id?, word, context, translation }` → `{ ok: true, pending?: true }`. |
 | `move-word` | Popup / Side Panel only | `handleVocabulary` | `{ id?, word, deck }` → `{ ok: true }`. |
+
+#### Undo and save reconciliation storage
+
+- `chrome.storage.local.pendingWordSaveClaims` holds `{ ownerId, identity }` markers written before a queued word POST. A marker survives worker termination and is cleared after the corresponding queue version, including any newer queued version of that identity, is confirmed. A definitive first-attempt HTTP 400 also clears it; an earlier uncertain request keeps it guarded. While a marker remains, staging deletion of that identity is refused; reconnect and retry sync first. Repair and retry a rejected item with its original identity to reconcile an earlier uncertain request.
+- `chrome.storage.local.undoDeletionNotices` holds up to 100 `{ id, ownerId, word, message }` notices when a conditional deletion conflicts or a legacy deletion lacks the revision needed to verify it. `list-pending-undo` returns only the current owner's notices, and `dismiss-undo-notice` removes only that owner's matching notice. These records contain no authentication tokens.
 
 ### 3.2 Background / Side Panel → Tab Content Script (`chrome.tabs.sendMessage`)
 | Message `type` | Sender | Receiver (`src/content/web.ts`) | Payload & Response |

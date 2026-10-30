@@ -64,16 +64,27 @@ pnpm build:ext
   2. Enable **Developer mode**.
   3. Click **Load unpacked** and select `apps/extension/.output/chrome-mv3/`.
 
+### 2.4 Cross-Surface Browser Smoke Test
+
+With the local Supabase stack running, `apps/web/.env.local` generated and port 3000 free, run:
+
+```sh
+pnpm test:phase2a:browser
+```
+
+This opt-in test requires Node.js 22+, Docker and a headless Chrome/Chromium executable; set `CHROME_BIN` if it is not found automatically. It builds the Extension, starts an isolated Web server and Chrome profile, and creates and removes a disposable local account. It checks caption handoff and video switching, Deck selection in Studio and Popup, Inspector retry and keyboard dismissal, worker restart, Web word and sentence Undo after reload, sentence deletion after expiry, lexical identity during deletion, and Add Vocab auto-fill. External lookup is stubbed where needed; Deck and vocabulary operations use the local API. It rejects non-local Supabase configuration.
+
 ---
 
 ## 3. Database Migration & Upgrade Procedures (`Observed`)
 
 ### 3.1 Applying Migrations to a Fresh or Existing Database
-Apply the four ordered migrations in `supabase/migrations/`:
+Apply the five ordered migrations in `supabase/migrations/`:
 1. `20261025000000_core_v1.sql`
 2. `20261026000000_learning_center.sql`
 3. `20261027000000_deck_management.sql`
 4. `20261028000000_vocab_sync_and_crud.sql`
+5. `20261030000000_vocab_mutation_revision.sql`
 
 ### 3.2 Repairing Legacy Migration History (`20261025000001` / `20261025000002`)
 Per `README.md`:

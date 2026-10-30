@@ -321,7 +321,9 @@ test("selected word card saves with the heart and toggles known status separatel
     }
     set className(value) { this._className = value; this.classes = new Set(value.split(/\s+/).filter(Boolean)); }
     get className() { return this._className || ""; }
-    append(...children) { this.children.push(...children); }
+    append(...children) { this.children.push(...children); for (const child of children) child.parent = this; }
+    remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
+    focus() {}
     attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
     replaceChildren(...children) { this.children = children; }
     addEventListener(name, callback) { this.listeners[name] = callback; }
@@ -373,6 +375,8 @@ test("selected word card saves with the heart and toggles known status separatel
   };
   const messages = [];
   const storageChanges = [];
+  let highlightWords = [];
+  let deletionCandidates = [];
   let onStorageChanged;
   const playedAudio = [];
   const chrome = {
@@ -387,7 +391,7 @@ test("selected word card saves with the heart and toggles known status separatel
       onMessage: { addListener: () => {} },
       sendMessage: (message, callback) => {
         messages.push(message);
-        if (message.type === "get-highlight-words") callback({ words: [] });
+        if (message.type === "get-highlight-words") callback({ words: highlightWords });
         else if (message.type === "translate-selection") callback({
           translation: "phút", phonetic: "ˈmɪnɪts",
           pronunciations: {
@@ -399,7 +403,8 @@ test("selected word card saves with the heart and toggles known status separatel
         else if (message.type === "record-word-lookup") callback({ count: 1 });
         else if (message.type === "get-word-lookup-count") callback({ count: 1 });
         else if (message.type === "save-word") callback({ saved: true });
-        else if (message.type === "delete-word") callback({ ok: true });
+        else if (message.type === "list-word-deletion-candidates") callback({ ownerId: "user-a", items: deletionCandidates });
+        else if (message.type === "stage-word-deletion") callback({ operation: {} });
       }
     }
   };
@@ -470,8 +475,29 @@ test("selected word card saves with the heart and toggles known status separatel
   assert.equal(messages.at(-1).type, "save-word");
   assert.equal(messages.at(-1).item.context, "Take three minutes.");
   assert.equal(saved.title, "Xóa từ");
+  const noun = { id: "00000000-0000-4000-8000-000000000001", revision: "00000000-0000-4000-8000-000000000011", word: "minutes", lemma: "minute", partOfSpeech: "noun", sourceLanguage: "en", targetLanguage: "vi" };
+  const verb = { id: "00000000-0000-4000-8000-000000000002", revision: "00000000-0000-4000-8000-000000000012", word: "minutes", lemma: "minute", partOfSpeech: "verb", sourceLanguage: "en", targetLanguage: "vi" };
+  deletionCandidates = [noun, verb];
+  highlightWords = ["minutes"];
   saved.listeners.click();
-  assert.equal(messages.at(-1).type, "delete-word");
+  assert.equal(messages.filter(message => message.type === "stage-word-deletion").length, 0, "ambiguous words require explicit selection");
+  let picker = bubble.querySelector(".word-delete-picker");
+  assert.ok(picker);
+  onStorageChanged({ session: { newValue: { userId: "user-b" } } }, "local");
+  assert.equal(bubble.querySelector(".word-delete-picker"), null, "account change clears the old owner's choices");
+  saved.listeners.click();
+  picker = bubble.querySelector(".word-delete-picker");
+  assert.match(picker.children[2].textContent, /verb/);
+  picker.children[2].listeners.click();
+  const firstDeletion = messages.filter(message => message.type === "stage-word-deletion").at(-1);
+  assert.equal(firstDeletion.id, verb.id);
+  assert.equal(firstDeletion.revision, verb.revision);
+  assert.equal(firstDeletion.expectedOwnerId, "user-a");
+  assert.equal(saved.title, "Xóa từ", "remaining homonym stays highlighted");
+  deletionCandidates = [noun];
+  highlightWords = [];
+  saved.listeners.click();
+  assert.equal(messages.filter(message => message.type === "stage-word-deletion").at(-1).id, noun.id);
   assert.equal(saved.title, "Lưu từ");
 });
 
@@ -852,9 +878,12 @@ test("background tries the selected free engine first", async () => {
 
 test("web vocabulary can be removed by heart and lookup counts are per word", async () => {
   let onMessage;
+  let now = Date.now();
+  class TestDate extends Date { static now() { return now; } }
   const storage = { savedWords: [], wordLookupCounts: {} };
   const chrome = {
     runtime: {
+      id: "test",
       getURL: path => `chrome-extension://test/${path}`,
       onMessage: { addListener: callback => { onMessage = callback; } }
     },
@@ -866,8 +895,8 @@ test("web vocabulary can be removed by heart and lookup counts are per word", as
     } },
     tabs: { query: (_query, callback) => callback([]) }
   };
-  runInNewContext(readExtension("background.js"), { chrome, URL, TextEncoder, Date });
-  const send = (message, sender = { url: "https://example.com/", tab: { url: "https://example.com/" } }) =>
+  runInNewContext(readExtension("background.js"), { chrome, URL, TextEncoder, Date: TestDate, crypto: require("node:crypto").webcrypto, setTimeout: () => 0, clearTimeout: () => {} });
+  const send = (message, sender = { id: "test", frameId: 0, url: "https://example.com/", tab: { id: 1, url: "https://example.com/" } }) =>
     new Promise(resolve => {
       const keepAlive = onMessage(message, sender, resolve);
       if (keepAlive !== true) resolve(undefined);
@@ -877,18 +906,28 @@ test("web vocabulary can be removed by heart and lookup counts are per word", as
   assert.equal(storage.savedWords.length, 1);
   assert.equal((await send({ type: "record-word-lookup", word: "minutes" })).count, 1);
   assert.equal((await send({ type: "record-word-lookup", word: "MINUTES" })).count, 2);
-  assert.equal((await send({ type: "delete-word", word: "minutes" })).ok, true);
+  const candidates = await send({ type: "list-word-deletion-candidates", word: "minutes", targetLanguage: "vi" });
+  assert.equal(candidates.items.length, 1);
+  assert.ok((await send({ type: "stage-word-deletion", ...candidates.items[0], expectedOwnerId: candidates.ownerId })).operation);
+  assert.equal(storage.savedWords.length, 1);
+  now += 5001;
+  await send({ type: "auth-state" }, { url: "chrome-extension://test/popup.html" });
+  for (let i = 0; i < 30 && storage.savedWords.length; i++) await new Promise(resolve => setImmediate(resolve));
   assert.equal(storage.savedWords.length, 0);
 });
 
 test("web vocabulary heart removes the signed-in user's cloud word", async () => {
   let onMessage;
+  let now = Date.now();
+  class TestDate extends Date { static now() { return now; } }
   const wordId = "123e4567-e89b-12d3-a456-426614174000";
+  const revision = "123e4567-e89b-12d3-a456-426614174001";
   const session = { accessToken: "token", refreshToken: "refresh", expiresAt: Math.floor(Date.now() / 1000) + 3600, userId: "reader" };
-  const storage = { session, savedWords: [], wordCache: { userId: "reader", cachedAt: Date.now(), words: [{ id: wordId, word: "minutes" }] } };
+  const storage = { session, savedWords: [], wordCache: { userId: "reader", cachedAt: Date.now(), words: [{ id: wordId, revision, word: "minutes", targetLanguage: "vi" }] } };
   const requests = [];
   const chrome = {
     runtime: {
+      id: "test",
       getURL: path => `chrome-extension://test/${path}`,
       onMessage: { addListener: callback => { onMessage = callback; } }
     },
@@ -901,19 +940,24 @@ test("web vocabulary heart removes the signed-in user's cloud word", async () =>
     tabs: { query: (_query, callback) => callback([]) }
   };
   runInNewContext(readExtension("background.js"), {
-    chrome, URL, TextEncoder, Date,
+    chrome, URL, TextEncoder, Date: TestDate, crypto: require("node:crypto").webcrypto, setTimeout: () => 0, clearTimeout: () => {},
     fetch: async (url, options = {}) => {
       requests.push({ url: String(url), method: options.method || "GET" });
       return { ok: true, json: async () => options.method === "DELETE" ? {} : { words: [{ id: wordId, word: "minutes" }] } };
     }
   });
   const response = await new Promise(resolve => onMessage(
-    { type: "delete-word", word: "minutes" },
-    { url: "https://example.com/", tab: { url: "https://example.com/" } }, resolve
+    { type: "stage-word-deletion", id: wordId, revision, word: "minutes", sourceLanguage: "en", targetLanguage: "vi", lemma: "minutes", partOfSpeech: "unknown", expectedOwnerId: "reader" },
+    { id: "test", frameId: 0, url: "https://example.com/", tab: { id: 1, url: "https://example.com/" } }, resolve
   ));
 
-  assert.equal(response.ok, true);
-  assert.ok(requests.some(request => request.method === "DELETE" && request.url.endsWith("/api/words")));
+  assert.ok(response.operation);
+  assert.equal(requests.some(request => request.method === "DELETE"), false);
+  now += 5001;
+  await new Promise(resolve => onMessage({ type: "auth-state" }, { url: "chrome-extension://test/popup.html" }, resolve));
+  for (let i = 0; i < 30 && !requests.some(request => request.method === "DELETE"); i++) await new Promise(resolve => setImmediate(resolve));
+  assert.ok(requests.some(request => request.method === "DELETE" && request.url.endsWith(`/api/words/${wordId}?revision=${revision}`)));
+  for (let i = 0; i < 30 && storage.wordCache.words.length; i++) await new Promise(resolve => setImmediate(resolve));
   assert.equal(storage.wordCache.words.length, 0);
 });
 
@@ -934,6 +978,7 @@ test("offline words and sentences sync after sign-in without importing another a
     },
     storage: { local: {
       get: async query => typeof query === "string" ? { [query]: storage[query] }
+        : Array.isArray(query) ? Object.fromEntries(query.map(key => [key, storage[key]]))
         : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
       set: async values => Object.assign(storage, values),
       remove: async key => { delete storage[key]; }
@@ -989,12 +1034,13 @@ test("vocabulary decks follow saved words through local save, move, and listing"
     runtime: { getURL: path => `chrome-extension://test/${path}`, onMessage: { addListener: callback => { onMessage = callback; } } },
     storage: { local: {
       get: async query => typeof query === "string" ? { [query]: storage[query] }
+        : Array.isArray(query) ? Object.fromEntries(query.map(key => [key, storage[key]]))
         : Object.fromEntries(Object.entries(query).map(([name, fallback]) => [name, storage[name] ?? fallback])),
       set: async values => Object.assign(storage, values)
     } },
     tabs: { query: (_query, callback) => callback([]) }
   };
-  runInNewContext(readExtension("background.js"), { chrome, URL, TextEncoder, Date });
+  runInNewContext(readExtension("background.js"), { chrome, URL, TextEncoder, Date, crypto: require("node:crypto").webcrypto });
   const send = (message, sender) => new Promise(resolve => onMessage(message, sender, resolve));
   const page = { tab: { url: "https://example.com/lesson" } };
   const panel = { url: "chrome-extension://test/vocabulary.html" };

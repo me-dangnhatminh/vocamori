@@ -38,7 +38,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 4. Actors and Permissions
 - **Anonymous Extension User**: Can use all Extension YouTube HUD, caption translation, word lookup, sentence saving (queued locally), Shadowing, and Dictation features on `https://www.youtube.com/*`.
-- **Authenticated User (`authenticated`)**: Can access `/learning/youtube` and `/learning/youtube/[id]` on the Web app (unauthenticated visitors are redirected to `/`), save custom transcripts in `localStorage` isolated by `user.id`, and save words (into the `"YouTube"` deck) and timestamped sentences to Supabase.
+- **Authenticated User (`authenticated`)**: Can access `/learning/youtube` and `/learning/youtube/[id]` on the Web app, save custom transcripts in `localStorage` isolated by `user.id`, and save words into the selected Deck and timestamped sentences to Supabase.
 
 ## 5. Scope
 - Web YouTube Catalog (`/learning/youtube/page.tsx`, `youtube-recommendations.ts`) and Studio (`/learning/youtube/[id]/page.tsx`, `YouTubePlayer.tsx`, `youtube.ts`).
@@ -57,8 +57,9 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 8. Functional Requirements
 - **`REQ-016`**: Provide `/learning/youtube` catalog (5 videos, 2 NASA ready-to-practice VTTs), URL/ID validation (`youtubeWatchUrl`), and client-side SRT/VTT/timestamped transcript preview, editing, validation, and `localStorage` persistence (`MAX_SAVED_TRANSCRIPTS = 8`).
-- **`REQ-017`**: Synchronize active cues (`cueIndexForStudyTime`), prefetch nearby translations, support 5 subtitle display modes (`original`, `target`, `bilingual`, `multilingual`, `blur`), playback speed, auto-pause, loop, clickable word lookup/save (`deck: "YouTube"`), sentence saving, and Watch/Shadowing/Dictation modes in Web Studio.
+- **`REQ-017`**: Synchronize active cues (`cueIndexForStudyTime`), prefetch nearby translations, support 5 subtitle display modes (`original`, `target`, `bilingual`, `multilingual`, `blur`), playback speed, auto-pause, loop, clickable word lookup/save into the selected Deck, sentence saving, and Watch/Shadowing/Dictation modes in Web Studio.
 - **`REQ-018`**: Render Shadow DOM captions, HUD, and Drawer on `https://www.youtube.com/*` in the Extension, supporting CJK/Latin word segmentation (`segmentCaptionTokens`), keyboard shortcuts (`A`/`S`/`D`/`Q`/`R`/`B`), and `open-caption-word` lookup.
+- **`REQ-025`**: Transfer a partial, bounded snapshot of captions already observed in a YouTube tab to the assigned Web Studio tab on explicit user action. The source remains the rendered DOM; caption endpoints are never requested.
 
 ## 9. Business Rules
 - **`BR-YT-001`**: Web YouTube Studio never contacts YouTube caption endpoints. Imported transcripts must be `<= 200,000` chars, contain `1..500` cues with strictly increasing `startMs` (`endMs > startMs`), and `1..1,000` chars per cue (`captions.ts:41-54`).
@@ -71,7 +72,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
    - Loads saved user transcript from `localStorage` if present; otherwise loads curated NASA VTT if `recommendation.transcriptPath` exists.
    - Every `500ms`, polls `player.getCurrentTime()`, handles cue boundary auto-pause / loop, and updates `activeIndex` via `cueIndexForStudyTime(cues, currentTimeMs)`.
    - Prefetches `/api/translate` for `cues.slice(max(0, activeIndex - 1), activeIndex + 2)` in `targetLanguage` (plus `secondaryLanguage` for `activeIndex` when `languageMode === "multilingual"`).
-   - Clicking a word token (`segmentCaptionTokens`) pauses playback, opens the portal popover (`lookupWord`), queries `/api/dictionary` + `/api/translate` in parallel, and allows saving the word to `/api/words` under `deck: "YouTube"` with `?t=<seconds>` in the URL.
+   - Clicking a word token (`segmentCaptionTokens`) pauses playback, opens the portal popover (`lookupWord`), queries `/api/dictionary` + `/api/translate` in parallel, and allows saving the word to `/api/words` under the selected active Deck with `?t=<seconds>` in the URL.
 2. **Web Studio Shadowing & Dictation Flow**:
    - In **Dictation** mode, `hideAnswer` masks the cue via `<DictationMask />` (`·` for unrevealed letters, showing typed letters as `is-typed` / `is-mismatch` and revealing whole words when the lightbulb hint button is clicked). Submitting calls `evaluateDictationAttempt(cue.sourceText, attempt)`.
    - In **Shadowing** mode, `useShadowingRecorder` pauses the video, captures microphone audio via `MediaRecorder` (`navigator.mediaDevices.getUserMedia`) and speech-to-text via `SpeechRecognition` / `webkitSpeechRecognition`, allows playing back the user's recorded voice (`playOwnRecording`), and evaluates the transcript via `evaluateShadowingAttempt(cue.sourceText, attempt)`.
@@ -98,6 +99,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-03` (`observed`)**: **Given** a Japanese or Chinese caption without spaces on YouTube, **When** `segmentCaptionTokens(text, language)` runs, **Then** it uses `Intl.Segmenter` (`granularity: "word"`) to split word tokens into clickable lookup buttons while preserving non-word punctuation as text nodes.
 - **`AC-005-04` (`observed`)**: **Given** a learner in Dictation mode (either in Web Studio or Extension YouTube Drawer), **When** Dictation mode is active and unsubmitted, **Then** both source and translated caption lines are hidden/masked until checked or exited.
 - **`AC-005-05` (`observed`)**: **Given** a playing YouTube video, **When** a caption word is clicked, **Then** the video is paused before the lookup message is sent.
+- **`AC-005-06` (`observed`)**: **Given** observed captions on a YouTube watch tab, **When** the learner opens Studio, **Then** the assigned tab receives a partial transcript at the current position, with estimated timings and without replacing an existing track automatically. The handoff is scoped to the tab and account and expires after 15 minutes.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `POST /api/words`, `POST /api/sentences` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -123,6 +125,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 18. Test References
 - `apps/extension/tests/learning-center.test.cjs` (lines 61–479)
+- `apps/extension/tests/cross-surface.test.cjs` (handoff validation and isolation)
 - `apps/extension/tests/extension.test.cjs` (`"caption translation, saving with context, and caption removal"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
 - `packages/shared/tests/shared.test.cjs` (Tests 5 & 6)
 

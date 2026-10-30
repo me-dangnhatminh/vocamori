@@ -11,6 +11,8 @@ declare
   repeated_review jsonb;
   overview jsonb;
   shared_lexeme_id bigint;
+  original_revision uuid;
+  updated_revision uuid;
 begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
     values
@@ -20,7 +22,17 @@ begin
         'lingora-outsider-probe@example.invalid', '', now(), now());
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
   insert into public.vocabs (user_id, word, context, url)
-    values (owner_id, 'probe', 'A probe sentence.', '') returning id into word_id;
+    values (owner_id, 'probe', 'A probe sentence.', '') returning id, mutation_revision into word_id, original_revision;
+  if original_revision is null then raise exception 'New vocab has no revision'; end if;
+  update public.vocabs set context = 'A later save.', mutation_revision = original_revision where id = word_id
+    returning mutation_revision into updated_revision;
+  if updated_revision is null or updated_revision = original_revision then
+    raise exception 'Updating a vocab must replace its revision';
+  end if;
+  delete from public.vocabs where id = word_id and user_id = owner_id and mutation_revision = original_revision;
+  if not exists (select 1 from public.vocabs where id = word_id) then
+    raise exception 'Conditional delete removed a newer vocab';
+  end if;
   if not exists (
     select 1 from public.vocabs v join public.lexemes l on l.id = v.lexeme_id
       join public.forms f on f.lexeme_id = l.id and f.form_kind = 'canonical'
@@ -71,6 +83,7 @@ begin
   delete from public.vocabs where user_id = owner_id and word = 'unreviewed';
   update public.vocabs set translation = 'newer meaning', phonetic = 'newer pronunciation',
     context = 'Newer context', saved_at = '2026-10-26T00:00:00Z', deck = 'Empty deck' where id = word_id;
+  select mutation_revision into original_revision from public.vocabs where id = word_id;
   perform public.upsert_user_vocabs(jsonb_build_array(jsonb_build_object(
     'lexeme_id', (select lexeme_id from public.vocabs where id = word_id), 'target_language_code', 'vi',
     'word', 'probe', 'context', '', 'url', '', 'translation', 'old meaning', 'phonetic', '',
@@ -78,6 +91,9 @@ begin
   if not exists (select 1 from public.vocabs where id = word_id and context = 'Newer context'
       and translation = 'newer meaning' and phonetic = 'newer pronunciation' and deck = 'Empty deck' and reps = 1) then
     raise exception 'Stale sync overwrote newer content or SRS';
+  end if;
+  if (select mutation_revision from public.vocabs where id = word_id) = original_revision then
+    raise exception 'Upserting a vocab did not refresh its revision';
   end if;
   insert into public.vocabs (user_id, word, deck) values (owner_id, 'temporary', 'Auto deck');
   delete from public.vocabs where user_id = owner_id and word = 'temporary';

@@ -82,6 +82,10 @@ components:
         id:
           type: string
           format: uuid
+        revision:
+          type: string
+          format: uuid
+          description: Opaque database revision returned for saved vocabulary; changes on every update.
         word:
           type: string
           minLength: 1
@@ -392,13 +396,22 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: revision
+          in: query
+          required: false
+          description: Delete only if the vocabulary revision still matches; omit for legacy unconditional deletion.
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
-          description: Deleted
+          description: Deleted or already absent for the authenticated account
         "400":
-          description: Invalid word ID
+          description: Invalid word ID or revision
         "401":
           description: Sign in required
+        "409":
+          description: The authenticated account's word exists but its revision no longer matches
         "503":
           description: Vocabulary service unavailable
   /api/decks:

@@ -73,6 +73,14 @@ This document connects every product requirement (`REQ-XXX`, `REQ-NFR-XXX`), fea
 
 ## 3. Identified Test Coverage Gaps (`Observed`)
 
+| Requirement | Acceptance | Implementation | Verification | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `REQ-025` | `AC-005-06` | `apps/extension/src/features/learning-center/studio-bridge.ts`, `apps/web/src/features/learning-center/studio-bridge.ts` | `apps/extension/tests/cross-surface.test.cjs`, `scripts/test-phase-2a-browser.cjs` (including video change) | Partial (Web account switch with a pending transfer lacks browser coverage) |
+| `REQ-026` | `AC-003-05` | `apps/extension/src/features/vocabulary/save-decks.ts`, `apps/web/src/app/learning/youtube/[id]/page.tsx` | `apps/extension/tests/cross-surface.test.cjs`, `scripts/test-phase-2a-browser.cjs` (Studio and Popup Deck selection) | Partial (web-page bubble picker needs browser coverage) |
+| `REQ-027` | `AC-003-06` | `apps/web/src/features/learning-center/RecallDeckWorkspace.tsx` | `scripts/test-phase-2a-browser.cjs`: dirty field preservation and consecutive save | Verified for the browser scenario |
+| `REQ-028` | `AC-003-07` | `apps/extension/src/features/vocabulary/rejected-sync.ts`, `apps/extension/src/ui/vocabulary.ts` | `apps/extension/tests/cross-surface.test.cjs`, `apps/extension/tests/vocabulary-sync.test.cjs`, `scripts/test-phase-2a-browser.cjs`: retry, Escape and focus restoration | Partial (Inspector visual and other action coverage remain) |
+| `REQ-029` | `AC-003-08` | `apps/extension/src/features/vocabulary/undo-deletion.ts`, `apps/extension/src/features/vocabulary/background.ts`, `apps/web/src/features/learning-center/UndoDeletionProvider.tsx` | `apps/extension/tests/cross-surface.test.cjs`: owner switching, queue identity, revision conflict and uncertain save across worker restart; `scripts/test-phase-2a-browser.cjs`: Web word/sentence reload and Undo, sentence expiry, Extension worker restart | Partial (other UI entry points need broader browser coverage) |
+
 Phase 1 is closed with debt recorded in [`docs/STATES.md`](../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28). `REQ-023` / `AC-001-05` maps to `apps/extension/tests/auth-bridge.test.cjs` and `apps/extension/tests/extension.test.cjs`; automatic Web recovery after linked access-token expiry and the worker-restart browser scenario remain `P1-DEBT-01` / `P1-DEBT-03`. `REQ-024` / `AC-007-05` maps to `packages/shared/tests/shared.test.cjs` and `apps/extension/tests/localize-ui.test.cjs`; full dynamic/error localization remains `P1-DEBT-02`.
 
 `REQ-014` / `AC-004-05` and `AC-004-06` map to the all-due and Quiz scenarios in `apps/extension/tests/learning-center.test.cjs`. `REQ-018` / `AC-005-05` maps to the caption-click scenario in `apps/extension/tests/extension.test.cjs`.

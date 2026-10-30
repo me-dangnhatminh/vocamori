@@ -1,4 +1,4 @@
-import { STORAGE_KEYS, readLocal, removeLocal, writeLocal } from "./storage";
+import { STORAGE_KEYS, readLocal, removeLocal, withSessionMutation, writeLocal } from "./storage";
 import type { DataRecord, Session } from "@lingora/shared";
 
 declare const __LINGORA_API_ORIGIN__: string;
@@ -22,16 +22,20 @@ export async function getCurrentSession(expectedUserId?: string): Promise<Sessio
         });
       } catch (error) {
         if (error instanceof Error && error.message === "Session expired") {
-          const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
-          if (current?.userId === previous.userId && current.refreshToken === previous.refreshToken) await removeLocal(STORAGE_KEYS.session);
+          await withSessionMutation(async () => {
+            const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+            if (current?.userId === previous.userId && current.refreshToken === previous.refreshToken) await removeLocal(STORAGE_KEYS.session);
+          });
         }
         throw error;
       }
-      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
-      if (current?.userId !== previous.userId || current.refreshToken !== previous.refreshToken || refreshed.session.userId !== previous.userId) {
-        throw new Error("Account changed");
-      }
-      await writeLocal({ [STORAGE_KEYS.session]: refreshed.session });
+      await withSessionMutation(async () => {
+        const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+        if (current?.userId !== previous.userId || current.refreshToken !== previous.refreshToken || refreshed.session.userId !== previous.userId) {
+          throw new Error("Account changed");
+        }
+        await writeLocal({ [STORAGE_KEYS.session]: refreshed.session });
+      });
       return refreshed.session;
     })().finally(() => { refreshing = null; });
   }
@@ -69,10 +73,10 @@ export async function apiRequest<T extends DataRecord = DataRecord>(
   const result = await response.json().catch(() => ({})) as DataRecord;
   if (!response.ok) {
     if (authenticated && response.status === 401 && requestSession) {
-      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
-      if (current?.userId === requestSession.userId && current.accessToken === requestSession.accessToken) {
-        await removeLocal(STORAGE_KEYS.session);
-      }
+      await withSessionMutation(async () => {
+        const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+        if (current?.userId === requestSession.userId && current.accessToken === requestSession.accessToken) await removeLocal(STORAGE_KEYS.session);
+      });
     }
     throw Object.assign(new Error(typeof result.error === "string" ? result.error : `Request failed (${response.status})`), { status: response.status });
   }

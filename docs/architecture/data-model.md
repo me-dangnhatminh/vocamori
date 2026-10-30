@@ -36,6 +36,7 @@ All migrations live in `supabase/migrations/` and are applied in lexical order:
 | `20261026000000_learning_center.sql` | Renames legacy tables (`vocabulary` → `vocabs`, `saved_sentences` → `sentences`, `review_events` → `reviews`) if present; creates shared OntoLex-Lemon dictionary tables (`languages`, `lexical_sources`, `lexemes`, `forms`, `pronunciations`, `senses`, `sense_glosses`, `sense_translations`, `sense_examples`, `example_translations`); links `vocabs` to `lexeme_id` and `target_language_code`; adds SRS columns to `vocabs`; creates `decks`, `sentences`, and `reviews` tables; creates triggers and RPCs (`ensure_lexemes`, `create_deck`, `review_vocab`, `learning_overview`). |
 | `20261027000000_deck_management.sql` | Adds transactional `public.rename_deck(p_old_name, p_new_name)` and `public.delete_deck(p_name)` RPCs. |
 | `20261028000000_vocab_sync_and_crud.sql` | Adds `translation` and `phonetic` columns to `public.vocabs`; updates `sync_preference_decks()` to never delete decks from stale preference snapshots; adds `public.upsert_user_vocabs(p_rows)` RPC; adds cursor pagination indexes (`vocabs_user_cursor_idx`, `sentences_user_cursor_idx`); updates `public.learning_overview()` so `dueCount` (`review_stage <> 'new'`) and `newCount` (`review_stage = 'new'`) are mutually exclusive. |
+| `20261030000000_vocab_mutation_revision.sql` | Adds an opaque UUID revision to every vocabulary row and refreshes it on every update so a staged deletion can be conditional on the version originally observed. |
 
 ---
 
@@ -162,7 +163,7 @@ All 5 user tables reference `auth.users(id) on delete cascade`, enable RLS, revo
 | :--- | :--- | :--- | :--- | :--- |
 | `user_preferences` | `user_id` (`uuid`) | `settings jsonb not null default '{}'::jsonb`, `updated_at timestamptz` | PK on `user_id` | `SELECT`, `INSERT`, `UPDATE` |
 | `decks` | `id` (`uuid`) | `name` (`1..60` trimmed chars), `name_key` (`generated always as (lower(btrim(name))) stored`), `UNIQUE (user_id, name_key)` | `decks_user_name_idx (user_id, name)` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
-| `vocabs` | `id` (`uuid`) | `word` (`1..100`), `normalized_word` (`generated lower(btrim(word))`), `context` (`<= 2000`), `translation` (`<= 500`), `phonetic` (`<= 120`), `url` (`<= 2048`), `deck` (`1..60`, default `'My words'`), `lexeme_id` (`not null` FK `lexemes`), `target_language_code` (FK `languages`, default `'vi'`), `review_stage in ('new','learning','review','mastered')`, `interval_days >= 0`, `ease_factor between 1.30 and 9.99`, `reps >= 0`, `lapses >= 0`. | `vocabs_user_lexeme_target_idx UNIQUE (user_id, lexeme_id, target_language_code)`, `vocabs_user_saved_idx`, `vocabs_user_deck_idx`, `vocabs_user_normalized_word_idx`, `vocabs_user_due_idx`, `vocabs_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `vocabs` | `id` (`uuid`) | `mutation_revision` (`uuid`, generated on insert and every update), `word` (`1..100`), `normalized_word` (`generated lower(btrim(word))`), `context` (`<= 2000`), `translation` (`<= 500`), `phonetic` (`<= 120`), `url` (`<= 2048`), `deck` (`1..60`, default `'My words'`), `lexeme_id` (`not null` FK `lexemes`), `target_language_code` (FK `languages`, default `'vi'`), `review_stage in ('new','learning','review','mastered')`, `interval_days >= 0`, `ease_factor between 1.30 and 9.99`, `reps >= 0`, `lapses >= 0`. | `vocabs_user_lexeme_target_idx UNIQUE (user_id, lexeme_id, target_language_code)`, `vocabs_user_saved_idx`, `vocabs_user_deck_idx`, `vocabs_user_normalized_word_idx`, `vocabs_user_due_idx`, `vocabs_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
 | `sentences` | `id` (`uuid`) | `source_text` (`1..2000`), `translated_text` (`<= 2000`), `source_language` (`2..12`), `target_language` (`2..12`), `source_url` (`<= 2048`), `timestamp_ms between 0 and 864000000`, `UNIQUE (user_id, client_mutation_id)` | `sentences_user_saved_idx`, `sentences_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`, `INSERT`, `DELETE` |
 | `reviews` | `id` (`uuid`) | `vocab_id` (FK `vocabs` cascade), `client_mutation_id not null`, `grade in ('again','hard','good','easy')`, `UNIQUE (user_id, client_mutation_id)` | `reviews_user_time_idx (user_id, reviewed_at desc)` | `SELECT` only (writes go through `review_vocab` RPC) |
 
@@ -179,6 +180,8 @@ All 5 user tables reference `auth.users(id) on delete cascade`, enable RLS, revo
    - Trims `new.deck`, upserts `(new.user_id, new.deck)` into `public.decks`, and canonicalizes `new.deck` to the existing deck's casing (e.g., inserting `'my WORDS'` becomes `'My words'`).
 4. **`preference_decks`** (`AFTER INSERT OR UPDATE OF settings ON public.user_preferences` → `public.sync_preference_decks()`):
    - Iterates over `new.settings->'vocabularyDecks'` and inserts any missing deck names (`1..60` chars) into `public.decks` (`on conflict do nothing`). Never deletes existing decks (`20261028000000_vocab_sync_and_crud.sql`).
+5. **`vocab_mutation_revision`** (`BEFORE UPDATE ON public.vocabs` → `public.refresh_vocab_mutation_revision()`):
+   - Assigns a fresh opaque UUID even for updates that leave the visible content unchanged. An observed revision is used by conditional deletion to protect later saves across clients.
 
 ### 4.2 Security-Definer RPC Functions (`public.*`)
 All 7 RPC functions declare `security definer set search_path = public, pg_temp`, revoke execution from `public` and `anon`, and grant `execute` only to `authenticated`:
@@ -207,6 +210,8 @@ All 7 RPC functions declare `security definer set search_path = public, pg_temp`
 | `lingora-youtube-transcripts-v1:{userId}` | `transcript-storage.ts` | `SavedTranscript[]` (max `8` tracks per user, sorted by `savedAt desc`, auto-evicting oldest). |
 | `lingora-recall-settings-v1` | `RecallDeckWorkspace.tsx` | `Record<string, RecallSettings>` — Per-deck study setup (`order`, `scope`, `mode`, `limit`, `direction`). |
 
+Web IndexedDB database `lingora-undo-deletions-v1` stores owner-scoped pending word/sentence deletions with a five-second deadline and a short commit lease. No access or refresh tokens are stored in the outbox.
+
 ### 5.2 Chrome Extension (`chrome.storage.local` & `chrome.storage.sync`)
 Defined in `apps/extension/src/shared/storage.ts`:
 
@@ -218,7 +223,10 @@ Defined in `apps/extension/src/shared/storage.ts`:
 | `chrome.storage.local` | `pendingDeletions` | `PendingDeletion[]` — Tombstone queue of deleted words (`id`, `word`, `targetLanguage`, `ownerId`, `deletedAt`). |
 | `chrome.storage.local` | `pendingSentences` | `PendingSentence[]` — Offline queue of saved sentences (capped at `MAX_PENDING_SENTENCES = 500`). |
 | `chrome.storage.local` | `pendingReviews` | `PendingReview[]` — Offline queue of SM-2 review grades (`wordId`, `grade`, `clientMutationId`, `ownerId`). |
-| `chrome.storage.local` | `rejectedSyncItems` | `Array<{ kind: "word" \| "edit" \| "sentence", ownerId: string, item: unknown, error: string }>` — Dead-letter log of items rejected with HTTP `400`. |
+| `chrome.storage.local` | `rejectedSyncItems` | `Array<{ id, kind: "word" \| "edit" \| "sentence", ownerId, item, error }>` — Account-scoped recoverable entries rejected with HTTP `400`; old records receive IDs on inspection. |
+| `chrome.storage.local` | `pendingUndoDeletions` | Owner-scoped word deletions held until their five-second deadline; ID-based entries may include lexical identity to distinguish homographs. After expiry they enter the existing offline deletion queue. |
+| `chrome.storage.local` | `studioCaptionTransfers` | At most five short-lived caption snapshots, scoped to a target tab and optional owner; expire after 15 minutes. |
+| `chrome.storage.local` | `saveDeckCache` | Recently fetched Deck names, isolated by owner for offline lookup. |
 | `chrome.storage.local` | `pendingPreferences` / `pendingPreferencesByOwner` | Queued preference patches waiting to sync to `/api/preferences`. |
 | `chrome.storage.local` | `preferencesCache` | `{ userId, settings, updatedAt }` — Last synced server preferences snapshot. |
 | `chrome.storage.local` | `wordCache` | `WordCache` (`{ userId, words, cachedAt, terms, termsCachedAt }`) — 24h cache for `words` and 5m/24h cache for highlight `terms`. |

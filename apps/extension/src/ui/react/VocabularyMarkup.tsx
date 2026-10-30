@@ -3,6 +3,14 @@ export function VocabularyMarkup() {
     <div className="panel-shell">
       <main className="panel-content">
         <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
+        <button id="inspect-sync" type="button" hidden={true}>{"Inspect & Resolve"}</button>
+        <dialog id="rejected-sync-dialog" aria-labelledby="rejected-sync-title">
+          <h2 id="rejected-sync-title">{"Sync errors"}</h2>
+          <p id="rejected-sync-feedback" role="status" aria-live="polite"></p>
+          <div id="rejected-sync-items"></div>
+          <button id="clear-rejected-sync" type="button">{"Clear all"}</button>
+          <button id="close-rejected-sync" type="button">{"Close"}</button>
+        </dialog>
         <div className="tab-panel" id="vocabulary-tab" role="tabpanel" aria-labelledby="tab-btn-vocab" data-panel="vocabulary">
           <header className="masthead">
             <div className="brand-group">

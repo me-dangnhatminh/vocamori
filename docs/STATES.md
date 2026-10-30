@@ -36,6 +36,12 @@ The roadmap's **65% fewer actions** and **first-session completion above 85%** a
 
 ---
 
+## Phase 2A — Cross-Surface Cohesion (2026-10-29)
+
+The caption handoff, Deck Picker, Add Vocab auto-fill, rejected-sync Inspector and five-second Undo have been implemented. Handoff captions cover only lines observed during the current YouTube session and use estimated timing. Automated Chrome smoke tests exercise the packaged Extension, Studio, worker restart, selected Deck, Inspector and Web Undo/auto-fill; broader UI and localization coverage remains tracked in the feature specs and traceability matrix. Phase 1 debts remain open.
+
+Staged word deletions use a server revision to preserve records updated before deletion commits; legacy pending deletions without a revision are restored safely. An offline save on another surface cannot be observed until it syncs, so a save arriving after deletion can recreate the word without its prior SRS history. See the known gaps in [`FEAT-003`](features/FEAT-003-vocabulary-decks-and-sync/spec.md).
+
 ## 1. Module & Surface Implementation Matrix
 
 | Surface / Module | Path | Implementation State | Evidence & Notes |
@@ -44,7 +50,7 @@ The roadmap's **65% fewer actions** and **first-session completion above 85%** a
 | **Learning Center Dashboard** | `apps/web/src/app/home/page.tsx` | `existing` (`observed`) | Displays real account metrics from `public.learning_overview()` RPC (`wordCount`, `dueCount`, `newCount`, `sentenceCount`, `deckCount`, `masteredCount`, `reviewsLast7Days`, and 12 recent activity events). |
 | **Learning Path Chooser** | `apps/web/src/app/learning/page.tsx` | `existing` (`observed`) | Authenticated hub linking to `/learning/youtube` and `/learning/vocab`. |
 | **Vocabulary & SRS Workspace** | `apps/web/src/app/learning/vocab/page.tsx` | `partial` (`observed`) | Full Deck CRUD, word search/filter/sort,Saved Sentences tab (`?tab=sentences`), and 4 study modes (`flashcard`, `recall`, `dictation`, `quiz`). **Limitation**: Sidebar `Activity` tab shows recently reviewed words (`lastReviewedAt` + `reps`), but notes: *"Lịch sử chi tiết từng mức đánh giá chưa có trong dữ liệu trả về của API"* (`RecallDeckWorkspace.tsx:419`). |
-| **YouTube Catalog & Studio** | `apps/web/src/app/learning/youtube/**` | `existing` (`observed`) | Lists 5 recommended videos (`youtube-recommendations.ts`). Two NASA videos (`l_hKP_WhKi4`, `pcOxhdu5gh8`) include curated WebVTT files in `apps/web/public/lessons/`. All other videos require user-pasted or uploaded SRT/VTT/timestamped text. Supports up to 8 saved browser tracks per user (`MAX_SAVED_TRANSCRIPTS = 8`). |
+| **YouTube Catalog & Studio** | `apps/web/src/app/learning/youtube/**` | `existing` (`observed`) | Lists 5 recommended videos, including two curated NASA tracks. Other videos use user-imported transcripts or partial captions explicitly handed off from the Extension. Supports up to 8 saved browser tracks per user. |
 | **Legacy Web Routes (`/vocabs`, `/sentences`, `/decks`)** | Removed from `apps/web/src/app/` | `superseded` (`observed`) | Per `README.md`, standalone pages `/vocabs`, `/sentences`, and `/decks` were removed and consolidated into `/learning/vocab`, while API routes `/api/words`, `/api/sentences`, and `/api/decks` remain active. |
 | **Chrome Extension MV3** | `apps/extension/` | `existing` (`observed`) | WXT-built Manifest V3 extension with Background Service Worker, HTTP(S) Web Content Script, YouTube Content Script, Action Popup (`popup.html`), and Vocabulary Side Panel (`vocabulary.html`). |
 | **Shared Domain Package** | `packages/shared/` | `existing` (`observed`) | Pure TypeScript domain modules, including the new `i18n` catalog, with zero runtime dependencies. |
@@ -57,7 +63,7 @@ The roadmap's **65% fewer actions** and **first-session completion above 85%** a
 
 1. **No Automatic YouTube Caption Scraping in Web Studio**:
    - **Evidence**: `README.md` (*"Ứng dụng không tự tải phụ đề từ YouTube cho URL bất kỳ"*), `apps/web/src/features/learning-center/captions.ts:104` (*"Parse a user-provided SRT/VTT track; no YouTube caption endpoint is contacted"*).
-   - **Behavior**: In `/learning/youtube/[id]`, only the two NASA videos load pre-bundled VTT tracks automatically. For any other YouTube video ID/URL, the user must paste or upload SRT/VTT or timestamped lines.
+   - **Behavior**: Only the two NASA videos load pre-bundled VTT tracks automatically. Other videos use pasted/uploaded captions or an explicit Extension handoff containing only previously observed DOM captions.
 2. **Supported Learning Sources**:
    - **Evidence**: `README.md`, `apps/extension/wxt.config.ts`.
    - **Behavior**: Learning sources are strictly limited to (a) YouTube videos (`https://www.youtube.com/*` in the extension or `/learning/youtube/[id]` in the web app) and (b) selected text / page vocabulary on standard `http://*/*` and `https://*/*` web pages. Browser internal pages (`chrome://*`, `about:*`, Chrome Web Store) and PDFs without DOM text selection are unsupported.
@@ -88,4 +94,4 @@ The roadmap's **65% fewer actions** and **first-session completion above 85%** a
 4. **SM-2 Calculation Dual Implementation (Parity Verified)**:
    - SM-2 review progression uses matching SQL and shared TypeScript arithmetic, with PostgreSQL authoritative for confirmed reviews. Existing schedules are not rewritten.
 5. **Rejected Offline Sync Items Inspection**:
-   - When the extension background worker syncs queued offline words, edits, or sentences and receives HTTP `400`, it isolates the invalid item into `chrome.storage.local.rejectedSyncItems` and displays a banner (`"{rejectedCount} item(s) could not be synced and were kept separately"` in `apps/extension/src/ui/vocabulary.ts:865`), but there is not yet a dedicated UI modal to inspect, fix, or clear `rejectedSyncItems`.
+   - HTTP `400` word, edit and sentence entries are isolated in `chrome.storage.local.rejectedSyncItems`. The Side Panel Inspector lets the current owner inspect, repair, retry, copy or clear them; retries first enter the matching offline queue.

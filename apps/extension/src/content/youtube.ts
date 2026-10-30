@@ -1,4 +1,4 @@
-import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, SUBTITLE_SPEED_OPTIONS, SUPPORTED_TRANSLATION_ENGINES, resolveUiLanguage, t, translateFixedUi } from "@lingora/shared";
+import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, SUBTITLE_SPEED_OPTIONS, SUPPORTED_TRANSLATION_ENGINES, resolveUiLanguage, t, translateFixedUi, type CapturedCaption } from "@lingora/shared";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 
 const SPEEDS = SUBTITLE_SPEED_OPTIONS;
@@ -38,6 +38,25 @@ export function startYoutubeContent() {
   let scanScheduled = false;
   let currentCueStart = 0;
   const cueHistory: any[] = [];
+  const capturedCues: CapturedCaption[] = [];
+  let captureKey = "";
+  let captureTruncated = false;
+  let capturedCharacters = 0;
+
+  function currentVideoId(): string {
+    try { return new URL(location.href).searchParams.get("v") || ""; } catch { return ""; }
+  }
+
+  function resetCaptureIfNeeded() {
+    const key = `${currentVideoId()}:${sourceLanguage}`;
+    if (captureKey === key) return;
+    captureKey = key;
+    capturedCues.length = 0;
+    cueHistory.length = 0;
+    capturedCharacters = 0;
+    captureTruncated = false;
+    lastSource = "";
+  }
 
   const host = document.createElement("div");
   host.id = "lingora-extension-root";
@@ -372,6 +391,20 @@ export function startYoutubeContent() {
       setTimeout(() => { btnSaveSentence.textContent = ui("☆ Save line"); }, 2500);
     });
   });
+  const btnStudio = makeHudBtn("↗ Studio", "Open in Lingora Studio", () => {
+    resetCaptureIfNeeded();
+    const videoId = currentVideoId();
+    const positionMs = Math.max(0, Math.round((getVideoElement()?.currentTime || 0) * 1000));
+    const cues = [...capturedCues].sort((a, b) => a.startMs - b.startMs).map((cue, index, all) => ({
+      ...cue, endMs: Math.max(cue.startMs + 1, Math.min(864000000, cue.startMs + 4000, all[index + 1]?.startMs ?? cue.startMs + 4000)),
+    }));
+    chrome.runtime.sendMessage({ type: "open-caption-studio", transfer: { videoId, language: sourceLanguage, positionMs, cues, truncated: captureTruncated } }, (response: any) => {
+      if (chrome.runtime.lastError || response?.error) {
+        btnStudio.textContent = ui("Unable to open Studio");
+        setTimeout(() => { btnStudio.textContent = ui("↗ Studio"); }, 2500);
+      }
+    });
+  });
 
   function refreshHudState() {
     const modeLabels: Record<string, string> = {
@@ -396,6 +429,7 @@ export function startYoutubeContent() {
       [btnAutoPause, "⏸ Q", "Auto-pause after each caption (Q)"], [btnLoop, "🔁 R", "Loop current caption (R)"],
       [btnShadow, "🎙 Shadow", "Check a shadowing transcript against this cue"], [btnDictate, "⌨ Dictate", "Toggle Dictation listening & typing mode"],
       [btnDrawer, "☰ History", "Toggle bilingual subtitle history"], [btnSaveSentence, "", "Save this caption to Sentences"],
+      [btnStudio, "↗ Studio", "Open in Lingora Studio"],
     ] as const) {
       if (label) button.textContent = ui(label);
       button.title = ui(title);
@@ -415,7 +449,9 @@ export function startYoutubeContent() {
     btnDictate,
     btnDrawer,
     btnSaveSentence,
+    btnStudio,
   );
+  const captionControls = [btnPrev, btnReplay, btnNext, btnSpeed, btnLangMode, btnAutoPause, btnLoop, btnShadow, btnDictate, btnDrawer, btnSaveSentence];
   shadow.append(style, box, hud, drawer);
 
   const nativeStyle = document.createElement("style");
@@ -574,6 +610,7 @@ export function startYoutubeContent() {
   }
 
   function scanCaptions() {
+    resetCaptureIfNeeded();
     const source = [...document.querySelectorAll(".ytp-caption-segment")]
       .map(node => node.textContent?.trim())
       .filter(Boolean)
@@ -585,7 +622,9 @@ export function startYoutubeContent() {
       requestId++;
       lastSource = "";
       box.classList.add("off");
-      hud.classList.add("off");
+      const canOpenStudio = enabled && /^[A-Za-z0-9_-]{11}$/.test(currentVideoId());
+      setClassFlag(hud, "off", !canOpenStudio);
+      captionControls.forEach(button => { button.hidden = canOpenStudio; });
       drawer.classList.add("off");
       document.documentElement.classList.remove("lingora-captions-active");
       return;
@@ -608,6 +647,7 @@ export function startYoutubeContent() {
     }
 
     lastSource = source;
+    captionControls.forEach(button => { button.hidden = false; });
     lastTranslation = "";
     lastTranslationError = false;
     lastSecondaryTranslation = "";
@@ -621,6 +661,20 @@ export function startYoutubeContent() {
     const historyEntry = { source, translation: "…", time: currentCueStart };
     cueHistory.push(historyEntry);
     if (cueHistory.length > 30) cueHistory.shift();
+    const startMs = Math.max(0, Math.round(currentCueStart * 1000));
+    const prior = capturedCues.find(cue => cue.startMs === startMs ||
+      (Math.abs(cue.startMs - startMs) < 1000 && (cue.sourceText === source || source.startsWith(`${cue.sourceText} `))));
+    if (prior && source.length <= 1000 && source.length > prior.sourceText.length) {
+      if (capturedCharacters - prior.sourceText.length + source.length <= 200000) {
+        capturedCharacters += source.length - prior.sourceText.length;
+        prior.sourceText = source;
+      } else captureTruncated = true;
+    } else if (!prior && source.length <= 1000 && Number.isSafeInteger(startMs) && startMs <= 863999999) {
+      if (capturedCues.length < 500 && capturedCharacters + source.length <= 200000) {
+        capturedCues.push({ startMs, endMs: startMs + 1, sourceText: source });
+        capturedCharacters += source.length;
+      } else captureTruncated = true;
+    } else if (source.length > 1000) captureTruncated = true;
     if (activeDrawerTab !== "none") renderDrawer();
 
     chrome.runtime.sendMessage(

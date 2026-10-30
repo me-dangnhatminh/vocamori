@@ -12,3 +12,4 @@ export * from "./practice/index.ts";
 export * from "./srs/index.ts";
 export * from "./preferences/index.ts";
 export * from "./i18n/index.ts";
+export * from "./cross-surface/index.ts";

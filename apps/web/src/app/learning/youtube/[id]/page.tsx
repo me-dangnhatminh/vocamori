@@ -1,19 +1,21 @@
 "use client";
 
-import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, resolveSpeechLocale,
+import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, resolveSpeechLocale, vocabularyIdentity,
   SUPPORTED_LANGUAGES } from "@lingora/shared";
 import type { DictationEvaluationResult, LearningSubtitleCue, SavedSentence, SavedWord, ShadowingEvaluationResult,
   SubtitleLanguageMode } from "@lingora/shared";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, AudioLines, BookOpen, Bookmark, Captions, Check, ChevronDown, CircleStop, Copy, ExternalLink, FileText, Keyboard, Lightbulb, Mic, MicVocal, PanelRightClose, PanelRightOpen, Pause, Play, Repeat, SkipBack, SkipForward, Trash2, Video, Volume2, X } from "lucide-react";
 import { useLearningCenter } from "../../../../features/learning-center/LearningCenterContext";
 import { LearningCenterMenu } from "../../../../features/learning-center/LearningCenterMenu";
 import { YouTubePlayer } from "../../../../features/learning-center/YouTubePlayer";
 import type { YouTubePlayerApi } from "../../../../features/learning-center/YouTubePlayer";
-import { cueIndexForStudyTime, parseTranscriptInput, parseUserCaptions, validateTranscriptDraft } from "../../../../features/learning-center/captions";
+import { cueIndexForStudyTime, formatCueTime, parseTranscriptInput, parseUserCaptions, validateTranscriptDraft } from "../../../../features/learning-center/captions";
+import { requestStudioBridge, type StudioCaptionSnapshot } from "../../../../features/learning-center/studio-bridge";
+import { useUndoDeletion } from "../../../../features/learning-center/UndoDeletionProvider";
 import type { TranscriptDraftRow } from "../../../../features/learning-center/captions";
 import { loadSavedTranscript, removeSavedTranscript, saveTranscript, MAX_SAVED_TRANSCRIPTS } from "../../../../features/learning-center/transcript-storage";
 import type { TranscriptSourceKind } from "../../../../features/learning-center/transcript-storage";
@@ -69,9 +71,15 @@ type WordLookup = {
 type LookupPosition = { left: number; top: number; maxHeight: number };
 
 export default function YouTubeLearningPage() {
+  const { user } = useLearningCenter();
+  return <YouTubeLearningPageContent key={user?.id || "anonymous"} />;
+}
+
+function YouTubeLearningPageContent() {
   const router = useRouter();
   const { id: videoId } = useParams<{ id: string }>();
   const { user, ready, getAccessToken, preferences, updatePreferences, uiLanguage } = useLearningCenter();
+  const undoDeletion = useUndoDeletion();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const [videoInput, setVideoInput] = useState("");
   const recommendation = YOUTUBE_RECOMMENDATIONS.find(item => item.id === videoId);
@@ -86,14 +94,18 @@ export default function YouTubeLearningPage() {
   const [transcriptLoading, setTranscriptLoading] = useState(false);
   const [reloadTranscript, setReloadTranscript] = useState(0);
   const [cues, setCues] = useState<LearningSubtitleCue[]>([]);
+  const [pendingTransfer, setPendingTransfer] = useState<StudioCaptionSnapshot & { id: string; ownerId: string } | null>(null);
   const [player, setPlayer] = useState<YouTubePlayerApi | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const progressRef = useRef<HTMLInputElement | null>(null);
   const timeLabelRef = useRef<HTMLSpanElement | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("subtitles");
-  const [savedVideoWords, setSavedVideoWords] = useState<SavedWord[]>([]);
-  const [savedVideoSentences, setSavedVideoSentences] = useState<SavedSentence[]>([]);
+  const [storedVideoWords, setSavedVideoWords] = useState<SavedWord[]>([]);
+  const [storedVideoSentences, setSavedVideoSentences] = useState<SavedSentence[]>([]);
+  const savedVideoWords = useMemo(() => storedVideoWords.filter(item => !undoDeletion.isPending("words", item.id)), [storedVideoWords, undoDeletion]);
+  const savedVideoSentences = useMemo(() => storedVideoSentences.filter(item => !undoDeletion.isPending("sentences", item.id)), [storedVideoSentences, undoDeletion]);
+  const [saveDecks, setSaveDecks] = useState<string[]>(["My words"]);
   const [sidebarPercent, setSidebarPercent] = useState(36.07);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const resizingSidebar = useRef(false);
@@ -136,6 +148,10 @@ export default function YouTubeLearningPage() {
   const transcriptList = useRef<HTMLDivElement | null>(null);
   const [lookup, setLookup] = useState<WordLookup | null>(null);
   const previousVideoId = useRef(videoId);
+  const viewScope = useRef({ owner: user?.id, videoId, generation: 0 });
+  if (viewScope.current.owner !== user?.id || viewScope.current.videoId !== videoId) {
+    viewScope.current = { owner: user?.id, videoId, generation: viewScope.current.generation + 1 };
+  }
 
   const cue = cues[activeIndex] || null;
   const { speechAvailable, audioCaptureAvailable, listening, startingRecording, recordedAudioUrl,
@@ -145,7 +161,34 @@ export default function YouTubeLearningPage() {
     setAttempt, clearEvaluation: () => setEvaluation(null), setError,
   });
 
-  useEffect(() => { if (ready && !user) router.replace("/"); }, [ready, router, user]);
+  useEffect(() => {
+    if (!ready || user) return;
+    const destination = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    router.replace(window.location.hash.startsWith("#lingora-transfer=") ? `/?returnTo=${encodeURIComponent(destination)}` : "/");
+  }, [ready, router, user]);
+  useEffect(() => {
+    const committed = (event: Event) => {
+      const detail = (event as CustomEvent<{ owner: string; kind: string; id: string }>).detail;
+      if (detail?.owner !== user?.id) return;
+      if (detail.kind === "words") setSavedVideoWords(items => items.filter(item => item.id !== detail.id));
+      if (detail.kind === "sentences") setSavedVideoSentences(items => items.filter(item => item.id !== detail.id));
+    };
+    window.addEventListener("lingora-deletion-committed", committed);
+    return () => window.removeEventListener("lingora-deletion-committed", committed);
+  }, [user?.id]);
+  useEffect(() => {
+    let active = true;
+    const onRestored = (event: Event) => {
+      const detail = (event as CustomEvent<{ owner: string; kind: string }>).detail;
+      if (detail?.owner !== user?.id || detail.kind !== "words") return;
+      const generation = viewScope.current.generation;
+      void getAccessToken().then(token => token ? loadSavedWords({ Authorization: `Bearer ${token}` }) : [])
+        .then(words => { if (active && viewScope.current.generation === generation) setSavedVideoWords(words.filter(item => videoIdFromUrl(item.url) === videoId)); })
+        .catch(() => { if (active && viewScope.current.generation === generation) setError("Unable to refresh saved words."); });
+    };
+    window.addEventListener("lingora-deletion-superseded", onRestored);
+    return () => { active = false; window.removeEventListener("lingora-deletion-superseded", onRestored); };
+  }, [getAccessToken, user?.id, videoId]);
   useEffect(() => {
     if (!transcriptOrigin) setSourceLanguage(preferences.sourceLanguage);
     setTargetLanguage(preferences.targetLanguage);
@@ -203,6 +246,55 @@ export default function YouTubeLearningPage() {
     return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
   }, [user?.id, videoId, reloadTranscript]);
   useEffect(() => {
+    if (!user || transcriptLoading) return;
+    const id = new URLSearchParams(window.location.hash.slice(1)).get("lingora-transfer");
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
+    let active = true;
+    void (async () => {
+      let transfer: StudioCaptionSnapshot | null = null;
+      for (let attempt = 0; active && attempt < 8 && !transfer; attempt++) {
+        transfer = await requestStudioBridge("read-studio-caption-transfer", id, user.id);
+        if (!transfer && active) await new Promise(resolve => window.setTimeout(resolve, 500));
+      }
+      if (!active) return;
+      if (!transfer || transfer.data.videoId !== videoId) { setError("Caption transfer unavailable. You can import a transcript instead."); return; }
+      setPendingTransfer({ id, ownerId: user.id, ...transfer });
+    })();
+    return () => { active = false; };
+  }, [user?.id, videoId, transcriptLoading]);
+
+  function applyStudioTransfer(transfer: StudioCaptionSnapshot & { id: string; ownerId: string }) {
+    if (!user || transfer.ownerId !== user.id || transfer.data.videoId !== videoId) return;
+    if (transfer.expiresAt <= Date.now()) {
+      setPendingTransfer(null);
+      setError("Caption transfer unavailable. You can import a transcript instead.");
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+      return;
+    }
+    const { data } = transfer;
+    if (!data.cues.length) {
+      setMessage("No captions have been captured yet. Turn on captions and watch a little, or import a transcript.");
+    } else {
+      const parsed = validateTranscriptDraft(data.cues.map(cue => ({ start: formatCueTime(cue.startMs), end: formatCueTime(cue.endMs), text: cue.sourceText })));
+      catalogLoad.current?.abort();
+      setCues(parsed); setSourceLanguage(data.language); setTranscriptOrigin("user"); setTranscriptSourceKind("extension");
+      setActiveIndex(0); activeIndexRef.current = 0; setTranslations({});
+      try {
+        saveTranscript(window.localStorage, user.id, { videoId, language: data.language, sourceKind: "extension", cues: parsed });
+        setTranscriptSaved(true);
+      } catch { setTranscriptSaved(false); }
+      setMessage(`${ui("Partial captions captured on YouTube")}: ${parsed.length} · ${formatCueTime(parsed[0]!.startMs)}–${formatCueTime(parsed[parsed.length - 1]!.endMs)} · ${ui("Times are estimated")}${data.truncated ? ` · ${ui("Capture limit reached")}` : ""}`);
+    }
+    setPendingTransfer(null);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    void requestStudioBridge("ack-studio-caption-transfer", transfer.id, user.id);
+  }
+
+  useEffect(() => {
+    if (pendingTransfer && (pendingTransfer.ownerId !== user?.id || pendingTransfer.data.videoId !== videoId)) { setPendingTransfer(null); return; }
+    if (pendingTransfer && !transcriptLoading && !cues.length) applyStudioTransfer(pendingTransfer);
+  }, [pendingTransfer, transcriptLoading, cues.length, user?.id, videoId]);
+  useEffect(() => {
     if (!user || !videoId) return;
     let active = true;
     void (async () => {
@@ -218,6 +310,18 @@ export default function YouTubeLearningPage() {
     })().catch(() => { if (active) setError("Saved lesson items could not load. Retry by reopening the lesson."); });
     return () => { active = false; };
   }, [getAccessToken, user?.id, videoId]);
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void (async () => {
+      const token = await getAccessToken();
+      if (!token) return;
+      const response = await fetch("/api/decks", { headers: { Authorization: `Bearer ${token}` } });
+      const result = await response.json() as { decks?: Array<{ name: string }> };
+      if (active && response.ok && Array.isArray(result.decks)) setSaveDecks(result.decks.map(deck => deck.name));
+    })().catch(() => {});
+    return () => { active = false; setSaveDecks(["My words"]); };
+  }, [getAccessToken, user?.id, lookup?.word]);
   useEffect(() => {
     setSavedCueIds(new Set(cues.filter(cue => savedVideoSentences.some(sentence =>
       sentence.timestampMs !== null && Math.abs(sentence.timestampMs - cue.startMs) < 500 &&
@@ -440,11 +544,12 @@ export default function YouTubeLearningPage() {
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Sign in again to save this word.");
+      await undoDeletion.prepareWordSave({ word: lookup.word, sourceLanguage, targetLanguage, partOfSpeech: lookup.partOfSpeech || "unknown" });
       const response = await fetch("/api/words", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ word: lookup.word, context: cue.sourceText, translation: lookup.translation, phonetic: lookup.phonetic,
           partOfSpeech: lookup.partOfSpeech || "unknown", sourceLanguage, targetLanguage,
           url: `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(cue.startMs / 1000)}s`,
-          savedAt: Date.now(), deck: "YouTube" }) });
+          savedAt: Date.now(), deck: preferences.activeDeck || "My words" }) });
       if (!response.ok) throw new Error("Unable to save word.");
       const words = await loadSavedWords({ Authorization: `Bearer ${token}` });
       setSavedVideoWords(words.filter(item => videoIdFromUrl(item.url) === videoId));
@@ -559,12 +664,10 @@ export default function YouTubeLearningPage() {
   async function deleteSaved(kind: "words" | "sentences", id: string | undefined) {
     if (!id) { setError("This item is not yet available to delete. Reload the lesson."); return; }
     try {
-      const token = await getAccessToken();
-      if (!token) throw new Error("Sign in again to delete this item.");
-      const response = await fetch(`/api/${kind}/${encodeURIComponent(id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-      if (!response.ok) throw new Error("Unable to delete this item.");
-      if (kind === "words") setSavedVideoWords(items => items.filter(item => item.id !== id));
-      else setSavedVideoSentences(items => items.filter(item => item.id !== id));
+      const label = kind === "words" ? storedVideoWords.find(item => item.id === id)?.word : storedVideoSentences.find(item => item.id === id)?.sourceText;
+      const target = kind === "words" ? storedVideoWords.find(item => item.id === id)?.targetLanguage : undefined;
+      const word = kind === "words" ? storedVideoWords.find(item => item.id === id) : undefined;
+      await undoDeletion.stage(kind, id, label || ui("Saved item"), target, word ? vocabularyIdentity(word) : undefined, word?.revision);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to delete this item."); }
   }
   async function copyCue(selected: LearningSubtitleCue) {
@@ -638,6 +741,7 @@ export default function YouTubeLearningPage() {
     </header>
     {error && <p className="lc-study-notice error" role="alert">{ui(error)}</p>}
     {message && <p className="lc-study-notice" role="status">{ui(message)}</p>}
+    {pendingTransfer && pendingTransfer.ownerId === user?.id && pendingTransfer.data.videoId === videoId && cues.length > 0 && <p className="lc-study-notice" role="status">{ui("A partial transcript was captured on YouTube.")} <button type="button" onClick={() => applyStudioTransfer(pendingTransfer)}>{ui("Use captured captions")}</button></p>}
     {videoId && <div className={`lc-youtube-layout lc-youtube-workspace${sidebarVisible ? "" : " sidebar-hidden"}`} ref={workspaceRef} style={{ "--yt-sidebar-width": `${sidebarPercent}%` } as React.CSSProperties}><div className="lc-player-column">
       <div className="lc-media-area"><div className="lc-media-inner">
       <YouTubePlayer uiLanguage={uiLanguage} videoId={videoId} onPlayer={setPlayer} onError={setError} onRateChange={setRate} />
@@ -786,7 +890,7 @@ export default function YouTubeLearningPage() {
       </nav>
       {sidebarTab === "subtitles" && <section className="lc-sidebar-panel" role="tabpanel" aria-label={ui("Subtitles")}>
       {cues.length > 0 && <div className="lc-transcript-source"><span>{transcriptOrigin === "catalog" ? <>{ui("Transcript:")} <a href="https://svs.gsfc.nasa.gov/10116/" target="_blank" rel="noopener noreferrer">NASA/Goddard <ExternalLink aria-hidden="true" size={12} /></a></> :
-        t(uiLanguage, "transcriptOrigin", { kind: t(uiLanguage, transcriptSourceKind === "file" ? "transcriptFile" : "transcriptPasted"), storage: t(uiLanguage, transcriptSaved ? "transcriptSaved" : "transcriptSession") })}</span>
+        transcriptSourceKind === "extension" ? ui("Partial captions captured on YouTube") : t(uiLanguage, "transcriptOrigin", { kind: t(uiLanguage, transcriptSourceKind === "file" ? "transcriptFile" : "transcriptPasted"), storage: t(uiLanguage, transcriptSaved ? "transcriptSaved" : "transcriptSession") })}</span>
         {transcriptOrigin === "user" && <button type="button" onClick={removeTranscript}>{transcriptSaved ? ui("Remove saved track") : ui("Discard transcript")}</button>}</div>}
       {!cues.length ? <div className="lc-transcript-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? ui("Loading transcript…") : ui("No transcript yet")}</strong><p>{transcriptLoading ? ui("The lesson will be ready shortly.") : ui("Import subtitles you have permission to use. Lines will appear here with timestamps, like a reading companion.")}</p>
         <button type="button" className="lc-empty-transcript-link" onClick={() => setSidebarTab("sources")}>{ui("Add a transcript")}</button>
@@ -836,7 +940,7 @@ export default function YouTubeLearningPage() {
       </section>}
       {sidebarTab === "sources" && <section className="lc-sidebar-panel lc-sources-panel" role="tabpanel" aria-label={ui("Transcript sources")}>
         <p className="lc-sources-summary">{transcriptOrigin === "catalog" ? ui("Curated transcript · NASA/Goddard") : transcriptOrigin === "user" ?
-          `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript` : ui("Add a transcript for this video.")}</p>
+          transcriptSourceKind === "extension" ? ui("Partial captions captured on YouTube") : `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript` : ui("Add a transcript for this video.")}</p>
       <details className="lc-transcript-import" ref={transcriptImport} open={!cues.length}>
         <summary>{cues.length ? ui("Replace transcript") : ui("Add a transcript")} <ChevronDown aria-hidden="true" size={14} /></summary>
         <form className="yt-import-card" onSubmit={prepareCaptions}>
@@ -893,7 +997,10 @@ export default function YouTubeLearningPage() {
           </div>
         </details>}
         <div className="lc-word-popover-actions">
-          <button type="button" className="lc-word-save" disabled={lookup.saved} onClick={() => void saveLookupWord()}>
+          <label>{ui("Save to Deck")} <select value={preferences.activeDeck} onChange={event => { void updatePreferences({ activeDeck: event.target.value }).catch(() => setError("Unable to sync the selected Deck.")); }}>
+            {[...new Set([...saveDecks, preferences.activeDeck])].map(deck => <option key={deck} value={deck}>{deck}</option>)}
+          </select></label>
+          <button type="button" className="lc-word-save" disabled={lookup.saved || lookup.loading} onClick={() => void saveLookupWord()}>
             {lookup.saved ? <Check aria-hidden="true" size={15} /> : <Bookmark aria-hidden="true" size={15} />}
             {lookup.saved ? ui("Saved") : ui("Save word")}
           </button>

@@ -428,6 +428,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
         const result = await response.json() as { settings?: unknown };
         const settings = sanitizePreferenceSettings(result.settings);
         if (ownerRef.current !== owner || version !== preferenceVersion.current || !settings) return;
+        if (typeof settings.activeDeck === "string") setPreferences(previous => ({ ...previous, activeDeck: settings.activeDeck as string }));
         if (settings.uiLanguage === "en" || settings.uiLanguage === "vi") applyUiLanguage(settings.uiLanguage);
       })().catch(() => {});
     };
@@ -451,7 +452,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       if (!response.ok) throw new Error(result.error || "Unable to save preferences.");
       const settings = sanitizePreferenceSettings(result.settings);
       if (settings) try { window.localStorage.setItem(`lingora-preferences:${owner}`, JSON.stringify(settings)); } catch {}
-      if (patch.uiLanguage && linkedUser.current === owner) {
+      if ((patch.uiLanguage || patch.activeDeck) && linkedUser.current === owner) {
         void requestExtensionSession("bridge-sync-preferences", { userId: owner });
       }
     });

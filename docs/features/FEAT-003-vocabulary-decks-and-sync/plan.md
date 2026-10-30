@@ -19,7 +19,7 @@ related_docs:
 
 ## 1. Objective & Evidence Basis
 While `FEAT-003` is functionally implemented and verified, repository analysis identified two concrete follow-up gaps grounded in existing code:
-1. **Rejected Offline Sync Items (`apps/extension/src/ui/vocabulary.ts:865`, `apps/extension/src/features/vocabulary/background.ts:207`)**: Items rejected with HTTP `400` during sync are stored in `chrome.storage.local.rejectedSyncItems` and trigger the banner `"X item(s) could not be synced and were kept separately."`, but users currently have no UI or message action to inspect or clear those items.
+1. **Rejected Offline Sync Items**: The former banner-only gap is addressed by the Side Panel Inspector and owner-scoped retry, copy and clear actions. See [`FEAT-003`](spec.md) and `apps/extension/tests/cross-surface.test.cjs`.
 2. **Deck Word Count Scaling (`apps/web/src/features/learning-center/decks-server.ts:11-16`)**: `GET /api/decks` fetches every `vocabs` row in 1,000-row pages over the network to count words per deck in JavaScript instead of aggregating in PostgreSQL.
 
 ## 2. Architecture & Boundary Impact
@@ -28,6 +28,5 @@ While `FEAT-003` is functionally implemented and verified, repository analysis i
 - **`supabase/migrations/` & `apps/web/src/features/learning-center/decks-server.ts`**: Optional future SQL RPC `list_decks_with_counts()` to replace the 1,000-row loop while preserving the exact `{ decks: [{ name, wordCount }] }` response contract and existing tests in `decks-api.test.cjs`.
 
 ## 3. Phased Execution Strategy
-1. **Phase 1**: Add extension message contracts (`list-rejected-sync`, `clear-rejected-sync`) to `docs/contracts/extension-messages.schema.json` and implement handlers in `vocabulary/background.ts`.
-2. **Phase 2**: Wire a lightweight dismissal/export control in `apps/extension/src/ui/vocabulary.ts` and add unit tests in `apps/extension/tests/vocabulary-sync.test.cjs`.
-3. **Phase 3**: Evaluate SQL deck count aggregation (requires human approval before changing `decks-server.ts` query mocks if tests mock `.from("vocabs").select("deck")`).
+1. **Completed**: Add owner-scoped list, retry and clear contracts and an Inspector in the Side Panel. The original payload can be copied as JSON.
+2. **Deferred to 2B**: Evaluate SQL deck count aggregation. Phase 2A adds a separate vocabulary revision migration to protect staged deletions against already-committed updates.

@@ -1,5 +1,6 @@
 import { apiRequest } from "../../shared/api";
-import { STORAGE_KEYS, readLocal, writeLocal } from "../../shared/storage";
+import { STORAGE_KEYS, readLocal, withSyncQueueMutation, writeLocal } from "../../shared/storage";
+import { quarantineRejected } from "../vocabulary/rejected-sync";
 import { isRecord, isSupportedLanguageCode, type DataRecord, type PendingSentence, type Session } from "@lingora/shared";
 
 const YOUTUBE_WATCH = /^https:\/\/www\.youtube\.com\/watch(?:\?|$)/;
@@ -27,22 +28,26 @@ function sentencePayload(message: DataRecord, sourceUrl: string, timestampMs: nu
 }
 
 async function queueSentence(sentence: PendingSentence): Promise<void> {
-  const { pendingSentences = [] } = await readLocal<{ pendingSentences?: PendingSentence[] }>({
-    [STORAGE_KEYS.pendingSentences]: [],
+  await withSyncQueueMutation(async () => {
+    const { pendingSentences = [] } = await readLocal<{ pendingSentences?: PendingSentence[] }>({
+      [STORAGE_KEYS.pendingSentences]: [],
+    });
+    const entries = Array.isArray(pendingSentences) ? pendingSentences : [];
+    const next = [sentence, ...entries.filter(item => item.clientMutationId !== sentence.clientMutationId)];
+    await writeLocal({ [STORAGE_KEYS.pendingSentences]: next.slice(0, MAX_PENDING_SENTENCES) });
   });
-  const entries = Array.isArray(pendingSentences) ? pendingSentences : [];
-  const next = [sentence, ...entries.filter(item => item.clientMutationId !== sentence.clientMutationId)];
-  await writeLocal({ [STORAGE_KEYS.pendingSentences]: next.slice(0, MAX_PENDING_SENTENCES) });
 }
 
 async function removeSyncedSentence(sentence: PendingSentence): Promise<void> {
-  const { pendingSentences = [] } = await readLocal<{ pendingSentences?: PendingSentence[] }>({
-    [STORAGE_KEYS.pendingSentences]: [],
-  });
-  const entries = Array.isArray(pendingSentences) ? pendingSentences : [];
-  await writeLocal({
-    [STORAGE_KEYS.pendingSentences]: entries.filter(item =>
-      item.clientMutationId !== sentence.clientMutationId || item.ownerId !== sentence.ownerId),
+  await withSyncQueueMutation(async () => {
+    const { pendingSentences = [] } = await readLocal<{ pendingSentences?: PendingSentence[] }>({
+      [STORAGE_KEYS.pendingSentences]: [],
+    });
+    const entries = Array.isArray(pendingSentences) ? pendingSentences : [];
+    await writeLocal({
+      [STORAGE_KEYS.pendingSentences]: entries.filter(item =>
+        item.clientMutationId !== sentence.clientMutationId || item.ownerId !== sentence.ownerId),
+    });
   });
 }
 
@@ -75,9 +80,7 @@ export async function syncPendingSentences(): Promise<number> {
     }, true, undefined, session.userId); }
     catch (error) {
       if (!isRecord(error) || error.status !== 400) throw error;
-      const { rejectedSyncItems = [] } = await readLocal<{ rejectedSyncItems?: unknown[] }>({ [STORAGE_KEYS.rejectedSyncItems]: [] });
-      await writeLocal({ [STORAGE_KEYS.rejectedSyncItems]: [...rejectedSyncItems, { kind: "sentence", ownerId: session.userId, item: sentence, error: "Invalid sentence" }] });
-      await removeSyncedSentence(sentence);
+      await quarantineRejected("sentence", session.userId, sentence as unknown as DataRecord, "Invalid sentence");
       continue;
     }
     await removeSyncedSentence(sentence);

@@ -96,7 +96,7 @@ test("importing local words concurrently with an offline save retains both", asy
     storage: { local, sync: storageArea({}) },
     tabs: { query: (_query, callback) => callback([]), sendMessage: (_id, _message, callback) => callback({}) } };
   const fetch = async () => { throw new Error("offline"); };
-  load("src/background/index.ts", { chrome, fetch, URL, TextEncoder, AbortController, setTimeout, clearTimeout, Date }).startBackground();
+  load("src/background/index.ts", { chrome, fetch, URL, TextEncoder, AbortController, setTimeout, clearTimeout, Date, crypto: require("node:crypto").webcrypto }).startBackground();
   const sender = { id: "extension-id", frameId: 0, url: "https://lingora.test/home", tab: { id: 1, url: "https://lingora.test/home" } };
   const send = message => new Promise(resolve => onMessage(message, sender, resolve));
   const [imported, saved] = await Promise.all([

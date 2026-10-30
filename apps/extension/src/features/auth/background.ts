@@ -1,5 +1,5 @@
 import { API_BASE_URL, apiRequest, getCurrentSession } from "../../shared/api";
-import { STORAGE_KEYS, readLocal, removeLocal, withSavedWordsMutation, writeLocal } from "../../shared/storage";
+import { STORAGE_KEYS, readLocal, removeLocal, withSavedWordsMutation, withSessionMutation, writeLocal } from "../../shared/storage";
 import { sessionIdFromAccessToken, type DataRecord, type SavedWord, type Session } from "@lingora/shared";
 
 function ownerlessSignature(words: SavedWord[]): string {
@@ -59,10 +59,11 @@ export function createAuthService(dependencies: AuthDependencies) {
     }
     if (message.type === "resolve-local-words") {
       await withSavedWordsMutation(async () => {
-        const { session, savedWords = [], ownerlessWordDecisions = {} } = await readLocal<{
-          session?: Session; savedWords?: SavedWord[]; ownerlessWordDecisions?: Record<string, string>;
-        }>({ [STORAGE_KEYS.session]: undefined, [STORAGE_KEYS.savedWords]: [], [STORAGE_KEYS.ownerlessWordDecisions]: {} });
+        const { session, savedWords = [], ownerlessWordDecisions = {}, pendingUndoDeletions = [] } = await readLocal<{
+          session?: Session; savedWords?: SavedWord[]; ownerlessWordDecisions?: Record<string, string>; pendingUndoDeletions?: Array<{ ownerId?: string | null }>;
+        }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.ownerlessWordDecisions, STORAGE_KEYS.pendingUndoDeletions]);
         if (!session || (message.choice !== "import" && message.choice !== "keep")) throw new Error("Invalid local word choice");
+        if (message.choice === "import" && pendingUndoDeletions.some(item => !item.ownerId)) throw new Error("Finish pending deletion before importing local words.");
         if (message.choice === "import") {
           await writeLocal({ [STORAGE_KEYS.savedWords]: savedWords.map(word => word.ownerId ? word : { ...word, ownerId: session.userId }) });
         } else {
@@ -86,7 +87,7 @@ export function createAuthService(dependencies: AuthDependencies) {
       });
       const session = result.session as Session | undefined;
       if (session) {
-        await writeLocal({ [STORAGE_KEYS.session]: session });
+        await withSessionMutation(() => writeLocal({ [STORAGE_KEYS.session]: session }));
         await setSignedOutMarker(session.userId, false);
         await syncAfterSignIn(session);
       }
@@ -118,13 +119,14 @@ export function createAuthService(dependencies: AuthDependencies) {
           // Clear the local session even when offline.
         }
       }
-      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
-      const previousSessionId = sessionIdFromAccessToken(session?.accessToken);
-      const currentSessionId = sessionIdFromAccessToken(current?.accessToken);
-      if (current?.userId !== session?.userId || (previousSessionId
-        ? previousSessionId !== currentSessionId : current?.refreshToken !== session?.refreshToken)) throw new Error("Account changed");
-      await removeLocal(STORAGE_KEYS.session);
-      await removeLocal(STORAGE_KEYS.preferencesCache);
+      await withSessionMutation(async () => {
+        const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+        const previousSessionId = sessionIdFromAccessToken(session?.accessToken);
+        const currentSessionId = sessionIdFromAccessToken(current?.accessToken);
+        if (current?.userId !== session?.userId || (previousSessionId
+          ? previousSessionId !== currentSessionId : current?.refreshToken !== session?.refreshToken)) throw new Error("Account changed");
+        await removeLocal([STORAGE_KEYS.session, STORAGE_KEYS.preferencesCache]);
+      });
       if (session) {
         await setSignedOutMarker(session.userId, true);
         broadcastSignOut(session.userId, sessionIdFromAccessToken(session.accessToken));
@@ -172,8 +174,10 @@ export function createAuthService(dependencies: AuthDependencies) {
         const signedOut = await handle({ type: "sign-out", expectedRefreshToken: session.refreshToken, ...(previousId ? { sessionId: previousId } : {}) });
         if (signedOut?.stale) throw new Error("Account changed");
       }
-      if ((await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session) throw new Error("Account changed");
-      await writeLocal({ [STORAGE_KEYS.session]: refreshed.session });
+      await withSessionMutation(async () => {
+        if ((await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session) throw new Error("Account changed");
+        await writeLocal({ [STORAGE_KEYS.session]: refreshed.session });
+      });
       await setSignedOutMarker(refreshed.session.userId, false);
       void syncAfterSignIn(refreshed.session).catch(() => {});
       return { session: await getCurrentSession(refreshed.session.userId), localWordCount: await localWordCount(refreshed.session) };

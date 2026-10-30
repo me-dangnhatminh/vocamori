@@ -2,7 +2,7 @@
 
 import {
   computeSm2Review, DEFAULT_RECALL_SETTINGS, isWordDue, maskWordInContext, parseRecallSettings,
-  recallQueue, resolveSpeechLocale, SUPPORTED_LANGUAGES, wordCounts,
+  recallQueue, resolveSpeechLocale, SUPPORTED_LANGUAGES, vocabularyIdentity, wordCounts,
   type RecallSettings, type SavedSentence, type SavedWord,
 } from "@lingora/shared";
 import {
@@ -19,6 +19,7 @@ import { loadSavedSentences } from "./load-sentences";
 import { loadSavedWords } from "./load-words";
 import { buildQuizQuestion } from "./quiz";
 import { LanguagePicker } from "./LanguagePicker";
+import { useUndoDeletion } from "./UndoDeletionProvider";
 import { t, translateFixedUi, type UiLanguage } from "@lingora/shared/i18n";
 import "./recall-deck.css";
 
@@ -63,12 +64,20 @@ function Choice<T extends string | number>({ name, value, selected, title, note,
 }
 
 export function RecallDeckWorkspace() {
+  const { user } = useLearningCenter();
+  return <RecallDeckWorkspaceContent key={user?.id || "anonymous"} />;
+}
+
+function RecallDeckWorkspaceContent() {
   const router = useRouter();
   const { user, ready, getAccessToken, signOut, preferences, uiLanguage } = useLearningCenter();
+  const undoDeletion = useUndoDeletion();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const [decks, setDecks] = useState<Deck[]>([]);
-  const [words, setWords] = useState<SavedWord[]>([]);
-  const [sentences, setSentences] = useState<SavedSentence[]>([]);
+  const [storedWords, setWords] = useState<SavedWord[]>([]);
+  const [storedSentences, setSentences] = useState<SavedSentence[]>([]);
+  const words = storedWords.filter(word => !undoDeletion.isPending("words", word.id));
+  const sentences = storedSentences.filter(sentence => !undoDeletion.isPending("sentences", sentence.id));
   const [libraryTab, setLibraryTab] = useState<"decks" | "sentences">("decks");
   const [loading, setLoading] = useState(true);
   const [dataLoaded, setDataLoaded] = useState(false);
@@ -103,12 +112,38 @@ export function RecallDeckWorkspace() {
   const [formName, setFormName] = useState("");
   const [formContext, setFormContext] = useState("");
   const [formTranslation, setFormTranslation] = useState("");
+  const [formPhonetic, setFormPhonetic] = useState("");
+  const [formPartOfSpeech, setFormPartOfSpeech] = useState("");
+  const [formLemma, setFormLemma] = useState("");
+  const [autoFillBusy, setAutoFillBusy] = useState(false);
+  const [autoFillError, setAutoFillError] = useState("");
+  const [autoFillRetry, setAutoFillRetry] = useState(0);
+  const autoFillDirty = useRef({ translation: false, context: false, phonetic: false, partOfSpeech: false });
+  const vocabInput = useRef<HTMLInputElement>(null);
   const [formSourceLanguage, setFormSourceLanguage] = useState("en");
   const [formTargetLanguage, setFormTargetLanguage] = useState("vi");
   const [requestedDeckApplied, setRequestedDeckApplied] = useState(false);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const requestedDueApplied = useRef(false);
   const answerInput = useRef<HTMLInputElement>(null);
+  const deckDialog = useRef<HTMLDialogElement>(null);
+  const deckDeleteTrigger = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    const onCommitted = (event: Event) => {
+      const detail = (event as CustomEvent<{ owner: string; kind: string; id: string }>).detail;
+      if (detail?.owner !== user?.id) return;
+      if (detail.kind === "words") setWords(items => items.filter(item => item.id !== detail.id));
+      if (detail.kind === "sentences") setSentences(items => items.filter(item => item.id !== detail.id));
+    };
+    window.addEventListener("lingora-deletion-committed", onCommitted);
+    return () => window.removeEventListener("lingora-deletion-committed", onCommitted);
+  }, [user?.id]);
 
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (event.target instanceof Node && !mobileMenu.current?.contains(event.target) && mobileMenu.current) mobileMenu.current.open = false; };
@@ -117,7 +152,50 @@ export function RecallDeckWorkspace() {
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, []);
 
-  useEffect(() => { if (!modal) { setFormSourceLanguage(preferences.sourceLanguage); setFormTargetLanguage(preferences.targetLanguage); } }, [modal, preferences.sourceLanguage, preferences.targetLanguage]);
+  useEffect(() => { if (!modal) {
+    setFormSourceLanguage(preferences.sourceLanguage); setFormTargetLanguage(preferences.targetLanguage);
+    autoFillDirty.current = { translation: false, context: false, phonetic: false, partOfSpeech: false };
+    setFormPhonetic(""); setFormPartOfSpeech(""); setFormLemma("");
+  } }, [modal, preferences.sourceLanguage, preferences.targetLanguage]);
+
+  useEffect(() => {
+    if (modal !== "word") return;
+    const word = formName.trim();
+    const controller = new AbortController();
+    if (!autoFillDirty.current.translation) setFormTranslation("");
+    if (!autoFillDirty.current.context) setFormContext("");
+    if (!autoFillDirty.current.phonetic) setFormPhonetic("");
+    if (!autoFillDirty.current.partOfSpeech) setFormPartOfSpeech("");
+    setFormLemma("");
+    setAutoFillError("");
+    if (!word || !user) { setAutoFillBusy(false); return () => controller.abort(); }
+    const timer = window.setTimeout(() => {
+      setAutoFillBusy(true);
+      void (async () => {
+        const token = preferences.translationEngine === "siliconflow" ? await getAccessToken().catch(() => null) : null;
+        if (controller.signal.aborted) return;
+        const translate = fetch("/api/translate", { method: "POST", headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ text: word, sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage, engine: preferences.translationEngine }), signal: controller.signal })
+          .then(async response => response.ok ? await response.json() as { translation?: string } : null);
+        const dictionary = formSourceLanguage === "en" && /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word)
+          ? fetch("/api/dictionary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ word }), signal: controller.signal })
+            .then(async response => response.ok ? await response.json() as { entry?: { lemma?: string; phonetic?: string; phonetics?: Array<{ text?: string }>; meanings?: Array<{ partOfSpeech?: string; definitions?: Array<{ example?: string }> }> } } : null)
+          : Promise.resolve(null);
+        const [translated, defined] = await Promise.allSettled([translate, dictionary]);
+        if (controller.signal.aborted) return;
+        if (translated.status === "rejected" || !translated.value || defined.status === "rejected") setAutoFillError("Some suggestions are unavailable. You can continue manually.");
+        if (translated.status === "fulfilled" && translated.value?.translation && !autoFillDirty.current.translation) setFormTranslation(translated.value.translation.slice(0, 500));
+        if (defined.status === "fulfilled" && defined.value?.entry) {
+          const entry = defined.value.entry;
+          if (!autoFillDirty.current.phonetic) setFormPhonetic((entry.phonetic || entry.phonetics?.find(item => item.text)?.text || "").slice(0, 120));
+          if (!autoFillDirty.current.partOfSpeech) setFormPartOfSpeech((entry.meanings?.[0]?.partOfSpeech || "").slice(0, 80));
+          if (!autoFillDirty.current.context) setFormContext((entry.meanings?.flatMap(item => item.definitions || []).find(item => item.example)?.example || "").slice(0, 2000));
+          setFormLemma(entry.lemma || "");
+        }
+      })().finally(() => { if (!controller.signal.aborted) setAutoFillBusy(false); });
+    }, 400);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [modal, formName, formSourceLanguage, formTargetLanguage, preferences.translationEngine, getAccessToken, user?.id, autoFillRetry]);
 
   useEffect(() => { if (ready && !user) router.replace("/"); }, [ready, router, user]);
   useEffect(() => {
@@ -141,11 +219,22 @@ export function RecallDeckWorkspace() {
     if (!deckResponse.ok) throw new Error(deckResult.error || "Unable to load decks.");
     const sentences = await loadSavedSentences(headers);
     const allWords = await loadSavedWords(headers);
+    if (!mounted.current) return;
     setDecks(Array.isArray(deckResult.decks) ? deckResult.decks : []);
     setWords(allWords);
     setSentences(sentences);
     setDataLoaded(true);
   }, [getAccessToken]);
+
+  useEffect(() => {
+    let active = true;
+    const onRestored = (event: Event) => {
+      const detail = (event as CustomEvent<{ owner: string }>).detail;
+      if (detail?.owner === user?.id) void loadData().catch(() => { if (active) setError("Unable to refresh vocabulary."); });
+    };
+    window.addEventListener("lingora-deletion-superseded", onRestored);
+    return () => { active = false; window.removeEventListener("lingora-deletion-superseded", onRestored); };
+  }, [loadData, user?.id]);
 
   useEffect(() => {
     if (!ready || !user) return;
@@ -351,10 +440,13 @@ export function RecallDeckWorkspace() {
   async function submitModal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    const addAnother = (event.nativeEvent as SubmitEvent).submitter instanceof HTMLButtonElement &&
+      ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement).value === "another";
     setBusy(true); setError("");
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Sign in again to save your changes.");
+      if (modal === "word") await undoDeletion.prepareWordSave({ word: formName, sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage, lemma: formLemma || formName, partOfSpeech: formPartOfSpeech || "unknown" });
       const response = await fetch(modal === "edit-word" ? `/api/words/${encodeURIComponent(editingWord?.id || "")}` : modal === "word" ? "/api/words" : "/api/decks", {
         method: modal === "rename" || modal === "edit-word" ? "PATCH" : "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(modal === "deck" ? { name: formName.trim() } : modal === "rename"
@@ -362,7 +454,8 @@ export function RecallDeckWorkspace() {
           context: formContext.trim(), translation: formTranslation.trim(), sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage,
         } : {
           word: formName.trim(), context: formContext.trim(), translation: formTranslation.trim(), url: "", savedAt: Date.now(), deck: deckName,
-          sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage, partOfSpeech: "unknown",
+          sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage, partOfSpeech: formPartOfSpeech.trim() || "unknown",
+          phonetic: formPhonetic.trim(), lemma: formLemma.trim() || formName.trim(),
         }),
       });
       const result = await response.json() as { error?: string };
@@ -378,40 +471,28 @@ export function RecallDeckWorkspace() {
           return next;
         });
       }
-      setModal(null); setFormName(""); setFormContext(""); setFormTranslation(""); setEditingWord(null);
+      autoFillDirty.current = { translation: false, context: false, phonetic: false, partOfSpeech: false };
+      setModal(addAnother && modal === "word" ? "word" : null); setFormName(""); setFormContext(""); setFormTranslation("");
+      setFormPhonetic(""); setFormPartOfSpeech(""); setFormLemma(""); setEditingWord(null);
+      if (addAnother && modal === "word") window.setTimeout(() => vocabInput.current?.focus(), 0);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to save."); }
     finally { setBusy(false); }
   }
 
   async function deleteWord(word: SavedWord) {
-    if (!word.id || busy || !window.confirm(t(uiLanguage, "deleteWordPrompt", { word: word.word }))) return;
-    setBusy(true); setError("");
-    try {
-      const token = await getAccessToken();
-      if (!token) throw new Error("Sign in again to delete this word.");
-      const response = await fetch(`/api/words/${encodeURIComponent(word.id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-      if (!response.ok) throw new Error("Không thể xóa từ.");
-      await loadData();
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể xóa từ."); }
-    finally { setBusy(false); }
+    if (!word.id || busy) return;
+    try { await undoDeletion.stage("words", word.id, word.word, word.targetLanguage, vocabularyIdentity(word), word.revision); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to delete this item."); }
   }
 
   async function deleteSentence(sentence: SavedSentence) {
-    if (busy || !window.confirm(ui("Xóa câu đã lưu này?"))) return;
-    setBusy(true); setError("");
-    try {
-      const token = await getAccessToken();
-      if (!token) throw new Error("Sign in again to delete this sentence.");
-      const response = await fetch(`/api/sentences/${encodeURIComponent(sentence.id)}`,
-        { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-      if (!response.ok) throw new Error("Không thể xóa câu.");
-      setSentences(items => items.filter(item => item.id !== sentence.id));
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể xóa câu."); }
-    finally { setBusy(false); }
+    if (busy) return;
+    try { await undoDeletion.stage("sentences", sentence.id, sentence.sourceText); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to delete this item."); }
   }
 
   async function deleteDeck() {
-    if (busy || deckName === "My words" || !window.confirm(t(uiLanguage, "deleteDeckPrompt", { deck: deckName }))) return;
+    if (busy || deckName === "My words") return;
     setBusy(true); setError("");
     try {
       const token = await getAccessToken();
@@ -420,6 +501,7 @@ export function RecallDeckWorkspace() {
         "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: deckName }) });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Không thể xóa Deck.");
+      deckDialog.current?.close();
       await loadData(); goLibrary();
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể xóa Deck."); }
     finally { setBusy(false); }
@@ -554,7 +636,7 @@ export function RecallDeckWorkspace() {
             <div className="rd-hero-actions"><div><button type="button" className="rd-button primary" onClick={() => startStudy(deckName)}><Play size={16} /> {ui("Quick Learn")}</button>
               <button type="button" className="rd-button" onClick={() => { setTab("setup"); setSideOpen(true); }}><Settings2 size={16} /> {ui("Study Setup")}</button>
               {deckName !== "My words" && <><button type="button" className="rd-button" onClick={() => { setFormName(deckName); setModal("rename"); }}>{ui("Rename Deck")}</button>
-                <button type="button" className="rd-button" disabled={busy} onClick={() => void deleteDeck()}><Trash2 size={16} /> {ui("Delete Deck")}</button></>}</div><small>{ui("Quick Learn")} · {ui(settings.mode === "flashcard" ? "Flashcard" : settings.mode === "recall" ? "Active Recall" : settings.mode === "quiz" ? "Quick Quiz" : "Dictation")} / {settings.limit === "all" ? ui("All") : settings.limit} {ui("Vocab")}</small></div>
+                <button ref={deckDeleteTrigger} type="button" className="rd-button" disabled={busy} onClick={() => deckDialog.current?.showModal()}><Trash2 size={16} /> {ui("Delete Deck")}</button></>}</div><small>{ui("Quick Learn")} · {ui(settings.mode === "flashcard" ? "Flashcard" : settings.mode === "recall" ? "Active Recall" : settings.mode === "quiz" ? "Quick Quiz" : "Dictation")} / {settings.limit === "all" ? ui("All") : settings.limit} {ui("Vocab")}</small></div>
           </section>
           <div className="rd-callout"><Info size={19} /><div><strong>{ui("Học nhanh hoặc tùy chỉnh phiên học")}</strong><p>{ui("Study Setup cho phép Flashcard, Active Recall từ câu đã lưu hoặc Dictation bằng giọng đọc trình duyệt.")}</p></div></div>
           <section className="rd-panel" aria-label={ui("Vocab in this Deck")}>
@@ -630,14 +712,19 @@ export function RecallDeckWorkspace() {
         </div></div>
       </aside>}
     </div>
+    <dialog ref={deckDialog} aria-labelledby="delete-deck-title" onClose={() => deckDeleteTrigger.current?.focus()}><h2 id="delete-deck-title">{ui("Delete Deck")}</h2><p>{t(uiLanguage, "deleteDeckPrompt", { deck: deckName })}</p><button type="button" onClick={() => deckDialog.current?.close()} disabled={busy}>{ui("Cancel")}</button><button type="button" onClick={() => void deleteDeck()} disabled={busy}>{ui("Delete")}</button></dialog>
     {modal && <div className="rd-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setModal(null); }}><div className="rd-modal" role="dialog" aria-modal="true" aria-labelledby="rd-modal-title"><div className="rd-modal-head"><div><span className="rd-micro">{ui("DECK WORKSPACE / EDITOR")}</span><h2 id="rd-modal-title">{modal === "deck" ? ui("Create Deck") : modal === "rename" ? ui("Rename Deck") : modal === "edit-word" ? ui("Edit Vocab") : ui("Add Vocab")}</h2></div><button type="button" className="rd-icon-button" onClick={() => setModal(null)} disabled={busy} aria-label={ui("Đóng")}><X size={19} /></button></div>
-      <form onSubmit={event => void submitModal(event)}><div className="rd-modal-body"><label>{modal === "word" || modal === "edit-word" ? ui("Vocab") : ui("Deck name")}<input className="rd-input" value={formName} onChange={event => setFormName(event.target.value)} readOnly={modal === "edit-word"} required maxLength={modal === "word" || modal === "edit-word" ? 100 : 60} autoFocus placeholder={modal === "word" ? ui("Ví dụ: figure out") : ui("Ví dụ: Academic Vocabulary")} /></label>
+      <form onSubmit={event => void submitModal(event)}><div className="rd-modal-body"><label>{modal === "word" || modal === "edit-word" ? ui("Vocab") : ui("Deck name")}<input ref={vocabInput} className="rd-input" value={formName} onChange={event => setFormName(event.target.value)} readOnly={modal === "edit-word"} required maxLength={modal === "word" || modal === "edit-word" ? 100 : 60} autoFocus placeholder={modal === "word" ? ui("Ví dụ: figure out") : ui("Ví dụ: Academic Vocabulary")} /></label>
         {(modal === "word" || modal === "edit-word") && <><div className="rd-language-fields"><label>{ui("Source language")}<select className="rd-input" value={formSourceLanguage} onChange={event => setFormSourceLanguage(event.target.value)}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}</select></label>
           <label>{ui("Translate to")}<select className="rd-input" value={formTargetLanguage} onChange={event => setFormTargetLanguage(event.target.value)}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}</select></label></div>
-          <label>{ui("Example sentence")} <span>{ui("(optional)")}</span><textarea className="rd-input" value={formContext} onChange={event => setFormContext(event.target.value)} maxLength={2000} placeholder={ui("Example in context…")} /></label>
-          <label>{ui("Meaning / Translation")} <span>{ui("(optional)")}</span><input className="rd-input" value={formTranslation} onChange={event => setFormTranslation(event.target.value)} maxLength={500} /></label>
+          {modal === "word" && <><button type="button" className="rd-button" onClick={() => setAutoFillRetry(value => value + 1)} disabled={!formName.trim() || autoFillBusy}>{autoFillBusy ? ui("Looking up…") : ui("Auto-fill")}</button>
+          {autoFillError && <p role="status">{ui(autoFillError)}</p>}
+          <label>{ui("Pronunciation")}<input className="rd-input" value={formPhonetic} onChange={event => { autoFillDirty.current.phonetic = true; setFormPhonetic(event.target.value); }} maxLength={120} /></label>
+          <label>{ui("Part of speech")}<input className="rd-input" value={formPartOfSpeech} onChange={event => { autoFillDirty.current.partOfSpeech = true; setFormPartOfSpeech(event.target.value); }} maxLength={80} /></label></>}
+          <label>{ui("Example sentence")} <span>{ui("(optional)")}</span><textarea className="rd-input" value={formContext} onChange={event => { autoFillDirty.current.context = true; setFormContext(event.target.value); }} maxLength={2000} placeholder={ui("Example in context…")} /></label>
+          <label>{ui("Meaning / Translation")} <span>{ui("(optional)")}</span><input className="rd-input" value={formTranslation} onChange={event => { autoFillDirty.current.translation = true; setFormTranslation(event.target.value); }} maxLength={500} /></label>
           {formContext && !maskWordInContext(formName, formContext) && <p>{ui("Gợi ý: Câu ví dụ có chứa từ đang học sẽ mở khóa chế độ điền từ Active Recall.")}</p>}
-          <p>{ui("Từ trùng với mục đã lưu có thể được chuyển vào Deck này.")}</p></>}</div><div className="rd-modal-actions"><button type="button" className="rd-button" onClick={() => setModal(null)} disabled={busy}>{ui("Cancel")}</button><button type="submit" className="rd-button primary" disabled={busy}><Check size={16} /> {busy ? ui("Saving…") : ui("Save")}</button></div></form>
+          <p>{ui("Từ trùng với mục đã lưu có thể được chuyển vào Deck này.")}</p></>}</div><div className="rd-modal-actions"><button type="button" className="rd-button" onClick={() => setModal(null)} disabled={busy}>{ui("Cancel")}</button>{modal === "word" && <button type="submit" value="another" className="rd-button" disabled={busy}>{ui("Save & Add another")}</button>}<button type="submit" className="rd-button primary" disabled={busy}><Check size={16} /> {busy ? ui("Saving…") : ui("Save")}</button></div></form>
     </div></div>}
   </main>;
 }

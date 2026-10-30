@@ -39,7 +39,7 @@ const translations: Record<string, string> = {
 
 export default function Home() {
   const router = useRouter();
-  const { user, signIn, signUp, getAccessToken, extensionAccount, continueWithExtension, uiLanguage } = useLearningCenter();
+  const { user, ready: sessionReady, signIn, signUp, getAccessToken, extensionAccount, continueWithExtension, uiLanguage } = useLearningCenter();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const [isOn, setIsOn] = useState(true);
   const [saved, setSaved] = useState<string[]>(["subtle"]);
@@ -53,6 +53,14 @@ export default function Home() {
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    if (!sessionReady) return;
+    const destination = new URLSearchParams(window.location.search).get("returnTo");
+    if (!destination || !/^\/learning\/youtube\/[A-Za-z0-9_-]{11}\?t=\d+#lingora-transfer=[0-9a-f-]{36}$/i.test(destination)) return;
+    if (user) router.replace(destination);
+    else { setAuthDestination(destination); setShowAuthModal(true); }
+  }, [sessionReady, user, router]);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("lingora-theme");

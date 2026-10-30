@@ -39,7 +39,7 @@ Implement an **owner-scoped, offline-first synchronization architecture** in the
 
 ## 5. Consequences
 - **Positive**: Instant optimistic UI in the extension, zero cross-account data leakage on shared browsers, and resilience against network drops or malformed items.
-- **Trade-offs**: Higher state management complexity in `apps/extension/src/features/vocabulary/background.ts`; items moved to `rejectedSyncItems` currently surface only as a count banner without a dedicated inspection UI (`PLAN-003`).
+- **Trade-offs**: Higher state management complexity in the Extension background; rejected entries require explicit user repair, retry or dismissal through the Side Panel Inspector (`PLAN-003`).
 
 ## 6. Verification & Implementation References
 - **Source Files**: `apps/extension/src/features/vocabulary/background.ts`, `apps/extension/src/features/learning-center/background.ts`, `apps/extension/src/features/preferences/background.ts`

@@ -99,6 +99,11 @@ export const WEB_BUBBLE_STYLES = `:host{all:initial;--color-bg-surface:#fbfbfb;-
 .word-card .hover-header{min-height:32px;gap:8px}
 .word-card .hover-word{min-width:0;color:#24212a;font-size:25px;font-weight:650;line-height:1.2;letter-spacing:-.035em}
 .word-card .hover-actions{flex:none;gap:4px}
+.word-card .word-deck-select{display:block;max-width:100%;margin:8px 0 4px;padding:5px 8px;border:1px solid var(--color-border-default,#dedbe4);border-radius:8px;background:var(--color-bg-surface);color:var(--color-text-primary);font:600 12px var(--font-fallback)}
+.word-card .word-deck-select:focus-visible{outline:2px solid var(--color-focus,#6945ce);outline-offset:2px}
+.word-card .word-delete-picker{display:grid;gap:5px;margin:10px 0;padding:10px;border:1px solid var(--color-border-default,#dedbe4);border-radius:9px}
+.word-card .word-delete-picker p{margin:0 0 3px;font-weight:600}
+.word-card .word-delete-picker button{padding:6px 8px;border:1px solid var(--color-border-default,#dedbe4);border-radius:6px;background:transparent;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .word-card .known-status,.word-card .saved-word-button,.word-card .close{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:#75717b;line-height:1;transition:background .18s,color .18s,transform .18s}
 .word-card .known-status:hover,.word-card .saved-word-button:hover,.word-card .close:hover{background:#efebf5;color:#4c4559}
 .word-card .known-status:active,.word-card .saved-word-button:active,.word-card .close:active{transform:scale(.94)}

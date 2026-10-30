@@ -3,6 +3,7 @@ import { errorMessage, resolveUiLanguage, t, translateFixedUi, type UiLanguage }
 import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 import { createUiLocalizer } from "./localize";
+import { restoreUndoDeletions, showUndoDeletion } from "./undo-deletion";
 
 const ENGINE_LABELS: Record<string, string> = {
   google: "Google",
@@ -55,6 +56,7 @@ export function mountPopup() {
   let currentEmail: any = null;
   let localWordCount = 0;
   let savedItems: any[] = [];
+  let savedOwnerId: string | null = null;
 
   // Purposeful Popup Tab Switcher
   document.querySelectorAll<HTMLElement>("[data-popup-tab]").forEach(btn => {
@@ -85,6 +87,7 @@ export function mountPopup() {
   function send(message: unknown) {
     return requestRuntimeMessage<Record<string, any>>(message);
   }
+  restoreUndoDeletions(document.body, ui, () => { void loadWords(); });
 
   function showLocalWords(count: number) {
     localWordCount = count;
@@ -236,6 +239,23 @@ export function mountPopup() {
           quickLookupResult.append(p);
         }
         const saveBtn = document.createElement("button");
+        const deckSelect = document.createElement("select");
+        deckSelect.className = "ql-deck-select";
+        deckSelect.setAttribute("aria-label", ui("Save to Deck"));
+        const defaultDeck = document.createElement("option");
+        defaultDeck.value = "My words"; defaultDeck.textContent = "My words"; deckSelect.append(defaultDeck);
+        try {
+          const deckResult = await send({ type: "list-save-decks" });
+          if (Array.isArray(deckResult.decks)) {
+            deckSelect.replaceChildren(...deckResult.decks.filter((name: unknown): name is string => typeof name === "string").map((name: string) => {
+              const option = document.createElement("option"); option.value = name; option.textContent = name; return option;
+            }));
+            deckSelect.value = deckResult.activeDeck || "My words";
+          }
+        } catch { /* The default deck remains available. */ }
+        deckSelect.addEventListener("change", () => {
+          void send({ type: "select-save-deck", deck: deckSelect.value }).catch(error => { status.textContent = ui(errorMessage(error)); });
+        });
         saveBtn.type = "button";
         saveBtn.className = "ql-save-btn";
         saveBtn.textContent = ui("＋ Save to word shelf");
@@ -244,7 +264,7 @@ export function mountPopup() {
           try {
             await send({
               type: "save-word",
-              item: { word: query, context: query, deck: "My words", sourceLanguage: sourceLanguage.value, targetLanguage: language.value,
+              item: { word: query, context: query, deck: deckSelect.value || "My words", sourceLanguage: sourceLanguage.value, targetLanguage: language.value,
                 translation: res.translation, phonetic: res.phonetic, lemma: res.lemma, partOfSpeech: res.definitions?.[0]?.partOfSpeech },
             });
             saveBtn.textContent = ui("✓ Saved");
@@ -253,6 +273,7 @@ export function mountPopup() {
             saveBtn.disabled = false;
           }
         });
+        quickLookupResult.append(deckSelect);
         quickLookupResult.append(saveBtn);
       } catch (err) {
         quickLookupResult.textContent = ui(errorMessage(err) || "Lookup unavailable.");
@@ -276,6 +297,7 @@ export function mountPopup() {
   async function loadWords() {
     try {
       const result = await send({ type: "list-words" });
+      savedOwnerId = typeof result.ownerId === "string" ? result.ownerId : null;
       render(result.words || []);
       if (result.authExpired) {
         showAccount(null);
@@ -301,6 +323,7 @@ export function mountPopup() {
     empty.hidden = items.length > 0;
     noResults.hidden = items.length === 0 || visibleItems.length > 0;
     for (const entry of visibleItems) {
+      const ownerId = savedOwnerId;
       const row = document.createElement("li");
       const details = document.createElement("div");
       const word = document.createElement("b");
@@ -315,7 +338,8 @@ export function mountPopup() {
       remove.addEventListener("click", async () => {
         remove.disabled = true;
         try {
-          await send({ type: "delete-word", id: entry.id, word: entry.word, targetLanguage: entry.targetLanguage });
+          const result = await send({ type: "stage-word-deletion", id: entry.id, word: entry.word, targetLanguage: entry.targetLanguage, sourceLanguage: entry.sourceLanguage || "en", lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", revision: entry.revision, savedAt: entry.savedAt, queueMutationId: entry.queueMutationId, expectedOwnerId: ownerId });
+          showUndoDeletion(document.body, result.operation, ui, () => { void loadWords(); });
           await loadWords();
         } catch (error) {
           status.textContent = ui(errorMessage(error));

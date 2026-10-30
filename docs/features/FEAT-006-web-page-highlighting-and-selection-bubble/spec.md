@@ -55,6 +55,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 ## 8. Functional Requirements
 - **`REQ-019`**: Highlight saved vocabulary terms (`data-lingora-highlight`) and optional 8+ letter English candidate words (`data-lingora-new-word`) across DOM text nodes on allowed domains using the user's configured `highlightStyle` and `highlightColor`.
 - **`REQ-020`**: Provide Shadow DOM hover translation cards for highlighted words, manual/auto selection translation bubbles (Word Card vs. Long Sentence Card with CEFR & key-term chips), heart/known toggles, US/UK audio playback, and per-word lookup counters.
+- **`REQ-026` / `REQ-029`**: Word cards expose the active Deck and stage a five-second Undo when a saved word is removed.
 
 ## 9. Business Rules
 - **`BR-SITE-001`**: `siteAllowed(domain, siteMode, siteRules)` matches only exact domains or `.subdomain` suffixes (`packages/shared/src/preferences/index.ts:53`).

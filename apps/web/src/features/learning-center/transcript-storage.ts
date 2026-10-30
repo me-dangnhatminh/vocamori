@@ -1,7 +1,7 @@
 import type { LearningSubtitleCue } from "@lingora/shared";
 import { toTranscriptDraft, validateTranscriptDraft } from "./captions";
 
-export type TranscriptSourceKind = "paste" | "file";
+export type TranscriptSourceKind = "paste" | "file" | "extension";
 export interface SavedTranscript {
   videoId: string;
   language: string;
@@ -25,7 +25,7 @@ function readAll(storage: Pick<Storage, "getItem">, userId: string): SavedTransc
       if (!item || typeof item !== "object") return [];
       const track = item as Partial<SavedTranscript>;
       if (!VIDEO_ID.test(track.videoId || "") || !LANGUAGE.test(track.language || "") ||
-          !["paste", "file"].includes(track.sourceKind || "") || !Number.isFinite(track.savedAt) ||
+          !["paste", "file", "extension"].includes(track.sourceKind || "") || !Number.isFinite(track.savedAt) ||
           !Array.isArray(track.cues)) return [];
       try {
         const cues = validateTranscriptDraft(toTranscriptDraft(track.cues));

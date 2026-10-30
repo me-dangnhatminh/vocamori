@@ -257,6 +257,7 @@ test("caption sentence saving uses the YouTube sender URL and validates the cue"
           readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
             : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
           writeLocal: async values => Object.assign(storage, values),
+          withSyncQueueMutation: operation => operation(),
         },
     crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000001" },
     URL, Date,
@@ -291,6 +292,7 @@ test("selected sentence saving uses the sending tab URL and requires a real tran
           readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
             : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
           writeLocal: async values => Object.assign(storage, values),
+          withSyncQueueMutation: operation => operation(),
         },
     crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000002" }, URL, Date,
   });
@@ -352,11 +354,17 @@ test("invalid queued sentences are isolated and later sentences still sync", asy
         if (item.sourceText === "invalid") throw Object.assign(new Error("Invalid sentence"), { status: 400 });
         saved.push(item.sourceText);
       },
+    } : name === "../vocabulary/rejected-sync" ? {
+      quarantineRejected: async (kind, ownerId, item, error) => {
+        storage.rejectedSyncItems = [...(storage.rejectedSyncItems || []), { kind, ownerId, item, error }];
+        storage.pendingSentences = storage.pendingSentences.filter(entry => entry.clientMutationId !== item.clientMutationId);
+      },
     } : {
       STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences", rejectedSyncItems: "rejectedSyncItems" },
       readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
         : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
       writeLocal: async values => Object.assign(storage, values),
+      withSyncQueueMutation: operation => operation(),
     },
   });
   assert.equal(await shim.exports.syncPendingSentences(), 1);

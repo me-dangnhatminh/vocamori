@@ -103,7 +103,7 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 
 ### 3.1 `apps/web` (Next.js 15 Application)
 - **App Router Pages (`apps/web/src/app/`)**:
-  - `layout.tsx`: Loads `@lingora/ui/tokens.css`, global styles, theme initialization script (`lingora-theme` in `localStorage`), and wraps the app in `<LearningCenterProvider>`.
+  - `layout.tsx`: Loads `@lingora/ui/tokens.css`, global styles, theme initialization script (`lingora-theme` in `localStorage`), and wraps the app in `<LearningCenterProvider>` and the durable deletion coordinator.
   - `page.tsx`: Public landing page with interactive caption/word-shelf preview (`lingora-demo-saved-words` in `localStorage`), extension download link (`/lingora-extension.zip`), and authentication modal.
   - `home/page.tsx`: Authenticated dashboard calling `GET /api/learning/overview`.
   - `learning/page.tsx`: Hub to choose between YouTube Studio and Vocabulary Review.

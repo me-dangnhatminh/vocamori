@@ -12,6 +12,7 @@ const { outputFiles } = buildSync({
 });
 const background = outputFiles[0].text;
 const wordId = "00000000-0000-4000-8000-000000000001";
+const revision = "00000000-0000-4000-8000-000000000002";
 const userId = "reader";
 const session = { userId, email: "reader@example.com", accessToken: "token", refreshToken: "refresh",
   expiresAt: Math.floor(Date.now() / 1000) + 3600 };
@@ -25,6 +26,7 @@ function harness(initial, respond) {
       onMessage: { addListener: listener => { onMessage = listener; } } },
     storage: { local: {
       async get(query) {
+        if (query && !Array.isArray(query) && typeof query === "object") query = JSON.parse(JSON.stringify(query));
         if (typeof query === "string") return { [query]: storage[query] };
         if (Array.isArray(query)) return Object.fromEntries(query.map(key => [key, storage[key]]));
         return Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback]));
@@ -60,6 +62,26 @@ test("invalid queued word is isolated while valid words continue syncing", async
   assert.equal(storage.rejectedSyncItems.length, 1);
   assert.equal(storage.rejectedSyncItems[0].item.word, "invalid");
   assert.equal(storage.rejectedSyncItems[0].ownerId, userId);
+});
+
+test("isolating a rejected word preserves a same-spelling queued word with a different part of speech", async () => {
+  const base = { word: "record", context: "", url: "", deck: "My words", savedAt: 1, ownerId: userId, sourceLanguage: "en", targetLanguage: "vi" };
+  const { send, storage } = harness({ session, savedWords: [{ ...base, partOfSpeech: "noun" }, { ...base, partOfSpeech: "verb" }] }, async (path, options) => {
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/decks") return ok({ decks: [] });
+    if (path.startsWith("/api/words?")) return ok({ words: [], nextOffset: null });
+    if (path === "/api/words" && options.method === "POST") {
+      const words = JSON.parse(options.body).words;
+      if (words.length > 1 || words[0].partOfSpeech === "noun") return { ok: false, status: 400, json: async () => ({ error: "Invalid word" }) };
+      throw new Error("Offline");
+    }
+    throw new Error(`Unexpected request ${path}`);
+  });
+  await send({ type: "list-words" });
+  assert.equal(storage.rejectedSyncItems.length, 1);
+  assert.equal(storage.rejectedSyncItems[0].item.partOfSpeech, "noun");
+  assert.equal(storage.savedWords.length, 1);
+  assert.equal(storage.savedWords[0].partOfSpeech, "verb");
 });
 
 test("failed preference updates remain queued for their owner only", async () => {
@@ -136,11 +158,11 @@ test("Side Panel loads every vocabulary page after the 500-word boundary", async
 test("offline deletion stays hidden, retries, and never crosses account owners", async () => {
   let online = false;
   let deletions = 0;
-  const word = { id: wordId, word: "subtle", context: "", url: "", savedAt: 1, deck: "My words" };
+  const word = { id: wordId, revision, word: "subtle", context: "", url: "", savedAt: 1, deck: "My words" };
   const { send, storage } = harness({ session, wordCache: { userId, words: [word], cachedAt: Date.now() } },
     async (path, options) => {
       if (path === "/api/preferences") return ok({ settings: {} });
-      if (path === `/api/words/${wordId}` && options.method === "DELETE") {
+      if (path === `/api/words/${wordId}?revision=${revision}` && options.method === "DELETE") {
         deletions++;
         if (!online) throw new Error("Offline");
         return ok({ ok: true });
@@ -148,30 +170,31 @@ test("offline deletion stays hidden, retries, and never crosses account owners",
       if (path.startsWith("/api/words?offset=")) return ok({ words: [], nextOffset: null });
       throw new Error(`Unexpected request ${path}`);
     });
-  assert.equal((await send({ type: "delete-word", id: wordId, word: "subtle" })).pending, true);
+  assert.equal((await send({ type: "delete-word", id: wordId, revision, word: "subtle", wordIdentity: "en\u0000subtle\u0000unknown\u0000vi" })).pending, true);
   assert.equal(storage.pendingDeletions.length, 1);
-  assert.equal(storage.wordCache.words.length, 0);
+  assert.equal((await send({ type: "list-words" })).words.length, 0);
+  const attemptsBeforeSwitch = deletions;
   storage.session = { ...session, userId: "other" };
   online = true;
   await send({ type: "list-words" });
-  assert.equal(deletions, 1, "another account must not retry the tombstone");
+  assert.equal(deletions, attemptsBeforeSwitch, "another account must not retry the tombstone");
   assert.equal(storage.pendingDeletions.length, 1);
   storage.session = session;
   await send({ type: "list-words" });
-  assert.equal(deletions, 2);
+  assert.equal(deletions, attemptsBeforeSwitch + 1);
   assert.equal(storage.pendingDeletions.length, 0);
 });
 
 test("deleting one language keeps a same-spelled word in another language", async () => {
   const words = [
-    { id: wordId, word: "fine", sourceLanguage: "en", targetLanguage: "vi", context: "", url: "", savedAt: 1, deck: "My words" },
+    { id: wordId, revision, word: "fine", sourceLanguage: "en", targetLanguage: "vi", context: "", url: "", savedAt: 1, deck: "My words" },
     { id: "00000000-0000-4000-8000-000000000002", word: "fine", sourceLanguage: "en", targetLanguage: "ja", context: "", url: "", savedAt: 1, deck: "My words" },
   ];
   const { send, storage } = harness({ session, wordCache: { userId, words, cachedAt: Date.now() } }, async path => {
     if (path === "/api/preferences") return ok({ settings: {} });
     throw new Error("Offline");
   });
-  await send({ type: "delete-word", id: wordId, word: "fine" });
+  await send({ type: "delete-word", id: wordId, revision, word: "fine", wordIdentity: "en\u0000fine\u0000unknown\u0000vi" });
   const result = await send({ type: "list-words" });
   assert.equal(result.words.length, 1);
   assert.equal(result.words[0].targetLanguage, "ja");
@@ -179,10 +202,10 @@ test("deleting one language keeps a same-spelled word in another language", asyn
 });
 
 test("deleting a synced word also cancels its pending save in the same language", async () => {
-  const word = { id: wordId, word: "fine", sourceLanguage: "en", targetLanguage: "vi", context: "", url: "", savedAt: 1, deck: "My words" };
+  const word = { id: wordId, revision, word: "fine", sourceLanguage: "en", targetLanguage: "vi", context: "", url: "", savedAt: 1, deck: "My words" };
   const { id: _id, ...queued } = word;
   const { send, storage } = harness({ session, savedWords: [{ ...queued, ownerId: userId }], wordCache: { userId, words: [word], cachedAt: Date.now() } }, async () => { throw new Error("Offline"); });
-  await send({ type: "delete-word", id: wordId, word: "fine", targetLanguage: "vi" });
+  await send({ type: "delete-word", id: wordId, revision, word: "fine", targetLanguage: "vi", wordIdentity: "en\u0000fine\u0000unknown\u0000vi", queuedSavedAt: 1 });
   assert.equal(storage.savedWords.length, 0);
   assert.equal(storage.pendingDeletions.length, 1);
 });

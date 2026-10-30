@@ -14,6 +14,7 @@ function sendRuntimeMessage(message: unknown, callback?: (response: Record<strin
 import { onStorageChanged, readSyncWithCallback } from "../shared/storage";
 import { makeDraggableCard } from "./drag-card";
 import { WEB_BUBBLE_STYLES } from "./web-bubble-styles";
+import { showUndoDeletion } from "../ui/undo-deletion";
 import { abbreviatePartOfSpeech, isSingleWord, selectedWordToken, usesSentenceCard, wordIcon } from "./web-bubble-helpers";
 
 export function startWebContent() {
@@ -32,6 +33,7 @@ export function startWebContent() {
     siteRules: { blacklist: string[]; whitelist: string[] } = { blacklist: [], whitelist: [] },
     highlightStyle: string = DEFAULT_HIGHLIGHT_STYLE,
     highlightColor: string = DEFAULT_HIGHLIGHT_COLOR;
+  let deckRevision = 0, accountRevision = 0;
   let knownWords = new Set<string>(),
     pendingSelection: any = null;
   let terms: any[] = [],
@@ -147,6 +149,10 @@ export function startWebContent() {
   );
 
   onStorageChanged((changes, area) => {
+    if (area === "local" && changes.session) {
+      accountRevision++;
+      shadow.querySelectorAll(".word-delete-picker").forEach(picker => picker.remove());
+    }
     if (area === "sync") {
       if (changes.uiLanguage) {
         uiLanguage = resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language);
@@ -178,7 +184,16 @@ export function startWebContent() {
         savedWordHoverTranslation = changes.savedWordHoverTranslation.newValue;
         if (!savedWordHoverTranslation) hideHoverTip();
       }
-      if (changes.activeDeck) activeDeck = typeof changes.activeDeck.newValue === "string" ? changes.activeDeck.newValue : "My words";
+      if (changes.activeDeck) {
+        deckRevision++;
+        activeDeck = typeof changes.activeDeck.newValue === "string" ? changes.activeDeck.newValue : "My words";
+        for (const select of shadow.querySelectorAll<HTMLSelectElement>(".word-deck-select")) {
+          if (![...select.options].some(option => option.value === activeDeck)) {
+            const option = document.createElement("option"); option.value = activeDeck; option.textContent = activeDeck; select.append(option);
+          }
+          select.value = activeDeck;
+        }
+      }
       if (changes.newWordsEnabled) newWordsEnabled = Boolean(changes.newWordsEnabled.newValue);
       if (changes.siteMode) {
         siteMode = changes.siteMode.newValue === "whitelist" ? "whitelist" : "blacklist";
@@ -588,7 +603,7 @@ export function startWebContent() {
     const actions = document.createElement("div");
     actions.className = "hover-actions";
     const known = makeKnownButton(word);
-    const saved = makeSavedButton(word, context, result);
+    const saved = makeSavedButton(container, word, context, result, () => deckSelect.value || activeDeck);
     const close = document.createElement("button");
     close.type = "button";
     close.className = "close";
@@ -598,6 +613,35 @@ export function startWebContent() {
     actions.append(known, saved, close);
     header.append(label, actions);
     container.replaceChildren(header);
+    const deckSelect = document.createElement("select");
+    deckSelect.setAttribute("aria-label", ui("Save to Deck"));
+    deckSelect.className = "word-deck-select";
+    const initialOption = document.createElement("option");
+    initialOption.value = activeDeck;
+    initialOption.textContent = activeDeck;
+    deckSelect.append(initialOption);
+    container.append(deckSelect);
+    const requestedRevision = deckRevision;
+    sendRuntimeMessage({ type: "list-save-decks" }, response => {
+      if (!deckSelect.isConnected || !Array.isArray(response.decks)) return;
+      if (requestedRevision === deckRevision && typeof response.activeDeck === "string" && response.decks.includes(response.activeDeck)) activeDeck = response.activeDeck;
+      deckSelect.replaceChildren(...response.decks.filter((name: unknown): name is string => typeof name === "string").map((name: string) => {
+        const option = document.createElement("option"); option.value = name; option.textContent = name; return option;
+      }));
+      if (![...deckSelect.options].some(option => option.value === activeDeck)) {
+        const option = document.createElement("option"); option.value = activeDeck; option.textContent = activeDeck; deckSelect.append(option);
+      }
+      deckSelect.value = activeDeck;
+    });
+    deckSelect.addEventListener("change", () => {
+      const chosen = deckSelect.value;
+      const previous = activeDeck;
+      deckRevision++;
+      activeDeck = chosen;
+      sendRuntimeMessage({ type: "select-save-deck", deck: chosen }, response => {
+        if (response.error && activeDeck === chosen) { activeDeck = previous; deckSelect.value = previous; deckSelect.title = String(response.error); }
+      });
+    });
     if (detail) {
       const heading = document.createElement("h2");
       heading.className = "word-detail-heading";
@@ -882,11 +926,11 @@ export function startWebContent() {
     button.setAttribute("aria-pressed", String(known));
   }
 
-  function makeSavedButton(word: any, context: any, result: any) {
+  function makeSavedButton(container: HTMLElement, word: any, context: any, result: any, selectedDeck: () => string) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "saved-word-button";
-    button.addEventListener("click", () => toggleSavedWord(word, context, button, result));
+    button.addEventListener("click", () => toggleSavedWord(container, word, context, button, result, selectedDeck()));
     updateSavedButton(button, word);
     return button;
   }
@@ -920,25 +964,86 @@ export function startWebContent() {
     }
   }
 
-  function toggleSavedWord(word: any, context: any, button: any, result: any) {
+  function toggleSavedWord(container: HTMLElement, word: any, context: any, button: HTMLButtonElement, result: any, deck: string) {
     const saved = terms.some(term => term.toLocaleLowerCase() === word.toLocaleLowerCase());
     button.disabled = true;
-    const message = saved
-      ? { type: "delete-word", word, targetLanguage }
-      : { type: "save-word", item: { word, context, deck: activeDeck, sourceLanguage, targetLanguage,
-          translation: result?.translation, phonetic: result?.phonetic, lemma: result?.lemma,
-          partOfSpeech: result?.definitions?.[0]?.partOfSpeech } };
-    sendRuntimeMessage(message, response => {
-      if (response?.error) {
+    const fail = (error: unknown) => {
+      button.disabled = false;
+      button.title = typeof error === "string" ? error : ui("Could not delete the word.");
+      button.setAttribute("aria-label", button.title);
+    };
+    if (saved) {
+      const requestedAccount = accountRevision;
+      sendRuntimeMessage({ type: "list-word-deletion-candidates", word, targetLanguage }, response => {
+        if (button.isConnected === false || requestedAccount !== accountRevision) { button.disabled = false; return; }
+        if (response.error || !Array.isArray(response.items) || (response.ownerId !== null && typeof response.ownerId !== "string")) { fail(response.error); return; }
+        const items = response.items.filter((item: unknown) => isRecord(item) && typeof item.word === "string");
+        const stage = (item: Record<string, any>, picker?: HTMLElement) => {
+          button.disabled = true;
+          if (picker) picker.querySelectorAll("button").forEach(option => { option.disabled = true; });
+          sendRuntimeMessage({ type: "stage-word-deletion", ...item, expectedOwnerId: response.ownerId }, staged => {
+            if (staged.error || !staged.operation) {
+              fail(staged.error);
+              if (picker) picker.querySelectorAll("button").forEach(option => { option.disabled = false; });
+              const status = picker?.querySelector(".word-delete-error");
+              if (status) status.textContent = button.title;
+              return;
+            }
+            picker?.remove();
+            showUndoDeletion(shadow, staged.operation, ui, () => {
+              sendRuntimeMessage({ type: "get-highlight-words" }, latest => { if (!latest.error) setTerms(latest.words || []); });
+            });
+            sendRuntimeMessage({ type: "get-highlight-words" }, latest => { if (!latest.error) setTerms(latest.words || []); });
+            button.disabled = false;
+          });
+        };
+        if (items.length === 1) { stage(items[0]); return; }
+        if (!items.length) {
+          fail(ui("No saved words match this search."));
+          sendRuntimeMessage({ type: "get-highlight-words" }, latest => { if (!latest.error) setTerms(latest.words || []); });
+          return;
+        }
+        container.querySelector(".word-delete-picker")?.remove();
+        const picker = document.createElement("div");
+        picker.className = "word-delete-picker";
+        picker.setAttribute("role", "group");
+        picker.setAttribute("aria-label", uiLanguage === "vi" ? "Chọn từ cần xóa" : "Choose a saved word to remove");
+        const title = document.createElement("p");
+        title.textContent = uiLanguage === "vi" ? "Chọn từ cần xóa" : "Choose a saved word to remove";
+        picker.append(title);
+        for (const item of items) {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.textContent = `${item.word} · ${item.lemma || item.word} · ${item.partOfSpeech || "unknown"} · ${item.sourceLanguage || "en"} → ${item.targetLanguage || "vi"}`;
+          option.addEventListener("click", () => stage(item, picker));
+          picker.append(option);
+        }
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.textContent = ui("Cancel");
+        cancel.addEventListener("click", () => { picker.remove(); button.focus(); });
+        picker.append(cancel);
+        const status = document.createElement("p");
+        status.className = "word-delete-error";
+        status.setAttribute("role", "alert");
+        picker.append(status);
+        picker.addEventListener("keydown", event => {
+          if (event.key === "Escape") { event.stopPropagation(); picker.remove(); button.focus(); }
+        });
+        container.append(picker);
         button.disabled = false;
-        button.title = response.error;
-        button.setAttribute("aria-label", response.error);
+        picker.querySelector<HTMLButtonElement>("button")?.focus();
+      });
+      return;
+    }
+    sendRuntimeMessage({ type: "save-word", item: { word, context, deck, sourceLanguage, targetLanguage,
+      translation: result?.translation, phonetic: result?.phonetic, lemma: result?.lemma,
+      partOfSpeech: result?.definitions?.[0]?.partOfSpeech } }, response => {
+      if (response?.error) {
+        fail(response.error);
         return;
       }
-      const next = saved
-        ? terms.filter(term => term.toLocaleLowerCase() !== word.toLocaleLowerCase())
-        : [...terms, word];
-      setTerms(next);
+      setTerms([...terms, word]);
       updateSavedButton(button, word);
       button.disabled = false;
     });

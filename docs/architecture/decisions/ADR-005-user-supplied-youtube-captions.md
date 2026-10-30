@@ -32,13 +32,14 @@ Separate caption acquisition strictly by surface:
    - Ship two public-domain curated NASA/Goddard WebVTT tracks in `apps/web/public/lessons/` (`nasa-how-light-carries-information.vtt`, `nasa-creating-a-black-hole.vtt`).
    - For all other YouTube videos, provide a client-side transcript importer (`parseTranscriptInput` in `captions.ts`) that accepts `.srt`, `.vtt`, or copied timestamped lines, allows interactive timing preview/editing, and saves up to 8 tracks per user in `window.localStorage` (`transcript-storage.ts`).
 2. **Chrome Extension (`apps/extension/src/content/youtube.ts`)**: Run a DOM `MutationObserver` on `https://www.youtube.com/*` that reads `.ytp-caption-segment` nodes already rendered by YouTube's official video player when the user enables CC.
+3. **User-initiated handoff**: The Extension may transfer the partial captions it has observed in that tab to the matching Studio tab. Cue end times are estimates; the handoff does not read or fetch caption tracks and does not claim complete video coverage.
 
 ## 4. Rationale
 - **Observed Evidence**: `README.md` (*"Ứng dụng không tự tải phụ đề từ YouTube cho URL bất kỳ."*), `apps/web/src/features/learning-center/captions.ts:104` (*"Parse a user-provided SRT/VTT track; no YouTube caption endpoint is contacted."*), and `apps/web/src/app/learning/youtube/[id]/page.tsx:644`.
 
 ## 5. Consequences
 - **Positive**: Zero server-side YouTube scraping liability or IP blocking; deterministic offline-capable transcript storage in browser `localStorage`.
-- **Trade-offs**: On the web app, non-NASA videos require the user to paste/upload captions before practicing; saved custom transcripts live in browser `localStorage` (capped at 8 tracks) rather than syncing across devices.
+- **Trade-offs**: For non-NASA videos, the learner imports a transcript or explicitly transfers the partial captions already observed by the Extension. Saved custom transcripts live in browser `localStorage` (capped at 8 tracks) rather than syncing across devices.
 
 ## 6. Verification & Implementation References
 - **Source Files**: `apps/web/src/features/learning-center/captions.ts`, `apps/web/src/features/learning-center/transcript-storage.ts`, `apps/extension/src/content/youtube.ts`

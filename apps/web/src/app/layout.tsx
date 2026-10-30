@@ -4,6 +4,7 @@ import "../styles/global.css";
 import "../features/learning-center/youtube-learning.css";
 import "../styles/web-ui-theme.css";
 import { LearningCenterProvider } from "../features/learning-center/LearningCenterContext";
+import { UndoDeletionProvider } from "../features/learning-center/UndoDeletionProvider";
 
 export const metadata: Metadata = {
   title: "Lingora — Learn from what you watch",
@@ -26,7 +27,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
       </head>
       <body>
-        <LearningCenterProvider>{children}</LearningCenterProvider>
+        <LearningCenterProvider><UndoDeletionProvider>{children}</UndoDeletionProvider></LearningCenterProvider>
       </body>
     </html>
   );

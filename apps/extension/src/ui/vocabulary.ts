@@ -3,6 +3,7 @@ import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSync, writeSync } from "../shared/storage";
 import { createPracticeQueue } from "./practice-queue";
 import { createUiLocalizer } from "./localize";
+import { restoreUndoDeletions, showUndoDeletion } from "./undo-deletion";
 import {
   errorMessage,
   isRecord,
@@ -58,6 +59,9 @@ export function mountVocabulary() {
   let settings: typeof defaults & Record<string, any> = { ...defaults };
   const ui = (text: string) => translateFixedUi(text, resolveUiLanguage(settings.uiLanguage));
   let words: any[] = [];
+  let wordsOwnerId: string | null = null;
+  let wordsRequestVersion = 0;
+  restoreUndoDeletions(document.body, ui, () => { void loadWords(); });
   let pageWords: any[] = [];
   let activeTab: ChromeTab | null = null;
   let currentDeck = "all";
@@ -239,6 +243,94 @@ export function mountVocabulary() {
     statusEl.textContent = ui(message);
     statusEl.hidden = !message;
   }
+
+  const rejectedDialog = document.querySelector<HTMLDialogElement>("#rejected-sync-dialog");
+  const rejectedList = document.querySelector<HTMLElement>("#rejected-sync-items");
+  const rejectedFeedback = document.querySelector<HTMLElement>("#rejected-sync-feedback");
+  const inspectSync = document.querySelector<HTMLButtonElement>("#inspect-sync");
+  let rejectedIds: string[] = [];
+  let rejectedOwnerGeneration = 0;
+  let rejectedRenderGeneration = 0;
+  function clearRejectedView() {
+    rejectedRenderGeneration++;
+    rejectedIds = [];
+    rejectedList?.replaceChildren();
+    if (rejectedFeedback) rejectedFeedback.textContent = "";
+  }
+  async function renderRejected() {
+    if (!rejectedList || !rejectedFeedback) return;
+    const ownerGeneration = rejectedOwnerGeneration;
+    const renderGeneration = ++rejectedRenderGeneration;
+    try {
+      const result = await send({ type: "list-rejected-sync" });
+      if (ownerGeneration !== rejectedOwnerGeneration || renderGeneration !== rejectedRenderGeneration || !rejectedDialog?.open) return;
+      const items = Array.isArray(result.items) ? result.items.filter(isRecord) : [];
+      rejectedIds = items.map((item: Record<string, any>) => String(item.id));
+      rejectedList.replaceChildren();
+      rejectedFeedback.textContent = items.length ? "" : ui("No sync errors.");
+      for (const entry of items) {
+        if (!isRecord(entry.item) || typeof entry.id !== "string") continue;
+        const originalItem = entry.item;
+        const section = document.createElement("section");
+        const heading = document.createElement("h3");
+        heading.textContent = `${ui(entry.kind === "sentence" ? "Sentence" : entry.kind === "edit" ? "Word edit" : "Word")} · ${ui(String(entry.error || "Invalid item"))}`;
+        section.append(heading);
+        const fields = entry.kind === "sentence" ? ["sourceText", "translatedText", "sourceLanguage", "targetLanguage", "sourceUrl", "timestampMs"] : entry.kind === "edit" ? ["id", "context", "translation"] : ["word", "context", "translation", "phonetic", "deck", "url", "sourceLanguage", "targetLanguage", "lemma", "partOfSpeech"];
+        const controls = new Map<string, HTMLInputElement>();
+        for (const field of fields) {
+          const label = document.createElement("label");
+          label.textContent = ui(({ sourceText: "Original text", translatedText: "Translation", word: "Word", context: "Example sentence", translation: "Meaning / Translation", phonetic: "Pronunciation", deck: "Deck", url: "Source URL", sourceUrl: "Source URL", sourceLanguage: "Source language", targetLanguage: "Target language", lemma: "Lemma", partOfSpeech: "Part of speech", timestampMs: "Timestamp (milliseconds)", id: "Word ID" } as Record<string, string>)[field] || field);
+          const input = document.createElement("input"); input.value = entry.item[field] == null ? "" : String(entry.item[field]);
+          controls.set(field, input); label.append(input); section.append(label);
+        }
+        const action = (text: string, run: () => Promise<void>) => {
+          const button = document.createElement("button"); button.type = "button"; button.textContent = ui(text);
+          button.addEventListener("click", () => {
+            if (ownerGeneration !== rejectedOwnerGeneration || !rejectedDialog?.open) return;
+            button.disabled = true;
+            void run().catch(error => { if (ownerGeneration === rejectedOwnerGeneration && rejectedDialog?.open) rejectedFeedback.textContent = ui(errorMessage(error)); }).finally(() => { button.disabled = false; });
+          });
+          section.append(button);
+        };
+        action("Retry", async () => {
+          const patch = Object.fromEntries([...controls].filter(([field, control]) => control.value !== "" || Object.prototype.hasOwnProperty.call(originalItem, field)).map(([field, control]) => [field, control.value]));
+          await send({ type: "retry-rejected-sync", id: entry.id, patch });
+          if (ownerGeneration !== rejectedOwnerGeneration || !rejectedDialog?.open) return;
+          await renderRejected();
+          if (ownerGeneration === rejectedOwnerGeneration && rejectedDialog?.open) rejectedFeedback.textContent = ui("Queued for sync.");
+          void loadWords();
+        });
+        action("Copy JSON", async () => { await navigator.clipboard.writeText(JSON.stringify(entry.item, null, 2)); if (ownerGeneration === rejectedOwnerGeneration && rejectedDialog?.open) rejectedFeedback.textContent = ui("Copied."); });
+        action("Clear", async () => { await send({ type: "clear-rejected-sync", id: entry.id }); if (ownerGeneration === rejectedOwnerGeneration && rejectedDialog?.open) { await renderRejected(); void loadWords(); } });
+        rejectedList.append(section);
+      }
+    } catch (error) { if (ownerGeneration === rejectedOwnerGeneration && renderGeneration === rejectedRenderGeneration && rejectedDialog?.open) rejectedFeedback.textContent = ui(errorMessage(error)); }
+  }
+  function confirmDeckDeletion(name: string): Promise<boolean> {
+    return new Promise(resolve => {
+      const trigger = document.activeElement as HTMLElement | null;
+      const dialog = document.createElement("dialog");
+      const title = document.createElement("h2"); title.textContent = ui("Delete Deck");
+      const text = document.createElement("p"); text.textContent = t(resolveUiLanguage(settings.uiLanguage), "deleteDeckPrompt", { deck: name });
+      const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = ui("Cancel");
+      const remove = document.createElement("button"); remove.type = "button"; remove.textContent = ui("Delete");
+      let confirmed = false;
+      cancel.addEventListener("click", () => dialog.close());
+      remove.addEventListener("click", () => { confirmed = true; dialog.close(); });
+      dialog.addEventListener("close", () => { dialog.remove(); trigger?.focus(); resolve(confirmed); }, { once: true });
+      dialog.append(title, text, cancel, remove); document.body.append(dialog); dialog.showModal(); cancel.focus();
+    });
+  }
+  inspectSync?.addEventListener("click", () => { if (rejectedDialog && !rejectedDialog.open) rejectedDialog.showModal(); void renderRejected(); });
+  rejectedDialog?.addEventListener("close", clearRejectedView);
+  document.querySelector<HTMLButtonElement>("#close-rejected-sync")?.addEventListener("click", () => { rejectedDialog?.close(); inspectSync?.focus(); });
+  document.querySelector<HTMLButtonElement>("#clear-rejected-sync")?.addEventListener("click", () => {
+    if (!rejectedIds.length) return;
+    const ownerGeneration = rejectedOwnerGeneration;
+    void send({ type: "clear-rejected-sync", ids: rejectedIds }).then(() => {
+      if (ownerGeneration === rejectedOwnerGeneration && rejectedDialog?.open) return renderRejected().then(() => loadWords());
+    }).catch(error => { if (ownerGeneration === rejectedOwnerGeneration && rejectedDialog?.open && rejectedFeedback) rejectedFeedback.textContent = ui(errorMessage(error)); });
+  });
 
   function siteAllowed(domain: any) {
     return domainAllowed(domain, settings.siteMode, settings.siteRules);
@@ -484,6 +576,7 @@ export function mountVocabulary() {
   }
 
   function wordRow(entry: any) {
+    const expectedOwnerId = wordsOwnerId;
     const row = document.createElement("li");
     row.className = "word-card";
     const head = document.createElement("div");
@@ -534,7 +627,8 @@ export function mountVocabulary() {
     save.addEventListener("click", async () => {
       save.disabled = true;
       try {
-        await send({ type: "delete-word", id: entry.id, word: entry.word, targetLanguage: entry.targetLanguage });
+        const result = await send({ type: "stage-word-deletion", id: entry.id, word: entry.word, targetLanguage: entry.targetLanguage, sourceLanguage: entry.sourceLanguage || "en", lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", revision: entry.revision, savedAt: entry.savedAt, queueMutationId: entry.queueMutationId, expectedOwnerId });
+        showUndoDeletion(document.body, result.operation, ui, () => { void loadWords(); });
         await loadWords();
       } catch (error) {
         setStatus(errorMessage(error));
@@ -1014,13 +1108,18 @@ export function mountVocabulary() {
   }
 
   async function loadWords() {
+    const version = ++wordsRequestVersion;
     try {
       const result = await send({ type: "list-words" });
+      if (version !== wordsRequestVersion) return;
+      wordsOwnerId = typeof result.ownerId === "string" ? result.ownerId : null;
+      if (inspectSync) inspectSync.hidden = !result.rejectedCount;
       words = Array.isArray(result.words) ? result.words : [];
       if (Array.isArray(result.decks)) {
         settings.vocabularyDecks = [...new Set([...settings.vocabularyDecks, ...result.decks])];
         await writeSync({ vocabularyDecks: settings.vocabularyDecks });
       }
+      if (version !== wordsRequestVersion) return;
       if (result.error) setStatus(result.error);
       else if (result.rejectedCount) setStatus(t(resolveUiLanguage(settings.uiLanguage), "rejectedItems", { count: result.rejectedCount }));
       else if (result.online === false) setStatus("Offline. Changes will sync later.");
@@ -1109,7 +1208,7 @@ export function mountVocabulary() {
   });
   $("#delete-deck").addEventListener("click", async () => {
     const name = currentDeck;
-    if (!confirm(t(resolveUiLanguage(settings.uiLanguage), "deleteDeckPrompt", { deck: name }))) return;
+    if (!await confirmDeckDeletion(name)) return;
     try {
       await send({ type: "delete-deck", deck: name });
       currentDeck = "all";
@@ -1236,6 +1335,14 @@ export function mountVocabulary() {
       const previousOwner = isRecord(changes.session?.oldValue) ? changes.session.oldValue.userId : undefined;
       const currentOwner = isRecord(changes.session?.newValue) ? changes.session.newValue.userId : undefined;
       if (changes.session && previousOwner !== currentOwner) {
+        wordsRequestVersion++;
+        words = [];
+        wordsOwnerId = null;
+        renderWords();
+        rejectedOwnerGeneration++;
+        clearRejectedView();
+        if (rejectedDialog?.open) rejectedDialog.close();
+        if (inspectSync) inspectSync.hidden = true;
         practiceQueue = [];
         practiceIndex = 0;
         practiceRevealed = false;

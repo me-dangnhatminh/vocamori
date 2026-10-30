@@ -43,6 +43,7 @@ test("terms view reads every page and includes forms of saved lexemes", async ()
 test("word list provides stable pages and rejects invalid offsets", async () => {
   const rows = Array.from({ length: 501 }, (_, index) => ({
     id: String(index), word: `word${index}`, context: "", url: "", saved_at: "2026-10-26T00:00:00Z",
+    mutation_revision: "00000000-0000-4000-8000-000000000002",
     deck: "My words", lexeme_id: index, target_language_code: "vi", review_stage: "new",
     interval_days: 0, ease_factor: 2.5, reps: 0, lapses: 0, due_at: "2026-10-26T00:00:00Z", last_reviewed_at: null,
   }));
@@ -57,6 +58,7 @@ test("word list provides stable pages and rejects invalid offsets", async () => 
   const first = await handleListWordsRequest(new Request("http://localhost:3000/api/words"));
   const firstData = await first.json();
   assert.equal(firstData.words.length, 500);
+  assert.equal(firstData.words[0].revision, rows[0].mutation_revision);
   assert.equal(firstData.nextOffset, 500);
   const second = await handleListWordsRequest(new Request("http://localhost:3000/api/words?offset=500"));
   const secondData = await second.json();
@@ -81,6 +83,35 @@ test("deleting by word scopes the query to the current user", async () => {
   assert.deepEqual(filters, [["user_id", "reader"], ["normalized_word", "minutes"]]);
 });
 
+test("conditional deletion keeps a newer revision and is owner-scoped", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const original = "00000000-0000-4000-8000-000000000002";
+  const newer = "00000000-0000-4000-8000-000000000003";
+  let row = { id, user_id: "reader", mutation_revision: newer };
+  const database = { from() {
+    const filters = {};
+    let deleting = false;
+    return { delete() { deleting = true; return this; }, select() { return this; },
+      eq(key, value) { filters[key] = value; return this; },
+      async maybeSingle() {
+        const found = row && Object.entries(filters).every(([key, value]) => row[key] === value) ? row : null;
+        if (found && deleting) row = null;
+        return { data: found, error: null };
+      } };
+  } };
+  const { handleDeleteWordRequest } = loadServer({ userId: "reader", database });
+  const request = revision => new Request(`http://localhost/api/words/${id}?revision=${revision}`, { method: "DELETE" });
+  assert.equal((await handleDeleteWordRequest(request(original), Promise.resolve({ id }))).status, 409);
+  assert.equal(row.mutation_revision, newer);
+  assert.equal((await handleDeleteWordRequest(request(newer), Promise.resolve({ id }))).status, 200);
+  assert.equal(row, null);
+  assert.equal((await handleDeleteWordRequest(request(newer), Promise.resolve({ id }))).status, 200);
+  row = { id, user_id: "other", mutation_revision: original };
+  assert.equal((await handleDeleteWordRequest(request(original), Promise.resolve({ id }))).status, 200);
+  assert.equal(row.user_id, "other");
+  assert.equal((await handleDeleteWordRequest(request("invalid"), Promise.resolve({ id }))).status, 400);
+});
+
 test("cursor keeps microseconds and applies the id tie breaker", async () => {
   const filters = [];
   const query = { select() { return this; }, eq() { return this; }, order() { return this; },
@@ -95,14 +126,16 @@ test("cursor keeps microseconds and applies the id tie breaker", async () => {
 
 test("partial word edits update only requested fields and preserve SRS", async () => {
   let update;
+  const revision = "00000000-0000-4000-8000-000000000002";
   const query = { update(value) { update = value; return this; }, eq() { return this; }, select() { return this; },
-    async maybeSingle() { return { data: { id: "00000000-0000-4000-8000-000000000001" }, error: null }; } };
+    async maybeSingle() { return { data: { id: "00000000-0000-4000-8000-000000000001", mutation_revision: revision }, error: null }; } };
   const server = loadServer({ userId: "reader", database: { from: () => query } });
   const id = "00000000-0000-4000-8000-000000000001";
   const result = await server.handleMoveWordRequest(new Request(`http://localhost/api/words/${id}`, {
     method: "PATCH", body: JSON.stringify({ context: "A new sentence", translation: "meaning" }),
   }), Promise.resolve({ id }));
   assert.equal(result.status, 200);
+  assert.equal((await result.json()).word.revision, revision);
   assert.equal(update.context, "A new sentence");
   assert.equal(update.translation, "meaning");
   for (const field of ["review_stage", "reps", "ease_factor", "due_at"]) assert.equal(field in update, false);
