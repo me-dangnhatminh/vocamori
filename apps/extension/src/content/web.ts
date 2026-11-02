@@ -1136,19 +1136,16 @@ export function startWebContent() {
     const speak = makeLongTool("Read selected text", "◖", () =>
       speakText(text, sourceLanguage),
     );
-    const copy = makeLongTool("Copy translation", "▤", () => {
+    const copy = makeLongTool("Copy translation", "▤", async () => {
       const translated = bubble.querySelector(".long-translation")?.textContent;
       if (!translated) return;
-      const result = navigator.clipboard?.writeText(translated);
-      result
-        ?.then?.(() => {
-          const copyStatus = bubble.querySelector(".long-status");
-          if (copyStatus) copyStatus.textContent = ui("Translation copied.");
-        })
-        .catch?.(() => {
-          const copyStatus = bubble.querySelector(".long-status");
-          if (copyStatus) copyStatus.textContent = ui("Copy failed. Check clipboard permissions.");
-        });
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(translated);
+        status.textContent = ui("Translation copied.");
+      } catch {
+        status.textContent = ui("Copy failed. Check clipboard permissions.");
+      }
     });
     const close = makeLongTool("Close translation", "×", closeBubble);
     tools.append(translate, speak, copy, close);
@@ -1161,6 +1158,7 @@ export function startWebContent() {
     source.textContent = text;
     const status = document.createElement("p");
     status.className = "long-status";
+    status.setAttribute("role", "status");
     status.textContent = shouldTranslate
       ? ui("Translating…")
       : ui("Use the translate button above.");
@@ -1282,14 +1280,16 @@ export function startWebContent() {
     const content = bubble.querySelector(".long-content");
     if (!content) return;
     const source = content.querySelector(".long-source");
+    const status = content.querySelector(".long-status");
     const translation = document.createElement("p");
     translation.className = "long-translation";
     translation.textContent =
       result.translation || ui("Translation unavailable. Check your connection and try again.");
-    content.replaceChildren(...(source ? [source] : []), translation);
+    if (status) status.textContent = "";
+    content.replaceChildren(...(source ? [source] : []), translation, ...(status ? [status] : []));
     if (!result.translation) {
-      translation.className = "long-status";
-      translation.setAttribute("role", "status");
+      if (status) status.textContent = translation.textContent;
+      translation.remove();
       return;
     }
 

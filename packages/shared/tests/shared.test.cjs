@@ -190,6 +190,17 @@ test("6. Practice & Masking: Shadowing, Dictation, and Active Recall masking for
   assert.deepEqual(shadowing.wordsToPractice, ["fox"]);
 });
 
+test("active recall masks every matching whole word and CJK occurrence", () => {
+  assert.equal(shared.maskWordInContext("application", "Application, application; applications and application!"), "_____, _____; applications and _____!");
+  assert.equal(shared.maskWordInContext("勉強", "勉強して、また勉強します。"), "_____して、また_____します。");
+  assert.equal(shared.maskWordInContext("école", "Une E\u0301COLE, une école.", "[?]"), "Une [?], une [?].");
+});
+
+test("default deck keeps its canonical name when legacy casing varies", () => {
+  assert.deepEqual(shared.libraryDecks(["my words", "Travel"], [{ deck: "MY WORDS" }]), ["My words", "Travel"]);
+  assert.equal(shared.deckOf({ deck: " my WORDS " }), "My words");
+});
+
 test("7. SRS & Recall Queue: SM-2 grade progression, due checks, CJK recall eligibility, and queue ordering", () => {
   const now = 1_700_000_000_000;
 

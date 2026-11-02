@@ -102,6 +102,8 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`AC-004-06` (`observed`)**: **Given** a Quick Quiz question, **When** options are built, **Then** distractors come from the same deck and target language and their meanings are distinct.
 - **`AC-004-07` (`observed`)**: **Given** matching review state, **When** a grade is computed by TypeScript and PostgreSQL, **Then** the interval and ease match, including Easy's two-day minimum, 9.99 ease cap and decimal ties; Web grading buttons display the interval calculated from the shared scheduler.
 
+- **`AC-004-08` (`observed`)**: **Given** a context containing repeated occurrences of a saved word, **When** Active Recall builds the prompt, **Then** every case-insensitive whole-word occurrence is masked; CJK terms are matched as substrings. Inflected forms are not implicitly masked.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `review-word` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -123,7 +125,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `supabase/migrations/20261026000000_learning_center.sql`
 
 ## 18. Test References
-- `packages/shared/tests/shared.test.cjs` (Tests 6 & 7)
+- `packages/shared/tests/shared.test.cjs` (Tests 6 & 7; `"active recall masks every matching whole word and CJK occurrence"`)
 - `apps/extension/tests/learning-center.test.cjs` (`"active recall masks only the saved whole word in its real context"`, `"recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility"`)
 - `apps/extension/tests/learning-center-api.test.cjs` (`"review and overview handlers expose account and RPC failures"`)
 - `apps/extension/tests/vocabulary-sync.test.cjs` (`"review retries the same mutation ID and keeps the latest SRS"`, `"a partially synced review batch keeps the later offline grade visible"`)

@@ -97,6 +97,8 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - **`AC-002-03` (`observed`)**: **Given** an inflected English word such as `"running"` or `"stories"`, **When** `POST /api/dictionary` is called, **Then** `deriveLemmaCandidates` generates base stems (`"run"`, `"story"`), fetches the matching entry, and rewrites audio URLs to `/api/dictionary/audio?url=...`.
 - **`AC-002-04` (`observed`)**: **Given** a request to `GET /api/dictionary/audio?url=https://evil.example/audio.mp3`, **When** `handleDictionaryAudioRequest` checks `ALLOWED_AUDIO_HOSTS`, **Then** it rejects the request with HTTP `400` `{ error: "Invalid audio URL" }`.
 
+- **`AC-002-05` (`observed`)**: **Given** a translated sentence in the Extension selection card, **When** the learner copies it, **Then** a persistent status region reports success or clipboard failure, including when the clipboard API is unavailable.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `translate-selection`, `translate-caption`, `lookup-word` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -113,6 +115,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - `apps/web/src/app/api/dictionary/audio/route.ts`
 - `apps/web/src/features/translation/server.ts`
 - `apps/web/src/features/dictionary/server.ts`
+- `apps/extension/src/content/web.ts`
 - `apps/extension/src/features/translation/background.ts`
 - `apps/extension/src/features/dictionary/background.ts`
 
@@ -120,6 +123,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - `packages/shared/tests/shared.test.cjs` (Tests 2 & 5)
 - `apps/extension/tests/learning-center-api.test.cjs` (`"anonymous translation cannot consume the server SiliconFlow key"`, `"authenticated translation can use the server SiliconFlow key"`)
 - `apps/extension/tests/extension.test.cjs` (`"free translation engines can be configured separately for web text and captions"`, `"web lookup keeps available US and UK pronunciation variants"`, `"background falls back when the primary provider rate limits"`, `"background tries the selected free engine first"`)
+- `apps/extension/tests/extension.test.cjs` (`"manual selection mode shows a Lingora button before opening the lookup card"`: clipboard success and failure)
 - `apps/extension/tests/shared-linguistics.test.cjs`
 
 ## 19. Known Gaps

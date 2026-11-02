@@ -108,6 +108,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-04` (`observed`)**: **Given** a failed `PATCH /api/preferences` while User A is signed into the Extension, **When** User B signs in afterwards, **Then** User A's queued patch remains in `pendingPreferencesByOwner[userA]` and is not applied to User B's account.
 - **`AC-007-05` (`observed`)**: **Given** a `uiLanguage` preference, **When** it is validated, **Then** `vi` and `en` are accepted and other values are rejected independently of `targetLanguage`.
 
+- **`AC-007-06` (`observed`)**: **Given** the Extension popup at 320 or 368 px, **When** its language controls are displayed, **Then** the interface language occupies its own row and the learning and target language selectors remain readable on the next row.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - JSON Schema: [`docs/contracts/preferences.schema.json`](../../contracts/preferences.schema.json).
@@ -133,6 +135,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `supabase/migrations/20261028000000_vocab_sync_and_crud.sql`
 
 ## 18. Test References
+- `scripts/test-audit-layout-browser.cjs` (Chromium popup layout using production markup)
 - `packages/shared/tests/shared.test.cjs` (Tests 4 & 8)
 - `apps/extension/tests/localize-ui.test.cjs` (catalog coverage for fixed UI strings and preservation of learner content)
 - `apps/extension/tests/learning-center-api.test.cjs` (`"preferences merge preserves existing values and rejects unsupported settings"`, `"review and overview handlers expose account and RPC failures"`)

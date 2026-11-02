@@ -94,6 +94,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - **Deleting One Target Language Preserves Another (`vocabulary-sync.test.cjs:165`)**: `DELETE /api/words` accepts optional `targetLanguage`, so deleting `"probe"` for `'ja'` does not delete `"probe"` saved for `'vi'`.
 - **Partial Word Edit Preserves SRS (`vocabulary/server.ts:160`)**: `PATCH /api/words/[id]` updates only provided fields (`deck`, `context`, `translation`, `phonetic`, `targetLanguage`, `sourceLanguage`, `lemma`, `partOfSpeech`) and `saved_at`, leaving all SRS columns untouched.
 
+- **Legacy default deck casing**: The shared deck list and word deck resolver normalize case variants of `"My words"` to its canonical label so the Extension treats them as the protected default.
+
 ## 13. Error Handling
 - `400 Bad Request`: `"Invalid words"`, `"Invalid word"`, `"Invalid word ID"`, `"Invalid word update"`, `"Invalid offset"`, `"Invalid cursor"`, `"Invalid deck name"`, `"Too many decks"`, `"Invalid sentence"`, `"Invalid pagination"`.
 - `401 Unauthorized`: `"Sign in required"`.
@@ -110,6 +112,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-06` (`observed`)**: **Given** an Add Vocab form, **When** lookup results arrive, **Then** unedited fields receive available data and user-edited fields are preserved.
 - **`AC-003-07` (`observed`)**: **Given** a rejected sync item, **When** its owner repairs and retries it, **Then** it is moved to the appropriate queue without exposing other owners' items.
 - **`AC-003-08` (`observed`)**: **Given** an individual deletion, **When** the learner undoes it within five seconds, **Then** the original record remains and no DELETE is sent; otherwise the durable owner-scoped operation is processed after the deadline.
+
+- **`AC-003-09` (`observed`)**: **Given** configured or saved-word decks with case variants of `"My words"`, **When** the Extension builds its deck list or resolves a word deck, **Then** it uses the canonical `"My words"` label.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `/api/words`, `/api/words/{id}`, `/api/decks`, `/api/sentences`, `/api/sentences/{id}` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -137,6 +141,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - `supabase/migrations/20261030000000_vocab_mutation_revision.sql`
 
 ## 18. Test References
+- `scripts/test-phase-2a-browser.cjs` (authenticated Web Deck rename/delete and word move/delete against local Supabase)
+- `packages/shared/tests/shared.test.cjs` (`"default deck keeps its canonical name when legacy casing varies"`)
 - `apps/extension/tests/vocabulary-api.test.cjs`
 - `apps/extension/tests/vocabulary-sync.test.cjs`
 - `apps/extension/tests/cross-surface.test.cjs`

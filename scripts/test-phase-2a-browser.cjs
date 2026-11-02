@@ -339,6 +339,37 @@ async function main() {
   await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Undo")).click()');
   await waitFor(() => studio.evaluate('![...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'));
   assert.ok((await words()).some(entry => entry.id === webItem.id), "Undo after reload must retain the original word");
+
+  const auditDeck = `Audit ${randomUUID().slice(0, 8)}`;
+  const renamedDeck = `${auditDeck} renamed`;
+  const auditWord = `audit${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  assert.equal((await fetch("http://localhost:3000/api/decks", { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ name: auditDeck }) })).status, 201);
+  assert.equal((await fetch("http://localhost:3000/api/words", { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ word: auditWord, context: "", url: "", savedAt: Date.now(), deck: auditDeck, sourceLanguage: "en", targetLanguage: "vi" }) })).status, 200);
+  const auditItem = (await words()).find(entry => entry.word === auditWord);
+  assert.ok(auditItem?.id);
+  await studio.call("Page.reload");
+  await waitFor(() => studio.evaluate(`[...document.querySelectorAll('button')].some(button => button.textContent === ${JSON.stringify(auditDeck)})`));
+  await studio.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === ${JSON.stringify(auditDeck)}).click()`);
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button => button.textContent === "Rename Deck")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent === "Rename Deck").click()');
+  await studio.evaluate(`(() => {const input=document.querySelector('.rd-modal-body input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(renamedDeck)});input.dispatchEvent(new Event('input',{bubbles:true}));input.form.requestSubmit();})()`);
+  await waitFor(async () => (await words()).some(entry => entry.id === auditItem.id && entry.deck === renamedDeck));
+  const moveSelector = `[aria-label="Move ${auditWord} to a deck"]`;
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(moveSelector)})`));
+  await studio.evaluate(`(() => {const select=document.querySelector(${JSON.stringify(moveSelector)});select.value='My words';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await waitFor(async () => (await words()).some(entry => entry.id === auditItem.id && entry.deck === "My words"));
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button => button.textContent.trim() === "Delete Deck" && !button.disabled)'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Delete Deck").click()');
+  await studio.evaluate('document.querySelector("dialog[open]").querySelectorAll("button")[1].click()');
+  await waitFor(async () => !(await (await fetch("http://localhost:3000/api/decks", { headers: { authorization } })).json()).decks.some(deck => deck.name === renamedDeck));
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button => button.textContent === "My words")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent === "My words").click()');
+  const auditDelete = `[aria-label="Delete ${auditWord}"]`;
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(auditDelete)})`));
+  await studio.evaluate(`document.querySelector(${JSON.stringify(auditDelete)}).click()`);
+  await waitFor(async () => !(await words()).some(entry => entry.id === auditItem.id), 12000);
+  console.log("PASS: Web Deck rename/delete and word move/delete persisted in local Supabase.");
+
   const webConflictWord = `webcross${randomUUID().replaceAll("-", "").slice(0, 8)}`;
   const webPayload = { word: webConflictWord, lemma: webConflictWord, partOfSpeech: "noun", context: "initial", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" };
   assert.equal((await fetch("http://localhost:3000/api/words", { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify(webPayload) })).status, 200);

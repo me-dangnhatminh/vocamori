@@ -101,6 +101,8 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-05` (`observed`)**: **Given** a playing YouTube video, **When** a caption word is clicked, **Then** the video is paused before the lookup message is sent.
 - **`AC-005-06` (`observed`)**: **Given** observed captions on a YouTube watch tab, **When** the learner opens Studio, **Then** the assigned tab receives a partial transcript at the current position, with estimated timings and without replacing an existing track automatically. The handoff is scoped to the tab and account and expires after 15 minutes.
 
+- **`AC-005-07` (`observed`)**: **Given** the Web Studio mode picker at the checked viewport widths, **When** its menu opens, **Then** its three choices are stacked vertically in a readable menu within the viewport.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `POST /api/words`, `POST /api/sentences` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `translate-caption`, `open-caption-word`, `save-caption-sentence` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -113,6 +115,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - `apps/web/src/app/learning/youtube/page.tsx`
 - `apps/web/src/app/learning/youtube/[id]/page.tsx`
 - `apps/web/src/features/learning-center/YouTubePlayer.tsx`
+- `apps/web/src/features/learning-center/youtube-learning.css`
 - `apps/web/src/features/learning-center/youtube.ts`
 - `apps/web/src/features/learning-center/youtube-recommendations.ts`
 - `apps/web/src/features/learning-center/captions.ts`
@@ -124,6 +127,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - `apps/extension/src/content/youtube.ts`
 
 ## 18. Test References
+- `scripts/test-audit-layout-browser.cjs` (Chromium mode-menu layout at 320, 768, and 1,280 px; style fixture)
 - `apps/extension/tests/learning-center.test.cjs` (lines 61–479)
 - `apps/extension/tests/cross-surface.test.cjs` (handoff validation and isolation)
 - `apps/extension/tests/extension.test.cjs` (`"caption translation, saving with context, and caption removal"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)

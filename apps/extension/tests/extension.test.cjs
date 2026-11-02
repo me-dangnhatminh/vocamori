@@ -501,7 +501,7 @@ test("selected word card saves with the heart and toggles known status separatel
   assert.equal(saved.title, "Lưu từ");
 });
 
-test("manual selection mode shows a Lingora button before opening the lookup card", () => {
+test("manual selection mode shows a Lingora button before opening the lookup card", async () => {
   class Element {
     constructor() {
       this.children = [];
@@ -596,8 +596,12 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   };
   window.top = window;
 
+  let clipboardFailure = false;
+  const copied = [];
+  const navigator = { clipboard: { writeText: async value => { if (clipboardFailure) throw new Error("denied"); copied.push(value); } } };
   runInNewContext(readExtension("web-content.js"), {
     window, document, chrome,
+    navigator,
     Node: { TEXT_NODE: 3, ELEMENT_NODE: 1, DOCUMENT_NODE: 9 },
     NodeFilter: { SHOW_TEXT: 4 },
     MutationObserver: class { observe() {} },
@@ -679,6 +683,22 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   assert.equal(saveRequest.sourceText, "A subtle difference");
   assert.equal(saveRequest.translatedText, "tinh tế");
   assert.equal(saveSentence.textContent, "Saved locally");
+  const copy = bubble.querySelectorAll(".long-tool").find(button => button["aria-label"] === "Copy translation");
+  copy.listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(copied, ["tinh tế"]);
+  assert.equal(bubble.querySelector(".long-status")?.textContent, "Translation copied.");
+  clipboardFailure = true;
+  copy.listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(bubble.querySelector(".long-status")?.textContent, "Copy failed. Check clipboard permissions.");
+  navigator.clipboard = undefined;
+  copy.listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(bubble.querySelector(".long-status")?.textContent, "Copy failed. Check clipboard permissions.");
+  translate.listeners.click();
+  assert.equal(bubble.querySelector(".long-status")?.textContent, "");
+  assert.equal(bubble.querySelectorAll(".long-status").length, 1);
 
   selectedText = "This longer sentence keeps every selected sentence on the same translation card style.";
   documentListeners.mouseup({ composedPath: () => [paragraph] });

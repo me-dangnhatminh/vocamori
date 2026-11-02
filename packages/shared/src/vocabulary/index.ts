@@ -15,7 +15,7 @@ export function wordKey(word: unknown): string {
 /** Resolve the deck name of a vocabulary record, defaulting to "My words". */
 export function deckOf(word: { deck?: string | null } | null | undefined): string {
   const raw = typeof word?.deck === "string" ? word.deck.normalize("NFC").trim() : "";
-  return raw || DEFAULT_DECK_NAME;
+  return !raw || wordKey(raw) === wordKey(DEFAULT_DECK_NAME) ? DEFAULT_DECK_NAME : raw;
 }
 
 /** Merge configured deck names and word decks into a deduplicated, case-insensitive ordered list starting with "My words". */
@@ -30,7 +30,8 @@ export function libraryDecks(
         .filter(name => typeof name === "string" && name.trim())
         .map(name => {
           const cleaned = name.normalize("NFC").trim();
-          return [cleaned.toLocaleLowerCase(), cleaned] as const;
+          const key = cleaned.toLocaleLowerCase();
+          return [key, key === wordKey(DEFAULT_DECK_NAME) ? DEFAULT_DECK_NAME : cleaned] as const;
         }),
     ).values(),
   ];

@@ -11,6 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm build:ext && pnpm -r test",
     "test:phase2a:browser": "pnpm build:ext && node scripts/test-phase-2a-browser.cjs",
+    "test:audit-layout:browser": "node scripts/test-audit-layout-browser.cjs",
     "package:extension": "pnpm build:ext && python3 apps/extension/scripts/package_extension.py",
     "supabase:start": "node scripts/start-local-supabase.mjs",
     "supabase:stop": "supabase stop",
