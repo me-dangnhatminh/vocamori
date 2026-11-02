@@ -274,6 +274,23 @@ test("recall settings accept custom lengths and assign eligible modes per word",
   assert.deepEqual(shared.parseRecallSettings({ modes: [] }).modes, ["flashcard"]);
 });
 
+test("quiz eligibility requires a different saved word in the same deck and target language", () => {
+  const base = { context: "", savedAt: 0, deck: "A", url: "", targetLanguage: "vi" };
+  const words = [
+    { ...base, id: "1", word: "lead" },
+    { ...base, id: "2", word: "LEAD" },
+    { ...base, id: "3", deck: "B", word: "follow" },
+    { ...base, id: "4", targetLanguage: "en", word: "follow" },
+  ];
+  const quiz = { ...shared.DEFAULT_RECALL_SETTINGS, scope: "all", mode: "quiz" };
+  assert.deepEqual(shared.recallQueue(words, quiz), []);
+  const mixed = { ...quiz, modes: ["flashcard", "quiz"] };
+  const queue = shared.recallQueue(words, mixed);
+  assert.deepEqual(shared.assignSessionModes(queue, words, mixed), ["flashcard", "flashcard", "flashcard", "flashcard"]);
+  const withDistractor = [...words, { ...base, id: "5", word: "follow" }];
+  assert.deepEqual(shared.recallQueue(withDistractor, quiz).map(word => word.id), ["1", "2", "5"]);
+});
+
 test("8. Preferences Validation, Highlight Style & Site Rules", () => {
   assert.equal(shared.resolveUiLanguage(undefined, "vi-VN"), "vi");
   assert.equal(shared.resolveUiLanguage(undefined, "fr-FR"), "en");

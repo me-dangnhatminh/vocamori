@@ -19,7 +19,7 @@ import { useUndoDeletion } from "../../../../features/learning-center/UndoDeleti
 import type { TranscriptDraftRow } from "../../../../features/learning-center/captions";
 import { loadSavedTranscript, removeSavedTranscript, saveTranscript, MAX_SAVED_TRANSCRIPTS } from "../../../../features/learning-center/transcript-storage";
 import type { TranscriptSourceKind } from "../../../../features/learning-center/transcript-storage";
-import { youtubeWatchUrl } from "../../../../features/learning-center/youtube";
+import { extractYouTubeVideoId, youtubeWatchUrl } from "../../../../features/learning-center/youtube";
 import { YOUTUBE_RECOMMENDATIONS } from "../../../../features/learning-center/youtube-recommendations";
 import { useShadowingRecorder } from "../../../../features/learning-center/use-shadowing-recorder";
 import { loadSavedSentences } from "../../../../features/learning-center/load-sentences";
@@ -29,15 +29,7 @@ import { t, translateFixedUi } from "@lingora/shared/i18n";
 type PracticeMode = "watch" | "shadowing" | "dictation";
 type SidebarTab = "subtitles" | "words" | "sentences" | "sources";
 
-function videoIdFromUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    if (url.hostname === "youtu.be") return url.pathname.slice(1);
-    if (/(^|\.)youtube\.com$/.test(url.hostname)) return url.searchParams.get("v") ||
-      url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] || null;
-  } catch { /* Sources without a valid URL do not belong to a video. */ }
-  return null;
-}
+const videoIdFromUrl = extractYouTubeVideoId;
 
 function PracticeModeIcon({ mode }: { mode: PracticeMode }) {
   if (mode === "watch") return <Video aria-hidden="true" size={15} />;
@@ -148,6 +140,20 @@ function YouTubeLearningPageContent() {
   const transcriptList = useRef<HTMLDivElement | null>(null);
   const [lookup, setLookup] = useState<WordLookup | null>(null);
   const previousVideoId = useRef(videoId);
+  useEffect(() => {
+    const selector = ".lc-youtube-page details.yt-mode-picker[open], .lc-youtube-page details.lc-cue-settings[open], .lc-youtube-page details.lc-video-switcher[open]";
+    const closeMenus = (event: PointerEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      document.querySelectorAll<HTMLDetailsElement>(selector).forEach(menu => {
+        if (event instanceof KeyboardEvent || !(event.target instanceof Node) || !menu.contains(event.target)) {
+          menu.open = false;
+        }
+      });
+    };
+    document.addEventListener("pointerdown", closeMenus);
+    document.addEventListener("keydown", closeMenus);
+    return () => { document.removeEventListener("pointerdown", closeMenus); document.removeEventListener("keydown", closeMenus); };
+  }, []);
   const viewScope = useRef({ owner: user?.id, videoId, generation: 0 });
   if (viewScope.current.owner !== user?.id || viewScope.current.videoId !== videoId) {
     viewScope.current = { owner: user?.id, videoId, generation: viewScope.current.generation + 1 };
@@ -667,7 +673,7 @@ function YouTubeLearningPageContent() {
       const label = kind === "words" ? storedVideoWords.find(item => item.id === id)?.word : storedVideoSentences.find(item => item.id === id)?.sourceText;
       const target = kind === "words" ? storedVideoWords.find(item => item.id === id)?.targetLanguage : undefined;
       const word = kind === "words" ? storedVideoWords.find(item => item.id === id) : undefined;
-      await undoDeletion.stage(kind, id, label || ui("Saved item"), target, word ? vocabularyIdentity(word) : undefined, word?.revision);
+      await undoDeletion.stage(kind, id, label || ui("Saved item"), target, word ? vocabularyIdentity(word) : undefined, word?.revision, user?.id ?? null);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to delete this item."); }
   }
   async function copyCue(selected: LearningSubtitleCue) {
@@ -687,11 +693,22 @@ function YouTubeLearningPageContent() {
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Sign in again to save this sentence.");
+      const translationKey = `${selected.id}:${targetLanguage}`;
+      let translatedText: string = targetLanguage === sourceLanguage ? selected.sourceText : translations[translationKey] || "";
+      if (!translatedText || translatedText === "Translation unavailable") {
+        const translationResponse = await fetch("/api/translate", {
+          method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ text: selected.sourceText, sourceLanguage, targetLanguage, engine: preferences.captionEngine }),
+        });
+        const body = await translationResponse.json().catch(() => ({})) as { translation?: string };
+        translatedText = translationResponse.ok ? body.translation?.trim() || "" : "";
+        if (!translatedText) throw new Error("Translation unavailable. Try again before saving this sentence.");
+        if (revision === studyRevision.current) setTranslations(current => ({ ...current, [translationKey]: translatedText }));
+      }
       const response = await fetch("/api/sentences", {
         method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ sourceText: selected.sourceText,
-          translatedText: translations[`${selected.id}:${targetLanguage}`] === "Translation unavailable"
-            ? "" : translations[`${selected.id}:${targetLanguage}`] || "", sourceLanguage,
+          translatedText, sourceLanguage,
           targetLanguage, sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
           timestampMs: selected.startMs, clientMutationId: mutationId }),
       });

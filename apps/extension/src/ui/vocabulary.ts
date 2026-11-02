@@ -62,6 +62,8 @@ export function mountVocabulary() {
   let words: any[] = [];
   let wordsOwnerId: string | null = null;
   let wordsRequestVersion = 0;
+  let rejectedCount = 0;
+  let showingRejectedStatus = false;
   restoreUndoDeletions(document.body, ui, () => { void loadWords(); });
   let pageWords: any[] = [];
   let activeTab: ChromeTab | null = null;
@@ -119,6 +121,10 @@ export function mountVocabulary() {
   document.querySelectorAll<HTMLElement>("[data-vocab-scope]").forEach(btn => {
     btn.addEventListener("click", () => {
       currentScope = btn.dataset.vocabScope || "library";
+      if (currentScope === "page") {
+        selectingWords = false;
+        selectedWords.clear();
+      }
       document.querySelectorAll<HTMLElement>("[data-vocab-scope]").forEach(pill => {
         pill.classList.toggle("active", pill.dataset.vocabScope === currentScope);
       });
@@ -243,6 +249,7 @@ export function mountVocabulary() {
   }
 
   function setStatus(message = "") {
+    showingRejectedStatus = false;
     const statusEl = $("#status");
     if (!statusEl) return;
     statusEl.textContent = ui(message);
@@ -580,7 +587,7 @@ export function mountVocabulary() {
     return isReviewDue(entry);
   }
 
-  function wordRow(entry: any) {
+  function wordRow(entry: any, allowSelect = true) {
     const expectedOwnerId = wordsOwnerId;
     const row = document.createElement("li");
     row.className = "word-card";
@@ -682,8 +689,14 @@ export function mountVocabulary() {
     copy.type = "button";
     copy.textContent = ui("Copy word");
     copy.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(entry.word);
       menu.open = false;
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(entry.word);
+        setStatus("Copied.");
+      } catch {
+        setStatus("Copy failed. Check clipboard permissions.");
+      }
     });
     const edit = document.createElement("button");
     edit.type = "button";
@@ -709,7 +722,7 @@ export function mountVocabulary() {
       event.preventDefault();
       submit.disabled = true;
       try {
-        const result = await send({ type: "update-word", id: entry.id, word: entry.word, context: context.value, translation: meaning.value });
+        const result = await send({ type: "update-word", id: entry.id, word: entry.word, context: context.value, translation: meaning.value, sourceLanguage: entry.sourceLanguage || "en", targetLanguage: entry.targetLanguage, lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", queueMutationId: entry.queueMutationId, expectedOwnerId });
         await loadWords();
         if (result.pending) setStatus("Saved locally; sync pending.");
       } catch (error) { setStatus(errorMessage(error)); submit.disabled = false; }
@@ -724,7 +737,7 @@ export function mountVocabulary() {
       menuContent.append(open);
     }
     menu.append(summary, menuContent);
-    if (selectingWords) {
+    if (selectingWords && allowSelect && currentScope !== "page") {
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = selectedWords.has(vocabularyIdentity(entry));
@@ -774,14 +787,24 @@ export function mountVocabulary() {
     toggle.setAttribute("aria-pressed", String(selectingWords));
     const bar = $("#batch-action-bar");
     bar.hidden = !selectingWords;
-    $("#batch-selection-count").textContent = `${ui("Selected")}: ${selectedWords.size}`;
+    const visibleSelectedCount = getVisibleLibraryWords().filter(entry => selectedWords.has(vocabularyIdentity(entry))).length;
+    $("#batch-selection-count").textContent = `${ui("Selected")}: ${visibleSelectedCount}`;
     const target = $("#batch-target-deck");
     const previous = target.value;
     target.replaceChildren(...libraryDecks().map(deck => new Option(deck, deck)));
     if (libraryDecks().includes(previous)) target.value = previous;
-    $("#batch-move").disabled = batchBusy || !selectedWords.size;
-    $("#batch-delete").disabled = batchBusy || !selectedWords.size;
+    $("#batch-move").disabled = batchBusy || !visibleSelectedCount;
+    $("#batch-delete").disabled = batchBusy || !visibleSelectedCount;
     toggle.disabled = batchBusy;
+  }
+
+  function getVisibleLibraryWords() {
+    const query = key($("#word-search").value.trim());
+    return words.filter(entry =>
+      (currentDeck === "all" || deckOf(entry) === currentDeck) &&
+      (currentScope !== "due" || isWordDue(entry)) &&
+      key(`${entry.word} ${entry.translation || ""} ${entry.context || ""}`).includes(query),
+    );
   }
 
   function renderWords() {
@@ -795,13 +818,10 @@ export function mountVocabulary() {
     const practiceDuePill = $("#practice-due-pill");
     if (practiceDuePill) practiceDuePill.textContent = t(resolveUiLanguage(settings.uiLanguage), "dueCount", { count: dueWords.length });
 
-    const basePool = currentScope === "due" ? dueWords : inDeck;
     const query = key($("#word-search").value.trim());
-    const visible = basePool.filter(entry =>
-      key(`${entry.word} ${entry.translation || ""} ${entry.context || ""}`).includes(query),
-    );
+    const visible = getVisibleLibraryWords();
     $("#library-count").textContent = String(inDeck.length);
-    $("#all-words").replaceChildren(...visible.map(wordRow));
+    $("#all-words").replaceChildren(...visible.map(entry => wordRow(entry)));
 
     const libEmpty = $("#library-empty");
     libEmpty.hidden = visible.length > 0;
@@ -830,7 +850,7 @@ export function mountVocabulary() {
     const pageSet = new Set(pageWords.map(key));
     const onPage = inDeck.filter(entry => pageSet.has(key(entry.word)));
     $("#page-count").textContent = String(onPage.length);
-    $("#page-words").replaceChildren(...onPage.map(wordRow));
+    $("#page-words").replaceChildren(...onPage.map(entry => wordRow(entry, false)));
     $("#page-empty").hidden = onPage.length > 0;
   }
 
@@ -1157,7 +1177,8 @@ export function mountVocabulary() {
       const result = await send({ type: "list-words" });
       if (version !== wordsRequestVersion) return;
       wordsOwnerId = typeof result.ownerId === "string" ? result.ownerId : null;
-      if (inspectSync) inspectSync.hidden = !result.rejectedCount;
+      rejectedCount = Number(result.rejectedCount) || 0;
+      if (inspectSync) inspectSync.hidden = !rejectedCount;
       words = Array.isArray(result.words) ? result.words : [];
       if (Array.isArray(result.decks)) {
         settings.vocabularyDecks = [...new Set([...settings.vocabularyDecks, ...result.decks])];
@@ -1165,7 +1186,10 @@ export function mountVocabulary() {
       }
       if (version !== wordsRequestVersion) return;
       if (result.error) setStatus(result.error);
-      else if (result.rejectedCount) setStatus(t(resolveUiLanguage(settings.uiLanguage), "rejectedItems", { count: result.rejectedCount }));
+      else if (rejectedCount) {
+        setStatus(t(resolveUiLanguage(settings.uiLanguage), "rejectedItems", { count: rejectedCount }));
+        showingRejectedStatus = true;
+      }
       else if (result.online === false) setStatus("Offline. Changes will sync later.");
       else setStatus();
       renderWords();
@@ -1211,7 +1235,8 @@ export function mountVocabulary() {
   });
   async function runBatch(action: "move" | "delete") {
     if (batchBusy || !selectedWords.size) return;
-    const selected = words.filter(entry => selectedWords.has(vocabularyIdentity(entry)));
+    const selected = getVisibleLibraryWords().filter(entry => selectedWords.has(vocabularyIdentity(entry)));
+    if (!selected.length) return;
     if (action === "delete" && !window.confirm(ui("Delete selected words?"))) return;
     const owner = wordsOwnerId;
     const target = $("#batch-target-deck").value;
@@ -1273,7 +1298,10 @@ export function mountVocabulary() {
       if (wordToMoveAfterCreate) {
         const pendingMove = wordToMoveAfterCreate;
         const entry = pendingMove.entry;
+        const creation = await send({ type: "create-deck", deck: name, expectedOwnerId: pendingMove.ownerId });
         await send({ type: "move-word", id: entry.id, word: entry.word, deck: name, sourceLanguage: entry.sourceLanguage || "en", targetLanguage: entry.targetLanguage, lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", queueMutationId: entry.queueMutationId, expectedOwnerId: pendingMove.ownerId });
+        const decks = collectDecks([...(settings.vocabularyDecks || []), name], words);
+        await saveSettings({ vocabularyDecks: decks, activeDeck: name }, Boolean(creation?.pending));
         wordToMoveAfterCreate = null;
         $("#deck-form").hidden = true;
         await loadWords();
@@ -1413,6 +1441,10 @@ export function mountVocabulary() {
       if (changes.uiLanguage) {
         settings.uiLanguage = resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language);
         localize(settings.uiLanguage);
+        if (showingRejectedStatus && rejectedCount) {
+          setStatus(t(settings.uiLanguage, "rejectedItems", { count: rejectedCount }));
+          showingRejectedStatus = true;
+        }
         localizePracticeStage();
         void updateAccountStatus();
       }

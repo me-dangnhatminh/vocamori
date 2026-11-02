@@ -326,10 +326,13 @@ test("selected word card saves with the heart and toggles known status separatel
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
     focus() {}
     attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
-    replaceChildren(...children) { this.children = children; }
+    replaceChildren(...children) { this.children = []; this.append(...children); }
+    prepend(child) { this.children.unshift(child); child.parent = this; }
+    get options() { return this.children; }
+    get isConnected() { return true; }
     addEventListener(name, callback) { this.listeners[name] = callback; }
     setAttribute(name, value) { this[name] = value; }
-    closest() { return null; }
+    closest(selector) { for (let node = this; node; node = node.parent) if (selector.startsWith(".") && node.classList.contains(selector.slice(1))) return node; return null; }
     querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
     querySelectorAll(selector) {
       const className = selector.split(/\s+/).at(-1).replace(/^\./, "");
@@ -397,16 +400,17 @@ test("selected word card saves with the heart and toggles known status separatel
         else if (message.type === "translate-selection") callback({
           translation: "phút", phonetic: "ˈmɪnɪts",
           pronunciations: {
-            US: { phonetic: "ˈmɪnɪt", audio: "https://api.dictionaryapi.dev/media/pronunciations/en/minutes-us.mp3" },
+            US: { phonetic: "/ˈmɪnɪt/", audio: "https://api.dictionaryapi.dev/media/pronunciations/en/minutes-us.mp3" },
             UK: { phonetic: "ˈmɪnɪts", audio: "https://ssl.gstatic.com/dictionary/static/sounds/minutes--_gb_1.mp3" }
           },
           definitions: [{ partOfSpeech: "noun", definition: "A period of sixty seconds." }]
         });
         else if (message.type === "record-word-lookup") callback({ count: 1 });
         else if (message.type === "get-word-lookup-count") callback({ count: 1 });
-        else if (message.type === "save-word") callback({ saved: true });
+        else if (message.type === "save-word") { deletionCandidates = [{ word: message.item.word, targetLanguage: message.item.targetLanguage, deck: "Travel" }]; callback({ saved: true }); }
         else if (message.type === "move-word") callback(moveFailure ? { error: "Move failed" } : { ok: true });
         else if (message.type === "select-save-deck") callback({ ok: true });
+        else if (message.type === "list-save-decks") callback({ decks: ["My words", "Travel", "Work"], activeDeck: "My words" });
         else if (message.type === "list-word-deletion-candidates") callback({ ownerId: "user-a", items: deletionCandidates });
         else if (message.type === "stage-word-deletion") callback({ operation: {} });
       }
@@ -476,14 +480,16 @@ test("selected word card saves with the heart and toggles known status separatel
   assert.equal(storageChanges.at(-1).knownWords[0], "minutes");
   assert.equal(known.title, "Đã biết");
   saved.listeners.click();
-  assert.equal(messages.at(-1).type, "save-word");
-  assert.equal(messages.at(-1).item.context, "Take three minutes.");
+  assert.equal(messages.filter(message => message.type === "save-word").at(-1).item.context, "Take three minutes.");
   assert.equal(saved.title, "Xóa từ");
+  const deckSelect = bubble.querySelector(".word-deck-select");
+  assert.equal(deckSelect.value, "Travel", "saved word displays its actual deck");
+  onStorageChanged({ activeDeck: { newValue: "My words" } }, "sync");
+  assert.equal(deckSelect.value, "Travel", "changing default deck must not replace the saved word's deck");
   const noun = { id: "00000000-0000-4000-8000-000000000001", revision: "00000000-0000-4000-8000-000000000011", word: "minutes", lemma: "minute", partOfSpeech: "noun", sourceLanguage: "en", targetLanguage: "vi" };
   const verb = { id: "00000000-0000-4000-8000-000000000002", revision: "00000000-0000-4000-8000-000000000012", word: "minutes", lemma: "minute", partOfSpeech: "verb", sourceLanguage: "en", targetLanguage: "vi" };
   deletionCandidates = [noun, verb];
   highlightWords = ["minutes"];
-  const deckSelect = bubble.querySelector(".word-deck-select");
   deckSelect.value = "Travel";
   deckSelect.listeners.change();
   assert.equal(messages.filter(message => message.type === "move-word").length, 0, "ambiguous words require a choice before moving");
@@ -506,6 +512,10 @@ test("selected word card saves with the heart and toggles known status separatel
   deckSelect.value = "Work";
   deckSelect.listeners.change();
   assert.ok(bubble.querySelector(".word-move-picker"));
+  saved.listeners.click();
+  assert.equal(bubble.querySelector(".word-move-picker"), null, "opening the delete picker cancels the pending move");
+  assert.ok(bubble.querySelector(".word-delete-picker"));
+  assert.equal(deckSelect.disabled, false);
   onStorageChanged({ session: { newValue: { userId: "user-b" } } }, "local");
   assert.equal(bubble.querySelector(".word-move-picker"), null, "account change clears pending move choices");
   assert.equal(deckSelect.disabled, false);

@@ -221,6 +221,19 @@
         "lemma": { "type": "string", "maxLength": 100 }, "partOfSpeech": { "type": "string", "maxLength": 80 }, "queueMutationId": { "type": "string", "format": "uuid" } }
     },
     {
+      "title": "CreateDeckMessage", "type": "object", "required": ["type", "deck"],
+      "properties": { "type": { "const": "create-deck" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "expectedOwnerId": { "type": ["string", "null"] } }
+    },
+    {
+      "title": "UpdateWordMessage", "type": "object", "required": ["type", "word", "context", "translation"],
+      "properties": { "type": { "const": "update-word" }, "word": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "format": "uuid" }, "context": { "type": "string", "maxLength": 2000 },
+        "translation": { "type": "string", "maxLength": 500 }, "expectedOwnerId": { "type": ["string", "null"] },
+        "sourceLanguage": { "type": "string" }, "targetLanguage": { "type": "string" }, "lemma": { "type": "string" },
+        "partOfSpeech": { "type": "string" }, "queueMutationId": { "type": "string", "format": "uuid" } }
+    },
+    {
       "title": "AuthAndShelfPopupMessages",
       "type": "object",
       "required": ["type"],
@@ -233,8 +246,6 @@
             "sign-out",
             "sync-preferences",
             "list-words",
-            "create-deck",
-            "update-word",
             "delete-word",
             "rename-deck",
             "delete-deck"

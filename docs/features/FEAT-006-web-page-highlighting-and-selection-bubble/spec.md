@@ -63,9 +63,9 @@ Turn normal web reading into an interactive vocabulary-building experience where
   - Single-word selections (`selectedWordToken(text) !== null`) **always** show the small floating Lingora icon trigger button (`showSelectionTrigger`) first rather than opening the popup card immediately.
   - Multi-word phrase/sentence selections open the Long Sentence Card immediately when `autoTranslateSelection === true`, or show the floating trigger button when `autoTranslateSelection === false`.
   - With no saved setting, `autoTranslateSelection` is `false` and the default highlighting style is `text-color`.
-  - The word card groups its save control with the destination Deck picker. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner.
+  - The word card groups its save control with the destination Deck picker. A saved word's picker displays its saved Deck when all matching entries share one, or indicates multiple Decks otherwise. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner. An open move picker is dismissed before a delete picker opens, and vice versa.
   - The sentence card toolbar provides save and copy controls; copy reports success or failure through a live status message.
-- **Ignored DOM Elements (`web.ts:326, 368, 411`)**: Highlighting and selection lookup never modify or trigger inside `script, style, noscript, textarea, input, select, option, button, [contenteditable='true'], mark, [data-lingora-highlight], [data-lingora-new-word]`.
+- **Ignored DOM Elements**: Candidate discovery and highlighting skip text inside links (`a`), as well as `script, style, noscript, textarea, input, select, option, button, [contenteditable='true'], mark, [data-lingora-highlight], [data-lingora-new-word]`. Selection lookup retains its existing exclusions for interactive controls; manually selecting link text remains possible.
 - **Candidate New-Word Discovery Rule (`web.ts:313-338`)**: Active only when `newWordsEnabled === true` and `sourceLanguage === "en"`. Scans at most `350` text nodes and collects at most `40` lowercase English words of `>= 8` letters (`/[a-zA-Z]{8,}/g`) that are not in `terms`, `knownWords`, or the built-in common-word stoplist.
 - **Lookup Counter Cap (`vocabulary/background.ts:346`)**: `wordLookupCounts` stores integer counts per lowercase word, capped at `500` words (evicting the oldest key when exceeding 500) and syncing to `user_preferences.settings.lookupCounts`.
 
@@ -117,10 +117,13 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - `apps/extension/tests/extension-modules.test.cjs`
 - `apps/extension/tests/drag-card.test.cjs`
 - `apps/extension/tests/highlight-style.test.cjs`
+- `scripts/test-phase-2a-browser.cjs` (includes Popup overlapping lookup and phonetic formatting scenarios)
 
 ## 19. Known Gaps
 - `CONFLICT-002`: Web selection is capped at `1,000` chars whereas `save-selection-sentence` and `/api/translate` support `2,000` chars.
 - `CONFLICT-004`: `bilingualParagraphMode` exists in `ALLOWED_PREFERENCE_KEYS` but is not implemented in `web.ts`.
+- The highlight list contains inflected forms as well as saved surface words, but word-card move/delete candidate lookup matches saved surface words. An inflected form can therefore appear saved while no exact candidate is available. Resolving it requires an owner-scoped form-to-lexeme mapping and an explicit choice when multiple entries match; the card must not guess an identity.
+- Browser verification of the new saved-Deck display, hover focus, link exclusion and long-card positioning remains pending in the current environment because the available Chromium executable is missing system libraries. The word-card fixture covers mutually exclusive move/delete pickers and phonetic slash normalization; it does not establish real browser layout or native select behavior.
 
 ## 20. Open Questions
 - Should `lookupSelection` and `translateSelection` raise their character cap from `1,000` to `2,000` to match `TRANSLATION_ENGINE_CATALOG` and `/api/sentences`?

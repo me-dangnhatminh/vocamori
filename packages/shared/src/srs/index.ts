@@ -125,17 +125,11 @@ export function recallQueue(
   random = Math.random,
 ): SavedWord[] {
   const seen = new Set<string>();
-  const languageCounts = new Map<string, number>();
   const modes = settings.modes?.length ? settings.modes : [settings.mode];
-  if (modes.includes("quiz")) {
-    for (const word of words) {
-      const language = word.targetLanguage || "vi";
-      languageCounts.set(language, (languageCounts.get(language) || 0) + 1);
-    }
-  }
+  const quizCandidates = modes.includes("quiz") ? quizWordsByDeckAndLanguage(words) : new Map<string, Set<string>>();
   const candidates = words.filter(word => {
     if (!word.id || seen.has(word.id)) return false;
-    if (!modes.some(mode => modeEligible(word, mode, languageCounts))) return false;
+    if (!modes.some(mode => modeEligible(word, mode, quizCandidates))) return false;
     if (settings.scope === "dueOnly" && !isWordDue(word, now)) return false;
     if (settings.scope === "dueNew" && word.srs?.stage !== "new" && word.srs && !isWordDue(word, now)) {
       return false;
@@ -162,22 +156,34 @@ export function recallQueue(
   return settings.limit === "all" ? candidates : candidates.slice(0, settings.limit);
 }
 
-function modeEligible(word: SavedWord, mode: RecallMode, languageCounts: Map<string, number>): boolean {
+function quizGroup(word: SavedWord): string {
+  return JSON.stringify([word.deck, word.targetLanguage || "vi"]);
+}
+
+function quizWordsByDeckAndLanguage(words: readonly SavedWord[]): Map<string, Set<string>> {
+  const groups = new Map<string, Set<string>>();
+  for (const word of words) {
+    if (!word.id) continue;
+    const group = quizGroup(word);
+    const surfaces = groups.get(group) || new Set<string>();
+    surfaces.add(word.word.normalize("NFC").toLocaleLowerCase());
+    groups.set(group, surfaces);
+  }
+  return groups;
+}
+
+function modeEligible(word: SavedWord, mode: RecallMode, quizCandidates: Map<string, Set<string>>): boolean {
   if (mode === "recall") return Boolean(maskWordInContext(word.word, word.context));
-  if (mode === "quiz") return (languageCounts.get(word.targetLanguage || "vi") || 0) >= 2;
+  if (mode === "quiz") return (quizCandidates.get(quizGroup(word))?.size || 0) >= 2;
   return true;
 }
 
 /** Assign an eligible mode to each queued word, rotating through the selected modes. */
 export function assignSessionModes(queue: readonly SavedWord[], words: readonly SavedWord[], settings: RecallSettings): RecallMode[] {
   const modes = settings.modes?.length ? settings.modes : [settings.mode];
-  const counts = new Map<string, number>();
-  for (const word of words) {
-    const language = word.targetLanguage || "vi";
-    counts.set(language, (counts.get(language) || 0) + 1);
-  }
+  const quizCandidates = quizWordsByDeckAndLanguage(words);
   return queue.map((word, index) => {
-    const eligible = modes.filter(mode => modeEligible(word, mode, counts));
+    const eligible = modes.filter(mode => modeEligible(word, mode, quizCandidates));
     return eligible[index % eligible.length] ?? settings.mode;
   });
 }

@@ -112,15 +112,25 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       let restored: Session | null = null;
       try {
         restored = parseStoredSession(window.localStorage.getItem(SESSION_STORAGE_KEY));
+        const initiallyLinked = window.localStorage.getItem(LINKED_USER_KEY);
+        if (restored && !sessionNeedsRefresh(restored)) {
+          if (initiallyLinked === restored.userId) linkedUser.current = restored.userId;
+          storeSession(restored, false);
+          setReady(true);
+        }
         let status = await requestExtensionSession("bridge-status");
-        if (!active) return;
+        if (!active || epoch !== sessionEpoch.current) return;
         if (status && !status.error) status = await flushExtensionSignOuts(window.localStorage, status, requestExtensionSession);
-        if (!active) return;
+        if (!active || epoch !== sessionEpoch.current) return;
         bridgeAvailable.current = Boolean(status && !status.error);
         const previouslyLinked = window.localStorage.getItem(LINKED_USER_KEY);
         if (status?.userId) setExtensionAccount({ userId: status.userId, email: status.email || "" });
         if (restored && previouslyLinked === restored.userId && status?.signedOutUserIds?.includes(restored.userId)) {
           restored = null;
+          linkedUser.current = null;
+          sessionRef.current = null;
+          setSession(null);
+          setUser(null);
           window.localStorage.removeItem(LINKED_USER_KEY);
         }
         if (restored && previouslyLinked === restored.userId && (!status || status.error)) {
@@ -133,6 +143,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
           } else {
             linkedUser.current = restored.userId;
             const result = await requestExtensionSession("bridge-get-session", { userId: restored.userId });
+            if (!active || epoch !== sessionEpoch.current) return;
             if (result?.session) { restored = result.session; linkSession(restored, status.localWordCount || 0); }
           }
           if (!active) return;

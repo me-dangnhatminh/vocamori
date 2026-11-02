@@ -56,6 +56,9 @@ export function mountPopup() {
   let localWordCount = 0;
   let savedItems: any[] = [];
   let savedOwnerId: string | null = null;
+  let currentSourceLanguage = "en";
+  let currentTargetLanguage = "vi";
+  let lookupRevision = 0;
 
   // Purposeful Popup Tab Switcher
   document.querySelectorAll<HTMLElement>("[data-popup-tab]").forEach(btn => {
@@ -153,6 +156,8 @@ export function mountPopup() {
       savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
       sourceLanguage.value = settings.sourceLanguage;
       language.value = settings.targetLanguage;
+      currentSourceLanguage = sourceLanguage.value;
+      currentTargetLanguage = language.value;
       renderLanguage(resolveUiLanguage(settings.uiLanguage));
       translationEngine.value = normalizeEngine(settings.translationEngine);
       captionEngine.value = normalizeEngine(settings.captionEngine);
@@ -167,12 +172,18 @@ export function mountPopup() {
   savedWordHoverTranslation.addEventListener("change", () =>
     savePreference({ savedWordHoverTranslation: savedWordHoverTranslation.checked }),
   );
-  sourceLanguage.addEventListener("change", () =>
-    savePreference({ sourceLanguage: sourceLanguage.value }),
-  );
-  language.addEventListener("change", () =>
-    savePreference({ targetLanguage: language.value }),
-  );
+  sourceLanguage.addEventListener("change", () => {
+    if (sourceLanguage.value === language.value) language.value = currentSourceLanguage !== sourceLanguage.value ? currentSourceLanguage : (sourceLanguage.value === "en" ? "vi" : "en");
+    currentSourceLanguage = sourceLanguage.value;
+    currentTargetLanguage = language.value;
+    void savePreference({ sourceLanguage: currentSourceLanguage, targetLanguage: currentTargetLanguage });
+  });
+  language.addEventListener("change", () => {
+    if (language.value === sourceLanguage.value) sourceLanguage.value = currentTargetLanguage !== language.value ? currentTargetLanguage : (language.value === "en" ? "vi" : "en");
+    currentSourceLanguage = sourceLanguage.value;
+    currentTargetLanguage = language.value;
+    void savePreference({ sourceLanguage: currentSourceLanguage, targetLanguage: currentTargetLanguage });
+  });
   interfaceLanguage.addEventListener("change", () => {
     const next = resolveUiLanguage(interfaceLanguage.value);
     renderLanguage(next);
@@ -184,6 +195,8 @@ export function mountPopup() {
       const prev = sourceLanguage.value;
       sourceLanguage.value = language.value;
       language.value = prev;
+      currentSourceLanguage = sourceLanguage.value;
+      currentTargetLanguage = language.value;
       savePreference({
         sourceLanguage: sourceLanguage.value,
         targetLanguage: language.value,
@@ -205,15 +218,19 @@ export function mountPopup() {
       event.preventDefault();
       const query = quickLookupInput.value.trim();
       if (!query) return;
+      const revision = ++lookupRevision;
+      const lookupSourceLanguage = sourceLanguage.value;
+      const lookupTargetLanguage = language.value;
       quickLookupResult.textContent = ui("Translating…");
       try {
         const res = await send({
           type: "lookup-word",
           word: query,
-          sourceLanguage: sourceLanguage.value,
-          language: language.value,
+          sourceLanguage: lookupSourceLanguage,
+          language: lookupTargetLanguage,
           engine: translationEngine.value,
         });
+        if (revision !== lookupRevision) return;
         quickLookupResult.replaceChildren();
         const head = document.createElement("div");
         head.className = "ql-head";
@@ -228,7 +245,7 @@ export function mountPopup() {
         if (res.phonetic) {
           const phon = document.createElement("small");
           phon.className = "ql-phonetic";
-          phon.textContent = `/${res.phonetic}/`;
+          phon.textContent = `/${String(res.phonetic).trim().replace(/^\/+|\/+$/g, "")}/`;
           quickLookupResult.append(phon);
         }
         for (const def of (res.definitions || []).slice(0, 2)) {
@@ -245,6 +262,7 @@ export function mountPopup() {
         defaultDeck.value = "My words"; defaultDeck.textContent = "My words"; deckSelect.append(defaultDeck);
         try {
           const deckResult = await send({ type: "list-save-decks" });
+          if (revision !== lookupRevision) return;
           if (Array.isArray(deckResult.decks)) {
             deckSelect.replaceChildren(...deckResult.decks.filter((name: unknown): name is string => typeof name === "string").map((name: string) => {
               const option = document.createElement("option"); option.value = name; option.textContent = name; return option;
@@ -252,6 +270,7 @@ export function mountPopup() {
             deckSelect.value = deckResult.activeDeck || "My words";
           }
         } catch { /* The default deck remains available. */ }
+        if (revision !== lookupRevision) return;
         deckSelect.addEventListener("change", () => {
           void send({ type: "select-save-deck", deck: deckSelect.value }).catch(error => { status.textContent = ui(errorMessage(error)); });
         });
@@ -263,7 +282,7 @@ export function mountPopup() {
           try {
             await send({
               type: "save-word",
-              item: { word: query, context: query, deck: deckSelect.value || "My words", sourceLanguage: sourceLanguage.value, targetLanguage: language.value,
+              item: { word: query, context: query, deck: deckSelect.value || "My words", sourceLanguage: lookupSourceLanguage, targetLanguage: lookupTargetLanguage,
                 translation: res.translation, phonetic: res.phonetic, lemma: res.lemma, partOfSpeech: res.definitions?.[0]?.partOfSpeech },
             });
             saveBtn.textContent = ui("✓ Saved");
@@ -275,7 +294,7 @@ export function mountPopup() {
         quickLookupResult.append(deckSelect);
         quickLookupResult.append(saveBtn);
       } catch (err) {
-        quickLookupResult.textContent = ui(errorMessage(err) || "Lookup unavailable.");
+        if (revision === lookupRevision) quickLookupResult.textContent = ui(errorMessage(err) || "Lookup unavailable.");
       }
     });
   }

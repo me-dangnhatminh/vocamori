@@ -378,17 +378,30 @@ export function startYoutubeContent() {
   );
   const btnSaveSentence = makeHudBtn("☆ Save line", "Save this caption to Sentences", () => {
     if (!lastSource) return;
-    chrome.runtime.sendMessage({
-      type: "save-caption-sentence", sourceText: lastSource,
-      translatedText: lastTranslationError ? "" : lastTranslation,
-      sourceLanguage, targetLanguage, timestampMs: Math.round(currentCueStart * 1000),
-    }, (response: any) => {
+    const source = lastSource;
+    const sourceLang = sourceLanguage;
+    const targetLang = targetLanguage;
+    const timestampMs = Math.round(currentCueStart * 1000);
+    const showResult = (response: any) => {
       btnSaveSentence.textContent = chrome.runtime.lastError || response?.error
         ? ui("Save failed")
         : response?.pending
         ? ui("✓ Saved locally")
         : ui("✓ Saved");
       setTimeout(() => { btnSaveSentence.textContent = ui("☆ Save line"); }, 2500);
+    };
+    const save = (translation: string) => chrome.runtime.sendMessage({
+      type: "save-caption-sentence", sourceText: source, translatedText: translation,
+      sourceLanguage: sourceLang, targetLanguage: targetLang, timestampMs,
+    }, showResult);
+    const available = !lastTranslationError && lastTranslation.trim();
+    if (available) save(available);
+    else if (sourceLang === targetLang) save(source);
+    else chrome.runtime.sendMessage({ type: "translate-caption", source, sourceLanguage: sourceLang,
+      language: targetLang, engine: captionEngine }, (response: any) => {
+      const translation = !chrome.runtime.lastError && typeof response?.translation === "string" ? response.translation.trim() : "";
+      if (translation) save(translation);
+      else showResult({ error: "Translation unavailable" });
     });
   });
   const btnStudio = makeHudBtn("↗ Studio", "Open in Lingora Studio", () => {

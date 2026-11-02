@@ -171,6 +171,8 @@
 .lc-youtube-page .lc-media-area { align-items: center; padding: 15px clamp(16px, 3vw, 52px); }
 .lc-youtube-page .lc-media-inner { gap: 13px; margin-block: auto; }
 .lc-youtube-page .yt-iframe-wrapper { width: min(100%, calc(min(53vh, 610px) * 16 / 9)); }
+.lc-youtube-page.lc-shadowing-page .yt-iframe-wrapper { width: min(100%, calc(min(40vh, 360px) * 16 / 9)); flex-shrink: 0; }
+.lc-youtube-page.lc-shadowing-page .practice-mode-panel { flex-shrink: 0; }
 .lc-youtube-page .yt-subtitle-overlay,
 .lc-youtube-page.lc-shadowing-page .yt-subtitle-overlay,
 .lc-youtube-page .lc-caption-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 91px; gap: 6px; padding: 13px 22px; border: 1px solid var(--yt-line); border-radius: 11px; background: var(--yt-surface); text-align: center; }
@@ -307,6 +309,8 @@
 }
 @media (max-width: 700px) {
   .lc-youtube-page { overflow: visible; }
+  .lc-youtube-page .lc-controls-right { position: relative; }
+  .lc-youtube-page .lc-controls-right .lc-cue-settings { position: static; }
   .lc-youtube-page .lc-youtube-heading { gap: 5px; }
   .lc-youtube-page .lc-youtube-heading h1 { max-width: 50vw; }
   .lc-youtube-page .lc-media-area { padding: 15px 13px; }

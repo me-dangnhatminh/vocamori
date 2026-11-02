@@ -83,6 +83,26 @@ test("deleting by word scopes the query to the current user", async () => {
   assert.deepEqual(filters, [["user_id", "reader"], ["normalized_word", "minutes"]]);
 });
 
+test("form matches return only the signed-in user's IDs in the requested target language", async () => {
+  const vocabRows = [
+    { id: "a", user_id: "reader", lexeme_id: 11, target_language_code: "vi" },
+    { id: "b", user_id: "reader", lexeme_id: 12, target_language_code: "vi" },
+    { id: "c", user_id: "other", lexeme_id: 11, target_language_code: "vi" },
+    { id: "d", user_id: "reader", lexeme_id: 11, target_language_code: "en" },
+  ];
+  const forms = [{ lexeme_id: 11, form_key: "running" }, { lexeme_id: 12, form_key: "running" }];
+  const database = { from(table) {
+    const filters = [];
+    return { select() { return this; }, eq(key, value) { filters.push(row => row[key] === value); return this; },
+      in(key, values) { filters.push(row => values.includes(row[key])); return this; }, order() { return this; },
+      async range(start, end) { return { data: (table === "vocabs" ? vocabRows : forms).filter(row => filters.every(f => f(row))).slice(start, end + 1), error: null }; } };
+  } };
+  const server = loadServer({ userId: "reader", database });
+  const response = await server.handleListWordsRequest(new Request("http://localhost/api/words?view=matches&term=Running&targetLanguage=vi"));
+  assert.deepEqual((await response.json()).ids, ["a", "b"]);
+  assert.equal((await server.handleListWordsRequest(new Request("http://localhost/api/words?view=matches&term=x&targetLanguage=bad"))).status, 400);
+});
+
 test("batch word mutations validate input and scope every operation to the owner", async () => {
   const id = "00000000-0000-4000-8000-000000000001";
   const calls = [];

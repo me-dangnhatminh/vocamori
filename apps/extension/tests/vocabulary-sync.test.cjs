@@ -17,12 +17,13 @@ const userId = "reader";
 const session = { userId, email: "reader@example.com", accessToken: "token", refreshToken: "refresh",
   expiresAt: Math.floor(Date.now() / 1000) + 3600 };
 
-function harness(initial, respond) {
+function harness(initial, respond, initialSync = {}) {
   const storage = { ...initial };
+  const syncStorage = { ...initialSync };
   let onMessage;
   let mutationSequence = 98;
   const chrome = {
-    runtime: { getURL: path => `chrome-extension://test/${path}`,
+    runtime: { id: "test", getURL: path => `chrome-extension://test/${path}`,
       onMessage: { addListener: listener => { onMessage = listener; } } },
     storage: { local: {
       async get(query) {
@@ -33,16 +34,95 @@ function harness(initial, respond) {
       },
       async set(values) { Object.assign(storage, values); },
       async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key]; },
-    }, sync: { async get() { return {}; }, async set() {}, async remove() {} } },
+    }, sync: { async get(keys) { return Object.fromEntries(keys.filter(key => key in syncStorage).map(key => [key, syncStorage[key]])); }, async set(values) { Object.assign(syncStorage, values); }, async remove() {} } },
   };
   runInNewContext(background, { chrome, URL, TextEncoder, Date,
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++mutationSequence).padStart(12, "0")}` },
     fetch: (url, options) => respond(String(url).replace("http://localhost:3000", ""), options),
   });
-  const popup = { url: "chrome-extension://test/vocabulary.html" };
+  const popup = { id: "test", url: "chrome-extension://test/vocabulary.html" };
   return { storage, send: message => new Promise(resolve => onMessage(message, popup, resolve)) };
 }
 const ok = body => ({ ok: true, status: 200, json: async () => body });
+
+test("offline deck selection includes empty local decks and isolates owner queues", async () => {
+  const { send } = harness({ savedWords: [{ word: "mine", deck: "Draft", ownerId: null }, { word: "private", deck: "Private", ownerId: "other" }] }, async () => { throw new Error("Offline"); }, { vocabularyDecks: ["My words", "Empty"] });
+  const result = await send({ type: "list-save-decks" });
+  assert.deepEqual(Array.from(result.decks), ["My words", "Empty", "Draft"]);
+});
+
+test("editing an offline homograph changes only the specified identity", async () => {
+  const base = { word: "run", sourceLanguage: "en", targetLanguage: "vi", lemma: "run", deck: "My words", ownerId: null, savedAt: 1 };
+  const { send, storage } = harness({ savedWords: [{ ...base, partOfSpeech: "verb", translation: "chạy", queueMutationId: "verb" }, { ...base, partOfSpeech: "noun", translation: "cuộc chạy", queueMutationId: "noun" }] }, async () => { throw new Error("Offline"); });
+  await send({ type: "update-word", word: "run", sourceLanguage: "en", targetLanguage: "vi", lemma: "run", partOfSpeech: "noun", queueMutationId: "noun", context: "A long run", translation: "mới", expectedOwnerId: null });
+  assert.equal(storage.savedWords[0].translation, "chạy");
+  assert.equal(storage.savedWords[1].translation, "mới");
+});
+
+test("renaming a deck updates the owning pending saves before replay", async () => {
+  const sent = [];
+  const { send, storage } = harness({ session, savedWords: [{ word: "word", ownerId: userId, deck: "Old", savedAt: 1, queueMutationId: "old" }, { word: "other", ownerId: "other", deck: "Old", savedAt: 1 }], saveDeckCache: { ownerId: userId, decks: ["My words", "Old"] } }, async (path, options) => {
+    if (path === "/api/decks") return ok({ decks: [] });
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path.startsWith("/api/words?")) return ok({ words: [], nextOffset: null });
+    if (path === "/api/words" && options.method === "POST") { sent.push(...JSON.parse(options.body).words); return ok({}); }
+    throw new Error(`Unexpected ${path}`);
+  });
+  await send({ type: "rename-deck", deck: "Old", newName: "New" });
+  assert.equal(storage.savedWords[0].deck, "New");
+  assert.equal(storage.savedWords[1].deck, "Old");
+  await send({ type: "list-words" });
+  assert.equal(sent[0].deck, "New");
+});
+
+test("offline account deck list combines owner cache, preferences and pending words", async () => {
+  const { send } = harness({ session, saveDeckCache: { ownerId: userId, decks: ["My words", "Cached"] },
+    preferencesCache: { userId, settings: { vocabularyDecks: ["Offline"] } },
+    savedWords: [{ word: "one", ownerId: userId, deck: "Pending" }, { word: "two", ownerId: "other", deck: "Private" }] }, async () => { throw new Error("Offline"); });
+  const result = await send({ type: "list-save-decks" });
+  assert.deepEqual(Array.from(result.decks), ["My words", "Cached", "Offline", "Pending"]);
+});
+
+test("deleting a deck moves only its owner's queued words and removes its cached name", async () => {
+  const { send, storage } = harness({ session, savedWords: [{ word: "mine", ownerId: userId, deck: "Draft", savedAt: 1 }, { word: "other", ownerId: "other", deck: "Draft", savedAt: 1 }],
+    saveDeckCache: { ownerId: userId, decks: ["My words", "Draft"] }, preferencesCache: { userId, settings: { vocabularyDecks: ["My words", "Draft"], activeDeck: "Draft" } },
+    pendingPreferencesByOwner: { [userId]: { vocabularyDecks: ["My words", "Draft"], activeDeck: "Draft" }, other: { vocabularyDecks: ["Draft"] } } }, async () => ok({}));
+  await send({ type: "delete-deck", deck: "draft" });
+  assert.equal(storage.savedWords[0].deck, "My words");
+  assert.equal(storage.savedWords[1].deck, "Draft");
+  assert.deepEqual(Array.from(storage.saveDeckCache.decks), ["My words"]);
+  assert.equal(storage.preferencesCache.settings.activeDeck, "My words");
+  assert.deepEqual(Array.from(storage.pendingPreferencesByOwner[userId].vocabularyDecks), ["My words"]);
+  assert.deepEqual(Array.from(storage.pendingPreferencesByOwner.other.vocabularyDecks), ["Draft"]);
+});
+
+test("an ambiguous legacy offline edit is rejected without changing either word", async () => {
+  const { send, storage } = harness({ savedWords: [{ word: "run", partOfSpeech: "noun", translation: "noun" }, { word: "run", partOfSpeech: "verb", translation: "verb" }] }, async () => { throw new Error("Offline"); });
+  const result = await send({ type: "update-word", word: "run", context: "", translation: "new" });
+  assert.match(result.error, /specific saved word/);
+  assert.deepEqual(storage.savedWords.map(item => item.translation), ["noun", "verb"]);
+});
+
+test("deck rename waits for an in-flight word save to finish", async () => {
+  let releaseSave, markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const blocked = new Promise(resolve => { releaseSave = resolve; });
+  let deckWrites = 0;
+  const { send } = harness({ session, savedWords: [{ word: "one", ownerId: userId, deck: "Draft", savedAt: 1, queueMutationId: "old" }] }, async (path, options) => {
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/words" && options.method === "POST") { markStarted(); await blocked; return ok({}); }
+    if (path === "/api/decks") { if (options?.method === "PATCH") deckWrites++; return ok({ decks: [] }); }
+    if (path.startsWith("/api/words?")) return ok({ words: [], nextOffset: null });
+    throw new Error(`Unexpected ${path}`);
+  });
+  const listing = send({ type: "list-words" });
+  await started;
+  const result = await send({ type: "rename-deck", deck: "Draft", newName: "Final" });
+  assert.match(result.error, /pending word sync/);
+  assert.equal(deckWrites, 0);
+  releaseSave();
+  await listing;
+});
 
 test("invalid queued word is isolated while valid words continue syncing", async () => {
   const item = word => ({ word, context: "", url: "", deck: "My words", savedAt: 1, ownerId: userId });

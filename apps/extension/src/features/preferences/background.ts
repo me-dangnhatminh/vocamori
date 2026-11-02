@@ -9,13 +9,18 @@ export interface PreferencesResult extends DataRecord {
 
 let pendingSync: Promise<unknown> = Promise.resolve();
 
+// Serialize deck changes with preference writes that could recreate an old deck.
+export function withPreferencesSyncMutation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = pendingSync.catch(() => {}).then(operation);
+  pendingSync = result;
+  return result;
+}
+
 export async function syncPreferences(patch: DataRecord | null = null, expectedOwner?: string | null, shouldApply?: () => boolean): Promise<PreferencesResult> {
   const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
   if (expectedOwner !== undefined && (session?.userId || null) !== expectedOwner) throw new Error("Account changed");
   const ownerId = session?.userId;
-  const operation = pendingSync.catch(() => {}).then(() => syncForOwner(ownerId, patch, shouldApply));
-  pendingSync = operation;
-  return operation;
+  return withPreferencesSyncMutation(() => syncForOwner(ownerId, patch, shouldApply));
 }
 
 async function syncForOwner(ownerId: string | undefined, patch: DataRecord | null, shouldApply?: () => boolean): Promise<PreferencesResult> {

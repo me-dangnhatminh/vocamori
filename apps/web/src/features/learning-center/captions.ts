@@ -1,20 +1,9 @@
 import type { LearningSubtitleCue } from "@lingora/shared";
 
-const TIME = /^(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})$/;
 const FLEXIBLE_TIME = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[,.](\d{1,3}))?$/;
 const START_LINE = /^\[?((?:\d{1,2}:)?\d{1,2}:\d{2}(?:[,.]\d{1,3})?)\]?\s*(.*)$/;
 
 export interface TranscriptDraftRow { start: string; end: string; text: string; inferredEnd?: boolean }
-
-function timestampMs(value: string): number | null {
-  const match = TIME.exec(value.trim());
-  if (!match) return null;
-  const hours = Number(match[1] || 0);
-  const minutes = Number(match[2]);
-  const seconds = Number(match[3]);
-  if (minutes > 59 || seconds > 59) return null;
-  return ((hours * 60 + minutes) * 60 + seconds) * 1000 + Number(match[4]);
-}
 
 function label(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -106,8 +95,8 @@ export function parseUserCaptions(input: string): LearningSubtitleCue[] {
     if (timingIndex < 0) throw new Error(`Invalid caption near line ${cues.length + 1}.`);
     const [startRaw, endPart] = lines[timingIndex]!.split("-->");
     const endRaw = endPart?.trim().split(/\s+/)[0];
-    const startMs = timestampMs(startRaw || "");
-    const endMs = timestampMs(endRaw || "");
+    const startMs = flexibleTimestampMs(startRaw || "");
+    const endMs = flexibleTimestampMs(endRaw || "");
     const sourceText = lines.slice(timingIndex + 1).join(" ").replace(/<[^>]*>/g, "").trim();
     if (startMs === null || endMs === null || endMs <= startMs || !sourceText || sourceText.length > 1000) {
       throw new Error(`Invalid caption near line ${cues.length + 1}.`);

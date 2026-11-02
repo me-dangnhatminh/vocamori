@@ -2,8 +2,10 @@ export function VocabularyMarkup() {
   return (
     <div className="panel-shell">
       <main className="panel-content">
-        <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
-        <button id="inspect-sync" type="button" hidden={true}>{"Inspect & Resolve"}</button>
+        <div className="sync-notice">
+          <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
+          <button id="inspect-sync" type="button" hidden={true}>{"Inspect & Resolve"}</button>
+        </div>
         <dialog id="rejected-sync-dialog" aria-labelledby="rejected-sync-title">
           <h2 id="rejected-sync-title">{"Sync errors"}</h2>
           <p id="rejected-sync-feedback" role="status" aria-live="polite"></p>
@@ -17,7 +19,7 @@ export function VocabularyMarkup() {
               <img src="lingora-logo-horizontal.svg" alt="Lingora" className="brand" />
             </div>
             <div className="masthead-actions">
-              <button type="button" id="export-words-btn" className="text-button" title="Export vocabulary as CSV">{"Export CSV"}</button>
+              <button type="button" id="export-words-btn" className="text-button" title="Export vocabulary as CSV"><span data-lucide="download" aria-hidden="true"></span><span>{"Export CSV"}</span></button>
               {" "}
             </div>
           </header>
@@ -46,11 +48,11 @@ export function VocabularyMarkup() {
           </section>
           <div className="deck-manage-strip">
             <div className="deck-actions">
-              <button id="new-deck" type="button" className="text-button" title="Create new deck">{"+ New deck"}</button>
+              <button id="new-deck" type="button" className="text-button" title="Create new deck"><span data-lucide="plus" aria-hidden="true"></span><span>{"Create new deck"}</span></button>
               {" "}
-              <button id="rename-deck" type="button" className="text-button" aria-label="Rename selected deck" hidden={true}>{"Rename"}</button>
+              <button id="rename-deck" type="button" className="text-button" aria-label="Rename selected deck" hidden={true}><span data-lucide="pencil" aria-hidden="true"></span><span>{"Rename"}</span></button>
               {" "}
-              <button id="delete-deck" type="button" className="text-button danger-text" aria-label="Delete selected deck" hidden={true}>{"Delete"}</button>
+              <button id="delete-deck" type="button" className="text-button danger-text" aria-label="Delete selected deck" hidden={true}><span data-lucide="trash2" aria-hidden="true"></span><span>{"Delete"}</span></button>
             </div>
             <form id="deck-form" className="popover-form" hidden={true}>
               <label htmlFor="deck-name">{"Deck name"}</label>
@@ -135,8 +137,8 @@ export function VocabularyMarkup() {
             <div id="batch-action-bar" className="batch-action-bar" hidden={true}>
               <span id="batch-selection-count" role="status"></span>
               <select id="batch-target-deck" aria-label="Move to deck"></select>
-              <button type="button" id="batch-move">{"Move"}</button>
-              <button type="button" id="batch-delete">{"Delete"}</button>
+              <button type="button" id="batch-move"><span data-lucide="folderInput" aria-hidden="true"></span><span>{"Move"}</span></button>
+              <button type="button" id="batch-delete"><span data-lucide="trash2" aria-hidden="true"></span><span>{"Delete"}</span></button>
             </div>
             <ul id="all-words" className="word-list"></ul>
             <div id="library-empty" className="empty-state">

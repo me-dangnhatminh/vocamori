@@ -4,11 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { vocabularyIdentity, type SavedWord } from "@lingora/shared";
 import { translateFixedUi } from "@lingora/shared/i18n";
 import { useLearningCenter } from "./LearningCenterContext";
+import { stageUndoDeletion, type PendingUndoDeletion, type UndoDeletionKind } from "./stage-undo-deletion";
 
-type Kind = "words" | "sentences";
+type Kind = UndoDeletionKind;
 type WordIdentity = Pick<SavedWord, "word" | "sourceLanguage" | "targetLanguage" | "lemma" | "partOfSpeech">;
-type Pending = { id: string; owner: string; kind: Kind; itemId: string; label: string; targetLanguage?: string; wordIdentity?: string; revision?: string; deadline: number; leaseUntil?: number; lease?: string; retryAt?: number };
-type ContextValue = { stage: (kind: Kind, itemId: string, label: string, targetLanguage?: string, wordIdentity?: string, revision?: string) => Promise<void>; prepareWordSave: (word: WordIdentity) => Promise<void>; isPending: (kind: Kind, itemId: string | undefined) => boolean };
+type Pending = PendingUndoDeletion;
+type ContextValue = { stage: (kind: Kind, itemId: string, label: string, targetLanguage?: string, wordIdentity?: string, revision?: string, expectedOwnerId?: string | null) => Promise<void>; prepareWordSave: (word: WordIdentity) => Promise<void>; isPending: (kind: Kind, itemId: string | undefined) => boolean };
 const Context = createContext<ContextValue | null>(null);
 const DB = "lingora-undo-deletions-v1";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,21 +85,15 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
     if (ownerRef.current === owner) setPending(items.filter(item => item.owner === owner));
   }, []);
   const announce = useCallback(() => { channel.current?.postMessage("changed"); }, []);
-  const stage = useCallback(async (kind: Kind, itemId: string, label: string, targetLanguage?: string, wordIdentity?: string, revision?: string) => {
+  const stage = useCallback(async (kind: Kind, itemId: string, label: string, targetLanguage?: string, wordIdentity?: string, revision?: string, expectedOwnerId?: string | null) => {
     const owner = ownerRef.current;
+    if (expectedOwnerId !== undefined && expectedOwnerId !== owner) throw new Error("Account changed");
     if (!owner || !itemId) throw new Error("Sign in to delete this item.");
     if (kind === "words" && (!revision || !UUID.test(revision))) throw new Error("Reconnect and refresh this word before deleting it.");
-    const existing = (await allOperations()).find(item => item.owner === owner && item.kind === kind && item.itemId === itemId);
-    if (existing) return;
-    if (ownerRef.current !== owner) throw new Error("Account changed");
-    const operationId = crypto.randomUUID();
-    let created = false;
-    try { await putOperation({ id: operationId, owner, kind, itemId, label: label.slice(0, 120), ...(targetLanguage ? { targetLanguage } : {}), ...(wordIdentity ? { wordIdentity } : {}), ...(revision ? { revision } : {}), deadline: Date.now() + 5000 }); created = true; }
-    catch (error) { if (!(error instanceof DOMException) || error.name !== "ConstraintError") throw error; }
-    if (ownerRef.current !== owner) {
-      if (created) await changeOperation(operationId, item => item.owner === owner ? null : undefined);
-      throw new Error("Account changed");
-    }
+    await stageUndoDeletion({ id: crypto.randomUUID(), owner, kind, itemId, label: label.slice(0, 120), ...(targetLanguage ? { targetLanguage } : {}), ...(wordIdentity ? { wordIdentity } : {}), ...(revision ? { revision } : {}), deadline: Date.now() + 5000 }, () => ownerRef.current, {
+      list: allOperations, put: putOperation,
+      remove: async (id, expectedOwner) => { await changeOperation(id, item => item.owner === expectedOwner ? null : undefined); },
+    });
     setNow(Date.now());
     await refresh(); announce();
   }, [refresh, announce]);
@@ -205,11 +200,12 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
   const visibleNotice = user?.id && notice?.owner === user.id ? notice.text : "";
   return <Context.Provider value={{ stage, prepareWordSave, isPending: (kind, itemId) => Boolean(itemId && visiblePending.some(item => item.kind === kind && item.itemId === itemId)) }}>
     {children}
-    {(visiblePending.length > 0 || visibleNotice) && <div className="lingora-undo-notices" aria-live="polite" style={{ position: "fixed", bottom: "1rem", right: "1rem", zIndex: 10000, maxWidth: "min(24rem, 90vw)" }}>
+    {(visiblePending.length > 0 || visibleNotice) && <div className="lingora-undo-notices" aria-live="polite" style={{ position: "fixed", bottom: "1rem", right: "1rem", zIndex: 10000, maxWidth: "min(24rem, 90vw)", maxHeight: "45vh", overflowY: "auto" }}>
+      {visiblePending.length > 2 && <button type="button" onClick={() => { void Promise.all(visiblePending.filter(item => item.deadline > now).map(item => undo(item.id))); }}>{ui("Undo all")} ({visiblePending.filter(item => item.deadline > now).length})</button>}
       {visiblePending.map(item => <div key={item.id} role="status" style={{ background: "var(--color-bg-surface, #181b22)", color: "var(--color-text-primary, white)", padding: "0.75rem", border: "1px solid currentColor", marginTop: "0.5rem" }}>
         {ui("Deleted")} “{item.label}” {item.deadline > now ? <button type="button" onClick={() => void undo(item.id)}>{ui("Undo")} ({Math.min(5, Math.ceil((item.deadline - now) / 1000))}s)</button> : <span>{ui("Waiting to sync deletion")}</span>}
       </div>)}
-      {visibleNotice && <div role="alert">{ui(visibleNotice)} <button type="button" onClick={() => setNotice(null)}>{ui("Dismiss")}</button></div>}
+      {visibleNotice && <div role="alert" style={{ background: "#181b22", color: "#f5f2eb", padding: "0.75rem 1rem", border: "1px solid #777", borderRadius: "10px", marginTop: "0.5rem", display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>{ui(visibleNotice)} <button type="button" style={{ color: "inherit", background: "transparent", border: "1px solid currentColor", borderRadius: "6px", padding: "0.3rem 0.65rem" }} onClick={() => setNotice(null)}>{ui("Dismiss")}</button></div>}
     </div>}
   </Context.Provider>;
 }

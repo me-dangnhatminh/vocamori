@@ -17,11 +17,11 @@ if (!browser) throw new Error("Set CHROME_BIN to an installed Chrome or Chromium
 const css = path => readFileSync(join(root, path), "utf8");
 const popup = `<!doctype html><meta charset="utf-8"><style>${css("apps/extension/src/ui/popup.css")}</style>${renderUiMarkup("popup.html")}`;
 const studio = `<!doctype html><meta charset="utf-8"><style>${css("apps/web/src/styles/global.css")}\n${css("apps/web/src/features/learning-center/youtube-learning.css")}</style>
-<main class="lc-youtube-page"><div class="lc-controls-right" style="position:absolute;bottom:20px;right:20px"><details class="yt-mode-picker" open><summary>Chọn chế độ</summary><div class="yt-mode-switcher" role="group">
+<main class="lc-youtube-page"><div style="position:absolute;bottom:20px;right:20px"><div class="lc-controls-right"><details class="lc-cue-settings"><summary aria-label="Cài đặt phụ đề"><svg width="18" height="18"></svg></summary><div class="subtitle-config-bar"><div class="config-group"><span class="config-label">Hiển thị phụ đề</span><div class="speed-pills"><button class="speed-pill">Gốc</button><button class="speed-pill">Bản dịch</button><button class="speed-pill">Song ngữ</button><button class="speed-pill">Đa ngôn ngữ</button><button class="speed-pill">Làm mờ</button></div></div><div class="config-group"><span class="config-label">Cỡ chữ</span><div class="speed-pills"><button class="speed-pill">sm</button><button class="speed-pill">md</button><button class="speed-pill">lg</button></div></div><div class="config-group lc-language-controls"><label>Gốc<select><option>English</option></select></label><label>Bản dịch<select><option>Tiếng Việt</option></select></label></div></div></details><details class="yt-mode-picker" open><summary aria-label="Chọn chế độ"><svg width="17" height="17"></svg><svg width="13" height="13"></svg></summary><div class="yt-mode-switcher" role="group">
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Video</span><small>Theo dõi phụ đề</small></button>
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Nói nhại</span><small>So sánh bản chép lời nói</small></button>
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Nghe chép</span><small>Nghe và viết lại</small></button>
-</div></details></div></main>`;
+</div></details></div></div></main>`;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const profile = mkdtempSync(join(tmpdir(), "lingora-layout-chrome-"));
 const chrome = spawn(browser, ["--headless=new", "--no-sandbox", "--disable-gpu", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: "ignore" });
@@ -64,26 +64,41 @@ async function main() {
     }
     throw new Error("Timed out loading layout fixture.");
   }
-  for (const width of [320, 368]) {
+  for (const width of [320, 368]) for (const language of ["en", "vi"]) {
     await load(popup, width, 800);
     const boxes = await evaluate(`(() => {
-      document.querySelector('#ui-language-label').textContent = 'Ngôn ngữ giao diện';
-      return [...document.querySelectorAll('.language-section select')].map(el => { const r = el.getBoundingClientRect(); return { left:r.left, right:r.right, width:r.width, top:r.top }; });
+      const vi = ${JSON.stringify(language)} === 'vi';
+      document.querySelector('#ui-language-label').textContent = vi ? 'Ngôn ngữ giao diện' : 'Interface language';
+      document.querySelector('label[for="source-language"] span').textContent = vi ? 'Đang học' : 'Learning';
+      document.querySelector('label[for="language"] span').textContent = vi ? 'Dịch sang' : 'Translate to';
+      document.querySelector('#open-vocabulary span').textContent = vi ? 'Không gian học' : 'Workspace';
+      const r = el => { const b = el.getBoundingClientRect(); return { left:b.left, right:b.right, width:b.width, top:b.top, bottom:b.bottom }; };
+      return { selects:[...document.querySelectorAll('.language-section select')].map(r), button:r(document.querySelector('#open-vocabulary')), text:r(document.querySelector('#open-vocabulary span')) };
     })()`);
-    assert.equal(boxes.length, 3);
-    assert.ok(boxes.every(box => box.width >= 100 && box.left >= 0 && box.right <= width), `Language selectors must fit at ${width}px: ${JSON.stringify(boxes)}`);
-    assert.ok(boxes[0].top < boxes[1].top && boxes[1].top === boxes[2].top, "Learning and target selectors share the second row");
+    assert.equal(boxes.selects.length, 3);
+    assert.ok(boxes.selects.every(box => box.width >= 100 && box.left >= 0 && box.right <= width), `Language selectors must fit at ${width}px (${language}): ${JSON.stringify(boxes)}`);
+    assert.ok(boxes.selects[0].top < boxes.selects[1].top && boxes.selects[1].top === boxes.selects[2].top, "Learning and target selectors share the second row");
+    assert.ok(boxes.button.left >= 0 && boxes.button.right <= width && boxes.text.top >= boxes.button.top && boxes.text.bottom <= boxes.button.bottom && boxes.text.right <= boxes.button.right, `Workspace label must fit its button: ${JSON.stringify(boxes)}`);
   }
-  for (const width of [320, 768, 1280]) {
-    await load(studio, width, 900);
+  for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [375, 812]]) {
+    await load(studio, width, height);
     const menu = await evaluate(`(() => {
       const menu = document.querySelector('.yt-mode-switcher');
       const r = menu.getBoundingClientRect();
       return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, buttons:[...menu.querySelectorAll('button')].map(el => { const b = el.getBoundingClientRect(); return { width:b.width, top:b.top }; }) };
     })()`);
-    assert.ok(menu.left >= 0 && menu.right <= width && menu.top >= 0 && menu.bottom <= 900, `Mode menu must fit at ${width}px: ${JSON.stringify(menu)}`);
+    assert.ok(menu.left >= 0 && menu.right <= width && menu.top >= 0 && menu.bottom <= height, `Mode menu must fit at ${width}×${height}: ${JSON.stringify(menu)}`);
     assert.equal(new Set(menu.buttons.map(button => button.top)).size, 3, "Mode choices must stack vertically");
     assert.ok(menu.buttons.every(button => button.width >= 180), "Mode choices must remain readable");
+    const settings = await evaluate(`(() => {
+      document.querySelector('.yt-mode-picker').open = false;
+      document.querySelector('.lc-cue-settings').open = true;
+      const el = document.querySelector('.subtitle-config-bar');
+      const r = el.getBoundingClientRect();
+      return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, scrollWidth:el.scrollWidth, clientWidth:el.clientWidth };
+    })()`);
+    assert.ok(settings.left >= 0 && settings.right <= width && settings.top >= 0 && settings.bottom <= height, `Subtitle settings must fit at ${width}×${height}: ${JSON.stringify(settings)}`);
+    assert.ok(settings.scrollWidth <= settings.clientWidth + 1, `Subtitle settings must not overflow horizontally: ${JSON.stringify(settings)}`);
   }
   console.log("Chromium layout checks passed for popup languages and YouTube mode menu.");
 }

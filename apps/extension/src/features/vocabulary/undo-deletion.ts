@@ -1,6 +1,7 @@
 import { isRecord, vocabularyIdentity, type DataRecord, type PendingUndoDeletion, type SavedWord, type Session } from "@lingora/shared";
 import { readLocal, STORAGE_KEYS, withSavedWordsMutation, writeLocal } from "../../shared/storage";
 import { broadcastHighlights, handleVocabulary, isWordSaveInFlight } from "./background";
+import { apiRequest } from "../../shared/api";
 
 type Sender = { id?: string; frameId?: number; url?: string; tab?: { id?: number; url?: string } };
 type AuthHandler = { handle(message: DataRecord): Promise<DataRecord | null> };
@@ -68,15 +69,28 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender, au
     if (!word || word.length > 100) throw new Error("Invalid word");
     const owner = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId || null;
     const result = await handleVocabulary({ type: "list-words" }, { url: chrome.runtime.getURL("vocabulary.html") }, auth);
+    let complete = !owner;
+    const matchedIds = new Set<string>();
+    if (owner) {
+      try {
+        const params = new URLSearchParams({ view: "matches", term: word });
+        if (target) params.set("targetLanguage", target);
+        const response = await apiRequest(`/api/words?${params}`, {}, true, undefined, owner);
+        if (!Array.isArray(response.ids) || response.ids.some(id => typeof id !== "string")) throw new Error("Invalid matches");
+        for (const id of response.ids) matchedIds.add(id as string);
+        complete = true;
+      } catch { /* Exact local records remain usable when the form index is unavailable. */ }
+    }
     if (((await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId || null) !== owner) throw new Error("Account changed");
     const words = Array.isArray(result.words) ? result.words.filter(isRecord) : [];
-    return { ownerId: owner, items: words.filter(item => typeof item.word === "string" && item.word.normalize("NFC").toLocaleLowerCase() === word &&
+    return { ownerId: owner, complete, items: words.filter(item => typeof item.word === "string" && (item.word.normalize("NFC").toLocaleLowerCase() === word || typeof item.id === "string" && matchedIds.has(item.id)) &&
       (!target || (item.targetLanguage || "vi") === target)).map(item => ({
         ...(typeof item.id === "string" ? { id: item.id } : {}), word: item.word,
         sourceLanguage: typeof item.sourceLanguage === "string" ? item.sourceLanguage : "en",
         targetLanguage: typeof item.targetLanguage === "string" ? item.targetLanguage : "vi",
         lemma: typeof item.lemma === "string" && item.lemma ? item.lemma : item.word,
         partOfSpeech: typeof item.partOfSpeech === "string" && item.partOfSpeech ? item.partOfSpeech : "unknown",
+        deck: typeof item.deck === "string" && item.deck.trim() ? item.deck : "My words",
         ...(typeof item.savedAt === "number" ? { savedAt: item.savedAt } : {}),
         ...(typeof item.queueMutationId === "string" ? { queueMutationId: item.queueMutationId } : {}),
         ...(typeof item.revision === "string" ? { revision: item.revision } : {}),

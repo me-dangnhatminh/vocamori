@@ -30,7 +30,7 @@ function setup(initial = {}, options = {}) {
     tabs: { create: async () => ({ id: 88 }), update: async (id, props) => { tabs.push({ id, ...props }); return { id }; },
       query: (_query, callback) => callback([]), sendMessage: (_id, _message, callback) => callback?.({}) },
   };
-  const restart = () => runInNewContext(background, { chrome, URL, TextEncoder, Date: FakeDate, AbortController,
+  const restart = () => runInNewContext(background, { chrome, URL, URLSearchParams, TextEncoder, Date: FakeDate, AbortController,
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, "0")}` },
     setTimeout: () => 0, clearTimeout: () => {}, fetch: options.fetch || (async () => { throw new Error("Offline"); }) });
   restart();
@@ -44,6 +44,37 @@ const session = { userId: "reader", email: "reader@example.test", accessToken: "
 const wordId = "00000000-0000-4000-8000-000000000009";
 const revision = "00000000-0000-4000-8000-000000000010";
 const hello = { word: "hello", sourceLanguage: "en", targetLanguage: "vi", lemma: "hello", partOfSpeech: "unknown" };
+
+test("word candidates use authenticated form matches without guessing and retain exact offline matches", async () => {
+  const secondId = "00000000-0000-4000-8000-000000000011";
+  const words = [
+    { ...hello, id: wordId, revision, word: "run", lemma: "run", partOfSpeech: "verb", savedAt: 1, deck: "My words", context: "" },
+    { ...hello, id: secondId, revision, word: "runner", lemma: "runner", partOfSpeech: "noun", savedAt: 2, deck: "My words", context: "" },
+  ];
+  let online = true;
+  const h = setup({ session }, { fetch: async url => {
+    if (!online) throw new Error("Offline");
+    const parsed = new URL(String(url));
+    if (parsed.pathname === "/api/words" && parsed.searchParams.get("view") === "matches") {
+      assert.equal(parsed.searchParams.get("term"), "running");
+      assert.equal(parsed.searchParams.get("targetLanguage"), "vi");
+      return { ok: true, json: async () => ({ ids: [wordId, secondId] }) };
+    }
+    if (parsed.pathname === "/api/words") return { ok: true, json: async () => ({ words }) };
+    return { ok: true, json: async () => ({ decks: [] }) };
+  } });
+  const found = await h.send({ type: "list-word-deletion-candidates", word: "running", targetLanguage: "vi" });
+  assert.equal(found.complete, true);
+  assert.deepEqual(Array.from(found.items, item => item.id), [wordId, secondId]);
+  assert.equal(found.items[0].deck, "My words");
+  online = false;
+  const unavailable = await h.send({ type: "list-word-deletion-candidates", word: "running", targetLanguage: "vi" });
+  assert.equal(unavailable.complete, false);
+  assert.equal(unavailable.items.length, 0);
+  const exact = await h.send({ type: "list-word-deletion-candidates", word: "run", targetLanguage: "vi" });
+  assert.equal(exact.complete, false);
+  assert.equal(exact.items[0].id, wordId);
+});
 
 test("caption transfer is bounded, tab-specific, owner-specific, and acknowledged", async () => {
   const h = setup({ session });

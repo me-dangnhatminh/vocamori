@@ -60,7 +60,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`BR-SRS-001`**: `isWordDue(word, now)` is `true` only when `word.srs` exists, `word.srs.stage !== "new"`, and `word.srs.dueAt <= now`.
 - **`BR-SRS-002`**: `review_vocab` is idempotent for `(user_id, client_mutation_id)` when `(vocab_id, grade)` match (`replayed: true`), and raises `23505` (`409 Conflict`) if the same `client_mutation_id` is reused for a different word or grade.
 - **`BR-SRS-004`**: Shared previews follow PostgreSQL numeric arithmetic, including the Easy minimum and ease cap; Web shows predicted intervals.
-- **`BR-SRS-003`**: A word is eligible for a session when at least one selected mode applies. Recall requires a matchable context; quiz requires at least two words of the same target language. Eligible modes rotate across the queue; custom session limits are integers from 1 to 500, or all words.
+- **`BR-SRS-003`**: A word is eligible for a session when at least one selected mode applies. Recall requires a matchable context; quiz requires another saved word with a different surface form in the same Deck and target language. Quiz also needs distinct meanings, which may be fetched during study. Eligible modes rotate across the queue; custom session limits are integers from 1 to 500, or all words.
 - **SM-2 Grade Progression Rules (`Observed`)**:
   - `again`: `stage = 'learning'`, `intervalDays = 0`, `easeFactor = max(1.30, ease - 0.20)`, `reps = 0`, `lapses = lapses + 1`, `dueAt = now + 10 minutes`.
   - `hard`: `intervalDays = reps === 0 ? 1 : max(1, round(prevInterval * 1.2))`, `easeFactor = max(1.30, ease - 0.15)`, `reps = reps + 1`, `stage = intervalDays >= 14 ? 'mastered' : 'review'`.
@@ -79,6 +79,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
    - After revealing or verifying (`flashcard`, `cloze`, `reverse`, `dictation`), `buildGradeBar()` displays the 4 grade buttons with previewed next intervals (`10m`, `1d`, `3d`, `4d`, etc.) and sends `{ type: "review-word", id, word, grade }` to the background worker.
 
 ## 11. Alternative Flows
+- **Flashcard translation failure**: A revealed flashcard remains gradable after a meaning lookup fails; the learner can retry the lookup. Reverse-direction cards show the source word if the meaning is unavailable.
 - **Offline Review Queueing in Extension (`vocabulary/background.ts:392-422`)**:
   - `review-word` immediately updates `chrome.storage.local.wordSrsMap`, appends a `PendingReview` item to `pendingReviews`, and attempts `syncPendingReviews()`. If offline, returns `{ ok: true, srs: nextRecord, pending: true }` and retries on next connection while keeping the newer local SRS visible (`attachSrsToWords`).
 
@@ -126,6 +127,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `supabase/migrations/20261026000000_learning_center.sql`
 
 ## 18. Test References
+- `scripts/test-phase-2a-browser.cjs` (direct-link custom limit, multiple-mode summary and failed-translation grading; browser execution remains environment-dependent)
 - `packages/shared/tests/shared.test.cjs` (Tests 6 & 7; `"active recall masks every matching whole word and CJK occurrence"`)
 - `apps/extension/tests/learning-center.test.cjs` (`"active recall masks only the saved whole word in its real context"`, `"recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility"`)
 - `apps/extension/tests/learning-center-api.test.cjs` (`"review and overview handlers expose account and RPC failures"`)

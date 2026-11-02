@@ -5,16 +5,15 @@ import { ExternalLink, Search, Trash2, Volume2 } from "lucide-react";
 import { useState } from "react";
 import { useLearningCenter } from "./LearningCenterContext";
 import { t, translateFixedUi } from "@lingora/shared/i18n";
+import { extractYouTubeVideoId } from "./youtube";
 
 function sourceLink(sentence: SavedSentence): string | null {
   if (!sentence.sourceUrl) return null;
   try {
     const url = new URL(sentence.sourceUrl);
     if (!["http:", "https:"].includes(url.protocol)) return null;
-    const videoId = url.hostname === "youtu.be" ? url.pathname.slice(1)
-      : /(^|\.)youtube\.com$/.test(url.hostname) ? url.searchParams.get("v") ||
-        url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] : null;
-    if (videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+    const videoId = extractYouTubeVideoId(sentence.sourceUrl);
+    if (videoId) {
       const seconds = Math.floor((sentence.timestampMs || 0) / 1000);
       return `/learning/youtube/${videoId}${seconds ? `?t=${seconds}` : ""}`;
     }

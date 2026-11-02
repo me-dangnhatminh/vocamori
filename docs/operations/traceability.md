@@ -102,6 +102,12 @@ While backend handlers, shared domain modules, SQL migrations/RPCs, and Chrome E
 
 `REQ-014` / `AC-004-09`: custom lengths and per-word multi-mode eligibility and assignment are covered by `packages/shared/tests/shared.test.cjs`.
 
+`REQ-014` / `BR-SRS-003`: `packages/shared/tests/shared.test.cjs` also checks that quiz distractors have a different surface form in the same Deck and target language; `scripts/test-phase-2a-browser.cjs` checks custom-limit restoration through a direct Deck link when Chromium is available.
+
+`REQ-017` / `AC-005-08`: `scripts/test-audit-layout-browser.cjs` checks subtitle and mode menu fixtures at 1440×900, 1024×768, 768×1024 and 375×812.
+
+`REQ-029` / `AC-003-13`: `apps/extension/tests/web-undo-stage.test.cjs` covers account changes during Web deletion staging; `scripts/test-phase-2a-browser.cjs` checks Deck counts around staging and Undo.
+
 `REQ-019` / `REQ-020` / `REQ-024`: unset highlight and selection translation defaults are covered by `apps/extension/tests/highlight-style.test.cjs` and `apps/extension/tests/extension.test.cjs`; popup and content controls are implemented in the Extension UI and content scripts.
 
 `REQ-023` / `AC-001-06`: queued Extension sign-out and same-account session races are covered by `apps/extension/tests/auth-bridge.test.cjs`.
@@ -110,3 +116,5 @@ While backend handlers, shared domain modules, SQL migrations/RPCs, and Chrome E
 Manual Chrome verification with a packaged Extension and two disposable local Supabase accounts covered Extension-to-Web continuation, Web-to-Extension adoption, different-account isolation, explicit account switching, and linked sign-out in two Web tabs; the fixture accounts were deleted after verification. A separate local Supabase check interrupted the page bridge, reauthenticated Web, and verified safe relinking to the Extension.
 
 `REQ-024` / `AC-007-05`: fixed Web and Extension markup is checked against the two-language catalog in `apps/extension/tests/localize-ui.test.cjs`; interactive language switching and preservation of learner content have also been checked in Chrome.
+
+2026-11-03 remediation: `REQ-009` / `AC-003-11` uses owner-scoped batch move and retains staged individual Undo; selection is limited to filtered words. `vocabulary-sync.test.cjs` covers offline deck rename/delete and identity, and `web-batch-move.test.cjs` covers chunking and partial failures; `scripts/test-phase-2a-browser.cjs` includes interactive scenarios whose execution remains pending in a working browser. `REQ-014` uses the same browser script for direct-link limits, mode summary and grading after translation failure. `REQ-016`–`REQ-018` URL, parser and caption translation checks are in `apps/extension/tests/learning-center.test.cjs` and `apps/extension/tests/extension.test.cjs`; see `CONFLICT-011` for the confirmed 500-cue and strictly increasing start-time limits.

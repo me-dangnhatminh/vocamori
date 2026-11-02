@@ -48,6 +48,38 @@ export async function handleListWordsRequest(request: Request): Promise<Response
   try {
     const account = await userClient(request);
     if (!account) return unauthorized();
+    if (new URL(request.url).searchParams.get("view") === "matches") {
+      const params = new URL(request.url).searchParams;
+      const term = (params.get("term") || "").trim().normalize("NFC").toLowerCase();
+      const target = params.get("targetLanguage");
+      if (!term || term.length > 100 || (target !== null && !LANGUAGE_CODES.has(target))) {
+        return Response.json({ error: "Invalid term or target language" }, { status: 400 });
+      }
+      const pageSize = 1000;
+      const matching = new Set<number>();
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await account.database.from("forms").select("lexeme_id")
+          .eq("form_key", term).order("id", { ascending: true }).range(offset, offset + pageSize - 1);
+        if (error) return unavailable();
+        for (const form of data) matching.add(form.lexeme_id);
+        if (data.length < pageSize) break;
+      }
+      const lexemeIds = [...matching];
+      const ids: string[] = [];
+      for (let offset = 0; offset < lexemeIds.length; offset += LEXEME_CHUNK_SIZE) {
+        const chunk = lexemeIds.slice(offset, offset + LEXEME_CHUNK_SIZE);
+        for (let page = 0; ; page += pageSize) {
+          let query = account.database.from("vocabs").select("id")
+            .eq("user_id", account.userId).in("lexeme_id", chunk).order("id", { ascending: true });
+          if (target !== null) query = query.eq("target_language_code", target);
+          const { data, error } = await query.range(page, page + pageSize - 1);
+          if (error) return unavailable();
+          for (const row of data) ids.push(row.id);
+          if (data.length < pageSize) break;
+        }
+      }
+      return Response.json({ ids });
+    }
     if (new URL(request.url).searchParams.get("view") === "terms") {
       const words: string[] = [];
       const pageSize = 1000;
