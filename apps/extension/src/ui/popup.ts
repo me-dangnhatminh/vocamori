@@ -1,5 +1,5 @@
 import { renderLucideIcons } from "./icons";
-import { errorMessage, resolveUiLanguage, t, translateFixedUi, type UiLanguage } from "@lingora/shared";
+import { DEFAULT_AUTO_TRANSLATE_SELECTION, errorMessage, resolveUiLanguage, t, translateFixedUi, type UiLanguage } from "@lingora/shared";
 import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 import { createUiLocalizer } from "./localize";
@@ -39,7 +39,6 @@ export function mountPopup() {
   const captionEngine = qs("#caption-engine");
   const engineSummaryLabel = qs("#engine-summary-label");
   const accountSummaryLabel = qs("#account-summary-label");
-  const popupSyncPill = qs("#popup-sync-pill");
   const list = qs("#words");
   const empty = qs("#empty");
   const noResults = qs("#no-results");
@@ -140,7 +139,7 @@ export function mountPopup() {
   readSyncWithCallback(
     {
       enabled: true,
-      autoTranslateSelection: true,
+      autoTranslateSelection: DEFAULT_AUTO_TRANSLATE_SELECTION,
       savedWordHoverTranslation: true,
       sourceLanguage: "en",
       targetLanguage: "vi",
@@ -288,9 +287,6 @@ export function mountPopup() {
     qs("#account-email").textContent = email || "";
     if (accountSummaryLabel) {
       accountSummaryLabel.textContent = email ? email.split("@")[0] : ui("Sign in");
-    }
-    if (popupSyncPill) {
-      popupSyncPill.textContent = ui(email ? "Synced" : "Free");
     }
   }
 

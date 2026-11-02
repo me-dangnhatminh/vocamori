@@ -4,7 +4,6 @@ export function PopupMarkup() {
       <header className="popup-header">
         <div className="brand-wrap">
           <img className="brand-logo" src="lingora-logo-horizontal.svg" alt="Lingora" />
-          <span className="plan-badge" id="popup-sync-pill">{"Free"}</span>
         </div>
         <button type="button" id="open-vocabulary" className="open-vocabulary-pill" title="Open sidebar workspace">
           <span>{"Workspace"}</span>
@@ -84,7 +83,7 @@ export function PopupMarkup() {
               {" "}
               <small>{"When on, phrases translate immediately; single words wait for the icon."}</small>
             </span>
-            <input type="checkbox" id="auto-translate-selection" role="switch" defaultChecked={true} />
+            <input type="checkbox" id="auto-translate-selection" role="switch" />
           </label>
           {" "}
           <label className="switch-row" htmlFor="saved-word-hover-translation">

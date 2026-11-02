@@ -58,6 +58,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .brand-logo {
@@ -88,8 +89,10 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  min-height: 32px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 6px 12px;
   border: 0;
   border-radius: 999px;
   background: var(--color-action-primary);
@@ -257,6 +260,18 @@ a:focus-visible {
 
 .language-section > .language-row:first-child {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.language-section > .language-row:first-child select {
+  width: auto;
+  min-width: 130px;
+  height: 30px;
 }
 
 .language-row span {

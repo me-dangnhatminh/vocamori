@@ -257,6 +257,23 @@ test("SRS parity with SQL for Easy, decimal rounding and ease cap", () => {
   assert.equal(shared.computeSm2Review(base, "again", now).dueAt, now + 600000);
 });
 
+test("recall settings accept custom lengths and assign eligible modes per word", () => {
+  assert.equal(shared.parseRecallSettings({ limit: "50", mode: "recall" }).limit, 50);
+  for (const limit of [0, 501, 1.5, "NaN"]) assert.equal(shared.parseRecallSettings({ limit }).limit, 10);
+  const settings = shared.parseRecallSettings({ mode: "recall", modes: ["recall", "dictation", "recall", "invalid"], limit: 50, scope: "all", order: "sequential" });
+  assert.deepEqual(settings.modes, ["recall", "dictation"]);
+  const words = [
+    { id: "1", word: "learn", context: "learn now", savedAt: 0, deck: "My words", url: "" },
+    { id: "2", word: "read", context: "no match", savedAt: 0, deck: "My words", url: "" },
+    { id: "3", word: "write", context: "write now", savedAt: 0, deck: "My words", url: "" },
+  ];
+  const queue = shared.recallQueue(words, settings);
+  assert.deepEqual(queue.map(word => word.id), ["1", "2", "3"]);
+  assert.deepEqual(shared.assignSessionModes(queue, words, settings), ["recall", "dictation", "recall"]);
+  assert.deepEqual(shared.recallQueue(words, { ...settings, modes: ["recall"] }).map(word => word.id), ["1", "3"]);
+  assert.deepEqual(shared.parseRecallSettings({ modes: [] }).modes, ["flashcard"]);
+});
+
 test("8. Preferences Validation, Highlight Style & Site Rules", () => {
   assert.equal(shared.resolveUiLanguage(undefined, "vi-VN"), "vi");
   assert.equal(shared.resolveUiLanguage(undefined, "fr-FR"), "en");
@@ -267,7 +284,7 @@ test("8. Preferences Validation, Highlight Style & Site Rules", () => {
   assert.deepEqual(shared.sanitizePreferenceSettings({ uiLanguage: "vi" }), { uiLanguage: "vi" });
   assert.equal(shared.sanitizePreferenceSettings({ uiLanguage: "fr" }), null);
   assert.equal(shared.normalizeHighlightStyle("underline"), "underline");
-  assert.equal(shared.normalizeHighlightStyle("invalid"), "color");
+  assert.equal(shared.normalizeHighlightStyle("invalid"), "text-color");
   assert.equal(shared.normalizeHighlightColor("#12abef"), "#12abef");
   assert.equal(shared.normalizeHighlightColor("not-a-hex"), shared.DEFAULT_HIGHLIGHT_COLOR);
 

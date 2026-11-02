@@ -739,6 +739,10 @@ button.bento-card:hover {
   color: #f45b49;
 }
 
+.icon-button.saved svg {
+  fill: currentColor;
+}
+
 .icon-button.known {
   color: var(--color-action-primary);
 }
@@ -1409,3 +1413,18 @@ button.bento-card:hover {
     grid-template-columns: 1fr;
   }
 }
+
+.batch-action-bar:not([hidden]) {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+}
+.batch-action-bar select { min-width: 0; max-width: 100%; }

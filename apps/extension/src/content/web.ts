@@ -1,6 +1,6 @@
 import {
   resolveSpeechLocale, normalizeTranslationEngine as normalizeEngine,
-  DEFAULT_HIGHLIGHT_COLOR, DEFAULT_HIGHLIGHT_STYLE,
+  DEFAULT_HIGHLIGHT_COLOR, DEFAULT_HIGHLIGHT_STYLE, DEFAULT_AUTO_TRANSLATE_SELECTION,
   normalizeHighlightColor, normalizeHighlightStyle,
   siteAllowed as domainAllowed,
   CJK_CHAR, escapeRegExp, wordsOnPage as matchingWordsOnPage, isRecord,
@@ -25,7 +25,7 @@ export function startWebContent() {
     targetLanguage = "vi",
     translationEngine = "google",
     pronunciationAccent = "US",
-    autoTranslateSelection = true,
+    autoTranslateSelection = DEFAULT_AUTO_TRANSLATE_SELECTION,
     savedWordHoverTranslation = true,
     activeDeck = "My words";
   let newWordsEnabled = false,
@@ -112,7 +112,7 @@ export function startWebContent() {
       uiLanguage,
       translationEngine: "google",
       pronunciationAccent: "US",
-      autoTranslateSelection: true,
+      autoTranslateSelection: DEFAULT_AUTO_TRANSLATE_SELECTION,
       savedWordHoverTranslation: true,
       knownWords: [] as string[],
       activeDeck: "My words",
@@ -152,6 +152,8 @@ export function startWebContent() {
     if (area === "local" && changes.session) {
       accountRevision++;
       shadow.querySelectorAll(".word-delete-picker").forEach(picker => picker.remove());
+      shadow.querySelectorAll(".word-move-picker").forEach(picker => picker.remove());
+      shadow.querySelectorAll<HTMLSelectElement>(".word-deck-select").forEach(select => { select.disabled = false; select.value = activeDeck; });
     }
     if (area === "sync") {
       if (changes.uiLanguage) {
@@ -186,12 +188,14 @@ export function startWebContent() {
       }
       if (changes.activeDeck) {
         deckRevision++;
+        shadow.querySelectorAll(".word-move-picker").forEach(picker => picker.remove());
         activeDeck = typeof changes.activeDeck.newValue === "string" ? changes.activeDeck.newValue : "My words";
         for (const select of shadow.querySelectorAll<HTMLSelectElement>(".word-deck-select")) {
           if (![...select.options].some(option => option.value === activeDeck)) {
             const option = document.createElement("option"); option.value = activeDeck; option.textContent = activeDeck; select.append(option);
           }
           select.value = activeDeck;
+          select.disabled = false;
         }
       }
       if (changes.newWordsEnabled) newWordsEnabled = Boolean(changes.newWordsEnabled.newValue);
@@ -610,9 +614,8 @@ export function startWebContent() {
     close.innerHTML = wordIcon("close");
     close.setAttribute("aria-label", ui("Close lookup"));
     close.addEventListener("click", container === hoverTip ? hideHoverTip : closeBubble);
-    actions.append(known, saved, close);
-    header.append(label, actions);
-    container.replaceChildren(header);
+    const saveGroup = document.createElement("div");
+    saveGroup.className = "word-save-group";
     const deckSelect = document.createElement("select");
     deckSelect.setAttribute("aria-label", ui("Save to Deck"));
     deckSelect.className = "word-deck-select";
@@ -620,7 +623,10 @@ export function startWebContent() {
     initialOption.value = activeDeck;
     initialOption.textContent = activeDeck;
     deckSelect.append(initialOption);
-    container.append(deckSelect);
+    saveGroup.append(saved, deckSelect);
+    actions.append(known, saveGroup, close);
+    header.append(label, actions);
+    container.replaceChildren(header);
     const requestedRevision = deckRevision;
     sendRuntimeMessage({ type: "list-save-decks" }, response => {
       if (!deckSelect.isConnected || !Array.isArray(response.decks)) return;
@@ -636,10 +642,74 @@ export function startWebContent() {
     deckSelect.addEventListener("change", () => {
       const chosen = deckSelect.value;
       const previous = activeDeck;
-      deckRevision++;
-      activeDeck = chosen;
-      sendRuntimeMessage({ type: "select-save-deck", deck: chosen }, response => {
-        if (response.error && activeDeck === chosen) { activeDeck = previous; deckSelect.value = previous; deckSelect.title = String(response.error); }
+      const requestedAccount = accountRevision;
+      const requestedRevision = ++deckRevision;
+      const restore = (error?: string) => {
+        if (requestedRevision !== deckRevision || requestedAccount !== accountRevision) return;
+        deckSelect.value = previous;
+        deckSelect.disabled = false;
+        const status = container.querySelector(".word-move-status");
+        if (status) status.textContent = error || "";
+      };
+      const selectDestination = (moved = false) => {
+        sendRuntimeMessage({ type: "select-save-deck", deck: chosen }, response => {
+          if (requestedRevision !== deckRevision || requestedAccount !== accountRevision) return;
+          if (response.error) {
+            const detail = String(response.error);
+            restore(moved ? (uiLanguage === "vi" ? `Đã chuyển từ, nhưng chưa đổi bộ từ lưu mặc định: ${detail}` : `Word moved, but the default save deck was not changed: ${detail}`) : detail);
+            return;
+          }
+          activeDeck = chosen;
+          deckSelect.disabled = false;
+        });
+      };
+      if (!terms.some(term => term.toLocaleLowerCase() === word.toLocaleLowerCase())) { selectDestination(); return; }
+      deckSelect.disabled = true;
+      container.querySelector(".word-move-picker")?.remove();
+      let status = container.querySelector(".word-move-status") as HTMLElement | null;
+      if (!status) {
+        status = document.createElement("p");
+        status.className = "word-move-status";
+        status.setAttribute("role", "status");
+        container.append(status);
+      }
+      status.textContent = "";
+      sendRuntimeMessage({ type: "list-word-deletion-candidates", word, targetLanguage }, response => {
+        if (deckSelect.isConnected === false || requestedAccount !== accountRevision || requestedRevision !== deckRevision) return;
+        if (response.error || !Array.isArray(response.items) || (response.ownerId !== null && typeof response.ownerId !== "string")) {
+          restore(String(response.error || ui("Unable to move this word."))); return;
+        }
+        const items = response.items.filter((item: unknown) => isRecord(item) && typeof item.word === "string");
+        const move = (item: Record<string, any>, picker?: HTMLElement) => {
+          if (requestedAccount !== accountRevision || requestedRevision !== deckRevision) return;
+          picker?.querySelectorAll("button").forEach(option => { option.disabled = true; });
+          sendRuntimeMessage({ type: "move-word", ...item, deck: chosen, expectedOwnerId: response.ownerId }, result => {
+            if (requestedAccount !== accountRevision || requestedRevision !== deckRevision) return;
+            if (result.error || !result.ok) {
+              picker?.remove(); restore(String(result.error || ui("Unable to move this word."))); return;
+            }
+            picker?.remove();
+            if (status) status.textContent = uiLanguage === "vi" ? `Đã chuyển từ sang ${chosen}.` : `Moved word to ${chosen}.`;
+            selectDestination(true);
+          });
+        };
+        if (!items.length) { restore(ui("No saved words match this search.")); return; }
+        if (items.length === 1) { move(items[0]); return; }
+        const picker = document.createElement("div");
+        picker.className = "word-move-picker";
+        picker.setAttribute("role", "group");
+        const label = uiLanguage === "vi" ? "Chọn từ cần chuyển" : "Choose a saved word to move";
+        picker.setAttribute("aria-label", label);
+        const title = document.createElement("p"); title.textContent = label; picker.append(title);
+        for (const item of items) {
+          const option = document.createElement("button"); option.type = "button";
+          option.textContent = `${item.word} · ${item.lemma || item.word} · ${item.partOfSpeech || "unknown"} · ${item.sourceLanguage || "en"} → ${item.targetLanguage || "vi"}`;
+          option.addEventListener("click", () => move(item, picker)); picker.append(option);
+        }
+        const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = ui("Cancel");
+        cancel.addEventListener("click", () => { picker.remove(); restore(); deckSelect.focus(); }); picker.append(cancel);
+        picker.addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); picker.remove(); restore(); deckSelect.focus(); } });
+        container.append(picker);
       });
     });
     if (detail) {
@@ -1130,25 +1200,31 @@ export function startWebContent() {
     brand.append(dragHint);
     const tools = document.createElement("div");
     tools.className = "long-tools";
-    const translate = makeLongTool("Translate selected text", "lingora", () =>
+    const translate = makeLongTool("Translate selected text", "languages", () =>
       translateSelection(text, context, status),
     );
-    const speak = makeLongTool("Read selected text", "◖", () =>
+    const speak = makeLongTool("Read selected text", "speaker", () =>
       speakText(text, sourceLanguage),
     );
-    const copy = makeLongTool("Copy translation", "▤", async () => {
+    const copy = makeLongTool("Copy translation", "copy", async () => {
       const translated = bubble.querySelector(".long-translation")?.textContent;
       if (!translated) return;
       try {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(translated);
         status.textContent = ui("Translation copied.");
+        copy.innerHTML = wordIcon("check");
+        setTimeout(() => { if (copy.isConnected) copy.innerHTML = wordIcon("copy"); }, 1800);
       } catch {
         status.textContent = ui("Copy failed. Check clipboard permissions.");
       }
     });
-    const close = makeLongTool("Close translation", "×", closeBubble);
-    tools.append(translate, speak, copy, close);
+    const save = makeLongTool("Save sentence to Learning Center", "heart", () => {});
+    save.classList.add("sentence-save");
+    save.disabled = true;
+    save.setAttribute("aria-pressed", "false");
+    const close = makeLongTool("Close translation", "close", closeBubble);
+    tools.append(translate, speak, copy, save, close);
     head.append(brand, tools);
     bubble.append(head);
     const content = document.createElement("div");
@@ -1170,6 +1246,8 @@ export function startWebContent() {
   function translateSelection(text: any, context: any, status: any) {
     const currentRequest = ++requestId;
     if (status) status.textContent = ui("Translating selection…");
+    const previousSave = bubble.querySelector<HTMLButtonElement>(".sentence-save");
+    if (previousSave) previousSave.disabled = true;
     sendRuntimeMessage(
       {
         type: "translate-selection",
@@ -1206,10 +1284,9 @@ export function startWebContent() {
 
   function makeLongTool(label: any, icon: any, onClick: any) {
     const button = document.createElement("button");
-    button.className = icon === "lingora" ? "long-tool translate-tool" : "long-tool";
+    button.className = icon === "languages" ? "long-tool translate-tool" : "long-tool";
     button.type = "button";
-    if (icon === "lingora") button.append(createLingoraIcon("translate-icon"));
-    else button.textContent = icon;
+    button.innerHTML = wordIcon(icon);
     button.setAttribute("data-i18n-label", label);
     button.title = ui(label);
     button.setAttribute("aria-label", ui(label));
@@ -1223,52 +1300,6 @@ export function startWebContent() {
     icon.alt = "";
     if (lingoraIconUrl) icon.src = lingoraIconUrl;
     return icon;
-  }
-
-  function createSentenceSaveButton(sourceText: any, translatedText: any) {
-    const action = document.createElement("div");
-    action.className = "sentence-save-action";
-    const button = document.createElement("button");
-    button.className = "sentence-save";
-    button.type = "button";
-    button.textContent = t(uiLanguage, "saveSentence");
-    button.setAttribute("aria-label", t(uiLanguage, "saveSentenceLabel"));
-    const feedback = document.createElement("span");
-    feedback.className = "sentence-save-feedback";
-    feedback.setAttribute("role", "status");
-    button.addEventListener("click", () => {
-      button.disabled = true;
-      button.textContent = t(uiLanguage, "saving");
-      feedback.textContent = "";
-      sendRuntimeMessage(
-        {
-          type: "save-selection-sentence",
-          sourceText,
-          translatedText,
-          sourceLanguage,
-          targetLanguage,
-        },
-        response => {
-          if (response?.error) {
-            button.disabled = false;
-            button.textContent = t(uiLanguage, "tryAgain");
-            button.title = response.error;
-            feedback.textContent = response.error;
-            return;
-          }
-          if (response?.pending) {
-            button.textContent = t(uiLanguage, "savedLocally");
-            button.setAttribute("aria-label", ui("Sentence saved locally and waiting to sync"));
-            feedback.textContent = t(uiLanguage, "willSync");
-          } else {
-            button.textContent = t(uiLanguage, "savedSentence");
-            button.setAttribute("aria-label", ui("Sentence saved to Learning Center"));
-          }
-        },
-      );
-    });
-    action.append(button, feedback);
-    return action;
   }
 
   function canSaveSentence(sourceText: any, translatedText: any) {
@@ -1354,11 +1385,31 @@ export function startWebContent() {
       content.append(metaBar);
     }
     const sourceText = result.sourceText || source?.textContent || "";
-    if (canSaveSentence(sourceText, result.translation)) {
-      const saveRow = document.createElement("div");
-      saveRow.className = "sentence-save-row";
-      saveRow.append(createSentenceSaveButton(sourceText, result.translation));
-      content.append(saveRow);
+    const save = bubble.querySelector<HTMLButtonElement>(".sentence-save");
+    if (save) {
+      save.disabled = !canSaveSentence(sourceText, result.translation);
+      save.classList.remove("active");
+      save.setAttribute("aria-pressed", "false");
+      save.title = t(uiLanguage, "saveSentenceLabel");
+      save.setAttribute("aria-label", save.title);
+      const translationRequest = requestId;
+      save.onclick = () => {
+        save.disabled = true;
+        if (status) status.textContent = t(uiLanguage, "saving");
+        sendRuntimeMessage({ type: "save-selection-sentence", sourceText, translatedText: result.translation, sourceLanguage, targetLanguage }, response => {
+          if (save.isConnected === false || translationRequest !== requestId) return;
+          if (response?.error) {
+            save.disabled = false;
+            if (status) status.textContent = String(response.error);
+            return;
+          }
+          save.classList.add("active");
+          save.setAttribute("aria-pressed", "true");
+          save.title = t(uiLanguage, "savedSentence");
+          save.setAttribute("aria-label", save.title);
+          if (status) status.textContent = response?.pending ? t(uiLanguage, "willSync") : ui("Sentence saved to Learning Center");
+        });
+      };
     }
   }
 
@@ -1378,13 +1429,11 @@ export function startWebContent() {
     if (heading) heading.textContent = t(uiLanguage, "keyVocabulary");
     const level = bubble.querySelector<HTMLElement>(".analysis-level");
     if (level) level.textContent = t(uiLanguage, "wordLevel", { count: level.dataset.wordCount || 0, level: level.dataset.level || "B1-B2" });
-    const save = bubble.querySelector<HTMLButtonElement>(".sentence-save-row button");
+    const save = bubble.querySelector<HTMLButtonElement>(".sentence-save");
     if (save) {
-      if (save.textContent) save.textContent = ui(save.textContent);
-      save.setAttribute("aria-label", t(uiLanguage, "saveSentenceLabel"));
+      save.title = t(uiLanguage, save.classList.contains("active") ? "savedSentence" : "saveSentenceLabel");
+      save.setAttribute("aria-label", save.title);
     }
-    const feedback = bubble.querySelector(".sentence-save-action [role=status]");
-    if (feedback?.textContent) feedback.textContent = ui(feedback.textContent);
   }
 
   function speakText(text: any, language: any) {

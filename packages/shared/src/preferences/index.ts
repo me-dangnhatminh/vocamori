@@ -10,7 +10,8 @@ import {
 } from "../constants/index.ts";
 import { normalizeLegacyDeckSettings } from "../vocabulary/index.ts";
 
-export const DEFAULT_HIGHLIGHT_STYLE = "color" as const;
+export const DEFAULT_HIGHLIGHT_STYLE = "text-color" as const;
+export const DEFAULT_AUTO_TRANSLATE_SELECTION = false;
 export const DEFAULT_HIGHLIGHT_COLOR = "#e7853d";
 
 export const HIGHLIGHT_STYLE_LABELS = {

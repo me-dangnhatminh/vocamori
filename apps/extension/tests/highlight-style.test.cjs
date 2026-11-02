@@ -35,7 +35,7 @@ test("highlight style values and colors normalize to the shared contract", () =>
     "annotation", "color", "opacity", "underline", "bold", "text-color",
   ]);
   assert.equal(normalizeHighlightStyle("text-color"), "text-color");
-  assert.equal(normalizeHighlightStyle("unsupported"), "color");
+  assert.equal(normalizeHighlightStyle("unsupported"), "text-color");
   assert.equal(normalizeHighlightColor("#Ab12Ef"), "#Ab12Ef");
   assert.equal(normalizeHighlightColor("red"), DEFAULT_HIGHLIGHT_COLOR);
 });

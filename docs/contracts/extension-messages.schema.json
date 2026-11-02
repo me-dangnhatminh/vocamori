@@ -214,6 +214,13 @@
       "properties": { "type": { "const": "list-pending-undo" } }
     },
     {
+      "title": "MoveWordMessage", "type": "object", "required": ["type", "word", "deck"],
+      "properties": { "type": { "const": "move-word" }, "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "id": { "type": "string", "format": "uuid" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "expectedOwnerId": { "type": ["string", "null"] }, "sourceLanguage": { "type": "string" }, "targetLanguage": { "type": "string" },
+        "lemma": { "type": "string", "maxLength": 100 }, "partOfSpeech": { "type": "string", "maxLength": 80 }, "queueMutationId": { "type": "string", "format": "uuid" } }
+    },
+    {
       "title": "AuthAndShelfPopupMessages",
       "type": "object",
       "required": ["type"],
@@ -229,7 +236,6 @@
             "create-deck",
             "update-word",
             "delete-word",
-            "move-word",
             "rename-deck",
             "delete-deck"
           ]

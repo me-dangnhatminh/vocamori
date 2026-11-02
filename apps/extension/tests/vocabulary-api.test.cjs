@@ -83,6 +83,30 @@ test("deleting by word scopes the query to the current user", async () => {
   assert.deepEqual(filters, [["user_id", "reader"], ["normalized_word", "minutes"]]);
 });
 
+test("batch word mutations validate input and scope every operation to the owner", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const calls = [];
+  const query = {
+    update(value) { calls.push(["update", value.deck]); return this; },
+    delete() { calls.push(["delete"]); return this; },
+    eq(key, value) { calls.push([key, value]); return this; },
+    in(key, values) { calls.push([key, [...values]]); return this; },
+    async select() { return { data: [{ id }], error: null }; },
+  };
+  const server = loadServer({ userId: "reader", database: { from: () => query } });
+  const request = (method, body) => new Request("http://localhost/api/words", { method, body: JSON.stringify(body) });
+  assert.equal((await server.handleBatchMoveWordsRequest(request("PATCH", { ids: [id, id], deck: " Travel " }))).status, 200);
+  assert.deepEqual(calls, [["update", "Travel"], ["user_id", "reader"], ["id", [id]]]);
+  calls.length = 0;
+  const deleted = await server.handleDeleteWordByNameRequest(request("DELETE", { ids: [id] }));
+  assert.deepEqual((await deleted.json()).ids, [id]);
+  assert.deepEqual(calls, [["delete"], ["user_id", "reader"], ["id", [id]]]);
+  calls.length = 0;
+  assert.equal((await server.handleBatchMoveWordsRequest(request("PATCH", { ids: ["bad"], deck: "Travel" }))).status, 400);
+  assert.equal((await server.handleDeleteWordByNameRequest(request("DELETE", { ids: Array(501).fill(id) }))).status, 400);
+  assert.equal(calls.length, 0);
+});
+
 test("conditional deletion keeps a newer revision and is owner-scoped", async () => {
   const id = "00000000-0000-4000-8000-000000000001";
   const original = "00000000-0000-4000-8000-000000000002";

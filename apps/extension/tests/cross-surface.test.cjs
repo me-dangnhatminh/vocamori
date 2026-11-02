@@ -359,3 +359,42 @@ test("retrying a rejected edit preserves a concurrent new offline edit", async (
   await Promise.all([retry, update]);
   assert.deepEqual(Array.from(h.state.pendingWordEdits, item => item.context).sort(), ["new edit", "repaired"]);
 });
+
+test("moving a remote word keeps its new revision for deletion and rejects permanent errors", async () => {
+  const nextRevision = "00000000-0000-4000-8000-000000000011";
+  const cached = { ...hello, id: wordId, revision, context: "", url: "", deck: "My words", savedAt: 1 };
+  let status = 200;
+  const h = setup({ session, wordCache: { userId: "reader", words: [cached], cachedAt: 1 } }, {
+    fetch: async (_url, options) => ({ ok: status === 200, status,
+      json: async () => status === 200 ? { ok: true, word: { ...cached, deck: "Travel", revision: nextRevision } } : { error: "Word not found" } }),
+  });
+  assert.equal((await h.send({ type: "move-word", ...cached, deck: "Travel", expectedOwnerId: "reader" })).ok, true);
+  assert.equal(h.state.wordCache.words[0].revision, nextRevision);
+  assert.equal(h.state.wordCache.words[0].deck, "Travel");
+  const staged = await h.send({ type: "stage-word-deletion", ...h.state.wordCache.words[0], expectedOwnerId: "reader" });
+  assert.equal(staged.operation.revision, nextRevision);
+  status = 404;
+  const failed = await h.send({ type: "move-word", ...cached, deck: "Other", expectedOwnerId: "reader" });
+  assert.match(failed.error, /Word not found/);
+  assert.equal((h.state.savedWords || []).length, 0);
+});
+
+test("moving a remote word offline queues only the owning user's cached record", async () => {
+  const cached = { ...hello, id: wordId, revision, context: "", url: "", deck: "My words", savedAt: 1 };
+  const h = setup({ session, wordCache: { userId: "reader", words: [cached], cachedAt: 1 } });
+  assert.equal((await h.send({ type: "move-word", ...cached, deck: "Travel", expectedOwnerId: "reader" })).ok, true);
+  assert.equal(h.state.savedWords[0].deck, "Travel");
+  assert.equal(h.state.savedWords[0].ownerId, "reader");
+  assert.equal(h.state.wordCache.words[0].revision, revision);
+});
+
+test("offline move preserves newer pending edits instead of replacing them with stale cache", async () => {
+  const cached = { ...hello, id: wordId, revision, context: "old", url: "", deck: "My words", savedAt: 1 };
+  const pending = { ...cached, context: "new offline context", translation: "new translation", ownerId: "reader", savedAt: 2 };
+  const h = setup({ session, savedWords: [pending], pendingWordEdits: [{ mutationId: "edit-1", id: wordId, word: "hello", ownerId: "reader", editedAt: 3, context: "latest edit", translation: "latest translation" }], wordCache: { userId: "reader", words: [cached], cachedAt: 1 } });
+  assert.equal((await h.send({ type: "move-word", ...cached, deck: "Travel", expectedOwnerId: "reader" })).ok, true);
+  assert.equal(h.state.savedWords.length, 1);
+  assert.equal(h.state.savedWords[0].deck, "Travel");
+  assert.equal(h.state.savedWords[0].context, "latest edit");
+  assert.equal(h.state.savedWords[0].translation, "latest translation");
+});

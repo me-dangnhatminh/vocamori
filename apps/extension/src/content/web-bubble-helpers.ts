@@ -1,5 +1,8 @@
 export function wordIcon(name: string) {
   const paths: Record<string, string> = {
+    languages: '<path d="m5 8 6 6m-7 0 6-6 2-3H3m5-2v2m5 16 4-9 4 9m-7-2h6"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
     known: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/>',
     "known-active":
       '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12 2.5 2.5L16 9"/>',

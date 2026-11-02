@@ -107,7 +107,7 @@ All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
 | `rename-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string, newName: string }` → `{ ok: true }`. |
 | `delete-deck` | Popup / Side Panel only | `handleVocabulary` | `{ deck: string }` → `{ ok: true }`. |
 | `update-word` | Popup / Side Panel only | `handleVocabulary` | `{ id?, word, context, translation }` → `{ ok: true, pending?: true }`. |
-| `move-word` | Popup / Side Panel only | `handleVocabulary` | `{ id?, word, deck }` → `{ ok: true }`. |
+| `move-word` | Popup / Side Panel / top-level `http(s)` tab | `handleVocabulary` | `{ id?, word, deck, sourceLanguage?, targetLanguage?, lemma?, partOfSpeech?, queueMutationId?, expectedOwnerId? }` → `{ ok: true }`. A caller can supply the owner captured when listing words; an owner mismatch is rejected. For local or queued entries without an ID, the supplied identity must resolve to exactly one entry. |
 
 #### Undo and save reconciliation storage
 

@@ -96,6 +96,14 @@ While backend handlers, shared domain modules, SQL migrations/RPCs, and Chrome E
 
 `REQ-013` / `BR-SRS-004` / `AC-004-07`: paired SM-2 parity scenarios in `packages/shared/tests/shared.test.cjs` and `supabase/tests/learning_center.sql`; Web interval previews use `computeSm2Review`.
 
+`REQ-008` / `AC-003-10`: owner-scoped batch API validation and affected IDs are covered by `apps/extension/tests/vocabulary-api.test.cjs`. Immediate batch deletion does not include the staged Undo and revision guarantees of `AC-003-08`.
+
+`REQ-009` / `AC-003-11`: the Web Deck list and word-selection controls are in `apps/web/src/features/learning-center/RecallDeckWorkspace.tsx`; partial-failure and interactive multi-selection scenarios need broader browser coverage.
+
+`REQ-014` / `AC-004-09`: custom lengths and per-word multi-mode eligibility and assignment are covered by `packages/shared/tests/shared.test.cjs`.
+
+`REQ-019` / `REQ-020` / `REQ-024`: unset highlight and selection translation defaults are covered by `apps/extension/tests/highlight-style.test.cjs` and `apps/extension/tests/extension.test.cjs`; popup and content controls are implemented in the Extension UI and content scripts.
+
 `REQ-023` / `AC-001-06`: queued Extension sign-out and same-account session races are covered by `apps/extension/tests/auth-bridge.test.cjs`.
 `REQ-023` / `AC-001-07`: same-account recovery and old-session sign-out event isolation are covered by `apps/extension/tests/auth-bridge.test.cjs`.
 

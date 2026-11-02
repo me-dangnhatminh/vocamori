@@ -77,17 +77,9 @@ export const WEB_BUBBLE_STYLES = `:host{all:initial;--color-bg-surface:#fbfbfb;-
 .translate-logo:focus-visible,.long-tool:focus-visible,.sentence-save:focus-visible{outline:2px solid #6945ce;outline-offset:2px}
 .translate-logo svg,.long-tool svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .long-tool{width:32px;height:32px}
-.sentence-save-row{display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid #f0eef5}
-.sentence-save-action{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
-.sentence-save-feedback{color:#77717d;font-size:11px}
-.sentence-save{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 12px;border:1px solid #6336f5;border-radius:9px;background:#6336f5;color:#fff;font:650 12px var(--font-fallback);cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
-.sentence-save:hover{border-color:#5429de;background:#5429de}
-.sentence-save:active{transform:scale(.98)}
-.sentence-save:disabled{opacity:.72;cursor:default}
-.sentence-save svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.actions{gap:7px;flex-wrap:wrap}
-.actions .sentence-save-action{justify-content:flex-end}
-.actions .sentence-save{min-height:32px;border-color:#6336f5;background:#6336f5;color:#fff}
+.long-tool.sentence-save.active{color:#e94159}
+.long-tool.sentence-save.active svg{fill:currentColor}
+.long-tool:disabled{opacity:.45;cursor:default}
 .selection-trigger{width:36px;height:36px;padding:4px;border-color:#ddd5f2;border-radius:11px;background:#f6f2ff;color:#5635b5;transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
 .selection-trigger:hover{border-color:#bca8ed;background:#eee7ff;box-shadow:0 5px 15px #6845ce35;transform:translateY(-1px)}
 .selection-trigger img{display:block;width:25px;height:25px;object-fit:contain;border-radius:6px}
@@ -96,14 +88,17 @@ export const WEB_BUBBLE_STYLES = `:host{all:initial;--color-bg-surface:#fbfbfb;-
 .long-tool.translate-tool img{display:block;width:24px;height:24px;object-fit:contain;border-radius:6px}
 .long-tool.translate-tool:focus-visible{outline:2px solid #6945ce;outline-offset:2px}
 .hover-tip.word-card,.bubble.word-card{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:min(440px,78vh);padding:18px 20px 16px;border:1px solid #ece9f0;border-radius:19px;background:#fbfafc;box-shadow:0 12px 34px #30294024;font:14px/1.5 var(--font-fallback)}
-.word-card .hover-header{min-height:32px;gap:8px}
-.word-card .hover-word{min-width:0;color:#24212a;font-size:25px;font-weight:650;line-height:1.2;letter-spacing:-.035em}
+.word-card .hover-header{min-height:32px;gap:8px;flex-wrap:wrap}
+.word-card .hover-word{flex:1 1 100px;min-width:0;color:#24212a;font-size:25px;font-weight:650;line-height:1.2;letter-spacing:-.035em}
 .word-card .hover-actions{flex:none;gap:4px}
-.word-card .word-deck-select{display:block;max-width:100%;margin:8px 0 4px;padding:5px 8px;border:1px solid var(--color-border-default,#dedbe4);border-radius:8px;background:var(--color-bg-surface);color:var(--color-text-primary);font:600 12px var(--font-fallback)}
+.word-card .word-move-status{font-size:12px;color:var(--color-text-muted);overflow-wrap:anywhere}
+.word-card .word-save-group{display:inline-flex;align-items:center;max-width:160px;border:1px solid #e2ddf0;border-radius:999px;background:#f7f5fc;overflow:hidden}
+.word-card .word-save-group .saved-word-button{flex:none;border-radius:0;border-right:1px solid #e2ddf0}
+.word-card .word-deck-select{min-width:0;max-width:112px;height:32px;margin:0;padding:0 5px;border:0;background:transparent;color:var(--color-text-primary);font:600 12px var(--font-fallback);text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .word-card .word-deck-select:focus-visible{outline:2px solid var(--color-focus,#6945ce);outline-offset:2px}
-.word-card .word-delete-picker{display:grid;gap:5px;margin:10px 0;padding:10px;border:1px solid var(--color-border-default,#dedbe4);border-radius:9px}
-.word-card .word-delete-picker p{margin:0 0 3px;font-weight:600}
-.word-card .word-delete-picker button{padding:6px 8px;border:1px solid var(--color-border-default,#dedbe4);border-radius:6px;background:transparent;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.word-card .word-delete-picker,.word-card .word-move-picker{display:grid;gap:5px;margin:10px 0;padding:10px;border:1px solid var(--color-border-default,#dedbe4);border-radius:9px}
+.word-card .word-delete-picker p,.word-card .word-move-picker p{margin:0 0 3px;font-weight:600}
+.word-card .word-delete-picker button,.word-card .word-move-picker button{padding:6px 8px;border:1px solid var(--color-border-default,#dedbe4);border-radius:6px;background:transparent;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .word-card .known-status,.word-card .saved-word-button,.word-card .close{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:#75717b;line-height:1;transition:background .18s,color .18s,transform .18s}
 .word-card .known-status:hover,.word-card .saved-word-button:hover,.word-card .close:hover{background:#efebf5;color:#4c4559}
 .word-card .known-status:active,.word-card .saved-word-button:active,.word-card .close:active{transform:scale(.94)}

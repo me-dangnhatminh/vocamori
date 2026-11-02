@@ -62,6 +62,9 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **Selection Auto-Translate Rule (`web.ts:435`, `PopupMarkup.tsx:86`)**:
   - Single-word selections (`selectedWordToken(text) !== null`) **always** show the small floating Lingora icon trigger button (`showSelectionTrigger`) first rather than opening the popup card immediately.
   - Multi-word phrase/sentence selections open the Long Sentence Card immediately when `autoTranslateSelection === true`, or show the floating trigger button when `autoTranslateSelection === false`.
+  - With no saved setting, `autoTranslateSelection` is `false` and the default highlighting style is `text-color`.
+  - The word card groups its save control with the destination Deck picker. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner.
+  - The sentence card toolbar provides save and copy controls; copy reports success or failure through a live status message.
 - **Ignored DOM Elements (`web.ts:326, 368, 411`)**: Highlighting and selection lookup never modify or trigger inside `script, style, noscript, textarea, input, select, option, button, [contenteditable='true'], mark, [data-lingora-highlight], [data-lingora-new-word]`.
 - **Candidate New-Word Discovery Rule (`web.ts:313-338`)**: Active only when `newWordsEnabled === true` and `sourceLanguage === "en"`. Scans at most `350` text nodes and collects at most `40` lowercase English words of `>= 8` letters (`/[a-zA-Z]{8,}/g`) that are not in `terms`, `knownWords`, or the built-in common-word stoplist.
 - **Lookup Counter Cap (`vocabulary/background.ts:346`)**: `wordLookupCounts` stores integer counts per lowercase word, capped at `500` words (evicting the oldest key when exceeding 500) and syncing to `user_preferences.settings.lookupCounts`.

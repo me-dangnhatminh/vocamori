@@ -6,6 +6,7 @@ import { createUiLocalizer } from "./localize";
 import { restoreUndoDeletions, showUndoDeletion } from "./undo-deletion";
 import {
   errorMessage,
+  vocabularyIdentity,
   isRecord,
   DEFAULT_HIGHLIGHT_COLOR,
   DEFAULT_HIGHLIGHT_STYLE,
@@ -66,7 +67,11 @@ export function mountVocabulary() {
   let activeTab: ChromeTab | null = null;
   let currentDeck = "all";
   let currentScope = "library"; // "library" | "page" | "due"
+  let selectingWords = false;
+  const selectedWords = new Set<string>();
+  let batchBusy = false;
   let deckAction = "create";
+  let wordToMoveAfterCreate: { entry: any; ownerId: string | null } | null = null;
   let practiceMode = "flashcard"; // "flashcard" | "cloze" | "dictation" | "reverse"
   let practiceIndex = 0;
   let practiceQueue: typeof words = [];
@@ -436,7 +441,7 @@ export function mountVocabulary() {
 
     const menuHighlightSummary = $("#menu-highlight-summary");
     if (menuHighlightSummary) {
-      menuHighlightSummary.textContent = HIGHLIGHT_STYLE_LABELS[style] || "Color";
+      menuHighlightSummary.textContent = ui(HIGHLIGHT_STYLE_LABELS[style] || "Text color");
     }
 
     const list = $("#domain-list");
@@ -607,7 +612,7 @@ export function mountVocabulary() {
     known.className = "icon-button";
     const knownState = (settings.knownWords || []).some(item => key(item) === key(entry.word));
     known.classList.toggle("known", knownState);
-    known.textContent = knownState ? "☑" : "☐";
+    known.innerHTML = lucideIcon(knownState ? "squareCheck" : "square");
     known.title = ui(knownState ? "Known word" : "Mark as known");
     known.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), knownState ? "unmarkKnownFor" : "markKnownFor", { word: entry.word }));
     known.addEventListener("click", async () => {
@@ -621,7 +626,7 @@ export function mountVocabulary() {
     const save = document.createElement("button");
     save.type = "button";
     save.className = "icon-button saved";
-    save.textContent = "♥";
+    save.innerHTML = lucideIcon("heart");
     save.title = ui("Remove saved word");
     save.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "removeFromVocabulary", { word: entry.word }));
     save.addEventListener("click", async () => {
@@ -639,7 +644,7 @@ export function mountVocabulary() {
     const menu = document.createElement("details");
     menu.className = "row-menu";
     const summary = document.createElement("summary");
-    summary.textContent = "⋮";
+    summary.innerHTML = lucideIcon("ellipsisVertical");
     summary.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "moreActions", { word: entry.word }));
     const menuContent = document.createElement("div");
     menuContent.className = "row-menu-content";
@@ -648,17 +653,27 @@ export function mountVocabulary() {
     moveLabel.textContent = ui("Move to deck");
     const move = document.createElement("select");
     move.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "moveWord", { word: entry.word }));
-    move.replaceChildren(...libraryDecks().map(deck => new Option(deck, deck)));
-    move.value = deckOf(entry);
+    move.replaceChildren(...libraryDecks().map(deck => new Option(deck, `deck:${deck}`)), new Option(ui("+ Create new deck…"), "__new__"));
+    move.value = `deck:${deckOf(entry)}`;
     move.addEventListener("change", async () => {
+      if (move.value === "__new__") {
+        move.value = `deck:${deckOf(entry)}`;
+        wordToMoveAfterCreate = { entry, ownerId: expectedOwnerId };
+        deckAction = "create";
+        $("#deck-name").value = "";
+        $("#deck-form").hidden = false;
+        $("#deck-name").focus();
+        menu.open = false;
+        return;
+      }
       try {
-        await send({ type: "move-word", id: entry.id, word: entry.word, deck: move.value });
-        entry.deck = move.value;
+        await send({ type: "move-word", id: entry.id, word: entry.word, deck: move.value.slice("deck:".length), sourceLanguage: entry.sourceLanguage || "en", targetLanguage: entry.targetLanguage, lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", queueMutationId: entry.queueMutationId, expectedOwnerId });
+        entry.deck = move.value.slice("deck:".length);
         menu.open = false;
         await loadWords();
       } catch (error) {
         setStatus(errorMessage(error));
-        move.value = deckOf(entry);
+        move.value = `deck:${deckOf(entry)}`;
       }
     });
     moveLabel.append(move);
@@ -709,6 +724,18 @@ export function mountVocabulary() {
       menuContent.append(open);
     }
     menu.append(summary, menuContent);
+    if (selectingWords) {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selectedWords.has(vocabularyIdentity(entry));
+      checkbox.setAttribute("aria-label", `${ui("Select word")}: ${entry.word}`);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selectedWords.add(vocabularyIdentity(entry));
+        else selectedWords.delete(vocabularyIdentity(entry));
+        renderBatchBar();
+      });
+      head.append(checkbox);
+    }
     head.append(expand, known, save, menu);
     row.append(head);
 
@@ -741,8 +768,25 @@ export function mountVocabulary() {
     }
   }
 
+  function renderBatchBar() {
+    const toggle = $("#toggle-word-selection");
+    toggle.textContent = ui(selectingWords ? "Cancel" : "Select multiple");
+    toggle.setAttribute("aria-pressed", String(selectingWords));
+    const bar = $("#batch-action-bar");
+    bar.hidden = !selectingWords;
+    $("#batch-selection-count").textContent = `${ui("Selected")}: ${selectedWords.size}`;
+    const target = $("#batch-target-deck");
+    const previous = target.value;
+    target.replaceChildren(...libraryDecks().map(deck => new Option(deck, deck)));
+    if (libraryDecks().includes(previous)) target.value = previous;
+    $("#batch-move").disabled = batchBusy || !selectedWords.size;
+    $("#batch-delete").disabled = batchBusy || !selectedWords.size;
+    toggle.disabled = batchBusy;
+  }
+
   function renderWords() {
     renderDecks();
+    renderBatchBar();
     $("#total-count").textContent = String(words.length);
     const inDeck = words.filter(entry => currentDeck === "all" || deckOf(entry) === currentDeck);
     const dueWords = inDeck.filter(isWordDue);
@@ -1154,26 +1198,64 @@ export function mountVocabulary() {
   }
 
   $("#deck-select").addEventListener("change", async event => {
+    selectedWords.clear();
     currentDeck = (event.target as HTMLInputElement).value;
     startPractice();
     await saveSettings({ activeDeck: currentDeck === "all" ? "My words" : currentDeck });
     renderWords();
   });
+  $("#toggle-word-selection").addEventListener("click", () => {
+    selectingWords = !selectingWords;
+    selectedWords.clear();
+    renderWords();
+  });
+  async function runBatch(action: "move" | "delete") {
+    if (batchBusy || !selectedWords.size) return;
+    const selected = words.filter(entry => selectedWords.has(vocabularyIdentity(entry)));
+    if (action === "delete" && !window.confirm(ui("Delete selected words?"))) return;
+    const owner = wordsOwnerId;
+    const target = $("#batch-target-deck").value;
+    batchBusy = true;
+    renderBatchBar();
+    let failure = "";
+    try {
+      for (const entry of selected) {
+        if (action === "move") {
+          await send({ type: "move-word", id: entry.id, word: entry.word, deck: target, sourceLanguage: entry.sourceLanguage || "en", targetLanguage: entry.targetLanguage, lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", queueMutationId: entry.queueMutationId, expectedOwnerId: owner });
+        } else {
+          const result = await send({ type: "stage-word-deletion", id: entry.id, word: entry.word, targetLanguage: entry.targetLanguage, sourceLanguage: entry.sourceLanguage || "en", lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", revision: entry.revision, savedAt: entry.savedAt, queueMutationId: entry.queueMutationId, expectedOwnerId: owner });
+          showUndoDeletion(document.body, result.operation, ui, () => { void loadWords(); });
+        }
+        selectedWords.delete(vocabularyIdentity(entry));
+      }
+    } catch (error) {
+      failure = errorMessage(error);
+    } finally {
+      batchBusy = false;
+      await loadWords();
+      if (failure) setStatus(`${failure} — ${selectedWords.size} ${ui("words not processed")}`);
+    }
+  }
+  $("#batch-move").addEventListener("click", () => { void runBatch("move"); });
+  $("#batch-delete").addEventListener("click", () => { void runBatch("delete"); });
   $("#word-search").addEventListener("input", renderWords);
   $("#refresh-page").addEventListener("click", refreshPageWords);
   $("#new-deck").addEventListener("click", () => {
+    wordToMoveAfterCreate = null;
     deckAction = "create";
     $("#deck-name").value = "";
     $("#deck-form").hidden = false;
     $("#deck-name").focus();
   });
   $("#rename-deck").addEventListener("click", () => {
+    wordToMoveAfterCreate = null;
     deckAction = "rename";
     $("#deck-name").value = currentDeck;
     $("#deck-form").hidden = false;
     $("#deck-name").focus();
   });
   $("#cancel-deck").addEventListener("click", () => {
+    wordToMoveAfterCreate = null;
     $("#deck-form").hidden = true;
   });
   $("#deck-form").addEventListener("submit", async event => {
@@ -1188,6 +1270,15 @@ export function mountVocabulary() {
       return;
     }
     try {
+      if (wordToMoveAfterCreate) {
+        const pendingMove = wordToMoveAfterCreate;
+        const entry = pendingMove.entry;
+        await send({ type: "move-word", id: entry.id, word: entry.word, deck: name, sourceLanguage: entry.sourceLanguage || "en", targetLanguage: entry.targetLanguage, lemma: entry.lemma || entry.word, partOfSpeech: entry.partOfSpeech || "unknown", queueMutationId: entry.queueMutationId, expectedOwnerId: pendingMove.ownerId });
+        wordToMoveAfterCreate = null;
+        $("#deck-form").hidden = true;
+        await loadWords();
+        return;
+      }
       if (deckAction === "rename") {
         await send({ type: "rename-deck", deck: currentDeck, newName: name });
         settings.vocabularyDecks = settings.vocabularyDecks.filter(deck => deck !== currentDeck);
@@ -1306,9 +1397,7 @@ export function mountVocabulary() {
     return send({ type: "auth-state" })
     .then(result => {
       const label = $("#sync-status-label");
-      const badge = $("#sync-badge-pill");
       if (label) label.textContent = result?.email || ui("Local only");
-      if (badge) badge.textContent = ui(result?.email ? "Synced" : "Free");
     })
     .catch(() => {});
   }
@@ -1337,6 +1426,8 @@ export function mountVocabulary() {
       if (changes.session && previousOwner !== currentOwner) {
         wordsRequestVersion++;
         words = [];
+        selectedWords.clear();
+        wordToMoveAfterCreate = null;
         wordsOwnerId = null;
         renderWords();
         rejectedOwnerGeneration++;

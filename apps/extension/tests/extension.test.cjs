@@ -245,6 +245,7 @@ test("web selection does not throw when extension context was invalidated", () =
     addEventListener(name, callback) { this.listeners[name] = callback; }
     setAttribute(name, value) { this[name] = value; }
     closest() { return null; }
+    querySelector() { return null; }
     set textContent(value) { this._text = value; this.children = []; }
     get textContent() { return this._text ?? this.children.map(child => child.textContent || "").join(""); }
   }
@@ -274,7 +275,7 @@ test("web selection does not throw when extension context was invalidated", () =
   let invalidated = false;
   const chrome = {
     storage: {
-      sync: { get: (defaults, callback) => callback(defaults) },
+      sync: { get: (defaults, callback) => callback({ ...defaults, autoTranslateSelection: true }) },
       onChanged: { addListener: () => {} }
     },
     runtime: {
@@ -377,6 +378,7 @@ test("selected word card saves with the heart and toggles known status separatel
   const storageChanges = [];
   let highlightWords = [];
   let deletionCandidates = [];
+  let moveFailure = false;
   let onStorageChanged;
   const playedAudio = [];
   const chrome = {
@@ -403,6 +405,8 @@ test("selected word card saves with the heart and toggles known status separatel
         else if (message.type === "record-word-lookup") callback({ count: 1 });
         else if (message.type === "get-word-lookup-count") callback({ count: 1 });
         else if (message.type === "save-word") callback({ saved: true });
+        else if (message.type === "move-word") callback(moveFailure ? { error: "Move failed" } : { ok: true });
+        else if (message.type === "select-save-deck") callback({ ok: true });
         else if (message.type === "list-word-deletion-candidates") callback({ ownerId: "user-a", items: deletionCandidates });
         else if (message.type === "stage-word-deletion") callback({ operation: {} });
       }
@@ -479,6 +483,32 @@ test("selected word card saves with the heart and toggles known status separatel
   const verb = { id: "00000000-0000-4000-8000-000000000002", revision: "00000000-0000-4000-8000-000000000012", word: "minutes", lemma: "minute", partOfSpeech: "verb", sourceLanguage: "en", targetLanguage: "vi" };
   deletionCandidates = [noun, verb];
   highlightWords = ["minutes"];
+  const deckSelect = bubble.querySelector(".word-deck-select");
+  deckSelect.value = "Travel";
+  deckSelect.listeners.change();
+  assert.equal(messages.filter(message => message.type === "move-word").length, 0, "ambiguous words require a choice before moving");
+  let movePicker = bubble.querySelector(".word-move-picker");
+  assert.ok(movePicker);
+  movePicker.children[2].listeners.click();
+  const moveRequest = messages.filter(message => message.type === "move-word").at(-1);
+  assert.equal(moveRequest.id, verb.id);
+  assert.equal(moveRequest.expectedOwnerId, "user-a");
+  assert.equal(moveRequest.deck, "Travel");
+  assert.equal(deckSelect.disabled, false);
+  moveFailure = true;
+  deletionCandidates = [noun];
+  deckSelect.value = "Work";
+  deckSelect.listeners.change();
+  assert.equal(deckSelect.value, "Travel", "failed move restores the previous destination");
+  assert.equal(bubble.querySelector(".word-move-status").textContent, "Move failed");
+  moveFailure = false;
+  deletionCandidates = [noun, verb];
+  deckSelect.value = "Work";
+  deckSelect.listeners.change();
+  assert.ok(bubble.querySelector(".word-move-picker"));
+  onStorageChanged({ session: { newValue: { userId: "user-b" } } }, "local");
+  assert.equal(bubble.querySelector(".word-move-picker"), null, "account change clears pending move choices");
+  assert.equal(deckSelect.disabled, false);
   saved.listeners.click();
   assert.equal(messages.filter(message => message.type === "stage-word-deletion").length, 0, "ambiguous words require explicit selection");
   let picker = bubble.querySelector(".word-delete-picker");
@@ -629,6 +659,8 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   assert.equal(bubble.classList.contains("open"), true);
   assert.equal(messages.some(message => message.type === "translate-selection" && message.text === "subtle"), true);
   assert.equal(bubble.querySelector(".hover-sense"), null);
+  assert.ok(bubble.querySelector(".word-save-group").querySelector(".word-deck-select"));
+  assert.ok(bubble.querySelector(".word-save-group").querySelector(".saved-word-button"));
   bubble.querySelector(".word-detail-button").listeners.click();
   assert.equal(bubble.querySelector(".hover-sense").textContent, "adj.Not obvious or easy to notice.");
   bubble.querySelector(".word-back").listeners.click();
@@ -673,16 +705,16 @@ test("manual selection mode shows a Lingora button before opening the lookup car
   assert.equal(bubble.classList.contains("long"), true, "all multiword selections use the sentence card");
   const translate = bubble.querySelector(".long-tool");
   assert.equal(translate["aria-label"], "Translate selected text");
-  assert.equal(translate.children[0].tagName, "img", "translation button uses the Lingora brand icon");
-  assert.equal(translate.children[0].src, "chrome-extension://test/lingora-app-icon.png");
+  assert.match(translate.innerHTML, /<svg/, "translation tool has its own SVG icon");
   const saveSentence = bubble.querySelector(".sentence-save");
   assert.ok(saveSentence, "a successful sentence translation offers Save sentence");
-  saveSentence.listeners.click();
+  saveSentence.onclick();
   const saveRequest = messages.at(-1);
   assert.equal(saveRequest.type, "save-selection-sentence");
   assert.equal(saveRequest.sourceText, "A subtle difference");
   assert.equal(saveRequest.translatedText, "tinh tế");
-  assert.equal(saveSentence.textContent, "Saved locally");
+  assert.equal(saveSentence.getAttribute ? saveSentence.getAttribute("aria-pressed") : saveSentence["aria-pressed"], "true");
+  assert.equal(bubble.querySelector(".long-status")?.textContent, "Will sync after sign in or when online.");
   const copy = bubble.querySelectorAll(".long-tool").find(button => button["aria-label"] === "Copy translation");
   copy.listeners.click();
   await new Promise(resolve => setImmediate(resolve));
@@ -1071,6 +1103,17 @@ test("vocabulary decks follow saved words through local save, move, and listing"
   assert.equal((await send({ type: "move-word", word: "subtle", deck: "My words" }, panel)).ok, true);
   assert.equal(storage.savedWords[0].deck, "My words");
   assert.equal(storage.savedWords[0].context, "A subtle difference.");
+  storage.savedWords.push({ ...storage.savedWords[0], partOfSpeech: "adjective", deck: "Other" });
+  const ambiguous = await send({ type: "move-word", word: "subtle", deck: "Lesson one", expectedOwnerId: null }, panel);
+  assert.match(ambiguous.error, /specific saved word/);
+  const moved = await send({ type: "move-word", word: "subtle", deck: "Lesson one", sourceLanguage: "en", targetLanguage: "vi", lemma: "subtle", partOfSpeech: "adjective", expectedOwnerId: null }, page);
+  assert.equal(moved.ok, true);
+  assert.equal(storage.savedWords[0].deck, "My words");
+  assert.equal(storage.savedWords[1].deck, "Lesson one");
+  assert.equal((await send({ type: "move-word", word: "subtle", deck: "__new__", sourceLanguage: "en", targetLanguage: "vi", lemma: "subtle", partOfSpeech: "adjective", expectedOwnerId: null }, panel)).ok, true);
+  assert.equal(storage.savedWords[1].deck, "__new__");
+  const stale = await send({ type: "move-word", word: "subtle", deck: "Other", expectedOwnerId: "different-user" }, panel);
+  assert.match(stale.error, /Account changed/);
 });
 
 test("page vocabulary lists exact saved terms even when highlighting is disabled", () => {

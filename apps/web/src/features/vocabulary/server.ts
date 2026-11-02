@@ -5,6 +5,13 @@ import type { Database } from "../../types/database";
 type WordInput = Pick<SavedWord, "word" | "context" | "url" | "savedAt" | "deck" | "lemma" | "sourceLanguage" | "targetLanguage" | "partOfSpeech" | "translation" | "phonetic">;
 const LANGUAGE_CODES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
 const LEXEME_CHUNK_SIZE = 250;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function batchIds(value: unknown): string[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > 500 ||
+      value.some(id => typeof id !== "string" || !UUID.test(id))) return null;
+  return [...new Set(value as string[])];
+}
 
 function parseWord(value: unknown, defaults: { sourceLanguage: string; targetLanguage: string }): WordInput | null {
   if (!value || typeof value !== "object") return null;
@@ -111,6 +118,14 @@ export async function handleDeleteWordByNameRequest(request: Request): Promise<R
     const account = await userClient(request);
     if (!account) return unauthorized();
     const body: unknown = await request.json();
+    if (body && typeof body === "object" && "ids" in body) {
+      const ids = batchIds(body.ids);
+      if (!ids) return Response.json({ error: "Invalid word IDs" }, { status: 400 });
+      const { data, error } = await account.database.from("vocabs").delete()
+        .eq("user_id", account.userId).in("id", ids).select("id");
+      if (error) return unavailable();
+      return Response.json({ ok: true, ids: data.map(row => row.id) });
+    }
     const word = body && typeof body === "object" && "word" in body && typeof body.word === "string"
       ? body.word.trim().normalize("NFC") : "";
     if (!word || word.length > 100) return Response.json({ error: "Invalid word" }, { status: 400 });
@@ -121,6 +136,26 @@ export async function handleDeleteWordByNameRequest(request: Request): Promise<R
     const { error } = await query;
     if (error) return unavailable();
     return Response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof SyntaxError) return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    return unavailable();
+  }
+}
+
+export async function handleBatchMoveWordsRequest(request: Request): Promise<Response> {
+  try {
+    const account = await userClient(request);
+    if (!account) return unauthorized();
+    const body: unknown = await request.json();
+    const input = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const ids = batchIds(input.ids);
+    const deck = typeof input.deck === "string" ? input.deck.trim().normalize("NFC") : "";
+    if (!ids || !deck || deck.length > 60) return Response.json({ error: "Invalid word IDs or deck" }, { status: 400 });
+    const { data, error } = await account.database.from("vocabs")
+      .update({ deck, saved_at: new Date().toISOString() }).eq("user_id", account.userId)
+      .in("id", ids).select("id");
+    if (error) return unavailable();
+    return Response.json({ ok: true, ids: data.map(row => row.id) });
   } catch (error) {
     if (error instanceof SyntaxError) return Response.json({ error: "Invalid JSON" }, { status: 400 });
     return unavailable();

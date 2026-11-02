@@ -344,16 +344,64 @@ paths:
           description: Sign in required
         "503":
           description: Vocabulary service unavailable
+    patch:
+      summary: Move up to 500 saved words to a deck
+      operationId: handleBatchMoveWordsRequest
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, deck]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { type: string, format: uuid }
+                deck: { type: string, minLength: 1, maxLength: 60 }
+      responses:
+        "200":
+          description: Updated IDs belonging to the authenticated user
+        "400":
+          description: Invalid IDs or deck
+        "401":
+          description: Sign in required
+        "503":
+          description: Vocabulary service unavailable
     delete:
-      summary: Delete a saved word by surface word name and optional targetLanguage
+      summary: Delete by surface word and optional targetLanguage, or immediately delete up to 500 IDs
       operationId: handleDeleteWordByNameRequest
       security:
         - BearerAuth: []
+      description: Batch ID deletion is immediate and does not provide Undo or revision checks. Clients requiring those protections must stage individual conditional deletions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [word]
+                  properties:
+                    word: { type: string, minLength: 1, maxLength: 100 }
+                    targetLanguage: { type: string }
+                - type: object
+                  required: [ids]
+                  properties:
+                    ids:
+                      type: array
+                      minItems: 1
+                      maxItems: 500
+                      items: { type: string, format: uuid }
       responses:
         "200":
-          description: Deleted
+          description: Deleted; batch requests return the IDs deleted for the authenticated user
         "400":
-          description: Invalid word or target language
+          description: Invalid word, target language, or IDs
         "401":
           description: Sign in required
         "503":

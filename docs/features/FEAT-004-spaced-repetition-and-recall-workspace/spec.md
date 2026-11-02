@@ -53,14 +53,14 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 ## 8. Functional Requirements
 - **`REQ-013`**: Compute SM-2 progressions for `again`, `hard`, `good`, and `easy` grades and persist reviews idempotently via `POST /api/reviews` (`clientMutationId`).
-- **`REQ-014`**: Provide Web `/learning/vocab` Deck Library, Deck Detail, Study Setup (`order`, `scope`, `mode`, `limit`, `direction`), and 4 interactive study modes (`flashcard`, `recall`, `dictation`, `quiz`) with keyboard shortcuts (`Space`, `1`–`4`).
+- **`REQ-014`**: Provide Web `/learning/vocab` Deck Library, Deck Detail, Study Setup (`order`, `scope`, selected modes, `limit`, `direction`), and 4 interactive study modes (`flashcard`, `recall`, `dictation`, `quiz`) with keyboard shortcuts (`Space`, `1`–`4`). Multiple modes can be combined and custom session limits are supported.
 - **`REQ-015`**: Provide Extension Side Panel Practice (`flashcard`, `cloze`, `dictation`, `reverse`) snapshotting the session queue via `createPracticeQueue`.
 
 ## 9. Business Rules
 - **`BR-SRS-001`**: `isWordDue(word, now)` is `true` only when `word.srs` exists, `word.srs.stage !== "new"`, and `word.srs.dueAt <= now`.
 - **`BR-SRS-002`**: `review_vocab` is idempotent for `(user_id, client_mutation_id)` when `(vocab_id, grade)` match (`replayed: true`), and raises `23505` (`409 Conflict`) if the same `client_mutation_id` is reused for a different word or grade.
 - **`BR-SRS-004`**: Shared previews follow PostgreSQL numeric arithmetic, including the Easy minimum and ease cap; Web shows predicted intervals.
-- **`BR-SRS-003`**: `recallQueue` filters out words without a matchable context (`!maskWordInContext(word.word, word.context)`) when `mode === "recall"`, and filters out words whose `targetLanguage` has `< 2` words when `mode === "quiz"`.
+- **`BR-SRS-003`**: A word is eligible for a session when at least one selected mode applies. Recall requires a matchable context; quiz requires at least two words of the same target language. Eligible modes rotate across the queue; custom session limits are integers from 1 to 500, or all words.
 - **SM-2 Grade Progression Rules (`Observed`)**:
   - `again`: `stage = 'learning'`, `intervalDays = 0`, `easeFactor = max(1.30, ease - 0.20)`, `reps = 0`, `lapses = lapses + 1`, `dueAt = now + 10 minutes`.
   - `hard`: `intervalDays = reps === 0 ? 1 : max(1, round(prevInterval * 1.2))`, `easeFactor = max(1.30, ease - 0.15)`, `reps = reps + 1`, `stage = intervalDays >= 14 ? 'mastered' : 'review'`.
@@ -96,6 +96,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 ## 14. Acceptance Criteria
 - **`AC-004-01` (`observed`)**: **Given** a saved word and a `clientMutationId`, **When** `POST /api/reviews` (`review_vocab`) is called twice with the same `(wordId, grade, clientMutationId)`, **Then** the first call increments `reps` to `1` (`replayed: false`) and the second call returns `reps: 1` (`replayed: true`) without double-incrementing.
 - **`AC-004-02` (`observed`)**: **Given** a saved word `"learn"` with context `"We relearn daily"`, **When** `maskWordInContext("learn", "We relearn daily")` runs, **Then** it returns `null` and excludes the word from `mode: "recall"` queues; whereas for `"勉強"` in `"毎日日本語を勉強します"`, it returns `"毎日日本語を_____します"`.
+- **`AC-004-09` (`observed`)**: **Given** multiple selected study modes, **When** a queue is built, **Then** each word with at least one eligible mode remains and receives an eligible mode in rotation. A custom limit from 1 to 500 is preserved; invalid limits fall back to 10.
 - **`AC-004-03` (`observed`)**: **Given** a deck with `review` due words, `learning` due words, and `new` words, **When** `recallQueue` runs with `order: "priority"` and `scope: "dueNew"`, **Then** it orders `review` due words first (`rank 0`), `learning` due words second (`rank 1`), and `new` words third (`rank 2`).
 - **`AC-004-04` (`observed`)**: **Given** an active practice session in the Extension Side Panel (`createPracticeQueue`), **When** a learner grades a card so it is no longer due, **Then** the snapshotted `practiceQueue` length remains unchanged for the rest of the session.
 - **`AC-004-05` (`observed`)**: **Given** due words across multiple decks plus new and future words, **When** all-due review starts, **Then** all due words appear once and the other words are excluded from the snapshot.

@@ -195,7 +195,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Offline. Pending words will sync when the service is available.", "Đang ngoại tuyến. Từ chờ lưu sẽ đồng bộ khi dịch vụ hoạt động trở lại."], ["Remove", "Xóa"],
   ["Enter an email and a password of at least 6 characters.", "Nhập email và mật khẩu có ít nhất 6 ký tự."], ["Connecting…", "Đang kết nối…"],
   ["Looking up…", "Đang tra cứu…"], ["base", "gốc"], ["No definition available.", "Chưa có định nghĩa."], ["Remove saved word", "Xóa từ đã lưu"],
-  ["Move to deck", "Chuyển sang bộ từ"], ["Copy word", "Sao chép từ"], ["Edit word & context", "Sửa từ và ngữ cảnh"], ["Meaning", "Nghĩa"], ["Save changes", "Lưu thay đổi"], ["Open source page", "Mở trang nguồn"],
+  ["words not processed", "từ chưa được xử lý"], ["Select multiple", "Chọn nhiều"], ["Select word", "Chọn từ"], ["Selected", "Đã chọn"], ["Move", "Chuyển"], ["Delete selected words?", "Xóa các từ đã chọn?"], ["Move to deck", "Chuyển sang bộ từ"], ["Copy word", "Sao chép từ"], ["Edit word & context", "Sửa từ và ngữ cảnh"], ["Meaning", "Nghĩa"], ["Save changes", "Lưu thay đổi"], ["Open source page", "Mở trang nguồn"],
   ["Practice complete!", "Đã hoàn thành luyện tập!"], ["Start another session", "Bắt đầu phiên khác"], ["Flip Card (Show Meaning & Answer)", "Lật thẻ (xem nghĩa và đáp án)"], ["Reveal word", "Hiện từ"],
   ["Type the missing word…", "Nhập từ còn thiếu…"], ["Load meaning", "Tải nghĩa"], ["Meaning unavailable. Try again later.", "Không thể tải nghĩa. Hãy thử lại sau."], ["Type the target word…", "Nhập từ cần nhớ…"],
   ["Recall", "Nhớ lại"], ["Type what you hear…", "Nhập từ bạn nghe được…"], ["Verify", "Kiểm tra"],
@@ -231,7 +231,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Quick translation lookup", "Tra dịch nhanh"], ["Type a word or phrase to translate…", "Nhập từ hoặc cụm từ cần dịch…"], ["Word or phrase to translate", "Từ hoặc cụm từ cần dịch"],
   ["Search saved words…", "Tìm từ đã lưu…"], ["Find a saved word", "Tìm từ đã lưu"], ["Export vocabulary as CSV", "Xuất từ vựng ra CSV"],
   ["Vocabulary summary", "Tổng quan từ vựng"], ["View saved words", "Xem từ đã lưu"], ["Choose vocabulary deck", "Chọn bộ từ vựng"],
-  ["Create new deck", "Tạo bộ từ mới"], ["Rename selected deck", "Đổi tên bộ từ đã chọn"], ["Delete selected deck", "Xóa bộ từ đã chọn"],
+  ["+ Create new deck…", "+ Tạo bộ từ mới…"], ["Create new deck", "Tạo bộ từ mới"], ["Rename selected deck", "Đổi tên bộ từ đã chọn"], ["Delete selected deck", "Xóa bộ từ đã chọn"],
   ["e.g., IELTS, Tech...", "Ví dụ: IELTS, Công nghệ..."], ["Vocabulary view filter", "Bộ lọc từ vựng"], ["Rescan current page", "Quét lại trang hiện tại"],
   ["Rescan page", "Quét lại trang"], ["Configure website access rules", "Thiết lập quy tắc truy cập trang web"], ["Search words, meaning, or context...", "Tìm từ, nghĩa hoặc ngữ cảnh..."],
   ["Practice modes", "Chế độ luyện tập"], ["Back to settings", "Về cài đặt"], ["Enter domain (e.g. example.com)", "Nhập tên miền (ví dụ: example.com)"],
@@ -242,7 +242,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Engine", "Công cụ"], ["Lookup unavailable.", "Không thể tra cứu."], ["Synced", "Đã đồng bộ"], ["Saved from a video caption", "Đã lưu từ phụ đề video"],
   ["Check your email to confirm the account, then sign in.", "Hãy kiểm tra email để xác nhận tài khoản, sau đó đăng nhập."], ["Review unavailable", "Không thể ôn tập"],
   ["Switch pronunciation accent", "Đổi giọng phát âm"], ["Pronunciation accent", "Giọng phát âm"], ["Use the translate button above.", "Dùng nút dịch ở phía trên."],
-  ["Translation unavailable. Check your connection and try again.", "Không thể dịch. Hãy kiểm tra kết nối và thử lại."], ["Unable to move word.", "Không thể chuyển từ."],
+  ["Translation unavailable. Check your connection and try again.", "Không thể dịch. Hãy kiểm tra kết nối và thử lại."], ["Unable to move word.", "Không thể chuyển từ."], ["Unable to move this word.", "Không thể chuyển từ này."],
 
   ["Listen pronunciation", "Nghe phát âm"], ["Whitelist", "Danh sách cho phép"], ["Blacklist", "Danh sách chặn"],
 

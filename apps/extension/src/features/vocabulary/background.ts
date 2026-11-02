@@ -74,14 +74,20 @@ async function hideUndoWords(words: SavedWord[], ownerId: string | null): Promis
       !item.wordId && item.word.toLocaleLowerCase() === word.word.toLocaleLowerCase() && (!item.targetLanguage || item.targetLanguage === word.targetLanguage))));
 }
 
-async function queueWord(item: SavedWord, ownerId?: string, cancelUndo = false): Promise<void> {
-  await withSavedWordsMutation(async () => {
-    const { session, savedWords = [], pendingUndoDeletions = [] } = await readLocal<{ session?: Session; savedWords?: SavedWord[]; pendingUndoDeletions?: PendingUndoDeletion[] }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.pendingUndoDeletions]);
+async function queueWord(item: SavedWord, ownerId?: string, cancelUndo = false, preservePending = false): Promise<void> {
+  const perform = () => withSavedWordsMutation(async () => {
+    const { session, savedWords = [], pendingUndoDeletions = [], pendingWordEdits = [] } = await readLocal<{ session?: Session; savedWords?: SavedWord[]; pendingUndoDeletions?: PendingUndoDeletion[]; pendingWordEdits?: PendingWordEdit[] }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.pendingUndoDeletions, STORAGE_KEYS.pendingWordEdits]);
     if ((session?.userId || null) !== (ownerId || null)) throw new Error("Account changed");
     const identity = wordIdentity(item);
     const own = pendingUndoDeletions.filter(entry => entry.ownerId === (ownerId || null) && (!entry.wordIdentity || entry.wordIdentity === identity));
     if (cancelUndo && own.some(entry => !entry.wordIdentity || entry.deadline <= Date.now())) throw new Error("Finish the pending deletion before saving this word.");
     const entries = Array.isArray(savedWords) ? savedWords : [];
+    const existing = preservePending ? entries.find(entry => (entry.ownerId || null) === (ownerId || null) && wordIdentity(entry) === identity) : undefined;
+    if (existing) item = { ...existing, deck: item.deck, savedAt: item.savedAt };
+    if (preservePending && item.id) {
+      const latestEdit = pendingWordEdits.filter(edit => edit.ownerId === ownerId && edit.id === item.id).sort((a, b) => b.editedAt - a.editedAt)[0];
+      if (latestEdit && (!existing || latestEdit.editedAt >= existing.savedAt)) item = { ...item, context: latestEdit.context, translation: latestEdit.translation };
+    }
     item.ownerId = ownerId || null;
     item.queueMutationId = crypto.randomUUID();
     const other = entries.filter(
@@ -93,6 +99,8 @@ async function queueWord(item: SavedWord, ownerId?: string, cancelUndo = false):
       [STORAGE_KEYS.pendingUndoDeletions]: pendingUndoDeletions.filter(entry => entry.ownerId !== (ownerId || null) || entry.wordIdentity !== identity),
     } : {}) });
   });
+  if (preservePending) await withSyncQueueMutation(perform);
+  else await perform();
 }
 
 export async function fetchAllWordsFromApi(): Promise<SavedWord[]> {
@@ -599,7 +607,7 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
     return { ok: true, srs: nextRecord };
   }
 
-  if (!popup && message.type !== "delete-word") throw new Error("Popup only");
+  if (!popup && message.type !== "delete-word" && !(message.type === "move-word" && isWebPage(sender.tab?.url))) throw new Error("Popup only");
 
   const authResult = await auth.handle(message);
   if (authResult) return authResult;
@@ -710,32 +718,44 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
     const deck = typeof message.deck === "string" ? message.deck.trim().normalize("NFC") : "";
     if (!word || word.length > 100 || !deck || deck.length > 60) throw new Error("Invalid word or deck");
     const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
+    if (Object.prototype.hasOwnProperty.call(message, "expectedOwnerId") && message.expectedOwnerId !== (session?.userId || null)) throw new Error("Account changed");
     if (message.id && session) {
       if (typeof message.id !== "string" || !WORD_ID.test(message.id)) throw new Error("Invalid word ID");
+      let response: DataRecord | undefined;
       try {
-        await apiRequest(`/api/words/${message.id}`, { method: "PATCH", body: JSON.stringify({ deck }) }, true);
-      } catch {
+        response = await apiRequest(`/api/words/${message.id}`, { method: "PATCH", body: JSON.stringify({ deck }) }, true, undefined, session.userId);
+      } catch (error) {
+        const status = isRecord(error) && typeof error.status === "number" ? error.status : undefined;
+        if ((status && status >= 400 && status < 500 && status !== 408 && status !== 429) ||
+            (error instanceof Error && error.message === "Account changed")) throw error;
         const { wordCache } = await readLocal<{ wordCache?: WordCache }>(STORAGE_KEYS.wordCache);
         const cached = wordCache?.userId === session.userId
           ? wordCache.words.find(item => item.id === message.id) : undefined;
         if (!cached) throw new Error("Word unavailable for offline move");
-        await queueWord({ ...cached, deck, savedAt: Date.now() }, session.userId);
+        await queueWord({ ...cached, deck, savedAt: Date.now() }, session.userId, false, true);
+        await updateWordCache("save", word, { id: message.id as string, deck }, session.userId);
       }
-      await updateWordCache("save", word, { id: message.id as string, deck });
+      if (response) {
+        if (!isRecord(response.word) || response.word.id !== message.id || typeof response.word.revision !== "string" || !WORD_ID.test(response.word.revision)) {
+          await updateWordCache("save", word, { id: message.id as string, revision: undefined }, session.userId);
+          throw new Error("Word updated but could not be verified. Refresh before deleting.");
+        }
+        await updateWordCache("save", word, response.word as unknown as SavedWord, session.userId);
+      }
     } else {
       await withSavedWordsMutation(async () => {
-        const { savedWords = [] } = await readLocal<{ savedWords?: SavedWord[] }>({
-          [STORAGE_KEYS.savedWords]: [],
-        });
-        const entries = Array.isArray(savedWords) ? savedWords : [];
-        await writeLocal({
-          [STORAGE_KEYS.savedWords]: entries.map(item =>
-            item.word?.normalize("NFC").toLocaleLowerCase() === word.toLocaleLowerCase() &&
-            (!item.ownerId || item.ownerId === session?.userId)
-              ? { ...item, deck }
-              : item,
-          ),
-        });
+        const { savedWords = [], session: currentSession } = await readLocal<{ savedWords?: SavedWord[]; session?: Session }>([STORAGE_KEYS.savedWords, STORAGE_KEYS.session]);
+        if ((currentSession?.userId || null) !== (session?.userId || null)) throw new Error("Account changed");
+        const identity = typeof message.sourceLanguage === "string" && typeof message.partOfSpeech === "string"
+          ? vocabularyIdentity({ word, sourceLanguage: message.sourceLanguage, targetLanguage: typeof message.targetLanguage === "string" ? message.targetLanguage : undefined,
+              lemma: typeof message.lemma === "string" ? message.lemma : undefined, partOfSpeech: message.partOfSpeech })
+          : undefined;
+        const candidates = savedWords.filter(item => (item.ownerId || null) === (session?.userId || null) &&
+          item.word?.normalize("NFC").toLocaleLowerCase() === word.toLocaleLowerCase() &&
+          (!identity || vocabularyIdentity(item) === identity) &&
+          (typeof message.queueMutationId !== "string" || item.queueMutationId === message.queueMutationId));
+        if (candidates.length !== 1) throw new Error("Choose a specific saved word before moving it.");
+        await writeLocal({ [STORAGE_KEYS.savedWords]: savedWords.map(item => item === candidates[0] ? { ...item, deck } : item) });
       });
     }
     return { ok: true };

@@ -114,6 +114,9 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-08` (`observed`)**: **Given** an individual deletion, **When** the learner undoes it within five seconds, **Then** the original record remains and no DELETE is sent; otherwise the durable owner-scoped operation is processed after the deadline.
 
 - **`AC-003-09` (`observed`)**: **Given** configured or saved-word decks with case variants of `"My words"`, **When** the Extension builds its deck list or resolves a word deck, **Then** it uses the canonical `"My words"` label.
+- **`AC-003-10` (`observed`)**: **Given** an authenticated request containing 1–500 UUIDs, **When** the batch move or immediate batch delete API runs, **Then** only rows owned by that account are affected and the response lists affected IDs. Batch deletion is immediate and has no Undo or revision guard; clients needing those protections stage conditional individual deletions.
+- **`AC-003-11` (`observed`)**: **Given** a Web Deck library, **When** the learner selects a save destination or opens the Deck list, **Then** the current save Deck and protected system Deck are identified, and custom Decks can be renamed or deleted. The word list supports multi-selection, individual moves, and staged individual deletions with Undo; partial failures are reported.
+- **`AC-003-12` (`observed`)**: **Given** selected words in the Extension Side Panel, **When** the learner moves or deletes them, **Then** the existing owner-scoped offline queues and per-word deletion Undo apply; the interface reports errors rather than silently discarding remaining selections.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `/api/words`, `/api/words/{id}`, `/api/decks`, `/api/sentences`, `/api/sentences/{id}` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).

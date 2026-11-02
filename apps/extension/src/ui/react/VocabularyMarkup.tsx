@@ -19,12 +19,11 @@ export function VocabularyMarkup() {
             <div className="masthead-actions">
               <button type="button" id="export-words-btn" className="text-button" title="Export vocabulary as CSV">{"Export CSV"}</button>
               {" "}
-              <span className="plan-pill" id="sync-badge-pill">{"Free"}</span>
             </div>
           </header>
           <section className="bento-grid" aria-label="Vocabulary summary">
             <button type="button" id="bento-open-library" className="bento-card" title="View saved words">
-              <span className="bento-icon bento-icon-pink" aria-hidden="true">{"♥"}</span>
+              <span className="bento-icon bento-icon-pink" aria-hidden="true"><span data-lucide="heart"></span></span>
               {" "}
               <span className="bento-meta">
                 <strong id="total-count">{"0"}</strong>
@@ -98,7 +97,7 @@ export function VocabularyMarkup() {
                 <button type="button" id="jump-to-rules" className="rule-jump-link" title="Configure website access rules">
                   <span id="rule-summary-badge">{"Blacklist · 0"}</span>
                   {" "}
-                  <span aria-hidden="true">{"›"}</span>
+                  <span data-lucide="chevronRight" aria-hidden="true"></span>
                 </button>
               </div>
             </section>
@@ -110,7 +109,7 @@ export function VocabularyMarkup() {
                 <button type="button" id="toggle-page-words" className="collapse-link" aria-expanded="true">
                   <span>{"Collapse"}</span>
                   {" "}
-                  <span className="chevron-glyph" aria-hidden="true">{"⌄"}</span>
+                  <span className="chevron-glyph" data-lucide="chevronDown" aria-hidden="true"></span>
                 </button>
               </div>
               <div id="page-words-body">
@@ -131,6 +130,13 @@ export function VocabularyMarkup() {
               {" "}
               <span data-lucide="search" className="search-icon" aria-hidden="true"></span>
               <input id="word-search" type="search" placeholder="Search words, meaning, or context..." />
+            </div>
+            <button type="button" id="toggle-word-selection" className="text-button" aria-pressed="false">{"Select multiple"}</button>
+            <div id="batch-action-bar" className="batch-action-bar" hidden={true}>
+              <span id="batch-selection-count" role="status"></span>
+              <select id="batch-target-deck" aria-label="Move to deck"></select>
+              <button type="button" id="batch-move">{"Move"}</button>
+              <button type="button" id="batch-delete">{"Delete"}</button>
             </div>
             <ul id="all-words" className="word-list"></ul>
             <div id="library-empty" className="empty-state">
@@ -163,65 +169,64 @@ export function VocabularyMarkup() {
             <div id="settings-home-view">
               <header className="masthead settings-masthead">
                 <h1 id="settings-title">{"Settings"}</h1>
-                <span className="plan-pill">{"Free"}</span>
               </header>
               <div className="menu-group">
                 <div className="menu-row" id="account-menu-row">
-                  <span className="menu-icon icon-slate" aria-hidden="true">{"👤"}</span>
+                  <span className="menu-icon icon-slate" aria-hidden="true"><span data-lucide="user"></span></span>
                   {" "}
                   <span className="menu-label">{"Sync status"}</span>
                   {" "}
                   <button type="button" id="sync-signin" className="menu-value-link">
                     <span id="sync-status-label">{"Local only"}</span>
                     {" "}
-                    <span aria-hidden="true">{"›"}</span>
+                    <span data-lucide="chevronRight" aria-hidden="true"></span>
                   </button>
                 </div>
               </div>
               <p className="menu-section-caption">{"Translation & YouTube Subtitles"}</p>
               <div className="menu-group">
                 <button type="button" className="menu-row menu-row-btn" data-open-subview="engines">
-                  <span className="menu-icon icon-teal" aria-hidden="true">{"AI"}</span>
+                  <span className="menu-icon icon-teal" aria-hidden="true"><span data-lucide="bot"></span></span>
                   {" "}
                   <span className="menu-label">{"Engines & Subtitles"}</span>
                   {" "}
                   <span className="menu-value">
                     <span id="menu-engine-summary">{"Google"}</span>
                     {" "}
-                    <span aria-hidden="true">{"›"}</span>
+                    <span data-lucide="chevronRight" aria-hidden="true"></span>
                   </span>
                 </button>
                 {" "}
                 <button type="button" className="menu-row menu-row-btn" data-open-subview="highlights">
                   <span className="menu-icon icon-purple" aria-hidden="true">
-                    <u>{"A"}</u>
+                    <span data-lucide="highlighter"></span>
                   </span>
                   {" "}
                   <span className="menu-label">{"Word highlights"}</span>
                   {" "}
                   <span className="menu-value">
-                    <span id="menu-highlight-summary">{"Color"}</span>
+                    <span id="menu-highlight-summary">{"Text color"}</span>
                     {" "}
-                    <span aria-hidden="true">{"›"}</span>
+                    <span data-lucide="chevronRight" aria-hidden="true"></span>
                   </span>
                 </button>
                 {" "}
                 <button type="button" className="menu-row menu-row-btn" data-open-subview="access">
-                  <span className="menu-icon icon-blue" aria-hidden="true">{"🌐"}</span>
+                  <span className="menu-icon icon-blue" aria-hidden="true"><span data-lucide="globe"></span></span>
                   {" "}
                   <span className="menu-label">{"Website access"}</span>
                   {" "}
                   <span className="menu-value">
                     <span id="menu-access-summary">{"Blacklist · 0"}</span>
                     {" "}
-                    <span aria-hidden="true">{"›"}</span>
+                    <span data-lucide="chevronRight" aria-hidden="true"></span>
                   </span>
                 </button>
               </div>
             </div>
             <section id="subview-engines" className="settings-subview" aria-labelledby="engines-subview-title" hidden={true}>
               <header className="subview-header">
-                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">{"‹"}</button>
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings"><span data-lucide="chevronLeft" aria-hidden="true"></span></button>
                 <h2 id="engines-subview-title">{"Engines & Subtitles"}</h2>
               </header>
               <p className="subview-desc">{"Configure translation engines, YouTube subtitle speed (0.5x–1.5x), and 1-language or multilingual display modes."}</p>
@@ -300,7 +305,7 @@ export function VocabularyMarkup() {
             </section>
             <section id="subview-highlights" className="settings-subview" aria-labelledby="highlight-title" hidden={true}>
               <header className="subview-header">
-                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">{"‹"}</button>
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings"><span data-lucide="chevronLeft" aria-hidden="true"></span></button>
                 <h2 id="highlight-title">{"Word highlights"}</h2>
               </header>
               <p className="subview-desc">{"Automatically spot unfamiliar words and customize how saved words appear on webpages."}</p>
@@ -308,7 +313,7 @@ export function VocabularyMarkup() {
                 <label className="subview-row" htmlFor="new-words-enabled">
                   <span className="subview-row-left">
                     <span className="menu-icon icon-purple" aria-hidden="true">
-                      <u>{"A"}</u>
+                      <span data-lucide="highlighter"></span>
                     </span>
                     {" "}
                     <strong>{"Suggest new words"}</strong>
@@ -319,7 +324,7 @@ export function VocabularyMarkup() {
                 {" "}
                 <label className="subview-row" id="highlight-color-row" htmlFor="highlight-color">
                   <span className="subview-row-left">
-                    <span className="menu-icon icon-amber" aria-hidden="true">{"🎨"}</span>
+                    <span className="menu-icon icon-amber" aria-hidden="true"><span data-lucide="palette"></span></span>
                     {" "}
                     <strong>{"Highlight color"}</strong>
                   </span>
@@ -330,7 +335,7 @@ export function VocabularyMarkup() {
                 <span className="eyebrow">{"LIVE PREVIEW"}</span>
                 <p>
                   {" A "}
-                  <mark id="style-preview" data-style="color">{"subtle"}</mark>
+                  <mark id="style-preview" data-style="text-color">{"subtle"}</mark>
                   {" change in meaning. "}
                 </p>
               </div>
@@ -338,7 +343,7 @@ export function VocabularyMarkup() {
                 <legend className="subview-section-title">{"Appearance style"}</legend>
                 <div className="chip-grid">
                   <label className="chip-option radio-option">
-                    <input type="radio" name="highlight-style" defaultValue="annotation" defaultChecked={true} />
+                    <input type="radio" name="highlight-style" defaultValue="annotation" />
                     <span>{"Marker"}</span>
                   </label>
                   {" "}
@@ -348,7 +353,7 @@ export function VocabularyMarkup() {
                   </label>
                   {" "}
                   <label className="chip-option radio-option">
-                    <input type="radio" name="highlight-style" defaultValue="text-color" />
+                    <input type="radio" name="highlight-style" defaultValue="text-color" defaultChecked={true} />
                     <span>{"Text color"}</span>
                   </label>
                   {" "}
@@ -371,7 +376,7 @@ export function VocabularyMarkup() {
             </section>
             <section id="subview-access" className="settings-subview" aria-labelledby="website-access-title" hidden={true}>
               <header className="subview-header">
-                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">{"‹"}</button>
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings"><span data-lucide="chevronLeft" aria-hidden="true"></span></button>
                 <h2 id="website-access-title">{"Website access"}</h2>
               </header>
               <p className="subview-desc">{"Control which websites highlight saved words and vocabulary suggestions."}</p>
@@ -407,7 +412,7 @@ export function VocabularyMarkup() {
               <div className="domain-box">
                 <ul id="domain-list" className="domain-list" aria-label="Configured websites"></ul>
                 <div id="domain-empty" className="domain-empty">
-                  <span className="domain-empty-icon" aria-hidden="true">{"🔗"}</span>
+                  <span className="domain-empty-icon" aria-hidden="true"><span data-lucide="link"></span></span>
                   <p>{"No websites configured yet"}</p>
                 </div>
               </div>
@@ -416,14 +421,14 @@ export function VocabularyMarkup() {
         </div>
       </main>
       <aside className="side-rail top-nav" aria-label="Sidebar navigation">
-        <button type="button" className="rail-close" aria-label="Close vocabulary panel" title="Close panel">×</button>
+        <button type="button" className="rail-close" aria-label="Close vocabulary panel" title="Close panel"><span data-lucide="x" aria-hidden="true"></span></button>
         <div className="rail-nav" role="tablist" aria-orientation="vertical">
           <button className="rail-button active" type="button" role="tab" id="tab-btn-vocab" data-tab="vocabulary" aria-controls="vocabulary-tab" aria-selected="true" title="Vocabulary &amp; Page">
             <span data-lucide="bookOpen" aria-hidden="true"></span>
           </button>
           {" "}
           <button className="rail-button" type="button" role="tab" id="tab-btn-practice" data-tab="practice" aria-controls="practice-tab" aria-selected="false" title="Flashcards &amp; Active Recall">
-            <span className="rail-glyph">{"✦"}</span>
+            <span data-lucide="graduationCap" aria-hidden="true"></span>
           </button>
           {" "}
           <button className="rail-button" type="button" role="tab" id="tab-btn-settings" data-tab="settings" aria-controls="settings-tab" aria-selected="false" title="Settings">
@@ -432,11 +437,11 @@ export function VocabularyMarkup() {
         </div>
         <div className="rail-shortcuts" aria-label="Quick shortcuts">
           <button type="button" className="rail-shortcut-btn" id="rail-open-highlights" title="Word highlight styles" aria-label="Word highlight styles">
-            <span className="rail-glyph">{"A"}</span>
+            <span data-lucide="highlighter" aria-hidden="true"></span>
           </button>
           {" "}
           <button type="button" className="rail-shortcut-btn" id="rail-open-access" title="Website access rules" aria-label="Website access rules">
-            <span data-lucide="refreshCw" aria-hidden="true"></span>
+            <span data-lucide="globe" aria-hidden="true"></span>
           </button>
         </div>
       </aside>
