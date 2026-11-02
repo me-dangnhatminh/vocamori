@@ -64,6 +64,9 @@ test("YouTube lesson launcher accepts only real video IDs on allowed hosts", () 
   assert.equal(youtubeWatchUrl("abcdefghijk"), canonical);
   assert.equal(youtubeWatchUrl("https://youtu.be/abcdefghijk?t=42"), canonical);
   assert.equal(youtubeWatchUrl("https://www.youtube.com/shorts/abcdefghijk"), canonical);
+  for (const url of ["https://youtu.be/abcdefghijk/", "https://youtube.com/live/abcdefghijk", "https://www.youtube.com/embed/abcdefghijk", "https://music.youtube.com/v/abcdefghijk"]) {
+    assert.equal(youtubeWatchUrl(url), canonical);
+  }
   assert.equal(youtubeWatchUrl("https://youtube.com.evil.test/watch?v=abcdefghijk"), null);
   assert.equal(youtubeWatchUrl("javascript:alert(1)"), null);
 });
@@ -94,6 +97,42 @@ test("recall Deck queue keeps unique IDs, SRS priority, scope and active recall 
   assert.deepEqual([counts.total, counts.new, counts.learning, counts.due], [4, 1, 1, 1]);
 });
 
+test("all-due review snapshots every due word across decks without adding new or future words", () => {
+  const { recallQueue, DEFAULT_RECALL_SETTINGS } = moduleShim.exports;
+  const now = 10_000;
+  const due = Array.from({ length: 14 }, (_, index) => ({ id: `due-${index}`, word: `word-${index}`,
+    deck: index % 2 ? "A" : "B", srs: { stage: index % 2 ? "learning" : "review", dueAt: now - 1 } }));
+  const words = [...due, { id: "new", srs: { stage: "new", dueAt: now - 1 } },
+    { id: "later", srs: { stage: "review", dueAt: now + 1 } }, due[0]];
+  const snapshot = recallQueue(words, { ...DEFAULT_RECALL_SETTINGS, scope: "dueOnly", mode: "flashcard", limit: "all" }, now);
+  assert.equal(snapshot.length, 14);
+  assert.equal(new Set(snapshot.map(item => item.id)).size, 14);
+  due[0].srs.dueAt = now + 1000;
+  assert.equal(snapshot.length, 14);
+});
+
+test("quiz chooses unique meanings from the same deck and prefers cached translations", async () => {
+  const { buildQuizQuestion } = loadWebUtility("quiz.ts");
+  const word = (id, translation, deck = "A", targetLanguage = "vi") => ({ id, word: id, translation, deck, targetLanguage });
+  const current = word("one", "First");
+  const words = [current, word("two", " FIRST "), word("three", "Second"), word("four", "second"),
+    word("other-deck", "Wrong deck", "B"), word("other-language", "Wrong language", "A", "fr")];
+  const result = await buildQuizQuestion(current, words, item => item.translation, async () => { throw new Error("unexpected request"); }, () => 0);
+  assert.equal(result.correct, "First");
+  assert.deepEqual([...result.choices].sort(), ["First", "Second"].sort());
+  await assert.rejects(buildQuizQuestion(current, [current, words[1]], item => item.translation, async () => "", () => 0), /hai nghĩa/);
+});
+
+test("quiz respects the active target language and searches past unavailable meanings", async () => {
+  const { buildQuizQuestion } = loadWebUtility("quiz.ts");
+  const current = { id: "current", word: "current", translation: "correct", deck: "A" };
+  const candidates = Array.from({ length: 14 }, (_, index) => ({ id: `w${index}`, word: `w${index}`, deck: "A" }));
+  const otherLanguage = { id: "vi", word: "vi", translation: "wrong language", deck: "A", targetLanguage: "vi" };
+  const result = await buildQuizQuestion(current, [current, ...candidates, otherLanguage], item => item.translation,
+    async item => item.id === "w13" ? "alternative" : "", () => 0.999, "ja");
+  assert.deepEqual([...result.choices].sort(), ["alternative", "correct"]);
+});
+
 test("user-provided SRT/VTT captions are parsed and selected by video time", () => {
   const { parseUserCaptions, cueIndexAtTime } = loadWebUtility("captions.ts");
   const cues = parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello there.\n\n00:00:02.500 --> 00:00:04.000\nHow are you?");
@@ -105,6 +144,28 @@ test("user-provided SRT/VTT captions are parsed and selected by video time", () 
   assert.throws(() => parseUserCaptions("1\n00:00:03,000 --> 00:00:02,000\nInvalid"), /Invalid caption/);
   assert.throws(() => parseUserCaptions("00:00:03.000 --> 00:00:04.000\nLater\n\n00:00:01.000 --> 00:00:02.000\nEarlier"), /timestamps must increase/);
   assert.throws(() => parseUserCaptions("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nValid\n\nBroken cue"), /Invalid caption/);
+});
+
+test("caption timestamps accept short minute fields and fractional seconds", () => {
+  const { parseUserCaptions } = loadWebUtility("captions.ts");
+  const cues = parseUserCaptions("WEBVTT\n\n0:04.50 --> 0:08.00\nHello");
+  assert.equal(cues[0].startMs, 4500);
+  assert.equal(cues[0].endMs, 8000);
+});
+
+test("caption imports accept at most 500 cues with strictly increasing starts", () => {
+  const { parseUserCaptions, parseTimestampedText, validateTranscriptDraft } = loadWebUtility("captions.ts");
+  const timestamp = index => `00:00:00.${String(index).padStart(3, "0")}`;
+  const rows = Array.from({ length: 501 }, (_, index) => ({ start: timestamp(index), end: "00:00:01.000", text: "Cue" }));
+  const vtt = count => `WEBVTT\n\n${rows.slice(0, count).map(row => `${row.start} --> ${row.end}\n${row.text}`).join("\n\n")}`;
+  const text = count => rows.slice(0, count).map(row => `${row.start} ${row.text}`).join("\n");
+  assert.equal(parseUserCaptions(vtt(500)).length, 500);
+  assert.equal(parseTimestampedText(text(500)).length, 500);
+  assert.equal(validateTranscriptDraft(rows.slice(0, 500)).length, 500);
+  assert.throws(() => parseUserCaptions(vtt(501)), /more than 500/);
+  assert.throws(() => parseTimestampedText(text(501)), /more than 500/);
+  assert.throws(() => validateTranscriptDraft(rows), /more than 500/);
+  assert.throws(() => parseUserCaptions("00:00:01.000 --> 00:00:02.000\nFirst\n\n00:00:01.000 --> 00:00:03.000\nSecond"), /timestamps must increase/);
 });
 
 test("study selection keeps a cue before the first caption and between caption gaps", () => {
@@ -221,6 +282,7 @@ test("caption sentence saving uses the YouTube sender URL and validates the cue"
           readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
             : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
           writeLocal: async values => Object.assign(storage, values),
+          withSyncQueueMutation: operation => operation(),
         },
     crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000001" },
     URL, Date,
@@ -255,6 +317,7 @@ test("selected sentence saving uses the sending tab URL and requires a real tran
           readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
             : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
           writeLocal: async values => Object.assign(storage, values),
+          withSyncQueueMutation: operation => operation(),
         },
     crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000002" }, URL, Date,
   });
@@ -316,11 +379,17 @@ test("invalid queued sentences are isolated and later sentences still sync", asy
         if (item.sourceText === "invalid") throw Object.assign(new Error("Invalid sentence"), { status: 400 });
         saved.push(item.sourceText);
       },
+    } : name === "../vocabulary/rejected-sync" ? {
+      quarantineRejected: async (kind, ownerId, item, error) => {
+        storage.rejectedSyncItems = [...(storage.rejectedSyncItems || []), { kind, ownerId, item, error }];
+        storage.pendingSentences = storage.pendingSentences.filter(entry => entry.clientMutationId !== item.clientMutationId);
+      },
     } : {
       STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences", rejectedSyncItems: "rejectedSyncItems" },
       readLocal: async query => typeof query === "string" ? { [query]: storage[query] }
         : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
       writeLocal: async values => Object.assign(storage, values),
+      withSyncQueueMutation: operation => operation(),
     },
   });
   assert.equal(await shim.exports.syncPendingSentences(), 1);
@@ -374,7 +443,7 @@ class Element {
   get textContent() { return this._text ?? this.children.map(child => child.textContent).join(""); }
 }
 
-function startCaptionFixture(caption = "We learn together", savedSettings = {}) {
+function startCaptionFixture(caption = "We learn together", savedSettings = {}, translationResponses = []) {
   const script = buildSync({
     stdin: { contents: 'import { startYoutubeContent } from "./src/content/youtube.ts"; startYoutubeContent();', resolveDir: resolve(root, "apps/extension") },
     bundle: true, write: false, format: "iife", platform: "browser",
@@ -406,7 +475,7 @@ function startCaptionFixture(caption = "We learn together", savedSettings = {}) 
         messages.push(message);
         if (callback) callback(message.type === "save-caption-sentence"
           ? { saved: true, pending: true }
-          : { translation: message.language === "ja" ? "一緒に学びます" : "Chúng ta học cùng nhau" });
+          : translationResponses.shift() ?? { translation: message.language === "ja" ? "一緒に学びます" : "Chúng ta học cùng nhau" });
       },
     },
   };
@@ -476,4 +545,20 @@ test("saving a visible YouTube caption sends its context and timestamp", () => {
   assert.equal(save.sourceText, "We learn together");
   assert.equal(save.timestampMs, 12000);
   assert.equal(saveButton.textContent, "✓ Saved locally");
+});
+
+test("saving a caption retries a failed translation and saves the captured cue", () => {
+  const { host, messages } = startCaptionFixture("We learn together", {}, [{ error: "offline" }, { translation: "Chúng ta học cùng nhau" }]);
+  host.shadowRoot.children[2].children[10].listeners.click();
+  assert.equal(messages.filter(message => message.type === "translate-caption").length, 2);
+  assert.equal(messages.at(-1).translatedText, "Chúng ta học cùng nhau");
+  assert.equal(messages.at(-1).timestampMs, 12000);
+});
+
+test("saving a caption reports failure when retry translation is unavailable", () => {
+  const { host, messages } = startCaptionFixture("We learn together", {}, [{ error: "offline" }, { error: "offline" }]);
+  const saveButton = host.shadowRoot.children[2].children[10];
+  saveButton.listeners.click();
+  assert.equal(messages.some(message => message.type === "save-caption-sentence"), false);
+  assert.equal(saveButton.textContent, "Save failed");
 });

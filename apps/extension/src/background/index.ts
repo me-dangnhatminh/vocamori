@@ -16,11 +16,17 @@ import {
 } from "../features/learning-center/background";
 import { syncPreferences } from "../features/preferences/background";
 import { errorMessage, isRecord, type DataRecord } from "@lingora/shared";
+import { API_BASE_URL } from "../shared/api";
+import { handleStudioBridge } from "../features/learning-center/studio-bridge";
+import { handleSaveDecks } from "../features/vocabulary/save-decks";
+import { handleRejectedSync } from "../features/vocabulary/rejected-sync";
+import { flushUndoDeletions, handleUndoDeletion } from "../features/vocabulary/undo-deletion";
 
 const VOCABULARY_MESSAGES = [
   "save-word",
   "review-word",
   "auth-state",
+  "resolve-local-words",
   "sign-in",
   "sign-up",
   "sign-out",
@@ -45,12 +51,43 @@ export function startBackground() {
     syncPreferences,
     broadcastHighlights,
   });
+  void flushUndoDeletions(auth).catch(() => {});
 
-  type Sender = { url?: string; tab?: { id?: number; url?: string } };
+  type Sender = { id?: string; url?: string; frameId?: number; tab?: { id?: number; url?: string } };
 
   chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
     if (!isRecord(rawMessage)) return;
     const message = rawMessage;
+    if (["stage-word-deletion", "cancel-word-deletion", "list-pending-undo", "list-word-deletion-candidates", "dismiss-undo-notice"].includes(String(message.type))) {
+      handleUndoDeletion(message, sender, auth).then(sendResponse).catch(error => sendResponse({ error: errorMessage(error) }));
+      return true;
+    }
+    if (message.type !== "save-word") void flushUndoDeletions(auth).catch(() => {});
+    if (["open-caption-studio", "read-studio-caption-transfer", "ack-studio-caption-transfer"].includes(String(message.type))) {
+      handleStudioBridge(message, sender).then(sendResponse).catch(error => sendResponse({ error: errorMessage(error) }));
+      return true;
+    }
+    if (["list-save-decks", "select-save-deck"].includes(String(message.type))) {
+      handleSaveDecks(message, sender).then(sendResponse).catch(error => sendResponse({ error: errorMessage(error) }));
+      return true;
+    }
+    if (["list-rejected-sync", "retry-rejected-sync", "clear-rejected-sync"].includes(String(message.type))) {
+      handleRejectedSync(message, sender).then(result => {
+        sendResponse(result);
+        if (message.type === "retry-rejected-sync") void Promise.allSettled([syncPending(), syncPendingSentences()]);
+      }).catch(error => sendResponse({ error: errorMessage(error) }));
+      return true;
+    }
+    if (["bridge-status", "bridge-get-session", "bridge-adopt-session", "bridge-sign-out", "bridge-resolve-local-words", "bridge-sync-preferences"].includes(String(message.type))) {
+      let trusted = false;
+      try {
+        trusted = sender.id === chrome.runtime.id && sender.frameId === 0 && typeof sender.tab?.id === "number" &&
+          new URL(sender.url || "").origin === API_BASE_URL && new URL(sender.tab?.url || "").origin === API_BASE_URL;
+      } catch { /* Invalid sender URLs are rejected. */ }
+      if (!trusted) { sendResponse({ error: "Unsupported page" }); return; }
+      auth.handleBridge(message).then(sendResponse).catch(error => sendResponse({ error: errorMessage(error) }));
+      return true;
+    }
     if (message.type === "open-caption-word") {
       const word = typeof message.word === "string" ? message.word.trim().normalize("NFC") : "";
       const context = typeof message.context === "string" ? message.context.trim().slice(0, 2000) : "";
@@ -85,6 +122,7 @@ export function startBackground() {
     }
 
     const route = async (): Promise<DataRecord | null> => {
+      if (message.type === "save-word") await flushUndoDeletions(auth);
       if (message.type === "get-highlight-words") return highlightVocabulary(sender as Sender);
       if (message.type === "translate-selection") return translation.translateSelection(message, sender as Sender);
       if (message.type === "lookup-word") return translation.lookupWord(message, sender as Sender);

@@ -190,6 +190,17 @@ test("6. Practice & Masking: Shadowing, Dictation, and Active Recall masking for
   assert.deepEqual(shadowing.wordsToPractice, ["fox"]);
 });
 
+test("active recall masks every matching whole word and CJK occurrence", () => {
+  assert.equal(shared.maskWordInContext("application", "Application, application; applications and application!"), "_____, _____; applications and _____!");
+  assert.equal(shared.maskWordInContext("勉強", "勉強して、また勉強します。"), "_____して、また_____します。");
+  assert.equal(shared.maskWordInContext("école", "Une E\u0301COLE, une école.", "[?]"), "Une [?], une [?].");
+});
+
+test("default deck keeps its canonical name when legacy casing varies", () => {
+  assert.deepEqual(shared.libraryDecks(["my words", "Travel"], [{ deck: "MY WORDS" }]), ["My words", "Travel"]);
+  assert.equal(shared.deckOf({ deck: " my WORDS " }), "My words");
+});
+
 test("7. SRS & Recall Queue: SM-2 grade progression, due checks, CJK recall eligibility, and queue ordering", () => {
   const now = 1_700_000_000_000;
 
@@ -234,9 +245,63 @@ test("7. SRS & Recall Queue: SM-2 grade progression, due checks, CJK recall elig
   );
 });
 
+test("SRS parity with SQL for Easy, decimal rounding and ease cap", () => {
+  const base = { stage: "review", intervalDays: 1, easeFactor: 2.5, reps: 1, lapses: 0 };
+  const now = 1000000;
+  const easy = shared.computeSm2Review(base, "easy", now);
+  assert.equal(easy.intervalDays, 7);
+  assert.equal(easy.dueAt, now + 7 * 86400000);
+  assert.equal(shared.computeSm2Review({ ...base, intervalDays: 25, easeFactor: 2.30, reps: 2 }, "good", now).intervalDays, 58);
+  assert.equal(shared.computeSm2Review({ ...base, intervalDays: 175, easeFactor: 8.20 }, "easy", now).intervalDays, 1866);
+  assert.equal(shared.computeSm2Review({ ...base, easeFactor: 9.99 }, "easy", now).easeFactor, 9.99);
+  assert.equal(shared.computeSm2Review(base, "again", now).dueAt, now + 600000);
+});
+
+test("recall settings accept custom lengths and assign eligible modes per word", () => {
+  assert.equal(shared.parseRecallSettings({ limit: "50", mode: "recall" }).limit, 50);
+  for (const limit of [0, 501, 1.5, "NaN"]) assert.equal(shared.parseRecallSettings({ limit }).limit, 10);
+  const settings = shared.parseRecallSettings({ mode: "recall", modes: ["recall", "dictation", "recall", "invalid"], limit: 50, scope: "all", order: "sequential" });
+  assert.deepEqual(settings.modes, ["recall", "dictation"]);
+  const words = [
+    { id: "1", word: "learn", context: "learn now", savedAt: 0, deck: "My words", url: "" },
+    { id: "2", word: "read", context: "no match", savedAt: 0, deck: "My words", url: "" },
+    { id: "3", word: "write", context: "write now", savedAt: 0, deck: "My words", url: "" },
+  ];
+  const queue = shared.recallQueue(words, settings);
+  assert.deepEqual(queue.map(word => word.id), ["1", "2", "3"]);
+  assert.deepEqual(shared.assignSessionModes(queue, words, settings), ["recall", "dictation", "recall"]);
+  assert.deepEqual(shared.recallQueue(words, { ...settings, modes: ["recall"] }).map(word => word.id), ["1", "3"]);
+  assert.deepEqual(shared.parseRecallSettings({ modes: [] }).modes, ["flashcard"]);
+});
+
+test("quiz eligibility requires a different saved word in the same deck and target language", () => {
+  const base = { context: "", savedAt: 0, deck: "A", url: "", targetLanguage: "vi" };
+  const words = [
+    { ...base, id: "1", word: "lead" },
+    { ...base, id: "2", word: "LEAD" },
+    { ...base, id: "3", deck: "B", word: "follow" },
+    { ...base, id: "4", targetLanguage: "en", word: "follow" },
+  ];
+  const quiz = { ...shared.DEFAULT_RECALL_SETTINGS, scope: "all", mode: "quiz" };
+  assert.deepEqual(shared.recallQueue(words, quiz), []);
+  const mixed = { ...quiz, modes: ["flashcard", "quiz"] };
+  const queue = shared.recallQueue(words, mixed);
+  assert.deepEqual(shared.assignSessionModes(queue, words, mixed), ["flashcard", "flashcard", "flashcard", "flashcard"]);
+  const withDistractor = [...words, { ...base, id: "5", word: "follow" }];
+  assert.deepEqual(shared.recallQueue(withDistractor, quiz).map(word => word.id), ["1", "2", "5"]);
+});
+
 test("8. Preferences Validation, Highlight Style & Site Rules", () => {
+  assert.equal(shared.resolveUiLanguage(undefined, "vi-VN"), "vi");
+  assert.equal(shared.resolveUiLanguage(undefined, "fr-FR"), "en");
+  assert.equal(shared.resolveUiLanguage("en", "vi-VN"), "en");
+  assert.equal(shared.t("vi", "reviewAllDue", { count: 3 }), "Ôn tất cả từ đến hạn (3)");
+  assert.equal(shared.translateFixedUi("Song ngữ (2 dòng: Gốc + Dịch)", "en"), "Bilingual (2 lines: original + translation)");
+  assert.equal(shared.translateFixedUi("user-written content", "vi"), "user-written content");
+  assert.deepEqual(shared.sanitizePreferenceSettings({ uiLanguage: "vi" }), { uiLanguage: "vi" });
+  assert.equal(shared.sanitizePreferenceSettings({ uiLanguage: "fr" }), null);
   assert.equal(shared.normalizeHighlightStyle("underline"), "underline");
-  assert.equal(shared.normalizeHighlightStyle("invalid"), "color");
+  assert.equal(shared.normalizeHighlightStyle("invalid"), "text-color");
   assert.equal(shared.normalizeHighlightColor("#12abef"), "#12abef");
   assert.equal(shared.normalizeHighlightColor("not-a-hex"), shared.DEFAULT_HIGHLIGHT_COLOR);
 

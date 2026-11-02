@@ -1,4 +1,4 @@
-import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, SUBTITLE_SPEED_OPTIONS, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
+import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, SUBTITLE_SPEED_OPTIONS, SUPPORTED_TRANSLATION_ENGINES, resolveUiLanguage, t, translateFixedUi, type CapturedCaption } from "@lingora/shared";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 
 const SPEEDS = SUBTITLE_SPEED_OPTIONS;
@@ -19,6 +19,8 @@ export function startYoutubeContent() {
   if (window.top !== window) return;
 
   let enabled = true;
+  let uiLanguage = resolveUiLanguage(undefined, typeof navigator === "undefined" ? "en" : navigator.language);
+  const ui = (text: string) => translateFixedUi(text, uiLanguage);
   let sourceLanguage = "en";
   let targetLanguage = "vi";
   let secondaryLanguage = "ja";
@@ -30,14 +32,35 @@ export function startYoutubeContent() {
   let activeDrawerTab = "none"; // "none" | "shadowing" | "dictation" | "transcript"
   let lastSource = "";
   let lastTranslation = "";
+  let lastTranslationError = false;
   let lastSecondaryTranslation = "";
   let requestId = 0;
   let scanScheduled = false;
   let currentCueStart = 0;
   const cueHistory: any[] = [];
+  const capturedCues: CapturedCaption[] = [];
+  let captureKey = "";
+  let captureTruncated = false;
+  let capturedCharacters = 0;
+
+  function currentVideoId(): string {
+    try { return new URL(location.href).searchParams.get("v") || ""; } catch { return ""; }
+  }
+
+  function resetCaptureIfNeeded() {
+    const key = `${currentVideoId()}:${sourceLanguage}`;
+    if (captureKey === key) return;
+    captureKey = key;
+    capturedCues.length = 0;
+    cueHistory.length = 0;
+    capturedCharacters = 0;
+    captureTruncated = false;
+    lastSource = "";
+  }
 
   const host = document.createElement("div");
   host.id = "lingora-extension-root";
+  host.lang = uiLanguage;
   host.style.cssText =
     "all:initial;position:fixed;z-index:2147483646;left:50%;bottom:14%;transform:translateX(-50%);pointer-events:none";
   const shadow = host.attachShadow({ mode: "open" });
@@ -110,10 +133,11 @@ export function startYoutubeContent() {
 
   function updateTranslatedDisplay() {
     if (!lastTranslation) return;
+    const display = lastTranslationError ? ui(lastTranslation) : lastTranslation;
     if (subtitleMode === "multilingual" && lastSecondaryTranslation) {
-      translated.textContent = `${lastTranslation}\n[${secondaryLanguage.toUpperCase()}] ${lastSecondaryTranslation}`;
+      translated.textContent = `${display}\n[${secondaryLanguage.toUpperCase()}] ${lastSecondaryTranslation}`;
     } else {
-      translated.textContent = lastTranslation;
+      translated.textContent = display;
     }
   }
 
@@ -130,10 +154,10 @@ export function startYoutubeContent() {
     const title = document.createElement("span");
     title.textContent =
       activeDrawerTab === "shadowing"
-        ? "🎙 Shadowing transcript check"
+        ? ui("🎙 Shadowing transcript check")
         : activeDrawerTab === "dictation"
-        ? "⌨ Dictation Mode (Listen & Type)"
-        : `☰ Subtitle History (${cueHistory.length})`;
+        ? ui("⌨ Dictation Mode (Listen & Type)")
+        : t(uiLanguage, "subtitleHistory", { count: cueHistory.length });
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "hud-btn";
@@ -158,7 +182,7 @@ export function startYoutubeContent() {
           o.textContent = item.source;
           const t = document.createElement("div");
           t.className = "cue-trans";
-          t.textContent = item.translation || "…";
+          t.textContent = item.translationError ? ui(item.translation) : item.translation || "…";
           row.append(o, t);
           row.addEventListener("click", () => {
             const video = getVideoElement();
@@ -179,8 +203,8 @@ export function startYoutubeContent() {
     promptLine.className = "cue-orig";
     promptLine.textContent =
       activeDrawerTab === "shadowing"
-        ? `Cue: “${lastSource}”`
-        : `Listen to current cue and type the ${lastSource.split(/\s+/).filter(Boolean).length} words:`;
+        ? t(uiLanguage, "cueText", { text: lastSource })
+        : t(uiLanguage, "listenAndTypeCount", { count: lastSource.split(/\s+/).filter(Boolean).length });
 
     const inputRow = document.createElement("div");
     inputRow.className = "practice-input-row";
@@ -188,12 +212,12 @@ export function startYoutubeContent() {
     input.className = "practice-input";
     input.placeholder =
       activeDrawerTab === "shadowing"
-        ? "Type the words you said, or use a speech transcript…"
-        : "Type the sentence you hear…";
+        ? ui("Type the words you said, or use a speech transcript…")
+        : ui("Type the sentence you hear…");
     const actionBtn = document.createElement("button");
     actionBtn.type = "button";
     actionBtn.className = "hud-btn active";
-    actionBtn.textContent = activeDrawerTab === "shadowing" ? "Evaluate" : "Check";
+    actionBtn.textContent = ui(activeDrawerTab === "shadowing" ? "Evaluate" : "Check");
 
     const resultBox = document.createElement("div");
     actionBtn.addEventListener("click", () => {
@@ -204,7 +228,10 @@ export function startYoutubeContent() {
         resultBox.replaceChildren();
         const scoreLine = document.createElement("div");
         scoreLine.className = "cue-trans";
-        scoreLine.textContent = `Transcript match: ${res.accuracyScore}% · ${res.feedback}`;
+        const feedback = res.feedback.startsWith("Check these words: ")
+          ? t(uiLanguage, "checkWords", { words: res.feedback.slice("Check these words: ".length).replace(/\.$/, "") })
+          : ui(res.feedback);
+        scoreLine.textContent = t(uiLanguage, "textMatch", { score: res.accuracyScore, feedback });
         const diffWrap = document.createElement("div");
         diffWrap.className = "diff-wrap";
         for (const tok of res.tokens) {
@@ -219,7 +246,7 @@ export function startYoutubeContent() {
         resultBox.replaceChildren();
         const scoreLine = document.createElement("div");
         scoreLine.className = "cue-trans";
-        scoreLine.textContent = `Dictation Accuracy: ${res.accuracyScore}% (${res.correctCount}/${res.totalCount} words)`;
+        scoreLine.textContent = t(uiLanguage, "dictationScore", { score: res.accuracyScore, correct: res.correctCount, total: res.totalCount });
         const diffWrap = document.createElement("div");
         diffWrap.className = "diff-wrap";
         for (const tok of res.tokens) {
@@ -236,6 +263,32 @@ export function startYoutubeContent() {
     inputRow.append(input, actionBtn);
     body.append(promptLine, inputRow, resultBox);
     drawer.replaceChildren(head, body);
+  }
+
+  function refreshDrawerLanguage() {
+    if (activeDrawerTab === "none") return;
+    const title = drawer.querySelector?.(".drawer-head span");
+    if (title) title.textContent = activeDrawerTab === "shadowing" ? ui("🎙 Shadowing transcript check") :
+      activeDrawerTab === "dictation" ? ui("⌨ Dictation Mode (Listen & Type)") : t(uiLanguage, "subtitleHistory", { count: cueHistory.length });
+    if (activeDrawerTab === "transcript") return;
+    const prompt = drawer.querySelector?.(".cue-orig");
+    if (prompt) prompt.textContent = activeDrawerTab === "shadowing" ? t(uiLanguage, "cueText", { text: lastSource }) :
+      t(uiLanguage, "listenAndTypeCount", { count: lastSource.split(/\s+/).filter(Boolean).length });
+    const input = drawer.querySelector?.(".practice-input") as HTMLInputElement | null;
+    if (input) input.placeholder = activeDrawerTab === "shadowing" ? ui("Type the words you said, or use a speech transcript…") : ui("Type the sentence you hear…");
+    const action = drawer.querySelector?.(".practice-input-row button");
+    if (action) action.textContent = ui(activeDrawerTab === "shadowing" ? "Evaluate" : "Check");
+    const score = drawer.querySelector?.(".practice-input-row + div .cue-trans");
+    if (score && input?.value.trim()) {
+      if (activeDrawerTab === "shadowing") {
+        const result = evaluateShadowingAttempt(lastSource, input.value.trim());
+        const feedback = result.feedback.startsWith("Check these words: ") ? t(uiLanguage, "checkWords", { words: result.wordsToPractice.slice(0, 3).join(", ") }) : ui(result.feedback);
+        score.textContent = t(uiLanguage, "textMatch", { score: result.accuracyScore, feedback });
+      } else {
+        const result = evaluateDictationAttempt(lastSource, input.value.trim());
+        score.textContent = t(uiLanguage, "dictationScore", { score: result.accuracyScore, correct: result.correctCount, total: result.totalCount });
+      }
+    }
   }
 
   function makeHudBtn(label: any, titleText: any, onClick: any, isActive = () => false) {
@@ -325,17 +378,44 @@ export function startYoutubeContent() {
   );
   const btnSaveSentence = makeHudBtn("☆ Save line", "Save this caption to Sentences", () => {
     if (!lastSource) return;
-    chrome.runtime.sendMessage({
-      type: "save-caption-sentence", sourceText: lastSource,
-      translatedText: lastTranslation === "Translation unavailable" ? "" : lastTranslation,
-      sourceLanguage, targetLanguage, timestampMs: Math.round(currentCueStart * 1000),
-    }, (response: any) => {
+    const source = lastSource;
+    const sourceLang = sourceLanguage;
+    const targetLang = targetLanguage;
+    const timestampMs = Math.round(currentCueStart * 1000);
+    const showResult = (response: any) => {
       btnSaveSentence.textContent = chrome.runtime.lastError || response?.error
-        ? "Save failed"
+        ? ui("Save failed")
         : response?.pending
-        ? "✓ Saved locally"
-        : "✓ Saved";
-      setTimeout(() => { btnSaveSentence.textContent = "☆ Save line"; }, 2500);
+        ? ui("✓ Saved locally")
+        : ui("✓ Saved");
+      setTimeout(() => { btnSaveSentence.textContent = ui("☆ Save line"); }, 2500);
+    };
+    const save = (translation: string) => chrome.runtime.sendMessage({
+      type: "save-caption-sentence", sourceText: source, translatedText: translation,
+      sourceLanguage: sourceLang, targetLanguage: targetLang, timestampMs,
+    }, showResult);
+    const available = !lastTranslationError && lastTranslation.trim();
+    if (available) save(available);
+    else if (sourceLang === targetLang) save(source);
+    else chrome.runtime.sendMessage({ type: "translate-caption", source, sourceLanguage: sourceLang,
+      language: targetLang, engine: captionEngine }, (response: any) => {
+      const translation = !chrome.runtime.lastError && typeof response?.translation === "string" ? response.translation.trim() : "";
+      if (translation) save(translation);
+      else showResult({ error: "Translation unavailable" });
+    });
+  });
+  const btnStudio = makeHudBtn("↗ Studio", "Open in Lingora Studio", () => {
+    resetCaptureIfNeeded();
+    const videoId = currentVideoId();
+    const positionMs = Math.max(0, Math.round((getVideoElement()?.currentTime || 0) * 1000));
+    const cues = [...capturedCues].sort((a, b) => a.startMs - b.startMs).map((cue, index, all) => ({
+      ...cue, endMs: Math.max(cue.startMs + 1, Math.min(864000000, cue.startMs + 4000, all[index + 1]?.startMs ?? cue.startMs + 4000)),
+    }));
+    chrome.runtime.sendMessage({ type: "open-caption-studio", transfer: { videoId, language: sourceLanguage, positionMs, cues, truncated: captureTruncated } }, (response: any) => {
+      if (chrome.runtime.lastError || response?.error) {
+        btnStudio.textContent = ui("Unable to open Studio");
+        setTimeout(() => { btnStudio.textContent = ui("↗ Studio"); }, 2500);
+      }
     });
   });
 
@@ -349,13 +429,25 @@ export function startYoutubeContent() {
     };
     btnSpeed.textContent = `${subtitleSpeed}x`;
     btnSpeed.className = "hud-btn" + (subtitleSpeed !== 1.0 ? " active" : "");
-    btnLangMode.textContent = modeLabels[subtitleMode] || "2-Lang";
+    btnLangMode.textContent = ui(modeLabels[subtitleMode] || "2-Lang");
     btnLangMode.className = "hud-btn" + (subtitleMode !== "bilingual" ? " active" : "");
     btnAutoPause.className = "hud-btn" + (autoPauseSubtitle ? " active" : "");
     btnLoop.className = "hud-btn" + (loopSubtitle ? " active" : "");
     btnShadow.className = "hud-btn" + (activeDrawerTab === "shadowing" ? " active" : "");
     btnDictate.className = "hud-btn" + (activeDrawerTab === "dictation" ? " active" : "");
     btnDrawer.className = "hud-btn" + (activeDrawerTab === "transcript" ? " active" : "");
+    for (const [button, label, title] of [
+      [btnPrev, "⏮ A", "Previous sentence (A)"], [btnReplay, "↻ S", "Replay sentence (S)"], [btnNext, "⏭ D", "Next sentence (D)"],
+      [btnSpeed, "", "Cycle subtitle & video playback speed (0.5x – 1.5x)"], [btnLangMode, "", "Cycle 1-Language / Bilingual / Multilingual / Blur mode (B)"],
+      [btnAutoPause, "⏸ Q", "Auto-pause after each caption (Q)"], [btnLoop, "🔁 R", "Loop current caption (R)"],
+      [btnShadow, "🎙 Shadow", "Check a shadowing transcript against this cue"], [btnDictate, "⌨ Dictate", "Toggle Dictation listening & typing mode"],
+      [btnDrawer, "☰ History", "Toggle bilingual subtitle history"], [btnSaveSentence, "", "Save this caption to Sentences"],
+      [btnStudio, "↗ Studio", "Open in Lingora Studio"],
+    ] as const) {
+      if (label) button.textContent = ui(label);
+      button.title = ui(title);
+    }
+    btnSaveSentence.textContent = ui(btnSaveSentence.textContent || "☆ Save line");
   }
 
   hud.append(
@@ -370,7 +462,9 @@ export function startYoutubeContent() {
     btnDictate,
     btnDrawer,
     btnSaveSentence,
+    btnStudio,
   );
+  const captionControls = [btnPrev, btnReplay, btnNext, btnSpeed, btnLangMode, btnAutoPause, btnLoop, btnShadow, btnDictate, btnDrawer, btnSaveSentence];
   shadow.append(style, box, hud, drawer);
 
   const nativeStyle = document.createElement("style");
@@ -383,6 +477,7 @@ export function startYoutubeContent() {
       enabled: true,
       sourceLanguage: "en",
       targetLanguage: "vi",
+      uiLanguage,
       subtitleSecondaryLanguage: "ja",
       captionEngine: "google",
       subtitleMode: "bilingual",
@@ -394,6 +489,8 @@ export function startYoutubeContent() {
       enabled = settings.enabled;
       sourceLanguage = settings.sourceLanguage;
       targetLanguage = settings.targetLanguage;
+      uiLanguage = resolveUiLanguage(settings.uiLanguage);
+      host.lang = uiLanguage;
       if (typeof settings.subtitleSecondaryLanguage === "string") {
         secondaryLanguage = settings.subtitleSecondaryLanguage;
       }
@@ -456,6 +553,15 @@ export function startYoutubeContent() {
 
   onStorageChanged((changes, area) => {
     if (area !== "sync") return;
+    if (changes.uiLanguage) {
+      uiLanguage = resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language);
+      host.lang = uiLanguage;
+      refreshHudState();
+      if (lastSource) renderWords(lastSource);
+      updateTranslatedDisplay();
+      if (activeDrawerTab === "transcript") renderDrawer();
+      else refreshDrawerLanguage();
+    }
     const mustTranslate = Boolean(changes.sourceLanguage || changes.targetLanguage ||
       changes.subtitleSecondaryLanguage || changes.captionEngine);
     const mustRescan = Boolean(changes.enabled || mustTranslate);
@@ -517,6 +623,7 @@ export function startYoutubeContent() {
   }
 
   function scanCaptions() {
+    resetCaptureIfNeeded();
     const source = [...document.querySelectorAll(".ytp-caption-segment")]
       .map(node => node.textContent?.trim())
       .filter(Boolean)
@@ -528,7 +635,9 @@ export function startYoutubeContent() {
       requestId++;
       lastSource = "";
       box.classList.add("off");
-      hud.classList.add("off");
+      const canOpenStudio = enabled && /^[A-Za-z0-9_-]{11}$/.test(currentVideoId());
+      setClassFlag(hud, "off", !canOpenStudio);
+      captionControls.forEach(button => { button.hidden = canOpenStudio; });
       drawer.classList.add("off");
       document.documentElement.classList.remove("lingora-captions-active");
       return;
@@ -551,7 +660,9 @@ export function startYoutubeContent() {
     }
 
     lastSource = source;
+    captionControls.forEach(button => { button.hidden = false; });
     lastTranslation = "";
+    lastTranslationError = false;
     lastSecondaryTranslation = "";
     const currentRequest = ++requestId;
     renderWords(source);
@@ -563,6 +674,20 @@ export function startYoutubeContent() {
     const historyEntry = { source, translation: "…", time: currentCueStart };
     cueHistory.push(historyEntry);
     if (cueHistory.length > 30) cueHistory.shift();
+    const startMs = Math.max(0, Math.round(currentCueStart * 1000));
+    const prior = capturedCues.find(cue => cue.startMs === startMs ||
+      (Math.abs(cue.startMs - startMs) < 1000 && (cue.sourceText === source || source.startsWith(`${cue.sourceText} `))));
+    if (prior && source.length <= 1000 && source.length > prior.sourceText.length) {
+      if (capturedCharacters - prior.sourceText.length + source.length <= 200000) {
+        capturedCharacters += source.length - prior.sourceText.length;
+        prior.sourceText = source;
+      } else captureTruncated = true;
+    } else if (!prior && source.length <= 1000 && Number.isSafeInteger(startMs) && startMs <= 863999999) {
+      if (capturedCues.length < 500 && capturedCharacters + source.length <= 200000) {
+        capturedCues.push({ startMs, endMs: startMs + 1, sourceText: source });
+        capturedCharacters += source.length;
+      } else captureTruncated = true;
+    } else if (source.length > 1000) captureTruncated = true;
     if (activeDrawerTab !== "none") renderDrawer();
 
     chrome.runtime.sendMessage(
@@ -578,8 +703,10 @@ export function startYoutubeContent() {
         const text = chrome.runtime.lastError
           ? "Translation unavailable"
           : response?.translation || response?.error || "Translation unavailable";
+        lastTranslationError = Boolean(chrome.runtime.lastError || !response?.translation);
         lastTranslation = text;
         historyEntry.translation = text;
+        (historyEntry as { translationError?: boolean }).translationError = lastTranslationError;
         updateTranslatedDisplay();
         if (activeDrawerTab === "transcript") renderDrawer();
       },
@@ -595,8 +722,8 @@ export function startYoutubeContent() {
       button.type = "button";
       button.className = "word";
       button.textContent = piece;
-      button.title = `Look up “${piece}”`;
-      button.setAttribute("aria-label", `Look up ${piece}`);
+      button.title = t(uiLanguage, "lookup", { word: piece });
+      button.setAttribute("aria-label", t(uiLanguage, "lookup", { word: piece }));
       button.addEventListener("click", () =>
         lookupWord(piece, sentence, button.getBoundingClientRect?.()),
       );
@@ -606,6 +733,7 @@ export function startYoutubeContent() {
   }
 
   function lookupWord(word: any, context: any, rect: any) {
+    getVideoElement()?.pause?.();
     chrome.runtime.sendMessage({
       type: "open-caption-word",
       word,

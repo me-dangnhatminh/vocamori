@@ -18,22 +18,23 @@ pnpm dev:web
 
 `pnpm dev:web` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local`. Để thử tiện ích:
 
-1. Chạy `pnpm build:ext` (WXT tạo `.output/chrome-mv3/` rồi copy sang `dist/` cho Chrome và bước đóng gói).
-2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/dist/`](apps/extension/dist/).
+1. Chạy `pnpm build:ext` để WXT tạo bản Extension tại `.output/chrome-mv3/`.
+2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/.output/chrome-mv3/`](apps/extension/.output/chrome-mv3/).
 3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
 
 ## Kiểm tra và đóng gói
 
 ```sh
-pnpm typecheck         # Kiểm tra kiểu toàn workspace
-pnpm test              # Kiểm tra web, extension và các package có test
-pnpm build:web         # Đóng gói extension và build Next.js
-pnpm build:ext         # Chỉ build extension
-pnpm package:extension  # Chỉ tạo gói extension
+pnpm typecheck                       # Kiểm tra kiểu toàn workspace
+pnpm test                            # Kiểm tra web, extension và các package có test
+pnpm build:web                       # Đóng gói extension và build Next.js
+pnpm build:ext                       # Chỉ build extension
+pnpm package:extension               # Chỉ tạo gói extension
 pnpm --filter @lingora/ui typecheck  # Kiểm tra kiểu package UI
 pnpm --filter @lingora/ui test       # Chạy test package UI
 pnpm --filter @lingora/shared typecheck  # Kiểm tra kiểu shared
-pnpm --filter @lingora/shared test       # Chạy test shared
+pnpm --filter @lingora/shared test   # Chạy test shared
+node scripts/validate-docs.mjs       # Kiểm tra tính nhất quán của hệ thống tài liệu AI-First
 ```
 
 Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm supabase:reset` xóa dữ liệu cục bộ.
@@ -48,8 +49,19 @@ Trên Vercel, đặt **Root Directory** là `apps/web`. Bản build web gọi l�
 
 Lệnh build trên Vercel sẽ từ chối gói extension nếu API vẫn trỏ về localhost. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
 
-Schema mới có hai phiên bản: `20261025000000_core_v1.sql` và `20261026000000_learning_center.sql`. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Database cục bộ của repo đã được nâng cấp và kiểm tra giữ nguyên dữ liệu. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
+Schema mới có bốn phiên bản migration: `20261025000000_core_v1.sql`, `20261026000000_learning_center.sql`, `20261027000000_deck_management.sql` và `20261028000000_vocab_sync_and_crud.sql`. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Database cục bộ của repo đã được nâng cấp và kiểm tra giữ nguyên dữ liệu. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
 
-## Tài liệu
+## Tài liệu & Quản trị AI-First
 
-Xem [bản đồ tài liệu và quy ước](docs/README.md). Lingora là dự án độc lập, không liên kết với sản phẩm tham khảo hoặc các nhà cung cấp dịch vụ nêu trên.
+Xem [bản đồ tài liệu và quy ước](docs/README.md) hoặc truy cập trực tiếp [Trung tâm Đăng ký Tài liệu (`docs/INDEX.md`)](docs/INDEX.md):
+
+- **Hướng dẫn cho AI Agent**: [`AGENTS.md`](AGENTS.md) và [`CLAUDE.md`](CLAUDE.md)
+- **Hiến chương Kỹ thuật & Quản trị AI**: [`docs/constitution.md`](docs/constitution.md)
+- **Trạng thái hiện tại & Giới hạn**: [`docs/STATES.md`](docs/STATES.md)
+- **Sản phẩm & Yêu cầu**: [`docs/product/vision.md`](docs/product/vision.md), [`docs/product/glossary.md`](docs/product/glossary.md), [`docs/product/requirements.md`](docs/product/requirements.md)
+- **Kiến trúc & Dữ liệu**: [`docs/architecture/overview.md`](docs/architecture/overview.md), [`docs/architecture/data-model.md`](docs/architecture/data-model.md), [`docs/architecture/decisions/`](docs/architecture/decisions/ADR-000-template.md)
+- **Hợp đồng Giao tiếp (OpenAPI & Schemas)**: [`docs/contracts/README.md`](docs/contracts/README.md)
+- **Đặc tả Tính năng (`FEAT-001`..`FEAT-007`)**: [`docs/INDEX.md#4-feature-specification-index`](docs/INDEX.md#4-feature-specification-index)
+- **Vận hành, Truy vết & Xung đột**: [`docs/operations/runbook.md`](docs/operations/runbook.md), [`docs/operations/ai-workflow.md`](docs/operations/ai-workflow.md), [`docs/operations/traceability.md`](docs/operations/traceability.md), [`docs/operations/conflicts.md`](docs/operations/conflicts.md)
+
+Lingora là dự án độc lập, không liên kết với sản phẩm tham khảo hoặc các nhà cung cấp dịch vụ nêu trên.

@@ -45,6 +45,40 @@ summary:focus-visible {
   display: none !important;
 }
 
+.sync-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#inspect-sync {
+  margin: 0 0 8px;
+  padding: 5px 8px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+}
+
+#rejected-sync-dialog {
+  width: min(30rem, calc(100vw - 24px));
+  max-height: min(80vh, 40rem);
+  overflow: auto;
+  padding: 18px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+}
+
+#rejected-sync-dialog::backdrop { background: #0008; }
+#rejected-sync-items section { padding: 12px 0; border-top: 1px solid var(--color-border-default); }
+#rejected-sync-items h3 { margin: 0 0 8px; font-size: 14px; }
+#rejected-sync-items label { display: grid; gap: 4px; margin: 8px 0; }
+#rejected-sync-items input { width: 100%; padding: 7px; color: inherit; background: var(--color-bg-page); border: 1px solid var(--color-border-default); border-radius: var(--radius-control); }
+#rejected-sync-dialog button { margin: 4px 6px 0 0; padding: 7px 10px; }
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -201,8 +235,9 @@ main {
 
 .status-banner,
 #status {
-  margin: 0 0 12px;
-  padding: 9px 12px;
+  flex: 1 1 160px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--color-action-primary) 10%, var(--color-bg-surface));
   color: var(--color-text-primary);
@@ -311,12 +346,24 @@ button.bento-card:hover {
 }
 
 .text-button {
+  align-items: center;
+  gap: 4px;
   padding: 2px 4px;
   border: 0;
   background: none;
   color: var(--color-text-primary);
   font-size: 11.5px;
   font-weight: 600;
+}
+
+.text-button:not([hidden]) {
+  display: inline-flex;
+}
+
+.text-button .icon, .batch-action-bar .icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
 }
 
 .text-button:hover {
@@ -710,6 +757,10 @@ button.bento-card:hover {
 
 .icon-button.saved {
   color: #f45b49;
+}
+
+.icon-button.saved svg {
+  fill: currentColor;
 }
 
 .icon-button.known {
@@ -1382,3 +1433,39 @@ button.bento-card:hover {
     grid-template-columns: 1fr;
   }
 }
+
+.batch-action-bar:not([hidden]) {
+  position: sticky;
+  top: 8px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+}
+.batch-action-bar select {
+  flex: 1 1 110px;
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-page);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+}
+#batch-move, #batch-delete {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#batch-move { color: var(--color-bg-surface); background: var(--color-action-primary); }
+#batch-delete { color: var(--color-text-primary); background: var(--color-bg-page); }
+#batch-move:disabled, #batch-delete:disabled { opacity: .5; cursor: default; }

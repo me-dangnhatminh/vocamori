@@ -5,6 +5,13 @@ import type { Database } from "../../types/database";
 type WordInput = Pick<SavedWord, "word" | "context" | "url" | "savedAt" | "deck" | "lemma" | "sourceLanguage" | "targetLanguage" | "partOfSpeech" | "translation" | "phonetic">;
 const LANGUAGE_CODES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
 const LEXEME_CHUNK_SIZE = 250;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function batchIds(value: unknown): string[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > 500 ||
+      value.some(id => typeof id !== "string" || !UUID.test(id))) return null;
+  return [...new Set(value as string[])];
+}
 
 function parseWord(value: unknown, defaults: { sourceLanguage: string; targetLanguage: string }): WordInput | null {
   if (!value || typeof value !== "object") return null;
@@ -41,6 +48,38 @@ export async function handleListWordsRequest(request: Request): Promise<Response
   try {
     const account = await userClient(request);
     if (!account) return unauthorized();
+    if (new URL(request.url).searchParams.get("view") === "matches") {
+      const params = new URL(request.url).searchParams;
+      const term = (params.get("term") || "").trim().normalize("NFC").toLowerCase();
+      const target = params.get("targetLanguage");
+      if (!term || term.length > 100 || (target !== null && !LANGUAGE_CODES.has(target))) {
+        return Response.json({ error: "Invalid term or target language" }, { status: 400 });
+      }
+      const pageSize = 1000;
+      const matching = new Set<number>();
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await account.database.from("forms").select("lexeme_id")
+          .eq("form_key", term).order("id", { ascending: true }).range(offset, offset + pageSize - 1);
+        if (error) return unavailable();
+        for (const form of data) matching.add(form.lexeme_id);
+        if (data.length < pageSize) break;
+      }
+      const lexemeIds = [...matching];
+      const ids: string[] = [];
+      for (let offset = 0; offset < lexemeIds.length; offset += LEXEME_CHUNK_SIZE) {
+        const chunk = lexemeIds.slice(offset, offset + LEXEME_CHUNK_SIZE);
+        for (let page = 0; ; page += pageSize) {
+          let query = account.database.from("vocabs").select("id")
+            .eq("user_id", account.userId).in("lexeme_id", chunk).order("id", { ascending: true });
+          if (target !== null) query = query.eq("target_language_code", target);
+          const { data, error } = await query.range(page, page + pageSize - 1);
+          if (error) return unavailable();
+          for (const row of data) ids.push(row.id);
+          if (data.length < pageSize) break;
+        }
+      }
+      return Response.json({ ids });
+    }
     if (new URL(request.url).searchParams.get("view") === "terms") {
       const words: string[] = [];
       const pageSize = 1000;
@@ -76,7 +115,7 @@ export async function handleListWordsRequest(request: Request): Promise<Response
     const cursor = rawCursor ? parsePaginationCursor(rawCursor) : null;
     if (rawCursor && !cursor) return Response.json({ error: "Invalid cursor" }, { status: 400 });
     let query = account.database.from("vocabs")
-      .select("id,word,context,translation,phonetic,url,saved_at,deck,lexeme_id,target_language_code,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at")
+      .select("id,word,context,translation,phonetic,url,saved_at,deck,lexeme_id,target_language_code,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at,mutation_revision")
       .eq("user_id", account.userId)
       .order("saved_at", { ascending: false })
       .order("id", { ascending: true });
@@ -91,7 +130,7 @@ export async function handleListWordsRequest(request: Request): Promise<Response
     if (lexemeError) return unavailable();
     const lexemesById = new Map((lexemes || []).map(lexeme => [lexeme.id, lexeme]));
     return Response.json({ words: data.map(row => ({
-      id: row.id, word: row.word, context: row.context, translation: row.translation, phonetic: row.phonetic, url: row.url,
+      id: row.id, revision: row.mutation_revision, word: row.word, context: row.context, translation: row.translation, phonetic: row.phonetic, url: row.url,
       savedAt: new Date(row.saved_at).getTime(), deck: row.deck,
       sourceLanguage: lexemesById.get(row.lexeme_id)?.language_code || "en",
       targetLanguage: row.target_language_code,
@@ -111,6 +150,14 @@ export async function handleDeleteWordByNameRequest(request: Request): Promise<R
     const account = await userClient(request);
     if (!account) return unauthorized();
     const body: unknown = await request.json();
+    if (body && typeof body === "object" && "ids" in body) {
+      const ids = batchIds(body.ids);
+      if (!ids) return Response.json({ error: "Invalid word IDs" }, { status: 400 });
+      const { data, error } = await account.database.from("vocabs").delete()
+        .eq("user_id", account.userId).in("id", ids).select("id");
+      if (error) return unavailable();
+      return Response.json({ ok: true, ids: data.map(row => row.id) });
+    }
     const word = body && typeof body === "object" && "word" in body && typeof body.word === "string"
       ? body.word.trim().normalize("NFC") : "";
     if (!word || word.length > 100) return Response.json({ error: "Invalid word" }, { status: 400 });
@@ -121,6 +168,26 @@ export async function handleDeleteWordByNameRequest(request: Request): Promise<R
     const { error } = await query;
     if (error) return unavailable();
     return Response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof SyntaxError) return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    return unavailable();
+  }
+}
+
+export async function handleBatchMoveWordsRequest(request: Request): Promise<Response> {
+  try {
+    const account = await userClient(request);
+    if (!account) return unauthorized();
+    const body: unknown = await request.json();
+    const input = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const ids = batchIds(input.ids);
+    const deck = typeof input.deck === "string" ? input.deck.trim().normalize("NFC") : "";
+    if (!ids || !deck || deck.length > 60) return Response.json({ error: "Invalid word IDs or deck" }, { status: 400 });
+    const { data, error } = await account.database.from("vocabs")
+      .update({ deck, saved_at: new Date().toISOString() }).eq("user_id", account.userId)
+      .in("id", ids).select("id");
+    if (error) return unavailable();
+    return Response.json({ ok: true, ids: data.map(row => row.id) });
   } catch (error) {
     if (error instanceof SyntaxError) return Response.json({ error: "Invalid JSON" }, { status: 400 });
     return unavailable();
@@ -244,7 +311,7 @@ export async function handleMoveWordRequest(request: Request, params: Promise<{ 
     updates.saved_at = new Date().toISOString();
     const { data, error } = await account.database.from("vocabs")
       .update(updates).eq("id", id).eq("user_id", account.userId)
-      .select("id,word,context,translation,phonetic,url,saved_at,deck,lexeme_id,target_language_code,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at").maybeSingle();
+      .select("id,word,context,translation,phonetic,url,saved_at,deck,lexeme_id,target_language_code,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at,mutation_revision").maybeSingle();
     if (error?.code === "23505") return Response.json({ error: "Word already exists" }, { status: 409 });
     if (error) throw error;
     if (!data) return Response.json({ error: "Word not found" }, { status: 404 });
@@ -252,7 +319,7 @@ export async function handleMoveWordRequest(request: Request, params: Promise<{ 
       .select("language_code,lemma,part_of_speech").eq("id", data.lexeme_id).maybeSingle();
     if (lexicalError) throw lexicalError;
     return Response.json({ ok: true, word: {
-      id: data.id, word: data.word, context: data.context, translation: data.translation, phonetic: data.phonetic,
+      id: data.id, revision: data.mutation_revision, word: data.word, context: data.context, translation: data.translation, phonetic: data.phonetic,
       url: data.url, savedAt: new Date(data.saved_at).getTime(), deck: data.deck,
       sourceLanguage: lexeme?.language_code || "en", targetLanguage: data.target_language_code,
       lemma: lexeme?.lemma, partOfSpeech: lexeme?.part_of_speech || "unknown",
@@ -272,8 +339,24 @@ export async function handleDeleteWordRequest(request: Request, params: Promise<
     if (!account) return unauthorized();
     const { id } = await params;
     if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
-    const { error } = await account.database.from("vocabs").delete().eq("id", id).eq("user_id", account.userId);
-    if (error) throw error;
+    const revision = new URL(request.url).searchParams.get("revision");
+    if (revision !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(revision)) {
+      return Response.json({ error: "Invalid revision" }, { status: 400 });
+    }
+    if (revision === null) {
+      const { error } = await account.database.from("vocabs").delete().eq("id", id).eq("user_id", account.userId);
+      if (error) throw error;
+    } else {
+      const { data: deleted, error } = await account.database.from("vocabs").delete()
+        .eq("id", id).eq("user_id", account.userId).eq("mutation_revision", revision).select("id").maybeSingle();
+      if (error) throw error;
+      if (!deleted) {
+        const { data: existing, error: readError } = await account.database.from("vocabs")
+          .select("id").eq("id", id).eq("user_id", account.userId).maybeSingle();
+        if (readError) throw readError;
+        if (existing) return Response.json({ error: "Word changed since deletion was requested" }, { status: 409 });
+      }
+    }
     return Response.json({ ok: true });
   } catch { return Response.json({ error: "Vocabulary service unavailable" }, { status: 503 }); }
 }

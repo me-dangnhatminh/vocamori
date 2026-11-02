@@ -6,11 +6,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useLearningCenter } from "./LearningCenterContext";
 import { learningCenterDestinations } from "./LearningCenterNav";
+import { LanguagePicker } from "./LanguagePicker";
+import { t, translateFixedUi } from "@lingora/shared/i18n";
 
 export function LearningCenterMenu() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, signOut } = useLearningCenter();
+  const { user, signOut, uiLanguage } = useLearningCenter();
+  const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const menuRef = useRef<HTMLDetailsElement>(null);
 
   function closeMenu() {
@@ -35,29 +38,30 @@ export function LearningCenterMenu() {
   }, []);
 
   return <details className="lc-youtube-nav-menu" ref={menuRef}>
-    <summary aria-label="Learning Center menu" title="Learning Center menu">
+    <summary aria-label={ui("Learning Center menu")} title={ui("Learning Center menu")}>
       <Menu aria-hidden="true" size={17} strokeWidth={1.8} />
-      <span className="lc-menu-trigger-label">Menu</span>
+      <span className="lc-menu-trigger-label">{ui("Menu")}</span>
       <ChevronDown className="lc-menu-chevron" aria-hidden="true" size={14} />
     </summary>
     <div className="lc-studio-menu-panel">
       <div className="lc-studio-menu-heading"><span>LINGORA</span><strong>Learning Center</strong></div>
-      <nav aria-label="Learning Center pages">
+      <nav aria-label={ui("Learning Center pages")}>
         {learningCenterDestinations.map(item => {
           const active = item.matches(pathname);
           return <Link key={item.href} href={item.href} onClick={closeMenu}
             className={`lc-studio-menu-link${active ? " active" : ""}`}
             aria-current={active ? "page" : undefined}>
             <item.icon aria-hidden="true" size={18} strokeWidth={1.8} />
-            <span>{item.label}</span>
-            {active && <small>Current</small>}
+            <span>{item.label === "Learning" ? t(uiLanguage, "learning") : ui(item.label)}</span>
+            {active && <small>{ui("Current")}</small>}
           </Link>;
         })}
       </nav>
       <div className="lc-studio-menu-account">
+        <LanguagePicker />
         <span title={user?.email}>{user?.email}</span>
         <button type="button" onClick={() => { closeMenu(); void signOut().then(() => router.replace("/")); }}>
-          <LogOut aria-hidden="true" size={17} strokeWidth={1.8} />Sign out
+          <LogOut aria-hidden="true" size={17} strokeWidth={1.8} />{ui("Sign out")}
         </button>
       </div>
     </div>

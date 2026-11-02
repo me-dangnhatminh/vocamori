@@ -1,6 +1,10 @@
-import { apiRequest } from "../../shared/api";
-import { STORAGE_KEYS, readLocal, removeLocal, writeLocal } from "../../shared/storage";
-import type { DataRecord, Session } from "@lingora/shared";
+import { API_BASE_URL, apiRequest, getCurrentSession } from "../../shared/api";
+import { STORAGE_KEYS, readLocal, removeLocal, withSavedWordsMutation, withSessionMutation, writeLocal } from "../../shared/storage";
+import { sessionIdFromAccessToken, type DataRecord, type SavedWord, type Session } from "@lingora/shared";
+
+function ownerlessSignature(words: SavedWord[]): string {
+  return JSON.stringify(words.filter(word => !word.ownerId).map(word => [word.word, word.savedAt, word.sourceLanguage, word.targetLanguage]).sort());
+}
 
 interface AuthDependencies {
   syncPending(): Promise<void>;
@@ -11,10 +15,66 @@ interface AuthDependencies {
 }
 
 export function createAuthService(dependencies: AuthDependencies) {
+  async function setSignedOutMarker(userId: string, signedOut: boolean) {
+    const stored = await readLocal<{ bridgeSignedOutUsers?: Record<string, boolean> }>({ [STORAGE_KEYS.bridgeSignedOutUsers]: {} });
+    const markers = { ...(stored.bridgeSignedOutUsers || {}) };
+    if (signedOut) markers[userId] = true;
+    else delete markers[userId];
+    await writeLocal({ [STORAGE_KEYS.bridgeSignedOutUsers]: markers });
+  }
+
+  function broadcastSignOut(userId: string, sessionId: string | null) {
+    if (!chrome.tabs?.query) return;
+    chrome.tabs.query({ url: [`${API_BASE_URL}/*`] }, tabs => {
+      for (const tab of tabs || []) if (typeof tab.id === "number") {
+        chrome.tabs.sendMessage(tab.id, { type: "bridge-auth-changed", action: "signed-out", userId, ...(sessionId ? { sessionId } : {}) }, () => void chrome.runtime.lastError);
+      }
+    });
+  }
+
+  async function syncAfterSignIn(session: Session) {
+    try {
+      await Promise.all([dependencies.syncPending(), dependencies.syncPendingSentences()]);
+      await dependencies.syncPreferences();
+      const words = await dependencies.fetchAllWordsFromApi();
+      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+      if (current?.userId === session.userId) await writeLocal({ [STORAGE_KEYS.wordCache]: { userId: session.userId, words, cachedAt: Date.now() } });
+    } catch { /* Retry when the shelf opens. */ }
+    await dependencies.broadcastHighlights();
+  }
+
+  async function localWordCount(session?: Session): Promise<number> {
+    if (!session) return 0;
+    const { savedWords = [], ownerlessWordDecisions = {} } = await readLocal<{
+      savedWords?: SavedWord[]; ownerlessWordDecisions?: Record<string, string>;
+    }>({ [STORAGE_KEYS.savedWords]: [], [STORAGE_KEYS.ownerlessWordDecisions]: {} });
+    return ownerlessWordDecisions[session.userId] === ownerlessSignature(savedWords)
+      ? 0 : savedWords.filter(word => !word.ownerId).length;
+  }
+
   async function handle(message: DataRecord): Promise<DataRecord | null> {
     if (message.type === "auth-state") {
       const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
-      return { email: session?.email || null };
+      return { email: session?.email || null, localWordCount: await localWordCount(session) };
+    }
+    if (message.type === "resolve-local-words") {
+      await withSavedWordsMutation(async () => {
+        const { session, savedWords = [], ownerlessWordDecisions = {}, pendingUndoDeletions = [] } = await readLocal<{
+          session?: Session; savedWords?: SavedWord[]; ownerlessWordDecisions?: Record<string, string>; pendingUndoDeletions?: Array<{ ownerId?: string | null }>;
+        }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.ownerlessWordDecisions, STORAGE_KEYS.pendingUndoDeletions]);
+        if (!session || (message.choice !== "import" && message.choice !== "keep")) throw new Error("Invalid local word choice");
+        if (message.choice === "import" && pendingUndoDeletions.some(item => !item.ownerId)) throw new Error("Finish pending deletion before importing local words.");
+        if (message.choice === "import") {
+          await writeLocal({ [STORAGE_KEYS.savedWords]: savedWords.map(word => word.ownerId ? word : { ...word, ownerId: session.userId }) });
+        } else {
+          await writeLocal({ [STORAGE_KEYS.ownerlessWordDecisions]: { ...ownerlessWordDecisions, [session.userId]: ownerlessSignature(savedWords) } });
+        }
+      });
+      if (message.choice === "import") {
+        try { await dependencies.syncPending(); } catch { /* The owned queue remains for retry. */ }
+      }
+      await dependencies.broadcastHighlights();
+      return { ok: true, localWordCount: 0 };
     }
     if (message.type === "sign-in" || message.type === "sign-up") {
       const result = await apiRequest<DataRecord>("/api/auth/session", {
@@ -27,30 +87,24 @@ export function createAuthService(dependencies: AuthDependencies) {
       });
       const session = result.session as Session | undefined;
       if (session) {
-        await writeLocal({ [STORAGE_KEYS.session]: session });
-        try {
-          await Promise.all([dependencies.syncPending(), dependencies.syncPendingSentences()]);
-          await dependencies.syncPreferences();
-          const words = await dependencies.fetchAllWordsFromApi();
-          await writeLocal({
-            [STORAGE_KEYS.wordCache]: {
-              userId: session.userId,
-              words,
-              cachedAt: Date.now(),
-            },
-          });
-        } catch {
-          // Retry when the shelf opens.
-        }
-        await dependencies.broadcastHighlights();
+        await withSessionMutation(() => writeLocal({ [STORAGE_KEYS.session]: session }));
+        await setSignedOutMarker(session.userId, false);
+        await syncAfterSignIn(session);
       }
       return {
         email: session?.email || null,
+        localWordCount: await localWordCount(session),
         confirmationRequired: result.confirmationRequired || false,
       };
     }
     if (message.type === "sign-out") {
       const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
+      if (typeof message.sessionId === "string" && sessionIdFromAccessToken(session?.accessToken) !== message.sessionId) {
+        return { ok: true, stale: true };
+      }
+      if (typeof message.expectedRefreshToken === "string" && typeof message.sessionId !== "string" && session?.refreshToken !== message.expectedRefreshToken) {
+        return { ok: true, stale: true };
+      }
       if (session) {
         try {
           await apiRequest("/api/auth/session", {
@@ -65,13 +119,88 @@ export function createAuthService(dependencies: AuthDependencies) {
           // Clear the local session even when offline.
         }
       }
-      await removeLocal(STORAGE_KEYS.session);
-      await removeLocal(STORAGE_KEYS.preferencesCache);
+      await withSessionMutation(async () => {
+        const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+        const previousSessionId = sessionIdFromAccessToken(session?.accessToken);
+        const currentSessionId = sessionIdFromAccessToken(current?.accessToken);
+        if (current?.userId !== session?.userId || (previousSessionId
+          ? previousSessionId !== currentSessionId : current?.refreshToken !== session?.refreshToken)) throw new Error("Account changed");
+        await removeLocal([STORAGE_KEYS.session, STORAGE_KEYS.preferencesCache]);
+      });
+      if (session) {
+        await setSignedOutMarker(session.userId, true);
+        broadcastSignOut(session.userId, sessionIdFromAccessToken(session.accessToken));
+      }
       await dependencies.broadcastHighlights();
       return { ok: true };
     }
     return null;
   }
 
-  return { handle };
+  async function handleBridge(message: DataRecord): Promise<DataRecord> {
+    const { session, bridgeSignedOutUsers = {} } = await readLocal<{ session?: Session; bridgeSignedOutUsers?: Record<string, boolean> }>(
+      [STORAGE_KEYS.session, STORAGE_KEYS.bridgeSignedOutUsers]);
+    if (message.type === "bridge-status") return {
+      userId: session?.userId || null, email: session?.email || null,
+      signedOutUserIds: Object.keys(bridgeSignedOutUsers).filter(userId => bridgeSignedOutUsers[userId]), localWordCount: await localWordCount(session),
+    };
+    if (message.type === "bridge-get-session") {
+      if (!session || message.userId !== session.userId) throw new Error("Account changed");
+      return { session: await getCurrentSession(session.userId) };
+    }
+    if (message.type === "bridge-adopt-session") {
+      const incoming = message.session as Session | undefined;
+      if (!incoming || typeof incoming.userId !== "string" || !incoming.userId ||
+          typeof incoming.accessToken !== "string" || !incoming.accessToken || incoming.accessToken.length > 4096 ||
+          typeof incoming.refreshToken !== "string" || !incoming.refreshToken || incoming.refreshToken.length > 4096) throw new Error("Invalid session");
+      if (session && session.userId !== incoming.userId && message.replace !== true) return { conflict: true, email: session.email || null };
+      if (session && session.userId === incoming.userId) {
+        const existingId = sessionIdFromAccessToken(session.accessToken);
+        const incomingId = sessionIdFromAccessToken(incoming.accessToken);
+        // A user who reauthenticated on Web can explicitly replace an older session
+        // of the same account; otherwise the background remains the refresh owner.
+        if (message.replace !== true || !existingId || !incomingId || existingId === incomingId) {
+          return { session: await getCurrentSession(session.userId), localWordCount: await localWordCount(session) };
+        }
+      }
+      const refreshed = await apiRequest<{ session: Session }>("/api/auth/session", {
+        method: "POST", body: JSON.stringify({ action: "refresh", refreshToken: incoming.refreshToken }),
+      });
+      if (!refreshed.session || refreshed.session.userId !== incoming.userId) throw new Error("Invalid session");
+      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+      if (current?.userId !== session?.userId || current?.refreshToken !== session?.refreshToken) throw new Error("Account changed");
+      if (session) {
+        const previousId = sessionIdFromAccessToken(session.accessToken);
+        const signedOut = await handle({ type: "sign-out", expectedRefreshToken: session.refreshToken, ...(previousId ? { sessionId: previousId } : {}) });
+        if (signedOut?.stale) throw new Error("Account changed");
+      }
+      await withSessionMutation(async () => {
+        if ((await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session) throw new Error("Account changed");
+        await writeLocal({ [STORAGE_KEYS.session]: refreshed.session });
+      });
+      await setSignedOutMarker(refreshed.session.userId, false);
+      void syncAfterSignIn(refreshed.session).catch(() => {});
+      return { session: await getCurrentSession(refreshed.session.userId), localWordCount: await localWordCount(refreshed.session) };
+    }
+    if (message.type === "bridge-sign-out") {
+      if (!session || message.userId !== session.userId) throw new Error("Account changed");
+      if (message.sessionId !== undefined) {
+        if (typeof message.sessionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(message.sessionId)) throw new Error("Invalid session ID");
+        if (sessionIdFromAccessToken(session.accessToken) !== message.sessionId) return { ok: true, stale: true };
+      }
+      return (await handle({ type: "sign-out", sessionId: message.sessionId })) || { ok: true };
+    }
+    if (message.type === "bridge-resolve-local-words") {
+      if (!session || message.userId !== session.userId) throw new Error("Account changed");
+      return (await handle({ type: "resolve-local-words", choice: message.choice })) || { ok: true };
+    }
+    if (message.type === "bridge-sync-preferences") {
+      if (!session || message.userId !== session.userId) throw new Error("Account changed");
+      await dependencies.syncPreferences();
+      return { ok: true };
+    }
+    throw new Error("Invalid bridge request");
+  }
+
+  return { handle, handleBridge };
 }

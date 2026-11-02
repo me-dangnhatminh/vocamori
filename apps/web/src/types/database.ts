@@ -103,6 +103,7 @@ export type Database = {
         Row: {
           id: string;
           user_id: string;
+          mutation_revision: string;
           word: string;
           normalized_word: string;
           context: string;
@@ -124,6 +125,7 @@ export type Database = {
         Insert: {
           id?: string;
           user_id: string;
+          mutation_revision?: string;
           word: string;
           normalized_word?: never;
           context?: string;
@@ -145,6 +147,7 @@ export type Database = {
         Update: {
           id?: string;
           user_id?: string;
+          mutation_revision?: string;
           word?: string;
           normalized_word?: never;
           context?: string;

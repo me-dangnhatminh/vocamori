@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lingora.app/schemas/extension-messages.schema.json",
+  "title": "Lingora Chrome Extension Runtime Message Contracts",
+  "description": "Machine-readable contract extracted from apps/extension/src/background/index.ts, apps/extension/src/features/*/background.ts, and apps/extension/src/content/web.ts.",
+  "oneOf": [
+    {
+      "title": "OpenCaptionWordMessage",
+      "type": "object",
+      "required": ["type", "word", "rect"],
+      "properties": {
+        "type": { "const": "open-caption-word" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "context": { "type": "string", "maxLength": 2000 },
+        "rect": {
+          "type": "object",
+          "required": ["left", "top", "bottom", "width"],
+          "properties": {
+            "left": { "type": "number" },
+            "top": { "type": "number" },
+            "bottom": { "type": "number" },
+            "width": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "title": "GetHighlightWordsMessage",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "get-highlight-words" }
+      }
+    },
+    {
+      "title": "TranslateSelectionMessage",
+      "type": "object",
+      "required": ["type", "text", "sourceLanguage", "language"],
+      "properties": {
+        "type": { "const": "translate-selection" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "context": { "type": "string", "maxLength": 500 },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
+        "engine": { "type": "string" },
+        "apiKey": { "type": "string" },
+        "model": { "type": "string" },
+        "compare": { "type": "boolean" }
+      }
+    },
+    {
+      "title": "LookupWordMessage",
+      "type": "object",
+      "required": ["type", "word", "sourceLanguage", "language"],
+      "properties": {
+        "type": { "const": "lookup-word" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
+        "engine": { "type": "string" }
+      }
+    },
+    {
+      "title": "TranslateCaptionMessage",
+      "type": "object",
+      "required": ["type", "source", "sourceLanguage", "language"],
+      "properties": {
+        "type": { "const": "translate-caption" },
+        "source": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
+        "engine": { "type": "string" }
+      }
+    },
+    {
+      "title": "RecordOrGetWordLookupCountMessage",
+      "type": "object",
+      "required": ["type", "word"],
+      "properties": {
+        "type": { "enum": ["record-word-lookup", "get-word-lookup-count"] },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 }
+      }
+    },
+    {
+      "title": "SaveCaptionSentenceMessage",
+      "type": "object",
+      "required": ["type", "sourceText", "translatedText", "sourceLanguage", "targetLanguage", "timestampMs"],
+      "properties": {
+        "type": { "const": "save-caption-sentence" },
+        "sourceText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "translatedText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" },
+        "timestampMs": { "type": "integer", "minimum": 0, "maximum": 864000000 }
+      }
+    },
+    {
+      "title": "SaveSelectionSentenceMessage",
+      "type": "object",
+      "required": ["type", "sourceText", "translatedText", "sourceLanguage", "targetLanguage"],
+      "properties": {
+        "type": { "const": "save-selection-sentence" },
+        "sourceText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "translatedText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" }
+      }
+    },
+    {
+      "title": "SyncPendingSentencesMessage",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "sync-pending-sentences" }
+      }
+    },
+    {
+      "title": "SaveWordMessage",
+      "type": "object",
+      "required": ["type", "item"],
+      "properties": {
+        "type": { "const": "save-word" },
+        "item": {
+          "type": "object",
+          "required": ["word", "context"],
+          "properties": {
+            "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "context": { "type": "string", "maxLength": 2000 },
+            "translation": { "type": "string", "maxLength": 500 },
+            "phonetic": { "type": "string", "maxLength": 120 },
+            "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+            "lemma": { "type": "string", "maxLength": 100 },
+            "partOfSpeech": { "type": "string", "maxLength": 80 },
+            "sourceLanguage": { "type": "string" },
+            "targetLanguage": { "type": "string" },
+            "url": { "type": "string" }
+          }
+        }
+      }
+    },
+    {
+      "title": "ReviewWordMessage",
+      "type": "object",
+      "required": ["type", "word"],
+      "properties": {
+        "type": { "const": "review-word" },
+        "id": { "type": "string", "format": "uuid" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "grade": { "enum": ["again", "hard", "good", "easy"] }
+      }
+    },
+    {
+      "title": "OpenCaptionStudioMessage",
+      "type": "object", "required": ["type", "transfer"],
+      "properties": { "type": { "const": "open-caption-studio" }, "transfer": {
+        "type": "object", "required": ["videoId", "language", "positionMs", "cues", "truncated"],
+        "properties": { "videoId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$" }, "language": { "type": "string" },
+          "positionMs": { "type": "integer", "minimum": 0, "maximum": 864000000 }, "truncated": { "type": "boolean" },
+          "cues": { "type": "array", "maxItems": 500, "items": { "type": "object", "required": ["startMs", "endMs", "sourceText"],
+            "properties": { "startMs": { "type": "integer", "minimum": 0 }, "endMs": { "type": "integer", "minimum": 1 }, "sourceText": { "type": "string", "minLength": 1, "maxLength": 1000 } } } } }
+      } }
+    },
+    {
+      "title": "ReadOrAcknowledgeStudioCaptionTransferMessage",
+      "type": "object", "required": ["type", "id", "userId"],
+      "properties": { "type": { "enum": ["read-studio-caption-transfer", "ack-studio-caption-transfer"] },
+        "id": { "type": "string", "format": "uuid" }, "userId": { "type": "string", "minLength": 1 } }
+    },
+    {
+      "title": "ListSaveDecksMessage", "type": "object", "required": ["type"],
+      "properties": { "type": { "const": "list-save-decks" } }
+    },
+    {
+      "title": "SelectSaveDeckMessage", "type": "object", "required": ["type", "deck"],
+      "properties": { "type": { "const": "select-save-deck" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 } }
+    },
+    {
+      "title": "ListRejectedSyncMessage", "type": "object", "required": ["type"],
+      "properties": { "type": { "const": "list-rejected-sync" } }
+    },
+    {
+      "title": "RetryRejectedSyncMessage", "type": "object", "required": ["type", "id"],
+      "properties": { "type": { "const": "retry-rejected-sync" }, "id": { "type": "string", "format": "uuid" }, "patch": { "type": "object" } }
+    },
+    {
+      "title": "ClearRejectedSyncMessage", "type": "object", "required": ["type"],
+      "properties": { "type": { "const": "clear-rejected-sync" }, "id": { "type": "string", "format": "uuid" },
+        "ids": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } } },
+      "anyOf": [{ "required": ["id"] }, { "required": ["ids"] }]
+    },
+    {
+      "title": "ListWordDeletionCandidatesMessage", "type": "object", "required": ["type", "word"],
+      "properties": { "type": { "const": "list-word-deletion-candidates" }, "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "targetLanguage": { "type": "string" } }
+    },
+    {
+      "title": "StageWordDeletionMessage", "type": "object", "required": ["type", "word"],
+      "properties": { "type": { "const": "stage-word-deletion" }, "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "id": { "type": "string", "format": "uuid" }, "targetLanguage": { "type": "string" },
+        "sourceLanguage": { "type": "string" }, "lemma": { "type": "string", "maxLength": 100 }, "partOfSpeech": { "type": "string", "maxLength": 80 },
+        "revision": { "type": "string", "format": "uuid" }, "savedAt": { "type": "number", "minimum": 0 },
+        "queueMutationId": { "type": "string", "format": "uuid" }, "expectedOwnerId": { "type": ["string", "null"] } }
+    },
+    {
+      "title": "CancelWordDeletionMessage", "type": "object", "required": ["type", "operationId"],
+      "properties": { "type": { "const": "cancel-word-deletion" }, "operationId": { "type": "string", "format": "uuid" } }
+    },
+    {
+      "title": "DismissUndoNoticeMessage", "type": "object", "required": ["type", "id"],
+      "properties": { "type": { "const": "dismiss-undo-notice" }, "id": { "type": "string", "format": "uuid" } }
+    },
+    {
+      "title": "ListPendingUndoMessage", "type": "object", "required": ["type"],
+      "properties": { "type": { "const": "list-pending-undo" } }
+    },
+    {
+      "title": "MoveWordMessage", "type": "object", "required": ["type", "word", "deck"],
+      "properties": { "type": { "const": "move-word" }, "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "id": { "type": "string", "format": "uuid" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "expectedOwnerId": { "type": ["string", "null"] }, "sourceLanguage": { "type": "string" }, "targetLanguage": { "type": "string" },
+        "lemma": { "type": "string", "maxLength": 100 }, "partOfSpeech": { "type": "string", "maxLength": 80 }, "queueMutationId": { "type": "string", "format": "uuid" } }
+    },
+    {
+      "title": "CreateDeckMessage", "type": "object", "required": ["type", "deck"],
+      "properties": { "type": { "const": "create-deck" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "expectedOwnerId": { "type": ["string", "null"] } }
+    },
+    {
+      "title": "UpdateWordMessage", "type": "object", "required": ["type", "word", "context", "translation"],
+      "properties": { "type": { "const": "update-word" }, "word": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "format": "uuid" }, "context": { "type": "string", "maxLength": 2000 },
+        "translation": { "type": "string", "maxLength": 500 }, "expectedOwnerId": { "type": ["string", "null"] },
+        "sourceLanguage": { "type": "string" }, "targetLanguage": { "type": "string" }, "lemma": { "type": "string" },
+        "partOfSpeech": { "type": "string" }, "queueMutationId": { "type": "string", "format": "uuid" } }
+    },
+    {
+      "title": "AuthAndShelfPopupMessages",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "auth-state",
+            "sign-in",
+            "sign-up",
+            "sign-out",
+            "sync-preferences",
+            "list-words",
+            "delete-word",
+            "rename-deck",
+            "delete-deck"
+          ]
+        }
+      }
+    },
+    {
+      "title": "BridgeStatusMessage",
+      "type": "object", "required": ["type"],
+      "properties": { "type": { "const": "bridge-status" } }
+    },
+    {
+      "title": "BridgeSessionActionMessage",
+      "type": "object", "required": ["type", "userId"],
+      "properties": { "type": { "enum": ["bridge-get-session", "bridge-sync-preferences"] }, "userId": { "type": "string", "minLength": 1 } }
+    },
+    {
+      "title": "BridgeSignOutMessage",
+      "type": "object", "required": ["type", "userId"],
+      "properties": { "type": { "const": "bridge-sign-out" }, "userId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }
+    },
+    {
+      "title": "BridgeAdoptSessionMessage",
+      "type": "object", "required": ["type", "session"],
+      "properties": { "type": { "const": "bridge-adopt-session" }, "replace": { "type": "boolean" },
+        "session": { "type": "object", "required": ["userId", "accessToken", "refreshToken"],
+          "properties": { "userId": { "type": "string", "minLength": 1 },
+            "accessToken": { "type": "string", "minLength": 1, "maxLength": 4096 },
+            "refreshToken": { "type": "string", "minLength": 1, "maxLength": 4096 } } } }
+    },
+    {
+      "title": "ResolveLocalWordsMessage",
+      "type": "object", "required": ["type", "choice"],
+      "properties": { "type": { "enum": ["resolve-local-words", "bridge-resolve-local-words"] },
+        "userId": { "type": "string", "minLength": 1 }, "choice": { "enum": ["import", "keep"] } },
+      "allOf": [{ "if": { "properties": { "type": { "const": "bridge-resolve-local-words" } } }, "then": { "required": ["userId"] } }]
+    },
+    {
+      "title": "BridgeAuthChangedMessage",
+      "type": "object", "required": ["type", "action", "userId"],
+      "properties": { "type": { "const": "bridge-auth-changed" }, "action": { "const": "signed-out" },
+        "userId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }
+    },
+    {
+      "title": "TabContentScriptInboundMessages",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "refresh-highlights",
+            "open-word-card",
+            "get-page-vocabulary"
+          ]
+        }
+      }
+    }
+  ]
+}

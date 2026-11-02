@@ -4,7 +4,6 @@ export function PopupMarkup() {
       <header className="popup-header">
         <div className="brand-wrap">
           <img className="brand-logo" src="lingora-logo-horizontal.svg" alt="Lingora" />
-          <span className="plan-badge" id="popup-sync-pill">{"Free"}</span>
         </div>
         <button type="button" id="open-vocabulary" className="open-vocabulary-pill" title="Open sidebar workspace">
           <span>{"Workspace"}</span>
@@ -13,6 +12,9 @@ export function PopupMarkup() {
         </button>
       </header>
       <section className="language-section card-surface" aria-label="Languages">
+        <label className="language-row" htmlFor="ui-language"><span id="ui-language-label">{"Interface language"}</span>
+          <select id="ui-language"><option value="en">{"English"}</option><option value="vi">{"Tiếng Việt"}</option></select>
+        </label>
         <label className="language-row" htmlFor="source-language">
           <span>{"Learning"}</span>
           <select id="source-language">
@@ -81,7 +83,7 @@ export function PopupMarkup() {
               {" "}
               <small>{"When on, phrases translate immediately; single words wait for the icon."}</small>
             </span>
-            <input type="checkbox" id="auto-translate-selection" role="switch" defaultChecked={true} />
+            <input type="checkbox" id="auto-translate-selection" role="switch" />
           </label>
           {" "}
           <label className="switch-row" htmlFor="saved-word-hover-translation">
@@ -155,6 +157,11 @@ export function PopupMarkup() {
                 <span id="account-email"></span>
                 {" "}
                 <button type="button" id="sign-out" className="btn-secondary">{"Sign out"}</button>
+                <div id="local-words-choice" hidden={true}>
+                  <p id="local-words-message"></p>
+                  <button type="button" id="import-local-words" className="btn-primary">{"Import into account"}</button>{" "}
+                  <button type="button" id="keep-local-words" className="btn-secondary">{"Keep locally"}</button>
+                </div>
               </div>
               <p id="account-status" role="status" aria-live="polite"></p>
             </div>

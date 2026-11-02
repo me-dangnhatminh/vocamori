@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parents[1]
-source = root / "dist"
+source = root / ".output" / "chrome-mv3"
 destination = root.parent / "web" / "public" / "lingora-extension.zip"
 origin = (os.environ.get("EXTENSION_API_ORIGIN") or
           (f"https://{os.environ['VERCEL_URL']}" if os.environ.get("VERCEL_URL") else "http://localhost:3000")).rstrip("/")

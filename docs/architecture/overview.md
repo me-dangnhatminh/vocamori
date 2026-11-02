@@ -1,0 +1,205 @@
+---
+id: DOC-ARCH-001
+title: Lingora System Architecture, Module Boundaries & Data Flows
+type: architecture
+status: draft
+owner: architecture-governance
+version: 1.0.0
+last_reviewed: 2026-10-27
+implementation_state: existing
+evidence_level: observed
+depends_on:
+  - DOC-INDEX-001
+  - DOC-CONST-001
+related_docs:
+  - DOC-ARCH-002
+  - ADR-001
+  - ADR-003
+  - ADR-004
+  - ADR-005
+  - ADR-006
+  - ADR-007
+---
+
+# `docs/architecture/overview.md` — System Architecture Overview
+
+This document describes the architecture observed in the `lingora-workspace` repository (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `apps/*`, `packages/*`, and `supabase/`).
+
+---
+
+## 1. High-Level System Topology (`Observed`)
+
+Lingora is a **pnpm monorepo** (`pnpm@12.5.1`) comprising two runtime applications (`apps/web`, `apps/extension`), two internal shared packages (`packages/shared`, `packages/ui`), and a Supabase PostgreSQL 17 backend (`supabase/`).
+
+```mermaid
+graph TD
+  subgraph "Browser Client Surfaces"
+    WEB_UI["apps/web (Client)<br/>Landing (/), Dashboard (/home),<br/>Learning (/learning), Vocab (/learning/vocab),<br/>YouTube Studio (/learning/youtube/[id])"]
+    EXT_CS_YT["apps/extension Content Script<br/>youtube.content.ts -> src/content/youtube.ts<br/>(Shadow DOM HUD & Drawer on youtube.com)"]
+    EXT_CS_WEB["apps/extension Content Script<br/>web.content.ts -> src/content/web.ts<br/>(Shadow DOM Bubble, Hover Card & Highlights)"]
+    EXT_UI["apps/extension UI Surfaces<br/>Popup (popup.html) &<br/>Side Panel (vocabulary.html)"]
+  end
+
+  subgraph "Extension Background Layer"
+    EXT_BG["apps/extension Service Worker<br/>entrypoints/background.ts -> src/background/index.ts<br/>Features: auth, vocabulary, translation, dictionary, preferences, learning-center"]
+    CHROME_STORE[("chrome.storage.local &<br/>chrome.storage.sync")]
+  end
+
+  subgraph "Next.js 15 Server Layer (apps/web)"
+    NEXT_API["App Router Route Handlers (/api/**)<br/>runtime = 'nodejs'<br/>auth/session, words, decks, sentences, reviews,<br/>preferences, learning/overview, translate, dictionary"]
+    RATE_LIMIT["In-Memory Rate Limiter<br/>apps/web/src/lib/rate-limit.ts"]
+    SUPA_CLIENT["Request-Scoped Supabase Verifier<br/>apps/web/src/lib/supabase/server.ts<br/>(authClient & userClient)"]
+  end
+
+  subgraph "Shared Workspace Packages"
+    PKG_SHARED["@lingora/shared<br/>Pure TS Domain Library (Zero Deps)"]
+    PKG_UI["@lingora/ui<br/>CSS Tokens, Brand SVGs & React 19 Components"]
+  end
+
+  subgraph "Data & External Integrations"
+    SUPABASE_DB[("Supabase Auth & PostgreSQL 17<br/>RLS + Security Definer RPCs<br/>OntoLex-Lemon + User Tables")]
+    EXT_PROVIDERS["External Translation & Dictionary APIs<br/>Google GTX, SiliconFlow AI, MyMemory,<br/>Lingva/Plausibility, MS Edge Fallback,<br/>Free Dictionary API (api.dictionaryapi.dev)"]
+  end
+
+  EXT_CS_YT <-->|"chrome.runtime.sendMessage"| EXT_BG
+  EXT_CS_WEB <-->|"chrome.runtime.sendMessage"| EXT_BG
+  EXT_UI <-->|"chrome.runtime.sendMessage"| EXT_BG
+  EXT_BG <--> CHROME_STORE
+  EXT_BG -->|"HTTPS Fetch (__LINGORA_API_ORIGIN__)"| NEXT_API
+  EXT_BG -.->|"Direct Fallback on Network TypeError"| EXT_PROVIDERS
+  WEB_UI -->|"Fetch (/api/** + Bearer JWT)"| NEXT_API
+  NEXT_API --> RATE_LIMIT
+  NEXT_API --> SUPA_CLIENT
+  SUPA_CLIENT -->|"Publishable Key + User Bearer JWT"| SUPABASE_DB
+  NEXT_API -->|"Server-side Fetch (8s timeout)"| EXT_PROVIDERS
+
+  WEB_UI -.-> PKG_SHARED
+  WEB_UI -.-> PKG_UI
+  NEXT_API -.-> PKG_SHARED
+  EXT_BG -.-> PKG_SHARED
+  EXT_CS_YT -.-> PKG_SHARED
+  EXT_CS_WEB -.-> PKG_SHARED
+  EXT_CS_WEB -.-> PKG_UI
+  EXT_UI -.-> PKG_SHARED
+  EXT_UI -.-> PKG_UI
+```
+
+---
+
+## 2. Monorepo Module Boundaries & Responsibilities (`Observed`)
+
+Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/extension/tests/src-architecture.test.cjs` (see [`ADR-001`](decisions/ADR-001-pnpm-monorepo-boundaries.md)):
+
+| Workspace Package | Path | Responsibility | Allowed Workspace Imports | Prohibited Imports |
+| :--- | :--- | :--- | :--- | :--- |
+| `@lingora/shared` | `packages/shared/` | Pure TypeScript domain models, constants, Unicode/cursor utilities, deck migration, English/CJK linguistics, Shadowing/Dictation token alignment, SM-2 SRS calculations, and preference validation. | None (internal relative imports only) | Any external npm runtime dependency, `chrome`, `next`, `react`, `react-dom`, DOM globals, `@lingora/*` |
+| `@lingora/ui` | `packages/ui/` | CSS design tokens (`tokens.css`), component styles (`components.css` with `.lg-*` prefix), SVG brand assets (`Logo`), UI hooks, and React 19 primitives. | `react`, `react-dom` (peer dependencies) | `@lingora/web`, `@lingora/extension`, `@lingora/shared`, external CSS-in-JS |
+| `@lingora/web` | `apps/web/` | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`). | `@lingora/shared`, `@lingora/ui`, `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@lingora/extension` |
+| `@lingora/extension` | `apps/extension/` | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/shared/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@lingora/shared`, `@lingora/ui`, `react`, `react-dom`, `wxt` | `@lingora/web`, raw `.js` files in `src/` |
+
+---
+
+## 3. Component & Layer Breakdown
+
+### 3.1 `apps/web` (Next.js 15 Application)
+- **App Router Pages (`apps/web/src/app/`)**:
+  - `layout.tsx`: Loads `@lingora/ui/tokens.css`, global styles, theme initialization script (`lingora-theme` in `localStorage`), and wraps the app in `<LearningCenterProvider>` and the durable deletion coordinator.
+  - `page.tsx`: Public landing page with interactive caption/word-shelf preview (`lingora-demo-saved-words` in `localStorage`), extension download link (`/lingora-extension.zip`), and authentication modal.
+  - `home/page.tsx`: Authenticated dashboard calling `GET /api/learning/overview`.
+  - `learning/page.tsx`: Hub to choose between YouTube Studio and Vocabulary Review.
+  - `learning/vocab/page.tsx`: Renders `<RecallDeckWorkspace />` (Deck Library, Deck Detail, Study Session, and Saved Sentences tab).
+  - `learning/youtube/page.tsx` & `learning/youtube/[id]/page.tsx`: Video catalog and interactive YouTube Studio with `<YouTubePlayer />`, transcript editor/importer, word lookup portal, and Watch/Shadowing/Dictation controls.
+- **API Route Layer (`apps/web/src/app/api/**/route.ts`)**:
+  - All 12 route files export `const runtime = "nodejs"`, invoke `rateLimitResponse` where configured (`auth`: 30/min, `translate`: 120/min, `dictionary`: 120/min), and delegate directly to `apps/web/src/features/**/server.ts`.
+- **Feature Server Modules (`apps/web/src/features/**/server.ts`)**:
+  - `auth/server.ts`: `handleSessionRequest` (`sign-in`, `sign-up`, `refresh`, `sign-out`).
+  - `vocabulary/server.ts`: `handleListWordsRequest` (`?view=terms`, `?offset=`, `?cursor=`), `handleSaveWordsRequest` (batches `ensure_lexemes` in chunks of 250, then calls `upsert_user_vocabs`), `handleMoveWordRequest`, `handleDeleteWordRequest`, `handleDeleteWordByNameRequest`.
+  - `learning-center/decks-server.ts`: `handleListDecksRequest`, `handleCreateDeckRequest`, `handleRenameDeckRequest`, `handleDeleteDeckRequest`.
+  - `learning-center/sentences-server.ts`: `handleListSentencesRequest`, `handleSaveSentenceRequest`, `handleDeleteSentenceRequest`.
+  - `learning-center/reviews-server.ts`: `handleReviewRequest` (`review_vocab` RPC).
+  - `learning-center/overview-server.ts`: `handleLearningOverviewRequest` (`learning_overview` RPC).
+  - `preferences/server.ts`: `handleGetPreferencesRequest`, `handlePatchPreferencesRequest`.
+  - `translation/server.ts`: `handleTranslationRequest` (5 providers, fallback chain, `compare` mode, `analyzeSourceText`).
+  - `dictionary/server.ts`: `handleDictionaryLookupRequest` (Free Dictionary API + lemma fallback), `handleDictionaryAudioRequest` (HTTPS audio stream proxy).
+
+### 3.2 `apps/extension` (Chrome Manifest V3 Extension)
+- **Entrypoints (`apps/extension/entrypoints/`)**:
+  - `background.ts` → `startBackground()` (`src/background/index.ts`).
+  - `web.content.ts` (matches `http://*/*`, `https://*/*`, `document_idle`) → `startWebContent()` (`src/content/web.ts`).
+  - `youtube.content.ts` (matches `https://www.youtube.com/*`, `document_idle`) → `startYoutubeContent()` (`src/content/youtube.ts`).
+  - `popup/main.tsx` → renders `<PopupMarkup />` and runs `mountPopup()` (`src/ui/popup.ts`).
+  - `vocabulary.sidepanel/main.tsx` → renders `<VocabularyMarkup />` and runs `mountVocabulary()` (`src/ui/vocabulary.ts`).
+- **UI Pattern in Popup & Side Panel**:
+  - Uses a **Static React Markup + Imperative DOM Controller** pattern: `<PopupMarkup />` and `<VocabularyMarkup />` render semantic HTML shells once via React 19 (`createRoot`), and `useLayoutEffect` immediately runs `mountPopup()` / `mountVocabulary()` to bind event listeners and mutate DOM state imperatively. This allows `apps/extension/tests/render-ui-markup.cjs` to render the TSX components via `renderToStaticMarkup` into `jsdom` during Node tests.
+- **Content Script Isolation**:
+  - Both `web.ts` (`#lingora-web-tools-root`) and `youtube.ts` (`#lingora-extension-root`) attach an open Shadow DOM (`attachShadow({ mode: "open" })`) with `:host { all: initial }` so page styles never leak into extension UI and extension styles (other than `<mark data-lingora-*>` and `.ytp-caption-window-container` opacity) never break host pages.
+
+---
+
+## 4. Key Data Flows (`Observed`)
+
+### 4.1 Authentication & Protected API Request Flow
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Client as Web App or Extension Background
+  participant API as Next.js Route (/api/*)
+  participant SupaLib as lib/supabase/server.ts (userClient)
+  participant SupaAuth as Supabase Auth (/auth/v1/user)
+  participant SupaDB as PostgreSQL 17 (RLS / RPC)
+
+  Client->>Client: Check session expiry (refresh if expiresAt <= now + 60s)
+  Client->>API: HTTP Request + Authorization: Bearer <accessToken>
+  API->>SupaLib: userClient(request)
+  SupaLib->>SupaAuth: verifier.auth.getUser(token)
+  alt Invalid or Expired Token
+    SupaAuth-->>SupaLib: error
+    SupaLib-->>API: null
+    API-->>Client: 401 { error: "Sign in required" }
+  else Valid User
+    SupaAuth-->>SupaLib: data.user (userId)
+    SupaLib-->>API: { database (with Bearer header), userId }
+    API->>SupaDB: Table query (RLS: auth.uid() = user_id) or RPC
+    SupaDB-->>API: Scoped rows / JSONB result
+    API-->>Client: 200 / 201 JSON response
+  end
+```
+
+### 4.2 Extension Offline-First Save & Synchronization Flow
+```mermaid
+sequenceDiagram
+  autonumber
+  participant CS as Content Script / Side Panel
+  participant BG as Extension Background (vocabulary/background.ts)
+  participant Local as chrome.storage.local
+  participant API as Next.js API (/api/words, /api/reviews, /api/sentences)
+
+  CS->>BG: chrome.runtime.sendMessage({ type: "save-word", item })
+  BG->>Local: Read session
+  alt Signed In & Online
+    BG->>BG: syncPending() (flush prior queued saves/edits/deletes/reviews)
+    BG->>API: POST /api/words
+    API-->>BG: 200 { saved: 1 }
+    BG->>Local: Update wordCache & broadcastHighlights()
+    BG-->>CS: { saved: true }
+  else Offline or Unauthenticated
+    BG->>Local: Queue in savedWords (tagged with ownerId or null)
+    BG->>BG: broadcastHighlights()
+    BG-->>CS: { saved: true, pending: true }
+  end
+```
+
+---
+
+## 5. Build, Packaging & Deployment Topology (`Observed`)
+
+1. **Extension Build (`pnpm build:ext`)**:
+   - Runs `wxt build -b chrome --mv3` inside `apps/extension`.
+   - Injects `__LINGORA_API_ORIGIN__` (`process.env.EXTENSION_API_ORIGIN`, `https://${process.env.VERCEL_URL}`, or `http://localhost:3000`) via Vite `define` and into `manifest.json` `host_permissions` (`apps/extension/wxt.config.ts`).
+2. **Extension Packaging (`pnpm package:extension`)**:
+   - Runs `pnpm build:ext && python3 apps/extension/scripts/package_extension.py`.
+   - Validates `apps/extension/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `apps/web/public/lingora-extension.zip`.
+3. **Web Prebuild & Vercel Deployment (`pnpm build:web`)**:
+   - `apps/web/package.json` defines `"prebuild": "pnpm --dir ../.. package:extension"`.
+   - Every `next build` automatically packages the extension into `apps/web/public/lingora-extension.zip` so users can download the extension directly from the web landing page (`/lingora-extension.zip`).
+   - On Vercel (`VERCEL=1`), both `wxt.config.ts` and `package_extension.py` fail the build if `EXTENSION_API_ORIGIN` / `VERCEL_URL` resolves to `http://localhost:3000`.

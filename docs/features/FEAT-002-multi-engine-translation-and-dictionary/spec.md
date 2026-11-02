@@ -1,0 +1,134 @@
+---
+id: FEAT-002
+title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
+type: feature-spec
+status: draft
+owner: backend
+version: 1.0.0
+last_reviewed: 2026-10-27
+implementation_state: existing
+evidence_level: observed
+depends_on:
+  - DOC-INDEX-001
+  - DOC-PROD-003
+  - ADR-004
+  - ADR-007
+related_docs:
+  - DOC-CONTRACT-001
+  - DOC-CONFLICTS-001
+  - DOC-TRACE-001
+---
+
+# FEAT-002: Multi-Engine Translation, Dictionary Lookup & Text Analysis
+
+## 1. Metadata
+- **Feature ID**: `FEAT-002`
+- **Status**: `draft` (retrospective specification of verified implementation)
+- **Implementation State**: `existing`
+- **Evidence Level**: `observed`
+- **Owner**: `backend` / `shared-domain` / `extension`
+
+## 2. Feature Overview
+Provides multi-provider neural and LLM text translation (`POST /api/translate`), English dictionary lookup with morphological stem fallback and proxied pronunciation audio (`POST /api/dictionary`, `GET /api/dictionary/audio`), deterministic CEFR & morphological text analysis (`analyzeSourceText`), and browser-direct fallback in the Chrome Extension when the Next.js server is unreachable.
+
+## 3. Goal
+Ensure fast, resilient translation and word lookup across 11 languages without requiring end users to configure paid API keys, while supporting context-aware LLM translation (`siliconflow`) when authenticated.
+
+## 4. Actors and Permissions
+- **Anonymous Caller**: Can call `POST /api/translate` (120 req/min/IP), `POST /api/dictionary` (120 req/min/IP), and `GET /api/dictionary/audio` using free providers (`google`, `mymemory`, `libretranslate`, `microsoft`), or supplying their own `apiKey` for `siliconflow`. Cannot use the server's `process.env.SILICONFLOW_API_KEY` (`BR-AUTH-002`).
+- **Authenticated Caller**: Same capabilities as Anonymous, plus automatic access to the server's `process.env.SILICONFLOW_API_KEY` when `engine === "siliconflow"` or `compare === true`.
+
+## 5. Scope
+- Translation engine catalog and normalization (`packages/shared/src/constants/index.ts`).
+- English lemmatization (`deriveLemmaCandidates`, `lemmatizeEnglishWord`), CJK segmentation (`segmentCaptionTokens`), and source text analysis (`analyzeSourceText`) in `packages/shared/src/linguistics/index.ts`.
+- Next.js translation handler (`apps/web/src/features/translation/server.ts`) and dictionary/audio handlers (`apps/web/src/features/dictionary/server.ts`).
+- Extension translation and dictionary background services (`apps/extension/src/features/translation/background.ts`, `apps/extension/src/features/dictionary/background.ts`).
+
+## 6. Out of Scope
+- Non-English monolingual dictionary definitions (`fetchDictionaryEntry` is invoked only when `singleWord && sourceLanguage === "en"` in `apps/extension/src/features/translation/background.ts:249`).
+- Writing fetched Free Dictionary API entries into the PostgreSQL `senses` / `sense_glosses` / `pronunciations` tables (see [`CONFLICT-005`](../../operations/conflicts.md#conflict-005-ontolex-lemon-sense-and-pronunciation-tables-provisioned-in-sql-but-unused-by-dictionary-api)).
+
+## 7. Preconditions
+- Outbound HTTPS connectivity from the Next.js server (or user's browser for direct fallback) to translation and dictionary providers.
+
+## 8. Functional Requirements
+- **`REQ-004`**: Translate text across 11 supported languages (`vi`, `en`, `ja`, `ko`, `fr`, `es`, `de`, `zh`, `it`, `pt`, `ru`) using 5 engines (`google`, `siliconflow`, `mymemory`, `libretranslate`, `microsoft`), with fallback chain and optional `compare: true`.
+- **`REQ-005`**: Fall back to direct provider requests in the Extension (`directFallbackTranslate`, `fetchDirectDictionaryApi`) when the Next.js API is unreachable (`TypeError`).
+- **`REQ-006`**: Look up single English words (`POST /api/dictionary`) across candidate lemmas (`deriveLemmaCandidates`) and proxy pronunciation audio (`GET /api/dictionary/audio`).
+- **`REQ-007`**: Attach `analyzeSourceText(text)` summary (`wordCount`, `sentenceCount`, `estimatedLevel`, `keyTerms`, `grammarPatterns`) to translation responses.
+
+## 9. Business Rules
+- **`BR-AUTH-002`**: Server `SILICONFLOW_API_KEY` is used only when `request.headers.has("authorization")` and `await userClient(request)` succeeds (`apps/web/src/features/translation/server.ts:276`).
+- **`BR-DICT-001`**: `/api/dictionary/audio` only proxies `https:` URLs hosted on `api.dictionaryapi.dev` or `ssl.gstatic.com` (`apps/web/src/features/dictionary/server.ts:2`).
+- **Text Length & Pattern Constraints**:
+  - `POST /api/translate`: `text` must be `1..2000` NFC-trimmed chars (`translation/server.ts:5`).
+  - Extension `translate-caption`: `source` must be `1..2000` chars (`translation/background.ts:323`); cached in memory for 5 minutes (max 300 entries).
+  - Extension `translate-selection`: `text` must be `1..1000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../operations/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog)).
+  - `POST /api/dictionary`: `word` must match `/^\p{L}[\p{L}\p{M}'’\-]*$/u` and be `1..100` chars (`dictionary/server.ts:3, 18`).
+
+## 10. Main Flows
+1. **Translation Request Flow (`POST /api/translate`)**:
+   - Validates `text` (`1..2000` chars), `sourceLanguage`, and `targetLanguage`.
+   - Computes `analysis = analyzeSourceText(text)`.
+   - If `sourceLanguage === targetLanguage`, returns immediately with `{ translation: text, engine: "identity", fallback: false, analysis }`.
+   - If `compare === true`, runs `["google", "mymemory", "libretranslate", ...(apiKey ? ["siliconflow"] : [])]` in parallel via `Promise.allSettled` and returns `comparisons` with per-engine latency.
+   - Otherwise iterates through `buildProviderOrder(engine)` (`[preferredEngine, ...["google", "mymemory", "libretranslate", "microsoft"]]`), returning the first successful translation with `fallback: provider !== engine`.
+2. **Dictionary Lookup Flow (`POST /api/dictionary`)**:
+   - Generates candidate base forms via `deriveLemmaCandidates(word)` (e.g., `"stories"` → `["stories", "story"]`).
+   - Queries `https://api.dictionaryapi.dev/api/v2/entries/en/{candidate}` sequentially until an entry is found.
+   - Rewrites each `phonetics[].audio` URL to `/api/dictionary/audio?url=<encoded>` and returns `{ entry: { ...value, surfaceWord: word, lemma } }`.
+
+## 11. Alternative Flows
+- **MyMemory Byte-Limit Chunking (`translation/server.ts:72-122`)**: When text exceeds 460 UTF-8 bytes, `splitTextByByteLimit` splits by sentence boundaries (or word boundaries for long sentences) into up to 5 chunks and translates each chunk via `api.mymemory.translated.net/get`.
+- **Extension Direct Browser Fallback (`translation/background.ts:194`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error.
+
+## 12. Edge Cases
+- **Dictionary Unavailable During Word Lookup (`translation/background.ts:248-265`)**: `lookupWord` and `translateSelection` run translation and dictionary lookup via `Promise.allSettled`. If the dictionary fails but translation succeeds, the response still succeeds with `dictionaryUnavailable: true`.
+- **Audio Host Validation in Extension (`dictionary/background.ts:119`)**: `safePronunciationAudio` accepts `https:` URLs from `new URL(API_BASE_URL).hostname`, `api.dictionaryapi.dev`, and `ssl.gstatic.com`, upgrading protocol-relative `//` URLs to `https:`.
+
+## 13. Error Handling
+- `400 Bad Request`: `"Invalid JSON"`, `"Invalid request"`, `"Invalid text or language"`, `"Invalid word"`, `"Invalid audio URL"`.
+- `429 Too Many Requests`: Rate limit exceeded (`120 req/min` on `translate` and `dictionary`).
+- `503 Service Unavailable`: `"Translation unavailable"`, `"Dictionary unavailable"`, `"Audio unavailable"`.
+
+## 14. Acceptance Criteria
+- **`AC-002-01` (`observed`)**: **Given** an unauthenticated request to `POST /api/translate` with `engine: "siliconflow"` and no client `apiKey`, **When** `handleTranslationRequest` runs on a server with `SILICONFLOW_API_KEY` set, **Then** it refuses to attach the server key and falls back to the first working free provider (`fallback: true`).
+- **`AC-002-02` (`observed`)**: **Given** an authenticated request (valid Bearer token) to `POST /api/translate` with `engine: "siliconflow"`, **When** `userClient(request)` verifies the user, **Then** `handleTranslationRequest` uses `process.env.SILICONFLOW_API_KEY` and returns `engine: "siliconflow", fallback: false`.
+- **`AC-002-03` (`observed`)**: **Given** an inflected English word such as `"running"` or `"stories"`, **When** `POST /api/dictionary` is called, **Then** `deriveLemmaCandidates` generates base stems (`"run"`, `"story"`), fetches the matching entry, and rewrites audio URLs to `/api/dictionary/audio?url=...`.
+- **`AC-002-04` (`observed`)**: **Given** a request to `GET /api/dictionary/audio?url=https://evil.example/audio.mp3`, **When** `handleDictionaryAudioRequest` checks `ALLOWED_AUDIO_HOSTS`, **Then** it rejects the request with HTTP `400` `{ error: "Invalid audio URL" }`.
+
+- **`AC-002-05` (`observed`)**: **Given** a translated sentence in the Extension selection card, **When** the learner copies it, **Then** a persistent status region reports success or clipboard failure, including when the clipboard API is unavailable.
+
+## 15. Related API/Data Contracts
+- OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
+- Extension Messages: `translate-selection`, `translate-caption`, `lookup-word` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
+
+## 16. Dependencies
+- `@lingora/shared` (`constants`, `linguistics`)
+- `apps/web/src/lib/rate-limit.ts`
+
+## 17. Implementation References
+- `packages/shared/src/constants/index.ts`
+- `packages/shared/src/linguistics/index.ts`
+- `apps/web/src/app/api/translate/route.ts`
+- `apps/web/src/app/api/dictionary/route.ts`
+- `apps/web/src/app/api/dictionary/audio/route.ts`
+- `apps/web/src/features/translation/server.ts`
+- `apps/web/src/features/dictionary/server.ts`
+- `apps/extension/src/content/web.ts`
+- `apps/extension/src/features/translation/background.ts`
+- `apps/extension/src/features/dictionary/background.ts`
+
+## 18. Test References
+- `packages/shared/tests/shared.test.cjs` (Tests 2 & 5)
+- `apps/extension/tests/learning-center-api.test.cjs` (`"anonymous translation cannot consume the server SiliconFlow key"`, `"authenticated translation can use the server SiliconFlow key"`)
+- `apps/extension/tests/extension.test.cjs` (`"free translation engines can be configured separately for web text and captions"`, `"web lookup keeps available US and UK pronunciation variants"`, `"background falls back when the primary provider rate limits"`, `"background tries the selected free engine first"`)
+- `apps/extension/tests/extension.test.cjs` (`"manual selection mode shows a Lingora button before opening the lookup card"`: clipboard success and failure)
+- `apps/extension/tests/shared-linguistics.test.cjs`
+
+## 19. Known Gaps
+- `CONFLICT-002`: Web selection in extension is capped at `1,000` characters while `/api/translate` supports `2,000` characters.
+- `CONFLICT-005`: OntoLex-Lemon sense/pronunciation tables exist in Postgres but are not populated by `dictionary/server.ts`.
+
+## 20. Open Questions
+- Should `/api/dictionary` cache fetched English senses/pronunciations into `public.senses`, `public.sense_glosses`, and `public.pronunciations` in a future iteration?

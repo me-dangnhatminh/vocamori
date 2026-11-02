@@ -1,0 +1,142 @@
+---
+id: FEAT-004
+title: SM-2 Spaced Repetition, Active Recall & Study Workspace
+type: feature-spec
+status: draft
+owner: shared-domain
+version: 1.0.0
+last_reviewed: 2026-10-28
+implementation_state: partial
+evidence_level: observed
+depends_on:
+  - DOC-INDEX-001
+  - DOC-PROD-003
+  - FEAT-003
+related_docs:
+  - PLAN-004
+  - TASKS-004
+  - DOC-CONFLICTS-001
+  - DOC-TRACE-001
+---
+
+# FEAT-004: SM-2 Spaced Repetition, Active Recall & Study Workspace
+
+## 1. Metadata
+- **Feature ID**: `FEAT-004`
+- **Status**: `draft`
+- **Implementation State**: `partial` (SM-2 scheduling, idempotent `review_vocab` RPC, Web `/learning/vocab` workspace, and Extension Side Panel practice are implemented; per-grade review event history in the Activity tab is explicitly noted as incomplete in `RecallDeckWorkspace.tsx:419` and tracked in [`PLAN-004`](plan.md))
+- **Evidence Level**: `observed`
+- **Owner**: `shared-domain` / `backend` / `extension`
+
+## 2. Feature Overview
+Provides spaced repetition scheduling (`SM-2`) and multi-mode vocabulary study across the Web Recall Deck Workspace (`apps/web/src/features/learning-center/RecallDeckWorkspace.tsx`) and the Chrome Extension Side Panel (`apps/extension/src/ui/vocabulary.ts`), backed by pure functions in `@lingora/shared/srs` and `@lingora/shared/practice` and the transactional `public.review_vocab` PostgreSQL RPC.
+
+## 3. Goal
+Help learners retain saved vocabulary through customizable, context-aware practice sessions (Flashcards, Active Recall cloze sentences, Audio Dictation, Quick Quiz, and Reverse Recall) with idempotent cloud progress tracking.
+
+## 4. Actors and Permissions
+- **Anonymous Extension User**: Can practice saved words in the Extension Side Panel (`vocabulary.html`) with local SM-2 state stored in `chrome.storage.local.wordSrsMap` under `anonymous:<word>`.
+- **Authenticated User (`authenticated`)**: Can practice in both Web (`/learning/vocab`) and Extension Side Panel, persisting review events via `POST /api/reviews` → `public.review_vocab(p_vocab_id, p_grade, p_mutation_id)`.
+
+## 5. Scope
+- SM-2 computation (`computeSm2Review`), due checking (`isWordDue`), deck counts (`wordCounts`), and queue generation (`recallQueue`, `parseRecallSettings`) in `packages/shared/src/srs/index.ts`.
+- Cloze word masking (`maskWordInContext`) in `packages/shared/src/practice/index.ts`.
+- Server review endpoint (`POST /api/reviews`, `apps/web/src/features/learning-center/reviews-server.ts`) and `public.review_vocab` RPC (`supabase/migrations/20261026000000_learning_center.sql:399`).
+- Web study workspace (`RecallDeckWorkspace.tsx`) and Extension Side Panel practice stage (`apps/extension/src/ui/vocabulary.ts`, `practice-queue.ts`).
+
+## 6. Out of Scope
+- Custom user-configurable SM-2 ease multipliers or custom step intervals.
+- Sentence-level SRS scheduling (only `vocabs` rows have SRS columns; `sentences` do not have SRS state).
+
+## 7. Preconditions
+- User has at least 1 saved word in the selected Deck (or at least 2 words in the same target language with distinct meanings for `quiz` mode, or a word with a matching context sentence for `recall` mode).
+
+## 8. Functional Requirements
+- **`REQ-013`**: Compute SM-2 progressions for `again`, `hard`, `good`, and `easy` grades and persist reviews idempotently via `POST /api/reviews` (`clientMutationId`).
+- **`REQ-014`**: Provide Web `/learning/vocab` Deck Library, Deck Detail, Study Setup (`order`, `scope`, selected modes, `limit`, `direction`), and 4 interactive study modes (`flashcard`, `recall`, `dictation`, `quiz`) with keyboard shortcuts (`Space`, `1`–`4`). Multiple modes can be combined and custom session limits are supported.
+- **`REQ-015`**: Provide Extension Side Panel Practice (`flashcard`, `cloze`, `dictation`, `reverse`) snapshotting the session queue via `createPracticeQueue`.
+
+## 9. Business Rules
+- **`BR-SRS-001`**: `isWordDue(word, now)` is `true` only when `word.srs` exists, `word.srs.stage !== "new"`, and `word.srs.dueAt <= now`.
+- **`BR-SRS-002`**: `review_vocab` is idempotent for `(user_id, client_mutation_id)` when `(vocab_id, grade)` match (`replayed: true`), and raises `23505` (`409 Conflict`) if the same `client_mutation_id` is reused for a different word or grade.
+- **`BR-SRS-004`**: Shared previews follow PostgreSQL numeric arithmetic, including the Easy minimum and ease cap; Web shows predicted intervals.
+- **`BR-SRS-003`**: A word is eligible for a session when at least one selected mode applies. Recall requires a matchable context; quiz requires another saved word with a different surface form in the same Deck and target language. Quiz also needs distinct meanings, which may be fetched during study. Eligible modes rotate across the queue; custom session limits are integers from 1 to 500, or all words.
+- **SM-2 Grade Progression Rules (`Observed`)**:
+  - `again`: `stage = 'learning'`, `intervalDays = 0`, `easeFactor = max(1.30, ease - 0.20)`, `reps = 0`, `lapses = lapses + 1`, `dueAt = now + 10 minutes`.
+  - `hard`: `intervalDays = reps === 0 ? 1 : max(1, round(prevInterval * 1.2))`, `easeFactor = max(1.30, ease - 0.15)`, `reps = reps + 1`, `stage = intervalDays >= 14 ? 'mastered' : 'review'`.
+  - `good`: `intervalDays = reps === 0 ? 1 : reps === 1 ? 3 : max(2, round(prevInterval * ease))`, `easeFactor = ease`, `reps = reps + 1`, `stage = intervalDays >= 14 ? 'mastered' : 'review'`.
+  - `easy`: `intervalDays = reps === 0 ? 4 : max(4, round(max(prevInterval, 2) * ease * 1.3))`, `easeFactor = min(9.99, ease + 0.15)`, `reps = reps + 1`, `stage = intervalDays >= 10 ? 'mastered' : 'review'`.
+
+## 10. Main Flows
+1. **Web Recall Session Flow (`RecallDeckWorkspace.tsx`)**:
+   - Learner clicks **Quick Learn** using saved per-deck settings (defaults when absent), configures **Study Setup**, or opens `?start=due` for a snapshot of all due words across decks.
+   - `recallQueue(selectedWords, settings)` builds the ordered word list.
+   - For each card, the learner reveals the flashcard (`Space`) or checks their typed/selected answer (`recall`, `dictation`, `quiz`).
+   - If `meaning` is missing on a flashcard or quiz choice, the workspace fetches it on demand from `POST /api/translate`.
+   - Learner grades `1` (`again`), `2` (`hard`), `3` (`good`), or `4` (`easy`), calling `POST /api/reviews` with a fresh `clientMutationId`.
+2. **Extension Side Panel Practice Flow (`vocabulary.ts:641`)**:
+   - Opening the `Practice` tab calls `startPractice()` → `createPracticeQueue()`, which snapshots due/new words in the selected deck (excluding `knownWords`).
+   - After revealing or verifying (`flashcard`, `cloze`, `reverse`, `dictation`), `buildGradeBar()` displays the 4 grade buttons with previewed next intervals (`10m`, `1d`, `3d`, `4d`, etc.) and sends `{ type: "review-word", id, word, grade }` to the background worker.
+
+## 11. Alternative Flows
+- **Flashcard translation failure**: A revealed flashcard remains gradable after a meaning lookup fails; the learner can retry the lookup. Reverse-direction cards show the source word if the meaning is unavailable.
+- **Offline Review Queueing in Extension (`vocabulary/background.ts:392-422`)**:
+  - `review-word` immediately updates `chrome.storage.local.wordSrsMap`, appends a `PendingReview` item to `pendingReviews`, and attempts `syncPendingReviews()`. If offline, returns `{ ok: true, srs: nextRecord, pending: true }` and retries on next connection while keeping the newer local SRS visible (`attachSrsToWords`).
+
+## 12. Edge Cases
+- **CJK Cloze Masking (`packages/shared/src/practice/index.ts:171`)**: When `CJK_CHAR.test(needle)` is true (e.g., Japanese `"勉強"` inside `"毎日日本語を勉強します"`), `maskWordInContext` masks the target substring directly without requiring whitespace word boundaries.
+- **Latin Whole-Word Cloze Masking**: For Latin scripts, `maskWordInContext("learn", "We relearn daily")` returns `null` because `"learn"` is preceded by alphanumeric characters.
+
+## 13. Error Handling
+- `400 Bad Request`: `"Invalid JSON"`, `"Invalid review"` (missing/non-UUID `wordId` or `clientMutationId`, or invalid `grade`).
+- `401 Unauthorized`: `"Sign in required"`.
+- `404 Not Found`: `"Word not found"` (`P0002`).
+- `409 Conflict`: `"Mutation ID already used"` (`23505` when `clientMutationId` is reused with different parameters).
+- `503 Service Unavailable`: `"Review unavailable"`.
+
+## 14. Acceptance Criteria
+- **`AC-004-01` (`observed`)**: **Given** a saved word and a `clientMutationId`, **When** `POST /api/reviews` (`review_vocab`) is called twice with the same `(wordId, grade, clientMutationId)`, **Then** the first call increments `reps` to `1` (`replayed: false`) and the second call returns `reps: 1` (`replayed: true`) without double-incrementing.
+- **`AC-004-02` (`observed`)**: **Given** a saved word `"learn"` with context `"We relearn daily"`, **When** `maskWordInContext("learn", "We relearn daily")` runs, **Then** it returns `null` and excludes the word from `mode: "recall"` queues; whereas for `"勉強"` in `"毎日日本語を勉強します"`, it returns `"毎日日本語を_____します"`.
+- **`AC-004-09` (`observed`)**: **Given** multiple selected study modes, **When** a queue is built, **Then** each word with at least one eligible mode remains and receives an eligible mode in rotation. A custom limit from 1 to 500 is preserved; invalid limits fall back to 10.
+- **`AC-004-03` (`observed`)**: **Given** a deck with `review` due words, `learning` due words, and `new` words, **When** `recallQueue` runs with `order: "priority"` and `scope: "dueNew"`, **Then** it orders `review` due words first (`rank 0`), `learning` due words second (`rank 1`), and `new` words third (`rank 2`).
+- **`AC-004-04` (`observed`)**: **Given** an active practice session in the Extension Side Panel (`createPracticeQueue`), **When** a learner grades a card so it is no longer due, **Then** the snapshotted `practiceQueue` length remains unchanged for the rest of the session.
+- **`AC-004-05` (`observed`)**: **Given** due words across multiple decks plus new and future words, **When** all-due review starts, **Then** all due words appear once and the other words are excluded from the snapshot.
+- **`AC-004-06` (`observed`)**: **Given** a Quick Quiz question, **When** options are built, **Then** distractors come from the same deck and target language and their meanings are distinct.
+- **`AC-004-07` (`observed`)**: **Given** matching review state, **When** a grade is computed by TypeScript and PostgreSQL, **Then** the interval and ease match, including Easy's two-day minimum, 9.99 ease cap and decimal ties; Web grading buttons display the interval calculated from the shared scheduler.
+
+- **`AC-004-08` (`observed`)**: **Given** a context containing repeated occurrences of a saved word, **When** Active Recall builds the prompt, **Then** every case-insensitive whole-word occurrence is masked; CJK terms are matched as substrings. Inflected forms are not implicitly masked.
+
+## 15. Related API/Data Contracts
+- OpenAPI: `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
+- Extension Messages: `review-word` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
+
+## 16. Dependencies
+- `@lingora/shared` (`srs`, `practice`)
+- `FEAT-002` (on-demand meaning lookup via `/api/translate`)
+- `FEAT-003` (Vocabulary & Decks)
+
+## 17. Implementation References
+- `packages/shared/src/srs/index.ts`
+- `packages/shared/src/practice/index.ts`
+- `apps/web/src/app/api/reviews/route.ts`
+- `apps/web/src/features/learning-center/reviews-server.ts`
+- `apps/web/src/features/learning-center/RecallDeckWorkspace.tsx`
+- `apps/extension/src/ui/practice-queue.ts`
+- `apps/extension/src/ui/vocabulary.ts`
+- `apps/extension/src/features/vocabulary/background.ts`
+- `supabase/migrations/20261026000000_learning_center.sql`
+
+## 18. Test References
+- `scripts/test-phase-2a-browser.cjs` (direct-link custom limit, multiple-mode summary and failed-translation grading; browser execution remains environment-dependent)
+- `packages/shared/tests/shared.test.cjs` (Tests 6 & 7; `"active recall masks every matching whole word and CJK occurrence"`)
+- `apps/extension/tests/learning-center.test.cjs` (`"active recall masks only the saved whole word in its real context"`, `"recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility"`)
+- `apps/extension/tests/learning-center-api.test.cjs` (`"review and overview handlers expose account and RPC failures"`)
+- `apps/extension/tests/vocabulary-sync.test.cjs` (`"review retries the same mutation ID and keeps the latest SRS"`, `"a partially synced review batch keeps the later offline grade visible"`)
+- `apps/extension/tests/practice-queue.test.cjs`
+- `supabase/tests/learning_center.sql`
+
+## 19. Known Gaps
+1. **Detailed Per-Grade Review History (`RecallDeckWorkspace.tsx:419`)**: The Deck Activity sidebar tab explicitly notes: *"Lịch sử chi tiết từng mức đánh giá chưa có trong dữ liệu trả về của API"* because `GET /api/words` returns only current `vocabs` SRS columns and not historical rows from `public.reviews` (see [`PLAN-004`](plan.md)).
+
+## 20. Open Questions
+- None currently recorded for SM-2 parity.

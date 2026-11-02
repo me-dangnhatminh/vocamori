@@ -9,12 +9,16 @@ export type RecallMode = "flashcard" | "recall" | "dictation" | "quiz";
 export type RecallScope = "dueOnly" | "dueNew" | "all";
 export type RecallOrder = "priority" | "sequential" | "random";
 export type RecallDirection = "envi" | "vien";
-export type RecallLimit = 5 | 10 | 20 | "all";
+export type RecallLimit = number | "all";
+export const MIN_RECALL_LIMIT = 1;
+export const MAX_RECALL_LIMIT = 500;
+export const ALL_RECALL_MODES: readonly RecallMode[] = ["flashcard", "recall", "dictation", "quiz"];
 
 export interface RecallSettings {
   order: RecallOrder;
   scope: RecallScope;
   mode: RecallMode;
+  modes?: RecallMode[];
   limit: RecallLimit;
   direction: RecallDirection;
 }
@@ -34,6 +38,8 @@ export function computeSm2Review(
   now = Date.now(),
 ): SrsRecord {
   const ease = prev?.easeFactor ?? 2.5;
+  // SQL stores ease as numeric(4,2); integer hundredths avoid binary tie errors.
+  const easeHundredths = Math.round(ease * 100);
   const reps = prev?.reps ?? 0;
   const lapses = prev?.lapses ?? 0;
   const prevInterval = prev?.intervalDays ?? 0;
@@ -42,7 +48,7 @@ export function computeSm2Review(
     return {
       stage: "learning",
       intervalDays: 0,
-      easeFactor: Math.max(1.3, Number((ease - 0.2).toFixed(2))),
+      easeFactor: Math.max(130, easeHundredths - 20) / 100,
       reps: 0,
       lapses: lapses + 1,
       dueAt: now + 10 * 60 * 1000, // 10 minutes
@@ -50,11 +56,11 @@ export function computeSm2Review(
     };
   }
   if (grade === "hard") {
-    const nextInterval = reps === 0 ? 1 : Math.max(1, Math.round(prevInterval * 1.2));
+    const nextInterval = reps === 0 ? 1 : Math.max(1, Math.round(prevInterval * 12 / 10));
     return {
       stage: nextInterval >= 14 ? "mastered" : "review",
       intervalDays: nextInterval,
-      easeFactor: Math.max(1.3, Number((ease - 0.15).toFixed(2))),
+      easeFactor: Math.max(130, easeHundredths - 15) / 100,
       reps: reps + 1,
       lapses,
       dueAt: now + nextInterval * 86400000,
@@ -62,11 +68,11 @@ export function computeSm2Review(
     };
   }
   if (grade === "good") {
-    const nextInterval = reps === 0 ? 1 : reps === 1 ? 3 : Math.max(2, Math.round(prevInterval * ease));
+    const nextInterval = reps === 0 ? 1 : reps === 1 ? 3 : Math.max(2, Math.round(prevInterval * easeHundredths / 100));
     return {
       stage: nextInterval >= 14 ? "mastered" : "review",
       intervalDays: nextInterval,
-      easeFactor: Number(ease.toFixed(2)),
+      easeFactor: easeHundredths / 100,
       reps: reps + 1,
       lapses,
       dueAt: now + nextInterval * 86400000,
@@ -74,11 +80,11 @@ export function computeSm2Review(
     };
   }
   // easy
-  const nextInterval = reps === 0 ? 4 : Math.max(4, Math.round((prevInterval || 2) * ease * 1.3));
+  const nextInterval = reps === 0 ? 4 : Math.max(4, Math.round(Math.max(prevInterval, 2) * easeHundredths * 13 / 1000));
   return {
     stage: nextInterval >= 10 ? "mastered" : "review",
     intervalDays: nextInterval,
-    easeFactor: Number((ease + 0.15).toFixed(2)),
+    easeFactor: Math.min(999, easeHundredths + 15) / 100,
     reps: reps + 1,
     lapses,
     dueAt: now + nextInterval * 86400000,
@@ -119,19 +125,11 @@ export function recallQueue(
   random = Math.random,
 ): SavedWord[] {
   const seen = new Set<string>();
-  const languageCounts = new Map<string, number>();
-  if (settings.mode === "quiz") {
-    for (const word of words) {
-      const language = word.targetLanguage || "vi";
-      languageCounts.set(language, (languageCounts.get(language) || 0) + 1);
-    }
-  }
+  const modes = settings.modes?.length ? settings.modes : [settings.mode];
+  const quizCandidates = modes.includes("quiz") ? quizWordsByDeckAndLanguage(words) : new Map<string, Set<string>>();
   const candidates = words.filter(word => {
     if (!word.id || seen.has(word.id)) return false;
-    if (settings.mode === "recall" && !maskWordInContext(word.word, word.context)) return false;
-    if (settings.mode === "quiz" && (languageCounts.get(word.targetLanguage || "vi") || 0) < 2) {
-      return false;
-    }
+    if (!modes.some(mode => modeEligible(word, mode, quizCandidates))) return false;
     if (settings.scope === "dueOnly" && !isWordDue(word, now)) return false;
     if (settings.scope === "dueNew" && word.srs?.stage !== "new" && word.srs && !isWordDue(word, now)) {
       return false;
@@ -158,10 +156,52 @@ export function recallQueue(
   return settings.limit === "all" ? candidates : candidates.slice(0, settings.limit);
 }
 
+function quizGroup(word: SavedWord): string {
+  return JSON.stringify([word.deck, word.targetLanguage || "vi"]);
+}
+
+function quizWordsByDeckAndLanguage(words: readonly SavedWord[]): Map<string, Set<string>> {
+  const groups = new Map<string, Set<string>>();
+  for (const word of words) {
+    if (!word.id) continue;
+    const group = quizGroup(word);
+    const surfaces = groups.get(group) || new Set<string>();
+    surfaces.add(word.word.normalize("NFC").toLocaleLowerCase());
+    groups.set(group, surfaces);
+  }
+  return groups;
+}
+
+function modeEligible(word: SavedWord, mode: RecallMode, quizCandidates: Map<string, Set<string>>): boolean {
+  if (mode === "recall") return Boolean(maskWordInContext(word.word, word.context));
+  if (mode === "quiz") return (quizCandidates.get(quizGroup(word))?.size || 0) >= 2;
+  return true;
+}
+
+/** Assign an eligible mode to each queued word, rotating through the selected modes. */
+export function assignSessionModes(queue: readonly SavedWord[], words: readonly SavedWord[], settings: RecallSettings): RecallMode[] {
+  const modes = settings.modes?.length ? settings.modes : [settings.mode];
+  const quizCandidates = quizWordsByDeckAndLanguage(words);
+  return queue.map((word, index) => {
+    const eligible = modes.filter(mode => modeEligible(word, mode, quizCandidates));
+    return eligible[index % eligible.length] ?? settings.mode;
+  });
+}
+
 /** Safely parse and normalize untrusted recall settings into a valid RecallSettings object. */
 export function parseRecallSettings(value: unknown): RecallSettings {
   if (!value || typeof value !== "object") return { ...DEFAULT_RECALL_SETTINGS };
   const settings = value as Record<string, unknown>;
+  const primaryMode = ALL_RECALL_MODES.includes(settings.mode as RecallMode) ? settings.mode as RecallMode : "flashcard";
+  const modes = Array.isArray(settings.modes)
+    ? [...new Set(settings.modes.filter((mode): mode is RecallMode => ALL_RECALL_MODES.includes(mode as RecallMode)))]
+    : [];
+  if (!modes.length) modes.push(primaryMode);
+  const rawLimit = settings.limit;
+  const parsedLimit = typeof rawLimit === "string" && /^\d+$/.test(rawLimit.trim()) ? Number(rawLimit) : rawLimit;
+  const limit: RecallLimit = rawLimit === "all" ? "all" :
+    typeof parsedLimit === "number" && Number.isInteger(parsedLimit) && parsedLimit >= MIN_RECALL_LIMIT && parsedLimit <= MAX_RECALL_LIMIT
+      ? parsedLimit : 10;
   return {
     order:
       settings.order === "priority" || settings.order === "sequential" || settings.order === "random"
@@ -171,20 +211,9 @@ export function parseRecallSettings(value: unknown): RecallSettings {
       settings.scope === "dueOnly" || settings.scope === "dueNew" || settings.scope === "all"
         ? settings.scope
         : "dueNew",
-    mode:
-      settings.mode === "flashcard" ||
-      settings.mode === "recall" ||
-      settings.mode === "dictation" ||
-      settings.mode === "quiz"
-        ? settings.mode
-        : "flashcard",
-    limit:
-      settings.limit === "all" ||
-      settings.limit === 5 ||
-      settings.limit === 10 ||
-      settings.limit === 20
-        ? settings.limit
-        : 10,
+    mode: modes[0]!,
+    modes,
+    limit,
     direction: settings.direction === "vien" ? "vien" : "envi",
   };
 }

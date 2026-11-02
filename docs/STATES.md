@@ -1,0 +1,103 @@
+---
+id: DOC-STATES-001
+title: Lingora Implementation State, Scope Boundaries & Known Limitations
+type: status-report
+status: draft
+owner: product
+version: 1.0.0
+last_reviewed: 2026-10-28
+implementation_state: partial
+evidence_level: observed
+depends_on:
+  - DOC-INDEX-001
+related_docs:
+  - DOC-PROD-001
+  - DOC-PROD-003
+  - DOC-CONFLICTS-001
+---
+
+# `docs/STATES.md` — Implementation States & Known Limitations
+
+This document (linked directly from [`README.md`](../README.md) as `docs/STATES.md`) provides an evidence-backed inventory of what is fully implemented, what is intentionally out of scope, and what remains incomplete or limited in the current Lingora prototype.
+
+---
+
+## Phase 1 Closure — Quick Wins & Trust Repair (2026-10-28)
+
+**Decision:** Phase 1 is **closed with recorded debt**. This closes the implementation cycle; it does not assert that every original acceptance criterion or KPI was achieved. No further Phase 1 code is being implemented under this closure decision. The scoped P02 global due review, P04 SM-2 parity (`CONFLICT-001` and `CONFLICT-009`), and the first P07 Quiz/YouTube fixes are implemented. P01 and P03 have working implementations with the following outstanding work:
+
+| Debt ID | Scope and observed gap | Closure condition for a later work item | Owning spec |
+| :--- | :--- | :--- | :--- |
+| `P1-DEBT-01` | **P01 session availability:** A linked Web session can use its unexpired access token while the Extension is unavailable. Once it expires, the user must reconnect the Extension or explicitly sign in again on Web. Automatic credential-free recovery has not been implemented. If browser storage or a parseable session ID is unavailable, a queued Extension sign-out also cannot be guaranteed. | Agree on a safe cross-context session design and demonstrate recovery after access-token expiry without reusing a stale rotated refresh token; verify account isolation and sign-out when the Web tab is reopened. Until then, retain the explicit recovery path. | [`FEAT-001`](features/FEAT-001-auth-and-session/spec.md) |
+| `P1-DEBT-02` | **P03 interface coverage:** `uiLanguage` and the shared English/Vietnamese catalog are implemented, but a complete audit of dynamic UI, error messages, empty states, tooltips, accessible names and locale formatting across Web, Popup, Side Panel and content scripts has not been completed. Some API errors may still be shown verbatim. | Inventory all UI text sinks, localize remaining application text and errors, then verify both languages and live switching on every surface while preserving learner and provider content. | [`FEAT-007`](features/FEAT-007-user-preferences-and-learning-overview/spec.md) |
+| `P1-DEBT-03` | **P01 browser verification:** The bridge has unit tests and manual Chrome checks with disposable local accounts, but an automated packaged-Extension scenario that stops and restarts the MV3 service worker is missing. | Add and pass a browser scenario for worker restart, interrupted bridge, token rotation, deferred sign-out and same-account replacement. | [`FEAT-001`](features/FEAT-001-auth-and-session/spec.md) |
+
+The roadmap's **65% fewer actions** and **first-session completion above 85%** are post-release product measures. No analytics baseline or production cohort exists in this repository, so neither KPI is marked achieved by this closure. Saved-sentence SRS, per-grade review history, the YouTube caption bridge, and advanced Quiz distractors remain outside Phase 1.
+
+---
+
+## Phase 2A — Cross-Surface Cohesion (2026-10-29)
+
+The caption handoff, Deck Picker, Add Vocab auto-fill, rejected-sync Inspector and five-second Undo have been implemented. Handoff captions cover only lines observed during the current YouTube session and use estimated timing. Automated Chrome smoke tests exercise the packaged Extension, Studio, worker restart, selected Deck, Inspector and Web Undo/auto-fill; broader UI and localization coverage remains tracked in the feature specs and traceability matrix. Phase 1 debts remain open.
+
+Staged word deletions use a server revision to preserve records updated before deletion commits; legacy pending deletions without a revision are restored safely. An offline save on another surface cannot be observed until it syncs, so a save arriving after deletion can recreate the word without its prior SRS history. See the known gaps in [`FEAT-003`](features/FEAT-003-vocabulary-decks-and-sync/spec.md).
+
+## 1. Module & Surface Implementation Matrix
+
+| Surface / Module | Path | Implementation State | Evidence & Notes |
+| :--- | :--- | :--- | :--- |
+| **Landing & Interactive Demo** | `apps/web/src/app/page.tsx` | `existing` (`observed`) | Uses browser-local sample data (`lingora-demo-saved-words` in `localStorage`). A signed-in user can explicitly import individual preview words; no sample is imported automatically. Includes Sign-In / Sign-Up modal redirecting to `/home`. |
+| **Learning Center Dashboard** | `apps/web/src/app/home/page.tsx` | `existing` (`observed`) | Displays real account metrics from `public.learning_overview()` RPC (`wordCount`, `dueCount`, `newCount`, `sentenceCount`, `deckCount`, `masteredCount`, `reviewsLast7Days`, and 12 recent activity events). |
+| **Learning Path Chooser** | `apps/web/src/app/learning/page.tsx` | `existing` (`observed`) | Authenticated hub linking to `/learning/youtube` and `/learning/vocab`. |
+| **Vocabulary & SRS Workspace** | `apps/web/src/app/learning/vocab/page.tsx` | `partial` (`observed`) | Full Deck CRUD, word search/filter/sort,Saved Sentences tab (`?tab=sentences`), and 4 study modes (`flashcard`, `recall`, `dictation`, `quiz`). **Limitation**: Sidebar `Activity` tab shows recently reviewed words (`lastReviewedAt` + `reps`), but notes: *"Lịch sử chi tiết từng mức đánh giá chưa có trong dữ liệu trả về của API"* (`RecallDeckWorkspace.tsx:419`). |
+| **YouTube Catalog & Studio** | `apps/web/src/app/learning/youtube/**` | `existing` (`observed`) | Lists 5 recommended videos, including two curated NASA tracks. Other videos use user-imported transcripts or partial captions explicitly handed off from the Extension. Supports up to 8 saved browser tracks per user. |
+| **Legacy Web Routes (`/vocabs`, `/sentences`, `/decks`)** | Removed from `apps/web/src/app/` | `superseded` (`observed`) | Per `README.md`, standalone pages `/vocabs`, `/sentences`, and `/decks` were removed and consolidated into `/learning/vocab`, while API routes `/api/words`, `/api/sentences`, and `/api/decks` remain active. |
+| **Chrome Extension MV3** | `apps/extension/` | `existing` (`observed`) | WXT-built Manifest V3 extension with Background Service Worker, HTTP(S) Web Content Script, YouTube Content Script, Action Popup (`popup.html`), and Vocabulary Side Panel (`vocabulary.html`). |
+| **Shared Domain Package** | `packages/shared/` | `existing` (`observed`) | Pure TypeScript domain modules, including the new `i18n` catalog, with zero runtime dependencies. |
+| **Shared UI Design System** | `packages/ui/` | `partial` (`observed`) | Tokens (`tokens.css`) are consumed by both `apps/web` and `apps/extension`. React components (`Button`, `Card`, `Dialog`, `Tabs`, `Logo`, etc.) are implemented and unit-tested in `packages/ui/tests/ui.test.cjs`, though `apps/web` and `apps/extension` currently use custom CSS/DOM markup in most views rather than importing all `@lingora/ui` React components. |
+| **Database Schema & RPCs** | `supabase/migrations/` | `existing` (`observed`) | 4 ordered migrations (`20261025000000` through `20261028000000`) establishing OntoLex-Lemon tables, user tables, RLS policies, and 7 `security definer` functions. |
+
+---
+
+## 2. Explicit Scope Boundaries & Intentional Non-Features (`Observed`)
+
+1. **No Automatic YouTube Caption Scraping in Web Studio**:
+   - **Evidence**: `README.md` (*"Ứng dụng không tự tải phụ đề từ YouTube cho URL bất kỳ"*), `apps/web/src/features/learning-center/captions.ts:104` (*"Parse a user-provided SRT/VTT track; no YouTube caption endpoint is contacted"*).
+   - **Behavior**: Only the two NASA videos load pre-bundled VTT tracks automatically. Other videos use pasted/uploaded captions or an explicit Extension handoff containing only previously observed DOM captions.
+2. **Supported Learning Sources**:
+   - **Evidence**: `README.md`, `apps/extension/wxt.config.ts`.
+   - **Behavior**: Learning sources are strictly limited to (a) YouTube videos (`https://www.youtube.com/*` in the extension or `/learning/youtube/[id]` in the web app) and (b) selected text / page vocabulary on standard `http://*/*` and `https://*/*` web pages. Browser internal pages (`chrome://*`, `about:*`, Chrome Web Store) and PDFs without DOM text selection are unsupported.
+3. **Shadowing Evaluation Measures Transcript Text Match Only (Not Acoustic Pronunciation)**:
+   - **Evidence**: `apps/web/src/app/learning/youtube/[id]/page.tsx:517` (*"This compares words in the transcript, not pronunciation or fluency"*), `packages/shared/src/practice/index.ts:102`.
+   - **Behavior**: `evaluateShadowingAttempt()` aligns the browser Web Speech API transcript (or user-typed transcript) against the expected subtitle cue using Levenshtein token similarity. It does not perform acoustic phoneme or prosody scoring.
+4. **OntoLex-Lemon Dictionary Tables Are Not Yet Populated by External Dictionary Lookups**:
+   - **Evidence**: `supabase/migrations/20261026000000_learning_center.sql` defines `pronunciations`, `senses`, `sense_glosses`, `sense_translations`, `sense_examples`, and `example_translations`, and grants `SELECT` to `authenticated`. However, `apps/web/src/features/dictionary/server.ts` fetches live definitions from `https://api.dictionaryapi.dev/api/v2/entries/en/{candidate}` without caching senses into those Postgres tables; currently only `languages`, `lexical_sources`, `lexemes`, and `forms` are actively written via `ensure_lexemes()` when saving/updating user vocabulary.
+
+---
+
+## 3. Known Technical Limitations & Operational Constraints (`Observed`)
+
+- **2026-11-03 remediation verification:** Automated unit and integration tests cover additional offline deck synchronization, caption parsing and content-card cases. The new interactive browser scenarios have not been run in this environment because Chromium lacks system libraries. Translation-provider throttling, multi-device Chrome sync quota and physical microphone behavior also require real-environment checks. The user confirmed retaining the 500-cue import limit and strictly increasing start timestamps, resolving [`CONFLICT-011`](operations/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan). Do not treat the remediation plan's release gates as passed until the remaining checks are completed.
+
+- **2026-11-02 browser verification**: The Deck multi-selection, mixed-mode session, custom length, and updated Extension layout scenarios have automated tests, but the opt-in Chromium smoke tests could not complete in this environment because Chromium did not start. Re-run `pnpm test:audit-layout:browser` and `pnpm test:phase2a:browser` in an environment with working Chromium and the local Supabase stack.
+
+**Audit follow-up (2026-11-02):** Repeated Active Recall masking (`LNG-017`), copy feedback (`LNG-N01`) and legacy default Deck casing (`LNG-N02`) have regression coverage. Popup and Studio layout fixes (`LNG-005`, `LNG-016`) were checked previously with production popup markup and a Studio style fixture. Deck/word actions (`LNG-009`–`LNG-011`) were exercised in an earlier authenticated Chromium test. The later implementation adds the requested icon, UX, batch, study-session and preference changes (`LNG-001`–`LNG-008`, `LNG-012`–`LNG-015`); the browser verification limitation above applies to that newer implementation. Whether Recall should also mask inflected variants remains an open product question.
+
+**SRS parity:** The shared TypeScript scheduler now follows the confirmed PostgreSQL minimum Easy interval, ease cap and decimal rounding. Paired TypeScript/SQL cases cover the resolved [`CONFLICT-001`](operations/conflicts.md#conflict-001-sm-2-easy-grade-interval-formula-divergence-between-ts-and-sql) and [`CONFLICT-009`](operations/conflicts.md#conflict-009-sm-2-floating-point-rounding-diverges-from-sql-numeric).
+
+**Linked-session availability (`P1-DEBT-01`):** When the linked Extension is unavailable, Web requests can use an unexpired access token. If it expires, the user can reconnect the Extension or explicitly sign in again on Web; the newly verified session is linked to the Extension when it reconnects. Automatic credential-free fallback remains unavailable. Web sign-out while the Extension is unavailable queues a token-free, session-specific request and retries on Web reload or focus; if browser storage or a parseable session ID is unavailable, separate sign-out is still required.
+
+**Interface localization is incomplete (`P1-DEBT-02`):** `uiLanguage` is persisted and selected Web navigation, review actions, Popup controls, and word-card text use the catalog. Additional dynamic Popup, Side Panel, word-card, and YouTube HUD labels update on language changes while preserving user-entered text; full interface coverage has not yet been independently verified.
+
+1. **External Free Provider Dependency & Rate Limits**:
+   - Translation relies on public/free upstream endpoints (`translate.googleapis.com`, `api.mymemory.translated.net`, `lingva.ml`, `translate.plausibility.cloud`, `clients5.google.com`) and optional `SILICONFLOW_API_KEY`.
+   - English dictionary lookup relies on `api.dictionaryapi.dev`. Availability, latency, and translation quality depend on these external services (`README.md`).
+2. **In-Memory API Rate Limiting**:
+   - `apps/web/src/lib/rate-limit.ts` uses an in-process `Map` (`MAX_BUCKETS = 5000`, 60-second window: 30 req/min for `/api/auth/session`, 120 req/min for `/api/translate` and `/api/dictionary`). In serverless multi-instance deployments (e.g., Vercel), rate-limit state is per warm instance rather than globally shared across regions.
+3. **Browser-Local Storage for Custom YouTube Transcripts & Deck Study Settings**:
+   - Custom imported YouTube transcripts are stored in `window.localStorage` under `lingora-youtube-transcripts-v1:{userId}` (capped at `MAX_SAVED_TRANSCRIPTS = 8` tracks per user per browser) and are not synced to Supabase (`apps/web/src/features/learning-center/transcript-storage.ts`).
+   - Per-deck Recall study preferences (`order`, `scope`, `mode`, `limit`, `direction`) in `/learning/vocab` are stored in `localStorage` under `lingora-recall-settings-v1` and are not synced to `public.user_preferences` (`RecallDeckWorkspace.tsx:99`).
+4. **SM-2 Calculation Dual Implementation (Parity Verified)**:
+   - SM-2 review progression uses matching SQL and shared TypeScript arithmetic, with PostgreSQL authoritative for confirmed reviews. Existing schedules are not rewritten.
+5. **Rejected Offline Sync Items Inspection**:
+   - HTTP `400` word, edit and sentence entries are isolated in `chrome.storage.local.rejectedSyncItems`. The Side Panel Inspector lets the current owner inspect, repair, retry, copy or clear them; retries first enter the matching offline queue.

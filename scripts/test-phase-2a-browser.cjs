@@ -1,0 +1,567 @@
+#!/usr/bin/env node
+/* Opt-in, dependency-free Chrome/MV3 smoke test against the local Supabase stack. */
+const assert = require("node:assert/strict");
+const { createHash, randomUUID } = require("node:crypto");
+const { execFileSync, spawn } = require("node:child_process");
+const { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } = require("node:fs");
+const { createServer } = require("node:net");
+const { tmpdir, homedir } = require("node:os");
+const { join, resolve } = require("node:path");
+
+const root = resolve(__dirname, "..");
+// Optional isolated test artifacts permit running alongside an existing dev server.
+// The extension build must be created separately and target the same localhost port.
+const testPort = process.env.TEST_WEB_PORT || "3000";
+if (!/^\d+$/.test(testPort) || Number(testPort) < 1 || Number(testPort) > 65535) throw new Error("Invalid TEST_WEB_PORT");
+const webOrigin = `http://localhost:${Number(testPort)}`;
+const testWebDir = process.env.TEST_WEB_DIR ? realpathSync(process.env.TEST_WEB_DIR) : join(root, "apps/web");
+const extension = realpathSync(process.env.TEST_EXTENSION_DIR || join(root, "apps/extension/.output/chrome-mv3"));
+const manifest = JSON.parse(readFileSync(join(extension, "manifest.json"), "utf8"));
+if (!manifest.host_permissions?.includes(`${webOrigin}/*`) || !readFileSync(join(extension, "background.js"), "utf8").includes(webOrigin)) {
+  throw new Error(`The test extension must target ${webOrigin}.`);
+}
+const extensionId = [...createHash("sha256").update(extension).digest().subarray(0, 16)]
+  .map(value => String.fromCharCode(97 + (value >> 4), 97 + (value & 15))).join("");
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const sockets = [];
+let chrome, web, profile, userId, otherUserId;
+const detached = process.platform !== "win32";
+
+function stop(processHandle) {
+  if (!processHandle?.pid) return;
+  try { if (detached) process.kill(-processHandle.pid, "SIGTERM"); else processHandle.kill("SIGTERM"); }
+  catch { /* The process already exited. */ }
+}
+
+async function waitFor(check, timeout = 20000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    try { const value = await check(); if (value) return value; } catch { /* Wait for startup or navigation. */ }
+    await delay(100);
+  }
+  throw new Error("Timed out waiting for a browser condition");
+}
+
+async function cdp(url) {
+  const socket = new WebSocket(url);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  sockets.push(socket);
+  let sequence = 0;
+  const pending = new Map(), events = new Map();
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (!message.id) { events.get(message.method)?.(message.params); return; }
+    const entry = pending.get(message.id);
+    if (!entry) return;
+    pending.delete(message.id);
+    message.error ? entry.reject(new Error(message.error.message)) : entry.resolve(message.result);
+  };
+  const call = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++sequence; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async expression => {
+    const result = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || "Browser evaluation failed");
+    return result.result.value;
+  };
+  return { call, evaluate, on: (method, callback) => events.set(method, callback) };
+}
+
+function localConfig() {
+  const path = join(root, "apps/web/.env.local");
+  if (!existsSync(path)) throw new Error("Start the local Supabase stack and generate apps/web/.env.local first.");
+  const values = {};
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+    if (match) values[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
+  }
+  const url = new URL(values.SUPABASE_URL || "http://invalid");
+  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.port !== "55321" || !values.SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error("Browser smoke tests require the local Supabase origin on port 55321.");
+  }
+  return { SUPABASE_URL: url.origin, SUPABASE_PUBLISHABLE_KEY: values.SUPABASE_PUBLISHABLE_KEY };
+}
+
+function findChrome() {
+  if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
+  const cache = join(homedir(), ".cache/ms-playwright");
+  const cached = existsSync(cache) ? readdirSync(cache).filter(name => /^chromium-\d+$/.test(name)).sort().reverse()
+    .map(name => join(cache, name, "chrome-linux64/chrome")) : [];
+  const found = ["/opt/google/chrome/chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", ...cached].find(existsSync);
+  if (!found) throw new Error("Set CHROME_BIN to a Chrome or Chromium executable.");
+  return found;
+}
+
+async function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer(); server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => { const port = server.address().port; server.close(() => resolve(port)); });
+  });
+}
+
+async function main() {
+  if (typeof WebSocket !== "function") throw new Error("The browser smoke test requires Node.js 22 or newer.");
+  const config = localConfig();
+  assert.equal((await fetch("http://127.0.0.1:55321/auth/v1/health")).status, 200, "Local Supabase must be running");
+  try { await fetch(`${webOrigin}/`); throw new Error(`Port ${testPort} is already in use; stop the existing Web server before this test.`); }
+  catch (error) { if (error.message.startsWith(`Port ${testPort}`)) throw error; }
+  web = spawn("pnpm", ["exec", "next", "dev", "--hostname", "localhost", "--port", testPort],
+    { cwd: testWebDir, env: { ...process.env, ...config }, stdio: "ignore", detached });
+  await waitFor(async () => (await fetch(`${webOrigin}/`)).ok, 30000);
+  const port = await freePort();
+  profile = mkdtempSync(join(tmpdir(), "lingora-phase2a-chrome-"));
+  chrome = spawn(findChrome(), ["--headless=new", "--no-sandbox", "--disable-gpu", `--user-data-dir=${profile}`,
+    `--remote-debugging-port=${port}`, `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, "about:blank"],
+  { env: process.env, stdio: "ignore", detached });
+  const endpoint = `http://127.0.0.1:${port}`;
+  const targets = async () => (await fetch(`${endpoint}/json/list`)).json();
+  await waitFor(async () => (await targets()).some(target => target.type === "page"));
+
+  const signup = await fetch(`${webOrigin}/api/auth/session`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "sign-up", email: `phase2a-${randomUUID()}@example.com`, password: `Test-${randomUUID()}` }) });
+  const auth = await signup.json();
+  if (!signup.ok || !auth.session || !/^[0-9a-f-]{36}$/i.test(auth.session.userId)) throw new Error("Unable to create a disposable local account.");
+  const session = auth.session;
+  userId = session.userId;
+  const authorization = `Bearer ${session.accessToken}`;
+  const words = async () => { const response = await fetch(`${webOrigin}/api/words`, { headers: { authorization } }); return (await response.json()).words; };
+  const createdDeck = await fetch(`${webOrigin}/api/decks`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ name: "Browser deck" }) });
+  assert.equal(createdDeck.status, 201);
+  const page = await cdp((await targets()).find(target => target.type === "page").webSocketDebuggerUrl);
+  await page.call("Page.enable");
+  await page.call("Page.navigate", { url: `chrome-extension://${extensionId}/popup.html` });
+  await waitFor(() => page.evaluate('location.protocol === "chrome-extension:" && !!document.body'));
+  await page.evaluate(`chrome.storage.local.set({session:${JSON.stringify(session)}})`);
+  await page.evaluate('chrome.storage.sync.set({enabled:true,sourceLanguage:"en",targetLanguage:"vi"})');
+  await page.call("Page.navigate", { url: `${webOrigin}/` });
+  await waitFor(() => page.evaluate(`location.origin === ${JSON.stringify(webOrigin)} && !!document.body`));
+  await page.evaluate(`localStorage.setItem("lingora-session",${JSON.stringify(JSON.stringify(session))})`);
+  const fixture = '<html><body><video></video><div class="ytp-caption-segment">Hello captured subtitle</div><script>document.querySelector("video").currentTime=12;</script></body></html>';
+  page.on("Fetch.requestPaused", event => {
+    if (event.resourceType === "Document") void page.call("Fetch.fulfillRequest", { requestId: event.requestId, responseCode: 200,
+      responseHeaders: [{ name: "Content-Type", value: "text/html" }], body: Buffer.from(fixture).toString("base64") });
+    else void page.call("Fetch.continueRequest", { requestId: event.requestId });
+  });
+  await page.call("Fetch.enable", { patterns: [{ urlPattern: "https://www.youtube.com/*", requestStage: "Request" }] });
+  await page.call("Page.navigate", { url: "https://www.youtube.com/watch?v=abcdefghijk" });
+  await waitFor(() => page.evaluate('document.querySelector("#lingora-extension-root")?.shadowRoot?.textContent.includes("Hello captured subtitle")'));
+  await page.evaluate('Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()');
+  const studioTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.url.includes("/learning/youtube/abcdefghijk?t=12")));
+  const studio = await cdp(studioTarget.webSocketDebuggerUrl);
+  await waitFor(() => studio.evaluate('document.body?.innerText.includes("Hello captured subtitle")'));
+  const text = await studio.evaluate("document.body.innerText");
+  assert.match(text, /Partial captions captured on YouTube/);
+  assert.match(text, /Times are estimated/);
+  console.log("PASS: packaged Extension transferred observed captions to Studio at the current time.");
+  const lookupFixture = `(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (url.pathname === '/api/dictionary') return Promise.resolve(new Response(JSON.stringify({entry:{lemma:'subtle',phonetic:'/sʌtəl/',meanings:[{partOfSpeech:'adjective',definitions:[{example:'A subtle difference'}]}]}}),{status:200,headers:{'content-type':'application/json'}}));
+      if (url.pathname === '/api/translate') return Promise.resolve(new Response(JSON.stringify({translation:'tinh tế'}),{status:200,headers:{'content-type':'application/json'}}));
+      return original(input, options);
+    };
+  })();`;
+  await studio.call("Page.enable");
+  await studio.call("Page.addScriptToEvaluateOnNewDocument", { source: lookupFixture });
+  await studio.evaluate(lookupFixture);
+  await studio.evaluate('[...document.querySelectorAll(".lc-lookup-token")].find(button=>button.textContent==="Hello").click()');
+  await waitFor(() => studio.evaluate('!!document.querySelector(".lc-word-save:not([disabled])") && [...document.querySelectorAll(".lc-word-popover select option")].some(option=>option.value==="Browser deck")'));
+  await studio.evaluate(`(() => {const select=document.querySelector('.lc-word-popover select');select.value='Browser deck';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await waitFor(() => studio.evaluate('document.querySelector(".lc-word-popover select")?.value === "Browser deck"'));
+  await studio.evaluate('document.querySelector(".lc-word-save").click()');
+  await waitFor(async () => (await words()).some(entry => entry.word.toLowerCase() === "hello" && entry.deck === "Browser deck"));
+  console.log("PASS: Studio saves a lookup into the selected Deck.");
+
+  await page.evaluate('Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()');
+  const secondStudioTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.id !== studioTarget.id && target.url.includes("/learning/youtube/abcdefghijk?t=12")));
+  const secondStudio = await cdp(secondStudioTarget.webSocketDebuggerUrl);
+  await waitFor(() => secondStudio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Use captured captions"))'));
+  await secondStudio.evaluate(`(() => { const input=document.querySelector('#youtube-video-url'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'zyxwvutsrqp'); input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await secondStudio.evaluate('document.querySelector(".lc-video-form").requestSubmit()');
+  await waitFor(() => secondStudio.evaluate('location.pathname === "/learning/youtube/zyxwvutsrqp"'));
+  await delay(500);
+  assert.equal(await secondStudio.evaluate(`(JSON.parse(localStorage.getItem(${JSON.stringify(`lingora-youtube-transcripts-v1:${session.userId}`)}) || '[]')).some(track=>track.videoId==='zyxwvutsrqp')`), false, "A pending transfer must not be saved to another video");
+  assert.equal(await secondStudio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Use captured captions"))'), false);
+  console.log("PASS: pending captions are discarded when Studio changes video.");
+
+  // Hold the superseded refresh across an in-app video change. A late result for
+  // the old video must not populate the new video's collection.
+  await secondStudio.evaluate(`(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (url.pathname === '/api/words' && !window.oldVideoRefreshStarted) {
+        window.oldVideoRefreshStarted = true;
+        return new Promise(resolve => { window.releaseOldVideoRefresh = () => resolve(new Response(JSON.stringify({ words: [{
+          id: '00000000-0000-4000-8000-000000000099', word: 'staleVideoWord', context: '', deck: 'My words',
+          savedAt: Date.now(), url: 'https://www.youtube.com/watch?v=zyxwvutsrqp'
+        }], nextCursor: null }), { status: 200, headers: { 'content-type': 'application/json' } })); });
+      }
+      return original(input, options);
+    };
+    window.dispatchEvent(new CustomEvent('lingora-deletion-superseded', {detail:{owner:${JSON.stringify(session.userId)},kind:'words'}}));
+  })()`);
+  await waitFor(() => secondStudio.evaluate('window.oldVideoRefreshStarted'));
+  await secondStudio.evaluate(`(() => { const input=document.querySelector('#youtube-video-url'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'lmnopqrstuv'); input.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('.lc-video-form').requestSubmit(); })()`);
+  await waitFor(() => secondStudio.evaluate('location.pathname === "/learning/youtube/lmnopqrstuv"'));
+  await secondStudio.evaluate('window.releaseOldVideoRefresh()');
+  await delay(500);
+  await secondStudio.evaluate('[...document.querySelectorAll("[role=tab]")].find(button=>button.textContent.includes("Words")).click()');
+  assert.equal(await secondStudio.evaluate('document.body.innerText.includes("staleVideoWord")'), false, "A late old-video refresh must be discarded");
+  console.log("PASS: a delayed superseded refresh cannot populate another video.");
+
+  await page.evaluate('Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()');
+  const expiryTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.id !== studioTarget.id && target.id !== secondStudioTarget.id && target.url.includes("/learning/youtube/abcdefghijk?t=12")));
+  const expiryStudio = await cdp(expiryTarget.webSocketDebuggerUrl);
+  await waitFor(() => expiryStudio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Use captured captions"))'));
+  const savedTrackKey = `lingora-youtube-transcripts-v1:${session.userId}`;
+  const originalTrack = await expiryStudio.evaluate(`localStorage.getItem(${JSON.stringify(savedTrackKey)})`);
+  await expiryStudio.evaluate('Date.now = () => new Date().getTime() + 16 * 60 * 1000');
+  await expiryStudio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Use captured captions")).click()');
+  await waitFor(() => expiryStudio.evaluate('document.body.innerText.includes("Caption transfer unavailable")'));
+  assert.equal(await expiryStudio.evaluate(`localStorage.getItem(${JSON.stringify(savedTrackKey)})`), originalTrack, "An expired transfer must not overwrite the existing transcript");
+  console.log("PASS: a transfer cannot be applied after it expires in Studio.");
+  // This tab uses an accelerated clock. Close it before exercising shared Undo
+  // storage so its timer cannot commit a new deletion fifteen minutes early.
+  await expiryStudio.call("Page.close");
+
+  const popupTarget = await (await fetch(`${endpoint}/json/new?chrome-extension://${extensionId}/popup.html`, { method: "PUT" })).json();
+  const popup = await cdp(popupTarget.webSocketDebuggerUrl);
+  await waitFor(() => popup.evaluate('!!document.querySelector("#quick-lookup-form")'));
+  // Hold the first deck response to exercise overlapping lookups deterministically.
+  await popup.evaluate(`(() => { const send=chrome.runtime.sendMessage.bind(chrome.runtime); let deckCalls=0;
+    chrome.runtime.sendMessage=(message,...args) => {
+      if(message.type==='lookup-word') return queueMicrotask(()=>args[0]({translation:message.word,phonetic:'/test/',definitions:[]}));
+      if(message.type==='list-save-decks' && ++deckCalls===1) return void (window.releaseFirstLookup=()=>args[0]({decks:['My words'],activeDeck:'My words'}));
+      if(message.type==='list-save-decks') return queueMicrotask(()=>args[0]({decks:['My words'],activeDeck:'My words'}));
+      return send(message,...args);
+    };
+  })()`);
+  await popup.evaluate(`(() => { const input=document.querySelector('#quick-lookup-input'); input.value='first'; document.querySelector('#quick-lookup-form').requestSubmit(); })()`);
+  await waitFor(() => popup.evaluate('typeof window.releaseFirstLookup === "function"'));
+  await popup.evaluate(`(() => { const input=document.querySelector('#quick-lookup-input'); input.value='second'; document.querySelector('#quick-lookup-form').requestSubmit(); })()`);
+  await waitFor(() => popup.evaluate('document.querySelectorAll(".ql-save-btn").length === 1'));
+  await popup.evaluate('window.releaseFirstLookup()');
+  await delay(50);
+  assert.equal(await popup.evaluate('document.querySelectorAll(".ql-save-btn").length'), 1, "A delayed lookup must not add stale controls");
+  assert.equal(await popup.evaluate('document.querySelector(".ql-head strong").textContent'), "second");
+  assert.equal(await popup.evaluate('document.querySelector(".ql-phonetic").textContent'), "/test/");
+  await popup.call("Page.reload");
+  await waitFor(() => popup.evaluate('!!document.querySelector("#quick-lookup-form")'));
+  // Only the external lookup is stubbed; Deck selection and saving use the real worker and API.
+  await popup.evaluate(`(() => { const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    chrome.runtime.sendMessage = (message, ...args) => message.type === 'lookup-word'
+      ? queueMicrotask(() => args[0]({translation:'bản dịch',phonetic:'',lemma:'',definitions:[]}))
+      : message.type === 'save-word' ? send(message, response => {window.testSaveResponse=response;args[0](response);}) : send(message,...args);
+  })()`);
+  await popup.evaluate(`document.querySelector('[data-popup-tab="lookup"]').click(); document.querySelector('#quick-lookup-input').value='browserlookup'; document.querySelector('#quick-lookup-form').requestSubmit()`);
+  await waitFor(() => popup.evaluate('[...document.querySelectorAll(".ql-deck-select option")].some(option=>option.value==="Browser deck")'));
+  await popup.evaluate(`(() => { const select=document.querySelector('.ql-deck-select');select.value='My words';select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await waitFor(() => popup.evaluate('(async()=> (await chrome.storage.sync.get("activeDeck")).activeDeck === "My words")()'));
+  assert.equal((await words()).some(entry => entry.word === "browserlookup"), false, "Choosing a Deck must not save the word");
+  await popup.evaluate(`(() => { const select=document.querySelector('.ql-deck-select');select.value='Browser deck';select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await waitFor(() => popup.evaluate('(async()=> (await chrome.storage.sync.get("activeDeck")).activeDeck === "Browser deck")()'));
+  await popup.evaluate('document.querySelector(".ql-save-btn").click()');
+  await waitFor(() => popup.evaluate('!!window.testSaveResponse'));
+  assert.equal(await popup.evaluate('window.testSaveResponse.error || ""'), "", "Popup save should succeed");
+  await waitFor(async () => (await words()).some(entry => entry.word === "browserlookup" && entry.deck === "Browser deck"));
+  console.log("PASS: Popup selects the active Deck and saves only when explicitly requested.");
+
+  const panelTarget = await (await fetch(`${endpoint}/json/new?chrome-extension://${extensionId}/vocabulary.html`, { method: "PUT" })).json();
+  const panel = await cdp(panelTarget.webSocketDebuggerUrl);
+  await waitFor(() => panel.evaluate('location.protocol === "chrome-extension:" && !!document.body'));
+  await waitFor(() => panel.evaluate('document.querySelectorAll("#all-words .word-card").length > 0'));
+  await panel.evaluate(`(() => { document.querySelector('#toggle-word-selection').click(); const box=document.querySelector('#all-words input[type=checkbox]'); box.checked=true; box.dispatchEvent(new Event('change',{bubbles:true})); const search=document.querySelector('#word-search'); search.value='no matching word 9dbf4e'; search.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  assert.equal(await panel.evaluate('document.querySelector("#batch-delete").disabled'), true, "Hidden selected words must not be processed");
+  await panel.evaluate('document.querySelector("[data-vocab-scope=page]").click()');
+  assert.equal(await panel.evaluate('document.querySelectorAll("#page-words input[type=checkbox]").length'), 0, "On-page words cannot expose selection controls");
+  assert.equal(await panel.evaluate('document.querySelector("#batch-action-bar").hidden'), true);
+  await panel.evaluate(`(() => { document.querySelector('[data-vocab-scope=library]').click(); const search=document.querySelector('#word-search'); search.value=''; search.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  const word = `undo${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+  const saved = await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization },
+    body: JSON.stringify({ word, context: "", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" }) });
+  assert.equal(saved.status, 200);
+  const item = (await words()).find(entry => entry.word === word);
+  assert.ok(item?.id);
+  const staged = await panel.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ type: "stage-word-deletion", id: item.id, word, targetLanguage: "vi", sourceLanguage: item.sourceLanguage, lemma: item.lemma, partOfSpeech: item.partOfSpeech, revision: item.revision, savedAt: item.savedAt })})`);
+  assert.ok(staged.operation?.id);
+  assert.ok((await words()).some(entry => entry.id === item.id), "Deletion must wait for Undo");
+  const worker = await waitFor(async () => (await targets()).find(target => target.type === "service_worker" && target.url === `chrome-extension://${extensionId}/background.js`));
+  const browser = await cdp((await (await fetch(`${endpoint}/json/version`)).json()).webSocketDebuggerUrl);
+  assert.equal((await browser.call("Target.closeTarget", { targetId: worker.id })).success, true);
+  await delay(5700);
+  await panel.evaluate('chrome.runtime.sendMessage({type:"auth-state"})');
+  await waitFor(async () => !(await words()).some(entry => entry.id === item.id));
+  const pending = await panel.evaluate('(async()=> (await chrome.storage.local.get("pendingUndoDeletions")).pendingUndoDeletions || [])()');
+  assert.equal(pending.some(entry => entry.id === staged.operation.id), false);
+  console.log("PASS: staged deletion survived a worker stop and was committed after restart.");
+
+  const extensionConflictWord = `crosssurface${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  const extensionPayload = { word: extensionConflictWord, lemma: extensionConflictWord, partOfSpeech: "noun", context: "initial", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" };
+  assert.equal((await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify(extensionPayload) })).status, 200);
+  const extensionConflictItem = (await words()).find(entry => entry.word === extensionConflictWord);
+  assert.ok(extensionConflictItem?.revision);
+  const extensionConflictStage = await panel.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ type: "stage-word-deletion", ...extensionConflictItem })})`);
+  assert.ok(extensionConflictStage.operation?.id);
+  assert.equal((await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ ...extensionPayload, context: "saved from Web", savedAt: Date.now() }) })).status, 200);
+  await delay(5700);
+  await panel.evaluate('chrome.runtime.sendMessage({type:"auth-state"})');
+  await waitFor(() => panel.evaluate('(async()=> (await chrome.runtime.sendMessage({type:"list-pending-undo"})).notices?.length > 0)()'));
+  assert.ok((await words()).some(entry => entry.id === extensionConflictItem.id && entry.context === "saved from Web"), "A newer Web save must survive the Extension deletion");
+  console.log("PASS: Extension Undo cannot delete a later Web save.");
+
+  const rejectedWord = `recover${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  await panel.evaluate(`chrome.storage.local.set({rejectedSyncItems:[{kind:'word',ownerId:${JSON.stringify(session.userId)},error:'Invalid word',item:{word:'',context:'',url:'chrome-extension://test/popup.html',deck:'My words',savedAt:1,ownerId:${JSON.stringify(session.userId)},sourceLanguage:'en',targetLanguage:'vi'}}]})`);
+  await panel.call("Page.enable");
+  await panel.call("Page.reload");
+  await waitFor(() => panel.evaluate('!!document.querySelector("#inspect-sync") && !document.querySelector("#inspect-sync").hidden'));
+  await panel.call("Page.bringToFront");
+  await panel.evaluate('document.querySelector("#inspect-sync").focus(); document.querySelector("#inspect-sync").click()');
+  await waitFor(() => panel.evaluate('!!document.querySelector("#rejected-sync-dialog[open] #rejected-sync-items input")'));
+  assert.equal(await panel.evaluate('document.querySelector("#rejected-sync-dialog").matches(":modal")'), true);
+  assert.equal(await panel.evaluate('document.querySelector("#rejected-sync-dialog").contains(document.activeElement)'), true);
+  await panel.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await panel.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await waitFor(() => panel.evaluate('!document.querySelector("#rejected-sync-dialog").open'));
+  assert.equal(await panel.evaluate('document.activeElement.id'), "inspect-sync", "Closing the dialog restores focus");
+  await panel.evaluate('document.querySelector("#inspect-sync").click()');
+  await waitFor(() => panel.evaluate('!!document.querySelector("#rejected-sync-dialog[open] #rejected-sync-items input")'));
+  await panel.evaluate(`document.querySelector('#rejected-sync-items input').value=${JSON.stringify(rejectedWord)}`);
+  await panel.evaluate(`[...document.querySelectorAll('#rejected-sync-items label')].find(label=>label.textContent.includes('Source URL')).querySelector('input').value='https://example.com/'`);
+  await panel.evaluate('[...document.querySelectorAll("#rejected-sync-items button")].find(button=>button.textContent==="Retry").click()');
+  await waitFor(async () => (await words()).some(entry => entry.word === rejectedWord));
+  console.log("PASS: Side Panel repaired and retried a rejected sync item.");
+
+  await panel.evaluate(`chrome.storage.local.set({rejectedSyncItems:[{kind:'word',ownerId:${JSON.stringify(session.userId)},error:'Invalid word',item:{word:'private-inspector-word',context:'private content',url:'',deck:'My words',savedAt:1,ownerId:${JSON.stringify(session.userId)}}}]})`);
+  await panel.call("Page.reload");
+  await waitFor(() => panel.evaluate('!!document.querySelector("#inspect-sync") && !document.querySelector("#inspect-sync").hidden'));
+  await panel.evaluate('document.querySelector("#inspect-sync").click()');
+  await waitFor(() => panel.evaluate('document.querySelector("#rejected-sync-items")?.textContent.includes("Word") && !!document.querySelector("#rejected-sync-items input")'));
+  assert.equal(await panel.evaluate('document.querySelector("#rejected-sync-items input").value'), "private-inspector-word");
+  const otherSession = { ...session, userId: "00000000-0000-4000-8000-000000000099" };
+  await panel.evaluate(`chrome.storage.local.set({session:${JSON.stringify(otherSession)}})`);
+  await waitFor(() => panel.evaluate('!document.querySelector("#rejected-sync-dialog").open && !document.querySelector("#rejected-sync-items").children.length'));
+  await panel.evaluate(`chrome.storage.local.set({session:${JSON.stringify(session)}})`);
+  await panel.call("Page.reload");
+  await waitFor(() => panel.evaluate('!!document.querySelector("#inspect-sync") && !document.querySelector("#inspect-sync").hidden'));
+  await panel.evaluate(`(() => { const original=chrome.runtime.sendMessage.bind(chrome.runtime); chrome.runtime.sendMessage=(message,...args) =>
+    message.type === 'list-rejected-sync' ? original(message,response => {window.releaseInspectorReply=()=>args[0](response);}) : original(message,...args); })()`);
+  await panel.evaluate('document.querySelector("#inspect-sync").click()');
+  await waitFor(() => panel.evaluate('typeof window.releaseInspectorReply === "function"'));
+  await panel.evaluate(`chrome.storage.local.set({session:${JSON.stringify(otherSession)}})`);
+  await waitFor(() => panel.evaluate('!document.querySelector("#rejected-sync-dialog").open'));
+  await panel.evaluate('window.releaseInspectorReply()');
+  await delay(100);
+  assert.equal(await panel.evaluate('document.querySelector("#rejected-sync-items").children.length'), 0, "An old Inspector response must not repopulate the next account's view");
+  await panel.evaluate(`chrome.storage.local.set({session:${JSON.stringify(session)}})`);
+  console.log("PASS: Inspector closes and discards stale responses on account change.");
+
+  const webWord = `webundo${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  const webSaved = await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization },
+    body: JSON.stringify({ word: webWord, context: "", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" }) });
+  assert.equal(webSaved.status, 200);
+  const webItem = (await words()).find(entry => entry.word === webWord);
+  assert.ok(webItem?.id);
+  await studio.call("Page.navigate", { url: `${webOrigin}/learning/vocab` });
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent==="My words")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent==="My words").click()');
+  const deleteSelector = `[aria-label="Delete ${webWord}"]`;
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(deleteSelector)})`));
+  const deckWordCount = () => studio.evaluate(`Number([...document.querySelectorAll('.rd-side-row')].find(row => row.querySelector('span')?.textContent === 'Vocab')?.querySelector('strong')?.textContent)`);
+  const countBeforeDelete = await deckWordCount();
+  await studio.evaluate(`document.querySelector(${JSON.stringify(deleteSelector)}).click()`);
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'));
+  assert.equal(await deckWordCount(), countBeforeDelete - 1, "Deck count reflects staged deletion immediately");
+  assert.ok((await words()).some(entry => entry.id === webItem.id));
+  await studio.call("Page.reload");
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'), 3500);
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Undo")).click()');
+  await waitFor(() => studio.evaluate('![...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'));
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent==="My words")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent==="My words").click()');
+  await waitFor(() => studio.evaluate('!!document.querySelector(".rd-side-row strong")'));
+  assert.equal(await deckWordCount(), countBeforeDelete, "Undo restores the visible Deck count");
+  assert.ok((await words()).some(entry => entry.id === webItem.id), "Undo after reload must retain the original word");
+
+  const auditDeck = `Audit ${randomUUID().slice(0, 8)}`;
+  const renamedDeck = `${auditDeck} renamed`;
+  const auditWord = `audit${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  assert.equal((await fetch(`${webOrigin}/api/decks`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ name: auditDeck }) })).status, 201);
+  assert.equal((await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ word: auditWord, context: "", url: "", savedAt: Date.now(), deck: auditDeck, sourceLanguage: "en", targetLanguage: "vi" }) })).status, 200);
+  const auditItem = (await words()).find(entry => entry.word === auditWord);
+  assert.ok(auditItem?.id);
+  await studio.call("Page.reload");
+  await waitFor(() => studio.evaluate(`[...document.querySelectorAll('button')].some(button => button.textContent === ${JSON.stringify(auditDeck)})`));
+  await studio.evaluate(`document.querySelector(${JSON.stringify(`[aria-label="Set ${auditDeck} as save destination"]`)}).click()`);
+  await waitFor(async () => (await (await fetch(`${webOrigin}/api/preferences`, { headers: { authorization } })).json()).settings?.activeDeck === auditDeck);
+  await studio.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === ${JSON.stringify(auditDeck)}).click()`);
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button => button.textContent === "Rename Deck")'));
+  await studio.evaluate(`document.querySelector(${JSON.stringify(`[aria-label="Select ${auditWord}"]`)}).click()`);
+  assert.equal(await studio.evaluate('!!document.querySelector(".rd-batch-bar")'), true, "Selecting a word exposes batch actions");
+  await studio.evaluate('document.querySelector(".rd-batch-bar button").nextElementSibling.click()');
+  await studio.evaluate('[...document.querySelectorAll("button[role=tab]")].find(button => button.textContent.includes("Setup")).click()');
+  await waitFor(() => studio.evaluate('document.querySelectorAll(".rd-setting input[type=checkbox]").length === 4'));
+  await studio.evaluate('document.querySelectorAll(".rd-setting input[type=checkbox]")[1].click()');
+  assert.equal(await studio.evaluate('document.querySelectorAll(".rd-setting input[type=checkbox]:checked").length'), 2, "Two learning modes can be selected");
+  await studio.evaluate(`(() => { const input=document.querySelector('.rd-custom-limit input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(input,'50');input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  assert.equal(await studio.evaluate('document.querySelector(".rd-custom-limit input").value'), "50");
+  await studio.evaluate(`(() => { const input=document.querySelector('.rd-custom-limit input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(input,'');input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  assert.equal(await studio.evaluate('document.querySelector(".rd-custom-limit input").value'), "", "A saved custom count can be cleared for editing");
+  assert.equal(await studio.evaluate('document.querySelector(".rd-start").disabled'), true, "An empty custom count cannot start a session");
+  await studio.evaluate(`(() => { const input=document.querySelector('.rd-custom-limit input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(input,'30');input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  assert.equal(await studio.evaluate('document.querySelector(".rd-custom-limit input").value'), "30");
+  await studio.call("Page.navigate", { url: `${webOrigin}/learning/vocab?deck=${encodeURIComponent(auditDeck)}` });
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button[role=tab]")].some(button => button.textContent.includes("Setup"))'));
+  await studio.evaluate('[...document.querySelectorAll("button[role=tab]")].find(button => button.textContent.includes("Setup")).click()');
+  await waitFor(() => studio.evaluate('!!document.querySelector(".rd-custom-limit input")'));
+  assert.equal(await studio.evaluate('document.querySelector(".rd-custom-limit input").value'), "30", "A direct deck link restores the saved custom count");
+  assert.equal(await studio.evaluate('document.querySelector(".rd-start").disabled'), false, "The saved custom count must allow starting a session");
+  assert.ok(await studio.evaluate('document.querySelector(".rd-hero-actions small").textContent.includes("Flashcard") && document.querySelector(".rd-hero-actions small").textContent.includes("Active Recall")'), "Quick Learn summarizes every selected mode");
+  await studio.evaluate(`window.__originalFetch = window.fetch; window.fetch = (...args) => String(args[0]).includes('/api/translate') ? Promise.resolve(new Response('{}', {status:503,headers:{'content-type':'application/json'}})) : window.__originalFetch(...args)`);
+  await studio.evaluate('[...document.querySelectorAll(".rd-hero-actions button")].find(button => button.textContent.includes("Quick Learn")).click()');
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button => button.textContent.trim() === "Reveal answer")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Reveal answer").click()');
+  await waitFor(() => studio.evaluate('document.querySelectorAll(".rd-rating button").length === 4'));
+  assert.equal(await studio.evaluate('document.querySelectorAll(".rd-rating button").length'), 4, "A failed meaning lookup still allows grading a revealed flashcard");
+  await studio.evaluate('window.fetch = window.__originalFetch; [...document.querySelectorAll("button")].find(button => button.textContent.includes("End session")).click()');
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button[role=tab]")].some(button => button.textContent.includes("Overview"))'));
+  await studio.evaluate('[...document.querySelectorAll("button[role=tab]")].find(button => button.textContent.includes("Overview")).click()');
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent === "Rename Deck").click()');
+  await studio.evaluate(`(() => {const input=document.querySelector('.rd-modal-body input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(renamedDeck)});input.dispatchEvent(new Event('input',{bubbles:true}));input.form.requestSubmit();})()`);
+  await waitFor(async () => (await words()).some(entry => entry.id === auditItem.id && entry.deck === renamedDeck));
+  const moveSelector = `[aria-label="Move ${auditWord} to a deck"]`;
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(moveSelector)})`));
+  await studio.evaluate(`(() => {const select=document.querySelector(${JSON.stringify(moveSelector)});select.value='deck:My words';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await waitFor(async () => (await words()).some(entry => entry.id === auditItem.id && entry.deck === "My words"));
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button => button.textContent.trim() === "Delete Deck" && !button.disabled)'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Delete Deck").click()');
+  await studio.evaluate('document.querySelector("dialog[open]").querySelectorAll("button")[1].click()');
+  await waitFor(async () => !(await (await fetch(`${webOrigin}/api/decks`, { headers: { authorization } })).json()).decks.some(deck => deck.name === renamedDeck));
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button => button.textContent === "My words")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent === "My words").click()');
+  const auditDelete = `[aria-label="Delete ${auditWord}"]`;
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(auditDelete)})`));
+  await studio.evaluate(`document.querySelector(${JSON.stringify(auditDelete)}).click()`);
+  await waitFor(async () => !(await words()).some(entry => entry.id === auditItem.id), 12000);
+  console.log("PASS: Web Deck rename/delete and word move/delete persisted in local Supabase.");
+
+  const webConflictWord = `webcross${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  const webPayload = { word: webConflictWord, lemma: webConflictWord, partOfSpeech: "noun", context: "initial", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" };
+  assert.equal((await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify(webPayload) })).status, 200);
+  const webConflictItem = (await words()).find(entry => entry.word === webConflictWord);
+  assert.ok(webConflictItem?.revision);
+  await studio.call("Page.reload");
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent==="My words")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent==="My words").click()');
+  const webConflictDelete = `[aria-label="Delete ${webConflictWord}"]`;
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(webConflictDelete)})`));
+  await studio.evaluate(`document.querySelector(${JSON.stringify(webConflictDelete)}).click()`);
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'));
+  const savedFromExtension = await panel.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ type: "save-word", item: { ...webPayload, context: "saved from Extension" } })})`);
+  assert.equal(savedFromExtension.error, undefined);
+  await waitFor(async () => (await words()).some(entry => entry.id === webConflictItem.id && entry.revision !== webConflictItem.revision), 12000);
+  await waitFor(() => studio.evaluate('document.body.innerText.includes("This word changed after deletion was requested")'), 12000);
+  assert.ok((await words()).some(entry => entry.id === webConflictItem.id && entry.context === "saved from Extension"), "A newer Extension save must survive the Web deletion");
+  console.log("PASS: Web Undo cannot delete a later Extension save.");
+  const sentenceText = `Sentence ${randomUUID()}`;
+  const sentenceResponse = await fetch(`${webOrigin}/api/sentences`, { method: "POST", headers: { "content-type": "application/json", authorization },
+    body: JSON.stringify({ sourceText: sentenceText, translatedText: "Một câu", sourceLanguage: "en", targetLanguage: "vi", sourceUrl: "https://example.com/", clientMutationId: randomUUID() }) });
+  assert.equal(sentenceResponse.status, 200);
+  const sentence = (await sentenceResponse.json()).sentence;
+  const sentences = async () => (await (await fetch(`${webOrigin}/api/sentences`, { headers: { authorization } })).json()).sentences;
+  await studio.call("Page.navigate", { url: `${webOrigin}/learning/vocab?tab=sentences` });
+  const sentenceDelete = `[aria-label="Delete sentence: ${sentenceText}"]`;
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(sentenceDelete)})`));
+  await studio.evaluate(`document.querySelector(${JSON.stringify(sentenceDelete)}).click()`);
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'));
+  assert.ok((await sentences()).some(entry => entry.id === sentence.id), "Sentence deletion must wait for Undo");
+  await studio.call("Page.reload");
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'), 3500);
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Undo")).click()');
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(sentenceDelete)})`));
+  assert.ok((await sentences()).some(entry => entry.id === sentence.id), "Undo after reload must retain the sentence");
+  await studio.evaluate(`document.querySelector(${JSON.stringify(sentenceDelete)}).click()`);
+  await waitFor(async () => !(await sentences()).some(entry => entry.id === sentence.id), 12000);
+  console.log("PASS: sentence Undo survives reload and deletion commits after the deadline.");
+  const nounResponse = await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization },
+    body: JSON.stringify({ word: "subtle", lemma: "subtle", partOfSpeech: "noun", context: "", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" }) });
+  assert.equal(nounResponse.status, 200);
+  const noun = (await words()).find(entry => entry.word === "subtle" && entry.partOfSpeech === "noun");
+  assert.ok(noun?.id);
+  await studio.call("Page.navigate", { url: `${webOrigin}/learning/vocab` });
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent==="My words")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent==="My words").click()');
+  await waitFor(() => studio.evaluate('!!document.querySelector(\'[aria-label="Delete subtle"]\')'));
+  await studio.evaluate('document.querySelector(\'[aria-label="Delete subtle"]\').click()');
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Undo"))'));
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Add Vocab")'));
+  await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.trim()==="Add Vocab").click()');
+  await waitFor(() => studio.evaluate('!!document.querySelector(".rd-modal")'));
+  await studio.evaluate(`(() => { const modal=document.querySelector('.rd-modal'); const set=(element,value)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));}; set(modal.querySelector('input'),'subtle'); const meaning=[...modal.querySelectorAll('label')].find(label=>label.textContent.includes('Meaning / Translation')).querySelector('input');set(meaning,'my own meaning'); })()`);
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll(".rd-modal label")].find(label=>label.textContent.includes("Pronunciation"))?.querySelector("input")?.value === "/sʌtəl/"'));
+  const form = await studio.evaluate(`(() => {const labels=[...document.querySelectorAll('.rd-modal label')];const value=name=>labels.find(label=>label.textContent.includes(name)).querySelector('input,textarea').value;return {translation:value('Meaning / Translation'),phonetic:value('Pronunciation'),part:value('Part of speech'),example:value('Example sentence')};})()`);
+  assert.deepEqual(form, { translation: "my own meaning", phonetic: "/sʌtəl/", part: "adjective", example: "A subtle difference" });
+  await studio.evaluate('[...document.querySelectorAll(".rd-modal button")].find(button=>button.textContent.includes("Save & Add another")).click()');
+  await waitFor(() => studio.evaluate('!!document.querySelector(".rd-modal input") && document.querySelector(".rd-modal input").value === ""'));
+  await waitFor(async () => !(await words()).some(entry => entry.id === noun.id), 12000);
+  assert.ok((await words()).some(entry => entry.word === "subtle" && entry.partOfSpeech === "adjective"), "Saving another sense must not cancel the noun deletion");
+  console.log("PASS: Web Undo survives reload and Auto-fill preserves manually entered text.");
+
+  // Keep an account A refresh unresolved while signing in to B in the same
+  // document, then release it after B has opened the vocabulary workspace.
+  const otherEmail = `phase2a-${randomUUID()}@example.com`, otherPassword = `Test-${randomUUID()}`;
+  const otherSignup = await fetch(`${webOrigin}/api/auth/session`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "sign-up", email: otherEmail, password: otherPassword }) });
+  const otherAuth = await otherSignup.json();
+  if (!otherSignup.ok || !otherAuth.session || !/^[0-9a-f-]{36}$/i.test(otherAuth.session.userId)) throw new Error("Unable to create the second disposable account.");
+  otherUserId = otherAuth.session.userId;
+  const guardTarget = await (await fetch(`${endpoint}/json/new?${webOrigin}/learning/vocab`, { method: "PUT" })).json();
+  const guard = await cdp(guardTarget.webSocketDebuggerUrl);
+  await waitFor(() => guard.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent==="My words")'));
+  await guard.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent==="My words").click()');
+  await waitFor(() => guard.evaluate(`!!document.querySelector(${JSON.stringify(deleteSelector)})`));
+  await guard.evaluate(`document.querySelector(${JSON.stringify(deleteSelector)}).click()`);
+  await waitFor(() => guard.evaluate(`document.body.innerText.includes(${JSON.stringify(webWord)}) && [...document.querySelectorAll('button')].some(button=>button.textContent.includes('Undo'))`));
+  await guard.evaluate(`(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (url.pathname === '/api/words' && !window.oldAccountRefreshStarted) {
+        window.oldAccountRefreshStarted = true;
+        return new Promise(resolve => { window.releaseOldAccountRefresh = () => resolve(new Response(JSON.stringify({ words: [{
+          id: '00000000-0000-4000-8000-000000000098', word: 'staleAccountWord', context: '', deck: 'My words', savedAt: Date.now(), url: ''
+        }], nextCursor: null }), {status: 200, headers: {'content-type':'application/json'}})); });
+      }
+      return original(input, options);
+    };
+    window.dispatchEvent(new CustomEvent('lingora-deletion-superseded', {detail:{owner:${JSON.stringify(session.userId)},kind:'words'}}));
+  })()`);
+  await waitFor(() => guard.evaluate('window.oldAccountRefreshStarted'));
+  await guard.evaluate("window.dispatchEvent(new StorageEvent('storage',{key:'lingora-session',oldValue:localStorage.getItem('lingora-session'),newValue:null,storageArea:localStorage}))");
+  await waitFor(() => guard.evaluate('location.pathname === "/"'));
+  assert.equal(await guard.evaluate(`document.body.innerText.includes(${JSON.stringify(webWord)})`), false, "The previous account's pending deletion must be hidden after sign-out");
+  await guard.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Enter Learning Center")).click()');
+  await waitFor(() => guard.evaluate('!!document.querySelector(".lc-auth-form")'));
+  await guard.evaluate(`(() => {const set=(element,value)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));};set(document.querySelector('.lc-auth-form input[type=email]'),${JSON.stringify(otherEmail)});set(document.querySelector('.lc-auth-form input[type=password]'),${JSON.stringify(otherPassword)});document.querySelector('.lc-auth-form').requestSubmit();})()`);
+  await waitFor(() => guard.evaluate('location.pathname === "/home"'));
+  await waitFor(() => guard.evaluate('!!document.querySelector(\'a[href="/learning/vocab"]\')'));
+  await guard.evaluate('document.querySelector(\'a[href="/learning/vocab"]\').click()');
+  await waitFor(() => guard.evaluate('location.pathname === "/learning/vocab" && [...document.querySelectorAll("button")].some(button=>button.textContent==="My words")'));
+  await guard.evaluate('window.releaseOldAccountRefresh()');
+  await delay(500);
+  assert.equal(await guard.evaluate(`document.body.innerText.includes(${JSON.stringify(webWord)}) || document.body.innerText.includes('staleAccountWord')`), false, "Account A's pending notice or delayed refresh must not appear for B");
+  console.log("PASS: account change hides pending Undo and discards a delayed refresh.");
+}
+
+main().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; }).finally(() => {
+  for (const socket of sockets) socket.close();
+  stop(chrome); stop(web);
+  for (const testUserId of [userId, otherUserId].filter(Boolean)) {
+    try {
+      execFileSync("docker", ["exec", "supabase_db_lingora", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c",
+        `DELETE FROM auth.users WHERE id = '${testUserId}'::uuid AND email LIKE 'phase2a-%@example.com'`], { stdio: "ignore" });
+    } catch { console.error("Failed to remove the disposable local test account."); process.exitCode = 1; }
+  }
+  if (profile) { try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still be closing. */ } }
+});

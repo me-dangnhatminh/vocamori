@@ -10,7 +10,8 @@ import {
 } from "../constants/index.ts";
 import { normalizeLegacyDeckSettings } from "../vocabulary/index.ts";
 
-export const DEFAULT_HIGHLIGHT_STYLE = "color" as const;
+export const DEFAULT_HIGHLIGHT_STYLE = "text-color" as const;
+export const DEFAULT_AUTO_TRANSLATE_SELECTION = false;
 export const DEFAULT_HIGHLIGHT_COLOR = "#e7853d";
 
 export const HIGHLIGHT_STYLE_LABELS = {
@@ -67,6 +68,7 @@ export const ALLOWED_PREFERENCE_KEYS = new Set([
   "savedWordHoverTranslation",
   "sourceLanguage",
   "targetLanguage",
+  "uiLanguage",
   "translationEngine",
   "captionEngine",
   "siliconflowModel",
@@ -165,6 +167,11 @@ export function sanitizePreferenceSettings(value: unknown): Record<string, unkno
       ) {
         return null;
       }
+      output[key] = setting;
+      continue;
+    }
+    if (key === "uiLanguage") {
+      if (setting !== "vi" && setting !== "en") return null;
       output[key] = setting;
       continue;
     }

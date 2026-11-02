@@ -87,6 +87,8 @@ export interface SrsRecord {
 /** Public vocabulary shape exchanged between the API, Web Learning Center, and Extension. */
 export interface SavedWord {
   id?: string;
+  revision?: string;
+  queueMutationId?: string;
   word: string;
   context: string;
   url: string;
@@ -123,9 +125,13 @@ export interface PendingSentence extends Omit<SavedSentence, "id"> {
 
 /** Offline queue item for a vocabulary deletion waiting to be synced to the server. */
 export interface PendingDeletion {
+  operationId?: string;
   id?: string;
   word: string;
   targetLanguage?: string;
+  wordIdentity?: string;
+  savedAt?: number;
+  revision?: string;
   ownerId: string | null;
   deletedAt: number;
 }

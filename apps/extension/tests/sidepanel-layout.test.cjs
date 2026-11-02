@@ -10,3 +10,41 @@ test("side panel keeps content and navigation in the two grid columns", () => {
   assert.ok(/<\/main><aside class="side-rail top-nav"[^>]*><button type="button" class="rail-close"/.test(shell), "close button must stay inside the rail in the second column");
   assert.ok(shell.endsWith("</aside></div>"), "rail must be the final shell child");
 });
+
+
+test("sidebar uses consistent, nonempty icons and hides plan badges", () => {
+  const { resolve } = require("node:path");
+  const { buildSync } = require("esbuild");
+  const source = resolve(__dirname, "../src/ui/icons.ts");
+  const { outputFiles } = buildSync({ entryPoints: [source], bundle: true, write: false, platform: "node", format: "cjs" });
+  const module = { exports: {} };
+  require("node:vm").runInNewContext(outputFiles[0].text, { module, exports: module.exports });
+  const markup = renderUiMarkup("vocabulary.html");
+  for (const [, name] of markup.matchAll(/data-lucide="([^"]+)"/g)) {
+    assert.match(module.exports.lucideIcon(name), /<svg/, `missing icon: ${name}`);
+  }
+  for (const [id, icon, label] of [
+    ["export-words-btn", "download", "Export CSV"],
+    ["new-deck", "plus", "Create new deck"],
+    ["rename-deck", "pencil", "Rename"],
+    ["delete-deck", "trash2", "Delete"],
+    ["batch-move", "folderInput", "Move"],
+    ["batch-delete", "trash2", "Delete"],
+  ]) {
+    const button = markup.match(new RegExp(`<button[^>]*id="${id}"[^>]*>(?:(?!</button>)[\\s\\S])*</button>`))?.[0];
+    assert.ok(button, `missing button: ${id}`);
+    assert.match(button, new RegExp(`data-lucide="${icon}"`), `${id} should use the expected icon`);
+    assert.match(button, new RegExp(`<span>${label}</span>`), `${id} should keep a readable label`);
+  }
+  assert.doesNotMatch(markup, /id="sync-badge-pill"|class="plan-pill">Free/);
+  assert.match(markup, /id="toggle-word-selection"/);
+  assert.match(markup, /id="batch-move"/);
+  assert.match(markup, /id="batch-delete"/);
+  const controller = require("node:fs").readFileSync(resolve(__dirname, "../src/ui/vocabulary.ts"), "utf8");
+  assert.match(controller, /new Option\(deck, `deck:\$\{deck\}`\)/);
+  assert.match(controller, /new Option\(ui\("\+ Create new deck…"\), "__new__"\)/);
+  assert.doesNotMatch(renderUiMarkup("popup.html"), /id="popup-sync-pill"/);
+  const css = require("node:fs").readFileSync(resolve(__dirname, "../src/ui/vocabulary.css"), "utf8");
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important\s*;/);
+  assert.match(css, /\.text-button:not\(\[hidden\]\)\s*\{\s*display:\s*inline-flex\s*;/);
+});

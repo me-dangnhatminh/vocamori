@@ -3,6 +3,7 @@
  */
 
 import { CJK_CHAR } from "../linguistics/index.ts";
+import { escapeRegExp } from "../utils/index.ts";
 import type {
   DictationEvaluationResult,
   PracticeTokenDiff,
@@ -181,7 +182,7 @@ export function evaluateDictationAttempt(
 }
 
 /**
- * Mask a target word in its context sentence with `_____` (or custom placeholder).
+ * Mask every occurrence of a target word in its context sentence with `_____` (or custom placeholder).
  * - For Latin/alphabetic words: enforces whole-word boundaries so "learn" does not mask inside "relearn".
  * - For CJK words (Japanese/Chinese): allows direct match inside unspaced CJK sentences.
  */
@@ -190,25 +191,26 @@ export function maskWordInContext(
   context: string,
   placeholder = "_____",
 ): string | null {
-  const needle = String(word || "").normalize("NFC").trim().toLocaleLowerCase();
+  const needle = String(word || "").normalize("NFC").trim();
   const normalized = String(context || "").normalize("NFC");
-  const lower = normalized.toLocaleLowerCase();
   if (!needle || !normalized) return null;
 
   const isCjkWord = CJK_CHAR.test(needle);
-  let index = lower.indexOf(needle);
-  while (index !== -1) {
-    if (isCjkWord) {
-      return `${normalized.slice(0, index)}${placeholder}${normalized.slice(index + needle.length)}`;
-    }
-    const before = normalized[index - 1] || "";
-    const after = normalized[index + needle.length] || "";
-    if (!/[\p{L}\p{N}]/u.test(before) && !/[\p{L}\p{N}]/u.test(after)) {
-      return `${normalized.slice(0, index)}${placeholder}${normalized.slice(index + needle.length)}`;
-    }
-    index = lower.indexOf(needle, index + needle.length);
+  const matches = normalized.matchAll(new RegExp(escapeRegExp(needle), "giu"));
+  let result = "";
+  let lastEnd = 0;
+  let found = false;
+  for (const match of matches) {
+    const index = match.index;
+    const end = index + match[0].length;
+    const before = Array.from(normalized.slice(0, index)).at(-1) || "";
+    const after = Array.from(normalized.slice(end))[0] || "";
+    if (!isCjkWord && (/[\p{L}\p{M}\p{N}]/u.test(before) || /[\p{L}\p{M}\p{N}]/u.test(after))) continue;
+    result += normalized.slice(lastEnd, index) + placeholder;
+    lastEnd = end;
+    found = true;
   }
-  return null;
+  return found ? result + normalized.slice(lastEnd) : null;
 }
 
 /** Show word length and punctuation without placing the answer's letters in the rendered prompt. */

@@ -13,7 +13,8 @@
     "./srs": "./src/srs/index.ts",
     "./linguistics": "./src/linguistics/index.ts",
     "./practice": "./src/practice/index.ts",
-    "./preferences": "./src/preferences/index.ts"
+    "./preferences": "./src/preferences/index.ts",
+    "./i18n": "./src/i18n/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

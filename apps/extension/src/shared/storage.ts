@@ -3,6 +3,8 @@ import type { Session, SavedWord, PendingSentence, PendingDeletion, PendingRevie
 
 export const STORAGE_KEYS = {
   session: "session",
+  ownerlessWordDecisions: "ownerlessWordDecisions",
+  bridgeSignedOutUsers: "bridgeSignedOutUsers",
   savedWords: "savedWords",
   pendingSentences: "pendingSentences",
   pendingDeletions: "pendingDeletions",
@@ -15,6 +17,9 @@ export const STORAGE_KEYS = {
   wordCache: "wordCache",
   wordLookupCounts: "wordLookupCounts",
   wordSrsMap: "wordSrsMap",
+  studioCaptionTransfers: "studioCaptionTransfers",
+  saveDeckCache: "saveDeckCache",
+  pendingUndoDeletions: "pendingUndoDeletions",
 } as const;
 
 export interface LocalStorageShape extends Record<string, unknown> {
@@ -63,6 +68,31 @@ export async function readLocal<T extends Record<string, unknown> = LocalStorage
     }
   }
   return migrated as T;
+}
+
+// Serialize background read-modify-write operations on the offline word queue.
+// A rejected operation must not prevent later operations from running.
+let savedWordsMutation: Promise<unknown> = Promise.resolve();
+export function withSavedWordsMutation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = savedWordsMutation.then(operation, operation);
+  savedWordsMutation = result.catch(() => undefined);
+  return result;
+}
+
+let syncQueueMutation: Promise<unknown> = Promise.resolve();
+export function withSyncQueueMutation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = syncQueueMutation.then(operation, operation);
+  syncQueueMutation = result.catch(() => undefined);
+  return result;
+}
+
+// Session transitions and preference ownership checks must be indivisible.
+// Keep network requests outside this critical section.
+let sessionMutation: Promise<unknown> = Promise.resolve();
+export function withSessionMutation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = sessionMutation.then(operation, operation);
+  sessionMutation = result.catch(() => undefined);
+  return result;
 }
 
 export function writeLocal(values: Record<string, unknown>): Promise<void> {
