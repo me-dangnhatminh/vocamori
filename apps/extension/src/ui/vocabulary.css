@@ -61,7 +61,7 @@ summary:focus-visible {
   border-radius: var(--radius-control);
 }
 
-#rejected-sync-dialog {
+#rejected-sync-dialog, .confirm-deck-dialog {
   width: min(30rem, calc(100vw - 24px));
   max-height: min(80vh, 40rem);
   overflow: auto;
@@ -72,12 +72,12 @@ summary:focus-visible {
   border-radius: var(--radius-control);
 }
 
-#rejected-sync-dialog::backdrop { background: #0008; }
+#rejected-sync-dialog::backdrop, .confirm-deck-dialog::backdrop { background: #0008; }
 #rejected-sync-items section { padding: 12px 0; border-top: 1px solid var(--color-border-default); }
 #rejected-sync-items h3 { margin: 0 0 8px; font-size: 14px; }
 #rejected-sync-items label { display: grid; gap: 4px; margin: 8px 0; }
 #rejected-sync-items input { width: 100%; padding: 7px; color: inherit; background: var(--color-bg-page); border: 1px solid var(--color-border-default); border-radius: var(--radius-control); }
-#rejected-sync-dialog button { margin: 4px 6px 0 0; padding: 7px 10px; }
+#rejected-sync-dialog button, .confirm-deck-dialog button { margin: 4px 6px 0 0; padding: 7px 10px; }
 
 .visually-hidden {
   position: absolute;
@@ -1469,3 +1469,7 @@ button.bento-card:hover {
 #batch-move { color: var(--color-bg-surface); background: var(--color-action-primary); }
 #batch-delete { color: var(--color-text-primary); background: var(--color-bg-page); }
 #batch-move:disabled, #batch-delete:disabled { opacity: .5; cursor: default; }
+
+.confirm-deck-dialog { border-radius: 16px; box-shadow: 0 24px 64px #0008; }
+.confirm-deck-dialog button { border: 1px solid var(--color-border-default); border-radius: var(--radius-control); background: var(--color-bg-page); color: var(--color-text-primary); cursor: pointer; }
+.confirm-deck-dialog button:last-child { color: #b91c1c; border-color: #ef4444; }

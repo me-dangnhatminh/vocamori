@@ -1,3 +1,5 @@
+import { mountPopupTabs } from "./popup-tabs";
+import { matchesSavedWord, renderSavedWordDetails } from "./popup-saved";
 import { renderLucideIcons } from "./icons";
 import { DEFAULT_AUTO_TRANSLATE_SELECTION, errorMessage, resolveUiLanguage, t, translateFixedUi, type UiLanguage } from "@lingora/shared";
 import { requestRuntimeMessage } from "../shared/messaging";
@@ -60,20 +62,7 @@ export function mountPopup() {
   let currentTargetLanguage = "vi";
   let lookupRevision = 0;
 
-  // Purposeful Popup Tab Switcher
-  document.querySelectorAll<HTMLElement>("[data-popup-tab]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.popupTab;
-      document.querySelectorAll<HTMLElement>("[data-popup-tab]").forEach(tab => {
-        const active = tab.dataset.popupTab === target;
-        tab.classList.toggle("active", active);
-        tab.setAttribute("aria-selected", String(active));
-      });
-      document.querySelectorAll<HTMLElement>("[data-popup-view]").forEach(view => {
-        view.hidden = view.dataset.popupView !== target;
-      });
-    });
-  });
+  mountPopupTabs(document);
 
   qs("#open-vocabulary").addEventListener("click", async () => {
     try {
@@ -282,12 +271,13 @@ export function mountPopup() {
           try {
             await send({
               type: "save-word",
-              item: { word: query, context: query, deck: deckSelect.value || "My words", sourceLanguage: lookupSourceLanguage, targetLanguage: lookupTargetLanguage,
+              item: { word: query, context: res.definitions?.find((definition: { example?: string }) => definition.example)?.example || "", deck: deckSelect.value || "My words", sourceLanguage: lookupSourceLanguage, targetLanguage: lookupTargetLanguage,
                 translation: res.translation, phonetic: res.phonetic, lemma: res.lemma, partOfSpeech: res.definitions?.[0]?.partOfSpeech },
             });
             saveBtn.textContent = ui("✓ Saved");
             await loadWords();
           } catch {
+            status.textContent = ui("Unable to save word. Please try again.");
             saveBtn.disabled = false;
           }
         });
@@ -330,9 +320,7 @@ export function mountPopup() {
   function render(items: any) {
     savedItems = items;
     const query = wordSearch.value.trim().toLocaleLowerCase();
-    const visibleItems = items.filter((entry: any) =>
-      `${entry.word} ${entry.context || ""}`.toLocaleLowerCase().includes(query),
-    );
+    const visibleItems = items.filter((entry: any) => matchesSavedWord(entry, query));
     list.replaceChildren();
     count.textContent = String(items.length);
     empty.hidden = items.length > 0;
@@ -340,12 +328,8 @@ export function mountPopup() {
     for (const entry of visibleItems) {
       const ownerId = savedOwnerId;
       const row = document.createElement("li");
-      const details = document.createElement("div");
-      const word = document.createElement("b");
-      const context = document.createElement("small");
+      const details = renderSavedWordDetails(entry, ui("Saved from a video caption"));
       const remove = document.createElement("button");
-      word.textContent = entry.word;
-      context.textContent = entry.context || ui("Saved from a video caption");
       remove.type = "button";
       remove.className = "remove";
       remove.textContent = ui("Remove");
@@ -361,7 +345,6 @@ export function mountPopup() {
           remove.disabled = false;
         }
       });
-      details.append(word, context);
       row.append(details, remove);
       list.append(row);
     }

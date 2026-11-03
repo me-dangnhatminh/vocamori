@@ -1,8 +1,8 @@
 "use client";
 
 import { resolveSpeechLocale, type SavedSentence } from "@lingora/shared";
-import { ExternalLink, Search, Trash2, Volume2 } from "lucide-react";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight, ExternalLink, Search, Trash2, Volume2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useLearningCenter } from "./LearningCenterContext";
 import { t, translateFixedUi } from "@lingora/shared/i18n";
 import { extractYouTubeVideoId } from "./youtube";
@@ -27,12 +27,18 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete }: {
   onDelete: (sentence: SavedSentence) => Promise<void>;
 }) {
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [speechError, setSpeechError] = useState(false);
   const { preferences, uiLanguage } = useLearningCenter();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const visible = sentences.filter(item => `${item.sourceText} ${item.translatedText}`
     .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const totalPages = Math.max(1, Math.ceil(visible.length / 8));
+  const currentPage = Math.min(page, totalPages);
+  useEffect(() => { setPage(current => Math.min(current, totalPages)); }, [totalPages]);
   function speak(sentence: SavedSentence) {
-    if (!("speechSynthesis" in window)) return;
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") { setSpeechError(true); return; }
+    setSpeechError(false);
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(sentence.sourceText);
     utterance.lang = resolveSpeechLocale(sentence.sourceLanguage, preferences.pronunciationAccent);
@@ -44,8 +50,9 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete }: {
     <section className="rd-panel" aria-label={ui("Saved sentences")}>
       <div className="rd-panel-head"><div><h2>{ui("All sentences")}</h2><small>{sentences.length} {ui("câu đã lưu")}</small></div>
         <label className="rd-search"><Search size={16} /><input aria-label={ui("Tìm câu đã lưu")} placeholder={ui("Tìm trong câu…")}
-          value={query} onChange={event => setQuery(event.target.value)} /></label></div>
-      {visible.length ? visible.map(sentence => {
+          value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} /></label></div>
+      {speechError && <p role="alert">{ui("Speech playback is unavailable.")}</p>}
+      {visible.length ? visible.slice((currentPage - 1) * 8, currentPage * 8).map(sentence => {
         const href = sourceLink(sentence);
         return <article className="rd-sentence-row" key={sentence.id}>
           <div><strong lang={sentence.sourceLanguage}>{sentence.sourceText}</strong>
@@ -60,6 +67,7 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete }: {
           </div>
         </article>;
       }) : <div className="rd-empty">{ui(sentences.length ? ui("Không có câu phù hợp.") : ui("Chưa có câu nào. Lưu một câu trong bài học YouTube để xem lại ở đây."))}</div>}
+      {visible.length > 0 && <div className="rd-pager"><span>{visible.length} {ui("Saved sentences")}</span><div><button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} aria-label={ui("Trang trước")}><ChevronLeft size={17} /></button><span>{currentPage} / {totalPages}</span><button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} aria-label={ui("Trang sau")}><ChevronRight size={17} /></button></div></div>}
     </section>
   </>;
 }

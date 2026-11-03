@@ -109,6 +109,12 @@
 .lc-youtube-page .lc-transcript-source a,
 .lc-youtube-page .lc-transcript-source button { color: var(--yt-accent); }
 .lc-youtube-page .lc-video-suggestions { padding: 28px max(20px, 5vw) 68px; }
+.lc-youtube-page .lc-catalog-url-form { max-width: 760px; margin: 24px auto 0; padding: 0 max(20px, 5vw); color: var(--yt-text); }
+.lc-catalog-url-form label { display: block; margin-bottom: 8px; font-size: .85rem; font-weight: 600; }
+.lc-catalog-url-controls { display: flex; gap: 10px; }
+.lc-catalog-url-controls input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--yt-line, #343a44); border-radius: 8px; background: #181b22; color: #f4f2ed; }
+.lc-catalog-url-form .lc-study-notice { margin: 8px 0 0; }
+@media (max-width: 480px) { .lc-catalog-url-controls { flex-direction: column; } }
 .lc-youtube-page :is(button,a,input,select,textarea,summary,[role="separator"]):focus-visible { outline-color: var(--yt-accent); }
 @media (max-width: 1090px) {
   .lc-youtube-page .lc-media-area { padding: 18px; }
@@ -349,3 +355,8 @@
 @media (prefers-reduced-motion: reduce) {
   .lc-youtube-page :is(button, a, summary) { transition-duration: .01ms; }
 }
+
+.lc-youtube-page .lc-word-popover-actions { display: flex; gap: 8px; align-items: center; }
+.lc-youtube-page .lc-word-popover-actions select, .lc-youtube-page .lc-empty-transcript-link, .lc-youtube-page .lc-study-notice button { min-height: 34px; padding: 6px 10px; color: #f5f2eb; background: #20242d; border: 1px solid #ffffff24; border-radius: 8px; }
+.lc-youtube-page .lc-word-popover-actions select:focus-visible, .lc-youtube-page .lc-empty-transcript-link:focus-visible, .lc-youtube-page .lc-study-notice button:focus-visible { outline: 2px solid #a3b1ff; outline-offset: 2px; }
+.lc-youtube-page .lc-empty-transcript-link:hover, .lc-youtube-page .lc-study-notice button:hover { background: #343b4c; }

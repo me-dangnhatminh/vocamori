@@ -185,6 +185,69 @@ test("partial word edits update only requested fields and preserve SRS", async (
   for (const field of ["review_stage", "reps", "ease_factor", "due_at"]) assert.equal(field in update, false);
 });
 
+test("word metadata edits retain SRS and report lexical collisions", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  let update, collision = false, entry;
+  const database = {
+    from(table) {
+      if (table === "lexemes") return { select() { return this; }, eq() { return this; },
+        async maybeSingle() { return { data: { language_code: "en", lemma: "run", part_of_speech: "verb" }, error: null }; } };
+      let updating = false;
+      return { select() { return this; }, eq() { return this; }, update(value) { updating = true; update = value; return this; },
+        async maybeSingle() { return updating ? collision ? { data: null, error: { code: "23505" } } :
+          { data: { id, word: "run", lexeme_id: 2, saved_at: "2026-01-01", due_at: "2026-01-01", reps: 4 }, error: null } :
+          { data: { word: "run", lexeme_id: 1 }, error: null }; } };
+    },
+    async rpc(name, args) { assert.equal(name, "ensure_lexemes"); entry = args.p_entries[0]; return { data: [{ lexeme_id: 2 }], error: null }; },
+  };
+  const server = loadServer({ userId: "reader", database });
+  const edit = () => server.handleMoveWordRequest(new Request(`http://localhost/api/words/${id}`, {
+    method: "PATCH", body: JSON.stringify({ word: "running", phonetic: "/rʌn/", partOfSpeech: "noun" }),
+  }), Promise.resolve({ id }));
+  const result = await edit();
+  assert.equal(result.status, 200);
+  assert.equal(update.phonetic, "/rʌn/");
+  assert.equal(entry.partOfSpeech, "noun");
+  assert.equal(entry.lemma, "run", "Surface form edits retain the existing lemma");
+  assert.equal(entry.form, "running", "The new surface form is registered on the lexeme");
+  assert.equal(update.word, "running");
+  assert.equal(update.lexeme_id, 2);
+  assert.equal((await result.json()).word.srs.reps, 4);
+  for (const field of ["review_stage", "reps", "ease_factor", "due_at"]) assert.equal(field in update, false);
+  collision = true;
+  assert.equal((await edit()).status, 409);
+});
+
+test("surface edits retain the lemma and reject invalid words without touching review data", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  let update, entry;
+  const database = {
+    from(table) {
+      if (table === "lexemes") return { select() { return this; }, eq() { return this; }, async maybeSingle() { return { data: { language_code: "en", lemma: "run", part_of_speech: "verb" }, error: null }; } };
+      let updating = false;
+      return { select() { return this; }, eq() { return this; }, update(value) { updating = true; update = value; return this; }, async maybeSingle() {
+        return { data: updating ? { id, word: update.word, lexeme_id: 1, saved_at: "2026-01-01", due_at: "2026-01-01", reps: 7 } : { word: "run", lexeme_id: 1 }, error: null };
+      } };
+    },
+    async rpc(name, args) { assert.equal(name, "ensure_lexemes"); entry = args.p_entries[0]; return { data: [{ lexeme_id: 1 }], error: null }; },
+  };
+  const server = loadServer({ userId: "reader", database });
+  const edit = body => server.handleMoveWordRequest(new Request(`http://localhost/api/words/${id}`, { method: "PATCH", body: JSON.stringify(body) }), Promise.resolve({ id }));
+  const result = await edit({ word: " running " });
+  assert.equal(result.status, 200);
+  assert.equal(entry.lemma, "run");
+  assert.equal(entry.form, "running");
+  assert.equal(entry.languageCode, "en");
+  assert.equal(entry.partOfSpeech, "verb");
+  assert.equal((await result.json()).word.srs.reps, 7);
+  for (const field of ["review_stage", "reps", "ease_factor", "due_at"]) assert.equal(field in update, false);
+  assert.equal((await edit({ word: "  " })).status, 400);
+  assert.equal((await edit({ word: "a".repeat(101) })).status, 400);
+  assert.equal((await edit({ word: 42 })).status, 400);
+  assert.equal((await edit({ phonetic: "x".repeat(81) })).status, 400);
+  assert.equal((await edit({ partOfSpeech: "x".repeat(41) })).status, 400);
+});
+
 test("batch save retains every form of one lexeme while saving one vocab row", async () => {
   let lexicalEntries;
   let savedRows;

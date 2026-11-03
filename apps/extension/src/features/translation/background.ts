@@ -1,4 +1,4 @@
-import { analyzeSourceText, normalizeTranslationEngine, SUPPORTED_LANGUAGES, type DataRecord } from "@lingora/shared";
+import { analyzeSourceText, MAX_SELECTION_TRANSLATION_CHARS, normalizeTranslationEngine, SUPPORTED_LANGUAGES, type DataRecord } from "@lingora/shared";
 import { API_BASE_URL, apiRequest } from "../../shared/api";
 import { readLocal, STORAGE_KEYS } from "../../shared/storage";
 import { fetchDictionaryEntry } from "../dictionary/background";
@@ -65,21 +65,46 @@ async function myMemoryDirectTranslate(
   sourceLanguage: string,
   targetLanguage: string,
 ): Promise<{ translation: string }> {
-  const slice = new TextEncoder().encode(text).length > 460 ? text.slice(0, 420) : text;
-  const url = new URL("https://api.mymemory.translated.net/get");
-  url.searchParams.set("q", slice);
-  url.searchParams.set("langpair", `${sourceLanguage}|${targetLanguage}`);
-  const response = await fetch(url.toString());
-  if (!response.ok) throw new Error("MyMemory request failed");
-  const data = (await response.json()) as {
-    responseStatus?: number;
-    responseData?: { translatedText?: string };
-  };
-  const translation = data.responseData?.translatedText?.trim();
-  if (Number(data.responseStatus) !== 200 || !translation || translation.startsWith("MYMEMORY WARNING")) {
-    throw new Error("MyMemory translation unavailable");
+  const encoder = new TextEncoder();
+  const chunks: string[] = [];
+  let chunk = "";
+  let bytes = 0;
+  for (const character of text) {
+    const size = encoder.encode(character).length;
+    if (bytes + size > 460) {
+      const split = chunk.lastIndexOf(" ");
+      if (split > 0) {
+        chunks.push(chunk.slice(0, split + 1));
+        chunk = chunk.slice(split + 1);
+        bytes = encoder.encode(chunk).length;
+      } else {
+        chunks.push(chunk);
+        chunk = "";
+        bytes = 0;
+      }
+    }
+    chunk += character;
+    bytes += size;
   }
-  return { translation };
+  if (chunk) chunks.push(chunk);
+  const translated: string[] = [];
+  for (const part of chunks) {
+    const url = new URL("https://api.mymemory.translated.net/get");
+    url.searchParams.set("q", part);
+    url.searchParams.set("langpair", `${sourceLanguage}|${targetLanguage}`);
+    const response = await fetch(url.toString());
+    if (!response.ok) throw new Error("MyMemory request failed");
+    const data = (await response.json()) as {
+      responseStatus?: number;
+      responseData?: { translatedText?: string };
+    };
+    const translation = data.responseData?.translatedText?.trim();
+    if (Number(data.responseStatus) !== 200 || !translation || translation.startsWith("MYMEMORY WARNING")) {
+      throw new Error("MyMemory translation unavailable");
+    }
+    translated.push(translation);
+  }
+  return { translation: translated.join(" ") };
 }
 
 async function libreDirectTranslate(
@@ -318,13 +343,13 @@ export function createTranslationService() {
 
     if (
       !text ||
-      text.length > 1000 ||
+      text.length > MAX_SELECTION_TRANSLATION_CHARS ||
       typeof sourceLanguage !== "string" ||
       !LANGUAGES.has(sourceLanguage) ||
       typeof language !== "string" ||
       !LANGUAGES.has(language)
     ) {
-      throw new Error("Select up to 1,000 characters and check the language settings.");
+      throw new Error("Select up to 2,000 characters and check the language settings.");
     }
     const singleWord = /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(text);
     const [translationResult, dictionaryResult] = await Promise.allSettled([

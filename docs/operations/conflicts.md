@@ -32,11 +32,12 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 | Conflict ID | Severity | Category | Summary | Status | Canonical Owner |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CONFLICT-012`](#conflict-012-editing-a-words-surface-form-and-vocabulary-identity) | **Medium** | Product rule vs remediation plan | The user confirmed that surface-form edits retain the lemma and existing lexeme-based uniqueness. | `resolved` | `FEAT-003` / `DOC-PROD-003` |
 | [`CONFLICT-001`](#conflict-001-sm-2-easy-grade-interval-formula-divergence-between-ts-and-sql) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical Easy interval and ease-cap drift; TypeScript now follows SQL. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
 | [`CONFLICT-009`](#conflict-009-sm-2-floating-point-rounding-diverges-from-sql-numeric) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical binary rounding drift; TypeScript now uses decimal-aligned integer arithmetic. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
 | [`CONFLICT-010`](#conflict-010-chrome-storage-drops-undefined-session-default) | **High** | Runtime discrepancy (Chrome vs test mock) | Offline sync could omit the session when Chrome serialized an `undefined` storage default. | `resolved` | `FEAT-003` / `REQ-011` |
 | [`CONFLICT-011`](#conflict-011-transcript-import-limits-in-remediation-plan) | **Medium** | Product rule vs remediation plan | The remediation plan proposed 2,000 cues and duplicate start times; the user confirmed the existing 500-cue limit and strictly increasing starts. | `resolved` | `FEAT-005` / `DOC-PROD-003` |
-| [`CONFLICT-002`](#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog) | **Low** | Contract Discrepancy (`Extension` vs `API`) | `TRANSLATION_ENGINE_CATALOG` and `/api/translate` allow `2,000` chars, but Extension `translateSelection` rejects selections `> 1,000` chars. | `open` | `FEAT-002` / `DOC-CONTRACT-001` |
+| [`CONFLICT-002`](#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog) | **Low** | Contract Discrepancy (`Extension` vs `API`) | The user-directed remediation aligns Extension selection with the 2,000-character API limit. | `resolved` | `FEAT-002` / `DOC-CONTRACT-001` |
 | [`CONFLICT-003`](#conflict-003-siliconflow-preference-key-validated-in-shared-schema-but-absent-from-ui-and-web-preferences-state) | **Low** | Incomplete Wiring (`Shared` vs `UI`) | `ALLOWED_PREFERENCE_KEYS` includes `"siliconflowModel"`, but neither `UserPreferencesState` (Web) nor Extension UI exposes a setting control for it. | `open` | `FEAT-007` / `DOC-CONTRACT-001` |
 | [`CONFLICT-004`](#conflict-004-bilingualparagraphmode-preference-key-validated-in-shared-schema-but-unimplemented-in-content-scripts) | **Low** | Unimplemented Preference (`Shared` vs `Extension`) | `ALLOWED_PREFERENCE_KEYS` allows `"bilingualParagraphMode"`, but no content script or web view reads or acts on this setting. | `open` | `FEAT-006` / `FEAT-007` |
 | [`CONFLICT-005`](#conflict-005-ontolex-lemon-sense-and-pronunciation-tables-provisioned-in-sql-but-unused-by-dictionary-api) | **Low** | Schema vs Runtime Drift (`SQL` vs `Server`) | Migration V2 creates 6 OntoLex-Lemon sense/pronunciation/example tables, but `dictionary/server.ts` queries `api.dictionaryapi.dev` live without reading or populating them. | `open` | `DOC-ARCH-002` / `FEAT-002` |
@@ -81,6 +82,16 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 ---
 
+### `CONFLICT-012`: Editing a Word's Surface Form and Vocabulary Identity
+
+- **Classification**: Product rule discrepancy (`observed`)
+- **Conflicting sources**: The supplied implementation plan, `TASK-004`, requests editing `word` and enforcing uniqueness on `(user_id, lower(word), target_language)` in `vocabulary_entries`. The existing model instead stores `public.vocabs` and defines identity by `(user_id, lexeme_id, target_language_code)`; a lexeme is identified by `(language_code, lemma_key, part_of_speech)` (`docs/product/requirements.md`, `BR-VOCAB-001`; `supabase/migrations/20261026000000_learning_center.sql`, `uq_lexeme_identity` and vocab uniqueness). Multiple forms may belong to one lexeme (`apps/extension/tests/vocabulary-api.test.cjs`, `batch save retains every form of one lexeme`).
+- **Canonical owner**: `FEAT-003` / product and data-model maintainers.
+- **Impact**: The proposed surface-form uniqueness rule would reject currently valid distinct lexical entries and cannot be made race-safe without a database change.
+- **Resolution**: On 2026-11-03 the user directed surface-form edits to retain the existing lemma and lexeme identity. The submitted form is registered using `ensure_lexemes`; changing source language or part of speech selects the corresponding lexeme using the retained lemma. Existing `(user_id, lexeme_id, target_language_code)` uniqueness remains authoritative; collisions return HTTP 409 and review scheduling is retained.
+
+---
+
 ### `CONFLICT-002`: Translation Character Limit Mismatch (`1,000` in Extension Selection vs `2,000` in API & Shared Catalog)
 - **Classification**: Contract Discrepancy (`Observed`)
 - **Conflicting Sources**:
@@ -88,7 +99,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
   2. `apps/extension/src/content/web.ts:407` and `apps/extension/src/features/translation/background.ts:281`: Web text selection (`translateSelection`) enforces `text.length <= 1000` (`"Select up to 1,000 characters and check the language settings."`), while sentence saving (`save-selection-sentence`) allows up to `2,000` characters (`apps/extension/src/features/learning-center/background.ts:12`).
 - **Canonical Owner**: `FEAT-002` & `FEAT-006`.
 - **Impact**: Selecting 1,001–2,000 characters on a webpage is ignored/rejected by the extension even though `/api/translate` and `/api/sentences` support up to 2,000 characters.
-- **Agent Guardrail**: Preserve `text.length <= 1000` in `translateSelection` unless human maintainers approve raising the web selection cap to `2,000`, because `apps/extension/tests/extension.test.cjs` tests the current behavior.
+- **Resolution**: The user directed the limit be raised to 2,000 characters on 2026-11-03. `MAX_SELECTION_TRANSLATION_CHARS` now governs both the content script and background validation; boundary coverage is in `apps/extension/tests/extension.test.cjs`.
 
 ---
 

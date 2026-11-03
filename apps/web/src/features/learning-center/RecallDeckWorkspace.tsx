@@ -2,7 +2,7 @@
 
 import {
   assignSessionModes, computeSm2Review, DEFAULT_RECALL_SETTINGS, isWordDue, maskWordInContext, parseRecallSettings,
-  recallQueue, resolveSpeechLocale, SUPPORTED_LANGUAGES, vocabularyIdentity, wordCounts,
+  createUuidV4, recallQueue, resolveSpeechLocale, SUPPORTED_LANGUAGES, vocabularyIdentity, wordCounts,
   type RecallMode, type RecallSettings, type SavedSentence, type SavedWord,
 } from "@lingora/shared";
 import {
@@ -18,6 +18,7 @@ import { SavedSentencesLibrary } from "./SavedSentencesLibrary";
 import { loadSavedSentences } from "./load-sentences";
 import { loadSavedWords } from "./load-words";
 import { buildQuizQuestion } from "./quiz";
+import { useModalFocus } from "./useModalFocus";
 import { LanguagePicker } from "./LanguagePicker";
 import { useUndoDeletion } from "./UndoDeletionProvider";
 import { moveWordBatches } from "./move-batch";
@@ -424,7 +425,7 @@ function RecallDeckWorkspaceContent() {
   async function grade(gradeValue: Grade) {
     if (!current?.id || !session || busy) return;
     if (pendingReview && (pendingReview.wordId !== current.id || pendingReview.grade !== gradeValue)) return;
-    const attempt = pendingReview || { wordId: current.id, grade: gradeValue, id: crypto.randomUUID() };
+    const attempt = pendingReview || { wordId: current.id, grade: gradeValue, id: createUuidV4() };
     setPendingReview(attempt); setBusy(true); setError("");
     try {
       const token = await getAccessToken();
@@ -466,7 +467,10 @@ function RecallDeckWorkspaceContent() {
         method: modal === "rename" || modal === "edit-word" ? "PATCH" : "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(modal === "deck" ? { name: formName.trim() } : modal === "rename"
           ? { oldName: deckName, newName: formName.trim() } : modal === "edit-word" ? {
-          context: formContext.trim(), translation: formTranslation.trim(), sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage,
+          word: formName.trim(), context: formContext.trim(), translation: formTranslation.trim(),
+          ...(formPhonetic.trim() !== (editingWord?.phonetic || "") ? { phonetic: formPhonetic.trim() } : {}),
+          ...((formPartOfSpeech.trim() || "unknown") !== (editingWord?.partOfSpeech || "unknown") ? { partOfSpeech: formPartOfSpeech.trim() || "unknown" } : {}),
+          sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage,
         } : {
           word: formName.trim(), context: formContext.trim(), translation: formTranslation.trim(), url: "", savedAt: Date.now(), deck: deckName,
           sourceLanguage: formSourceLanguage, targetLanguage: formTargetLanguage, partOfSpeech: formPartOfSpeech.trim() || "unknown",
@@ -618,12 +622,7 @@ function RecallDeckWorkspaceContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, session, modal, revealed, checked, meaning, meaningLoading, busy, pendingReview]);
 
-  useEffect(() => {
-    if (!modal) return;
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy) setModal(null); };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [modal, busy]);
+  const modalRef = useModalFocus(Boolean(modal), busy, () => setModal(null));
 
   const filteredDecks = decks.filter(deck => deck.name.toLocaleLowerCase().includes(deckSearch.toLocaleLowerCase()))
     .sort((a, b) => deckSort === "words" ? (visibleDeckCounts.get(b.name) || 0) - (visibleDeckCounts.get(a.name) || 0) : deckSort === "due"
@@ -671,15 +670,15 @@ function RecallDeckWorkspaceContent() {
         <Link href="/learning/vocab" className="rd-header-link">{ui("Review")}</Link>
         <button type="button" className="rd-header-link" onClick={() => void signOut().then(() => router.replace("/"))}>{ui("Sign out")}</button>
         <details className="rd-mobile-menu" ref={mobileMenu}><summary className="rd-icon-button" aria-label={ui("Mở menu")}><Menu size={19} /></summary><div><Link href="/home">{ui("Home")}</Link><Link href="/learning">{ui("Learning")}</Link><Link href="/learning/youtube">YouTube</Link><Link href="/learning/vocab">{ui("Review")}</Link><span>{user?.email}</span><button type="button" onClick={() => void signOut().then(() => router.replace("/"))}>{ui("Sign out")}</button></div></details>
-        <button className="rd-icon-button" type="button" disabled={view === "study"} onClick={() => setSideOpen(value => !value)}
-          aria-label={ui(sideOpen ? ui("Ẩn sidebar") : ui("Hiện sidebar"))} aria-pressed={sideOpen}>
+        <button className="rd-icon-button" type="button" disabled={view === "study" || (view === "library" && libraryTab === "sentences")} onClick={() => setSideOpen(value => !value)}
+          aria-label={ui(sideOpen ? ui("Ẩn sidebar") : ui("Hiện sidebar"))} aria-pressed={view !== "study" && !(view === "library" && libraryTab === "sentences") && sideOpen}>
           {sideOpen ? <PanelRightClose size={19} /> : <PanelRightOpen size={19} />}
         </button>
       </div>
     </header>
     <div className="rd-workspace">
       <div className="rd-main"><div className="rd-main-inner">
-        {error && <div className="rd-alert" role="alert">{ui(error)}</div>}
+        {error && !modal && <div className="rd-alert" role="alert">{ui(error)}</div>}
         {view === "library" && !loading && <nav className="rd-library-tabs" aria-label={ui("Learning library")}>
           <button type="button" aria-current={libraryTab === "decks" ? "page" : undefined} onClick={() => {
             setLibraryTab("decks"); window.history.replaceState(null, "", "/learning/vocab");
@@ -754,7 +753,7 @@ function RecallDeckWorkspaceContent() {
               <div data-label={ui("Next review")}>{!word.srs || word.srs.stage === "new" ? ui("Chưa học") : isWordDue(word) ? ui("Đến hạn") : formatDate(word.srs.dueAt, uiLanguage)}</div>
               <div className="rd-word-actions"><select aria-label={t(uiLanguage, "moveWord", { word: word.word })} value={`deck:${word.deck}`} disabled={busy} onChange={event => { const value = event.target.value; if (value === "create") { setWordForNewDeck(word); setFormName(""); setModal("deck"); } else void moveWord(word, value.slice(5)); }}>
                 {decks.map(deck => <option key={deck.name} value={`deck:${deck.name}`}>{deck.name}</option>)}<option value="create">{uiLanguage === "vi" ? "+ Tạo bộ từ mới…" : "+ Create a new deck…"}</option></select>
-                <button type="button" aria-label={t(uiLanguage, "editWord", { word: word.word })} onClick={() => { setEditingWord(word); setFormName(word.word); setFormContext(word.context || ""); setFormTranslation(word.translation || ""); setFormSourceLanguage(word.sourceLanguage || "en"); setFormTargetLanguage(word.targetLanguage || "vi"); setModal("edit-word"); }}><Pencil size={17} /></button>
+                <button type="button" aria-label={t(uiLanguage, "editWord", { word: word.word })} onClick={() => { setEditingWord(word); setFormName(word.word); setFormContext(word.context || ""); setFormTranslation(word.translation || ""); setFormPhonetic(word.phonetic || ""); setFormPartOfSpeech(word.partOfSpeech || ""); setFormSourceLanguage(word.sourceLanguage || "en"); setFormTargetLanguage(word.targetLanguage || "vi"); setModal("edit-word"); }}><Pencil size={17} /></button>
                 <button type="button" aria-label={`${t(uiLanguage, "listen")} ${word.word}`} onClick={() => speak(word.word, word.sourceLanguage)}><Volume2 size={17} /></button><button type="button" aria-label={t(uiLanguage, "deleteWord", { word: word.word })} onClick={() => void deleteWord(word)} disabled={busy}><Trash2 size={17} /></button></div>
             </div>) : <div className="rd-empty">{selectedWords.length ? ui("Không có từ phù hợp với bộ lọc.") : ui("Deck này chưa có từ. Chọn Add Vocab để bắt đầu.")}</div>}
             <div className="rd-pager"><span>{filteredWords.length} {ui("Vocab")}</span><div><button type="button" disabled={wordPage <= 1} onClick={() => setWordPage(page => page - 1)} aria-label={ui("Trang trước")}><ChevronLeft size={17} /></button><span>{Math.min(wordPage, wordPages)} / {wordPages}</span><button type="button" disabled={wordPage >= wordPages} onClick={() => setWordPage(page => page + 1)} aria-label={ui("Trang sau")}><ChevronRight size={17} /></button></div></div>
@@ -791,7 +790,7 @@ function RecallDeckWorkspaceContent() {
           onPointerMove={event => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) return; const bounds = event.currentTarget.parentElement?.parentElement?.getBoundingClientRect(); if (bounds) setSideWidth(Math.max(27, Math.min(55, Math.round((bounds.right - event.clientX) / bounds.width * 100)))); }}
           onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
           onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { setSideWidth(value => Math.max(27, Math.min(55, value + (event.key === "ArrowLeft" ? 2 : -2)))); event.preventDefault(); } }} />
-        <div className="rd-tabs" role="tablist" aria-label={ui("Thông tin Deck")}>{([ ["overview", BarChart3, "Overview"], ["setup", Settings2, ui("Setup")], ["activity", Clock3, ui("Activity")], ["details", BookOpen, ui("Details")] ] as const).map(([id, Icon, label]) => <button type="button" role="tab" aria-selected={tab === id} key={id} onClick={() => setTab(id)}><Icon size={17} /><span>{label}</span></button>)}</div>
+        <div className="rd-tabs" role="tablist" aria-label={ui("Thông tin Deck")}>{([ ["overview", BarChart3, ui("Overview")], ["setup", Settings2, ui("Setup")], ["activity", Clock3, ui("Activity")], ["details", BookOpen, ui("Details")] ] as const).map(([id, Icon, label]) => <button type="button" role="tab" aria-selected={tab === id} key={id} onClick={() => setTab(id)}><Icon size={17} /><span>{label}</span></button>)}</div>
         <div className="rd-side-scroll"><div className="rd-side-content">
           {tab === "overview" ? <><div className="rd-side-heading"><div><span className="rd-micro">{ui("SIDEBAR / OVERVIEW")}</span><h2>{view === "library" ? ui("All Decks") : deckName}</h2></div><span className="rd-chip">{ui("LIVE DATA")}</span></div>
             <div className="rd-side-metric"><span>{ui("Vocab có thể học ngay")}</span><strong>{(view === "library" ? allCounts : deckCounts).new + (view === "library" ? allCounts : deckCounts).learning + (view === "library" ? allCounts : deckCounts).due}</strong><small>{(view === "library" ? allCounts : deckCounts).due} {ui("Due ·")} {(view === "library" ? allCounts : deckCounts).learning} {ui("Learning ·")} {(view === "library" ? allCounts : deckCounts).new} {ui("New")}</small></div>
@@ -818,15 +817,15 @@ function RecallDeckWorkspaceContent() {
         </div></div>
       </aside>}
     </div>
-    <dialog ref={deckDialog} aria-labelledby="delete-deck-title" onClose={() => deckDeleteTrigger.current?.focus()}><h2 id="delete-deck-title">{ui("Delete Deck")}</h2><p>{t(uiLanguage, "deleteDeckPrompt", { deck: deckName })}</p><button type="button" onClick={() => deckDialog.current?.close()} disabled={busy}>{ui("Cancel")}</button><button type="button" onClick={() => void deleteDeck()} disabled={busy}>{ui("Delete")}</button></dialog>
-    {modal && <div className="rd-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setModal(null); }}><div className="rd-modal" role="dialog" aria-modal="true" aria-labelledby="rd-modal-title"><div className="rd-modal-head"><div><span className="rd-micro">{ui("DECK WORKSPACE / EDITOR")}</span><h2 id="rd-modal-title">{modal === "deck" ? ui("Create Deck") : modal === "rename" ? ui("Rename Deck") : modal === "edit-word" ? ui("Edit Vocab") : ui("Add Vocab")}</h2></div><button type="button" className="rd-icon-button" onClick={() => setModal(null)} disabled={busy} aria-label={ui("Đóng")}><X size={19} /></button></div>
-      <form onSubmit={event => void submitModal(event)}><div className="rd-modal-body"><label>{modal === "word" || modal === "edit-word" ? ui("Vocab") : ui("Deck name")}<input ref={vocabInput} className="rd-input" value={formName} onChange={event => setFormName(event.target.value)} readOnly={modal === "edit-word"} required maxLength={modal === "word" || modal === "edit-word" ? 100 : 60} autoFocus placeholder={modal === "word" ? ui("Ví dụ: figure out") : ui("Ví dụ: Academic Vocabulary")} /></label>
-        {(modal === "word" || modal === "edit-word") && <><div className="rd-language-fields"><label>{ui("Source language")}<select className="rd-input" value={formSourceLanguage} onChange={event => { const next = event.target.value; if (next === formTargetLanguage) setFormTargetLanguage(formSourceLanguage); setFormSourceLanguage(next); }}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}</select></label>
-          <label>{ui("Translate to")}<select className="rd-input" value={formTargetLanguage} onChange={event => { const next = event.target.value; if (next === formSourceLanguage) setFormSourceLanguage(formTargetLanguage); setFormTargetLanguage(next); }}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}</select></label></div>
+    <dialog ref={deckDialog} className="rd-confirm-dialog" aria-labelledby="delete-deck-title" onCancel={event => { if (busy) event.preventDefault(); }} onClose={() => deckDeleteTrigger.current?.focus()}><div className="rd-modal-head"><div><span className="rd-micro">{uiLanguage === "vi" ? "XÁC NHẬN XÓA" : "CONFIRM DELETION"}</span><h2 id="delete-deck-title">{ui("Delete Deck")}</h2></div></div><div className="rd-modal-body"><p>{t(uiLanguage, "deleteDeckPrompt", { deck: deckName })}</p></div><div className="rd-modal-actions"><button type="button" className="rd-button" onClick={() => deckDialog.current?.close()} disabled={busy}>{ui("Cancel")}</button><button type="button" className="rd-button danger" onClick={() => void deleteDeck()} disabled={busy}>{ui("Delete")}</button></div></dialog>
+    {modal && <div className="rd-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setModal(null); }}><div ref={modalRef} tabIndex={-1} className="rd-modal" role="dialog" aria-modal="true" aria-labelledby="rd-modal-title"><div className="rd-modal-head"><div><span className="rd-micro">{ui("DECK WORKSPACE / EDITOR")}</span><h2 id="rd-modal-title">{modal === "deck" ? ui("Create Deck") : modal === "rename" ? ui("Rename Deck") : modal === "edit-word" ? ui("Edit Vocab") : ui("Add Vocab")}</h2></div><button type="button" className="rd-icon-button" onClick={() => setModal(null)} disabled={busy} aria-label={ui("Đóng")}><X size={19} /></button></div>
+      <form onSubmit={event => void submitModal(event)}><div className="rd-modal-body">{error && <div className="rd-alert" role="alert">{ui(error)}</div>}<label>{modal === "word" || modal === "edit-word" ? ui("Vocab") : ui("Deck name")}<input ref={vocabInput} className="rd-input" value={formName} onChange={event => setFormName(event.target.value)} required maxLength={modal === "word" || modal === "edit-word" ? 100 : 60} data-modal-initial-focus placeholder={modal === "word" ? ui("Ví dụ: figure out") : ui("Ví dụ: Academic Vocabulary")} /></label>
+        {(modal === "word" || modal === "edit-word") && <><div className="rd-language-fields"><label>{ui("Source language")}<select className="rd-input" value={formSourceLanguage} onChange={event => { const next = event.target.value; if (next === formTargetLanguage) setFormTargetLanguage(formSourceLanguage); setFormSourceLanguage(next); }}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{ui(language.label)}</option>)}</select></label>
+          <label>{ui("Translate to")}<select className="rd-input" value={formTargetLanguage} onChange={event => { const next = event.target.value; if (next === formSourceLanguage) setFormSourceLanguage(formTargetLanguage); setFormTargetLanguage(next); }}>{SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{ui(language.label)}</option>)}</select></label></div>
           {modal === "word" && <><button type="button" className="rd-button" onClick={() => setAutoFillRetry(value => value + 1)} disabled={!formName.trim() || autoFillBusy}>{autoFillBusy ? ui("Looking up…") : ui("Auto-fill")}</button>
-          {autoFillError && <p role="status">{ui(autoFillError)}</p>}
-          <label>{ui("Pronunciation")}<input className="rd-input" value={formPhonetic} onChange={event => { autoFillDirty.current.phonetic = true; setFormPhonetic(event.target.value); }} maxLength={120} /></label>
-          <label>{ui("Part of speech")}<input className="rd-input" value={formPartOfSpeech} onChange={event => { autoFillDirty.current.partOfSpeech = true; setFormPartOfSpeech(event.target.value); }} maxLength={80} /></label></>}
+          {autoFillError && <p role="status">{ui(autoFillError)}</p>}</>}
+          <label>{ui("Pronunciation")}<input className="rd-input" value={formPhonetic} onChange={event => { autoFillDirty.current.phonetic = true; setFormPhonetic(event.target.value); }} maxLength={modal === "edit-word" ? 80 : 120} /></label>
+          <label>{ui("Part of speech")}<input className="rd-input" value={formPartOfSpeech} onChange={event => { autoFillDirty.current.partOfSpeech = true; setFormPartOfSpeech(event.target.value); }} maxLength={modal === "edit-word" ? 40 : 80} /></label>
           <label>{ui("Example sentence")} <span>{ui("(optional)")}</span><textarea className="rd-input" value={formContext} onChange={event => { autoFillDirty.current.context = true; setFormContext(event.target.value); }} maxLength={2000} placeholder={ui("Example in context…")} /></label>
           <label>{ui("Meaning / Translation")} <span>{ui("(optional)")}</span><input className="rd-input" value={formTranslation} onChange={event => { autoFillDirty.current.translation = true; setFormTranslation(event.target.value); }} maxLength={500} /></label>
           {formContext && !maskWordInContext(formName, formContext) && <p>{ui("Gợi ý: Câu ví dụ có chứa từ đang học sẽ mở khóa chế độ điền từ Active Recall.")}</p>}

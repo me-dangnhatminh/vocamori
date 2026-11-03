@@ -78,7 +78,7 @@ All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
 | :--- | :--- | :--- | :--- |
 | `open-caption-word` | `https://www.youtube.com/*` tab | `background/index.ts` | `{ word, context, rect }` → forwards `open-word-card` to `sender.tab.id`. |
 | `get-highlight-words` | `http(s)` tab | `highlightVocabulary` | `{}` → `{ words: string[] }`. |
-| `translate-selection` | `http(s)` tab | `translation.translateSelection` | `{ text (1..1000), context?, sourceLanguage, language, engine?, apiKey?, model?, compare? }` → `{ translation, engine, fallback, alternatives, comparisons, analysis, phonetic, pronunciations, definitions, lemma, synonyms, dictionaryUnavailable }`. |
+| `translate-selection` | `http(s)` tab | `translation.translateSelection` | `{ text (1..2000), context?, sourceLanguage, language, engine?, apiKey?, model?, compare? }` → `{ translation, engine, fallback, alternatives, comparisons, analysis, phonetic, pronunciations, definitions, lemma, synonyms, dictionaryUnavailable }`. |
 | `lookup-word` | Popup / Side Panel / `http(s)` tab | `translation.lookupWord` | `{ word (1..100), sourceLanguage, language, engine? }` → `{ translation, engine, alternatives, phonetic, pronunciations, definitions, lemma, synonyms, dictionaryUnavailable }`. |
 | `translate-caption` | `https://www.youtube.com/*` tab | `translation.translateCaption` | `{ source (1..2000), sourceLanguage, language, engine? }` → `{ translation, engine }` (5m cache). |
 | `record-word-lookup` | `http(s)` tab | `recordWordLookup` | `{ word }` → `{ count: number }`. |
@@ -128,4 +128,4 @@ All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
 
 1. **Extension `sync-preferences` Sender Gate (`apps/extension/src/features/vocabulary/background.ts:424 vs 428`)**:
    - Line 424 checks `if (!popup && message.type !== "delete-word") throw new Error("Popup only");` **before** line 428 checks `if (message.type === "sync-preferences")`. However, `apps/extension/src/content/web.ts:751` and `799` send `{ type: "sync-preferences", patch: { pronunciationAccent } }` and `{ type: "sync-preferences", patch: { knownWords: next } }` from the web content script after writing to `chrome.storage.sync`. Because of line 424, those background sync triggers from `web.ts` return `"Popup only"` (though `chrome.storage.sync.set` still succeeds locally and syncs to the server the next time the Popup or Side Panel opens and calls `list-words` / `syncPreferences`).
-2. **Selection Length (`CONFLICT-002`)**: `translate-selection` enforces `1..1000` chars while `/api/translate` and `save-selection-sentence` allow `1..2000` chars.
+2. **Selection Length (`CONFLICT-002`)**: Resolved: `translate-selection`, `/api/translate`, and `save-selection-sentence` accept up to 2,000 characters.

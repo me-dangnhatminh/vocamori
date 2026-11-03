@@ -62,6 +62,8 @@ test("YouTube lesson launcher accepts only real video IDs on allowed hosts", () 
   const { youtubeWatchUrl } = loadWebUtility("youtube.ts");
   const canonical = "https://www.youtube.com/watch?v=abcdefghijk";
   assert.equal(youtubeWatchUrl("abcdefghijk"), canonical);
+  assert.equal(youtubeWatchUrl("  https://www.youtube.com/watch?v=abcdefghijk&t=30s  "), canonical);
+  assert.equal(youtubeWatchUrl("not-a-url"), null);
   assert.equal(youtubeWatchUrl("https://youtu.be/abcdefghijk?t=42"), canonical);
   assert.equal(youtubeWatchUrl("https://www.youtube.com/shorts/abcdefghijk"), canonical);
   for (const url of ["https://youtu.be/abcdefghijk/", "https://youtube.com/live/abcdefghijk", "https://www.youtube.com/embed/abcdefghijk", "https://music.youtube.com/v/abcdefghijk"]) {
@@ -506,6 +508,18 @@ test("YouTube auto-pause persists from both controls and font size follows stora
   storageListener({ subtitleFontSize: { newValue: "lg" } }, "sync");
   assert.equal(box.style.fontSize, "24px");
   assert.equal(box.children[1].style.fontSize, "20px");
+});
+
+test("YouTube shortcuts ignore editable controls in a composed shadow path", () => {
+  const { changes, documentListeners, video } = startCaptionFixture();
+  const input = { tagName: "INPUT", isContentEditable: false };
+  const host = { tagName: "DIV", isContentEditable: false };
+  documentListeners.keydown({ key: "q", target: host, composedPath: () => [input, host] });
+  documentListeners.keydown({ key: "d", target: host, composedPath: () => [{ tagName: "DIV", isContentEditable: true }, host] });
+  assert.equal(changes.length, 0);
+  assert.equal(video.currentTime, 12);
+  documentListeners.keydown({ key: "q", target: host, composedPath: () => [host] });
+  assert.equal(changes.at(-1).autoPauseSubtitle, true);
 });
 
 test("switching a displayed cue to multilingual fetches its second translation", () => {

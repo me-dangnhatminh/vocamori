@@ -105,6 +105,9 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 - **`AC-005-07` (`observed`)**: **Given** the Web Studio mode picker at the checked viewport widths, **When** its menu opens, **Then** its three choices are stacked vertically in a readable menu within the viewport.
 - **`AC-005-08` (`observed`)**: **Given** the Web Studio subtitle settings at the checked desktop and mobile viewports, **When** the menu opens, **Then** it fits within the viewport without horizontal overflow.
+- **`AC-005-09` (`observed`)**: **Given** the YouTube catalog, **When** a learner submits a valid YouTube URL or video ID, **Then** the Studio opens for that video; malformed input displays an error without navigation.
+
+- **`AC-005-10` (`observed`)**: **Given** a learner typing into an editable control, including within a Shadow DOM, **When** a YouTube shortcut key is pressed, **Then** the Extension does not execute the shortcut.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `POST /api/words`, `POST /api/sentences` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -131,12 +134,13 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 18. Test References
 - `scripts/test-audit-layout-browser.cjs` (Chromium mode-menu layout at 320, 768, and 1,280 px; style fixture)
-- `apps/extension/tests/learning-center.test.cjs` (lines 61–479)
+- `apps/extension/tests/learning-center.test.cjs` (including YouTube shortcuts in editable Shadow DOM paths)
 - `apps/extension/tests/cross-surface.test.cjs` (handoff validation and isolation)
 - `apps/extension/tests/extension.test.cjs` (`"caption translation, saving with context, and caption removal"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
 - `packages/shared/tests/shared.test.cjs` (Tests 5 & 6)
 
 ## 19. Known Gaps
+- The catalog URL form and Studio speech fallback are exercised in `scripts/test-phase-2a-browser.cjs` against a local Supabase stack; URL parsing also has Node coverage.
 - Saved custom transcripts in Web Studio are stored in browser `localStorage` (`MAX_SAVED_TRANSCRIPTS = 8`) and do not sync across devices.
 - Importing more than 500 cues or duplicate start times remains subject to [`CONFLICT-011`](../../operations/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan).
 

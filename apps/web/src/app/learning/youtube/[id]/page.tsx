@@ -30,6 +30,9 @@ type PracticeMode = "watch" | "shadowing" | "dictation";
 type SidebarTab = "subtitles" | "words" | "sentences" | "sources";
 
 const videoIdFromUrl = extractYouTubeVideoId;
+const SUBTITLE_MODE_LABELS: Record<SubtitleLanguageMode, string> = {
+  original: "Original", target: "Translation", bilingual: "Bilingual", multilingual: "Multilingual", blur: "Blur",
+};
 
 function PracticeModeIcon({ mode }: { mode: PracticeMode }) {
   if (mode === "watch") return <Video aria-hidden="true" size={15} />;
@@ -329,9 +332,10 @@ function YouTubeLearningPageContent() {
     return () => { active = false; setSaveDecks(["My words"]); };
   }, [getAccessToken, user?.id, lookup?.word]);
   useEffect(() => {
-    setSavedCueIds(new Set(cues.filter(cue => savedVideoSentences.some(sentence =>
+    const ids = cues.filter(cue => savedVideoSentences.some(sentence =>
       sentence.timestampMs !== null && Math.abs(sentence.timestampMs - cue.startMs) < 500 &&
-      sentence.sourceText.trim() === cue.sourceText.trim())).map(cue => cue.id)));
+      sentence.sourceText.trim() === cue.sourceText.trim())).map(cue => cue.id);
+    setSavedCueIds(previous => previous.size === ids.length && ids.every(id => previous.has(id)) ? previous : new Set(ids));
   }, [cues, savedVideoSentences]);
   useEffect(() => {
     if (!player) return;
@@ -419,9 +423,10 @@ function YouTubeLearningPageContent() {
       const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - card.width - margin));
       const belowSpace = Math.max(0, window.innerHeight - anchor.bottom - gap - margin);
       const aboveSpace = Math.max(0, anchor.top - gap - margin);
-      const placeBelow = contentHeight <= belowSpace || (contentHeight > aboveSpace && belowSpace >= aboveSpace);
+      const effectiveHeight = Math.max(contentHeight, 260);
+      const placeBelow = belowSpace >= effectiveHeight || belowSpace >= aboveSpace;
       const maxHeight = Math.min(500, placeBelow ? belowSpace : aboveSpace);
-      const top = placeBelow ? anchor.bottom + gap : anchor.top - Math.min(contentHeight, maxHeight) - gap;
+      const top = placeBelow ? anchor.bottom + gap : Math.max(margin, anchor.top - Math.min(contentHeight, maxHeight) - gap);
       setLookupPosition(current => current?.left === left && current.top === top && current.maxHeight === maxHeight
         ? current : { left, top, maxHeight });
     };
@@ -762,7 +767,7 @@ function YouTubeLearningPageContent() {
     {videoId && <div className={`lc-youtube-layout lc-youtube-workspace${sidebarVisible ? "" : " sidebar-hidden"}`} ref={workspaceRef} style={{ "--yt-sidebar-width": `${sidebarPercent}%` } as React.CSSProperties}><div className="lc-player-column">
       <div className="lc-media-area"><div className="lc-media-inner">
       <YouTubePlayer uiLanguage={uiLanguage} videoId={videoId} onPlayer={setPlayer} onError={setError} onRateChange={setRate} />
-      {!cue && <div className="lc-caption-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? ui("Loading lesson transcript…") : cues.length ? ui("Press play to follow the transcript.") : ui("Ready when your transcript is.")}</strong><p>{transcriptLoading ? ui("Preparing timed captions for this video.") : cues.length ? ui("Choose a timestamp on the right to jump to a line.") : ui("Add subtitles on the right to unlock replay, translation and practice.")}</p></div>}
+      {!cue && <div className="lc-caption-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? ui("Loading lesson transcript…") : cues.length ? ui("Press play to follow the transcript.") : ui("Ready when your transcript is.")}</strong><p>{transcriptLoading ? ui("Preparing timed captions for this video.") : cues.length ? ui("Choose a timestamp in the transcript panel to jump to a line.") : ui("Add subtitles in the transcript panel to unlock replay, translation and practice.")}</p></div>}
       {cue && <>
         <div className={`yt-subtitle-overlay font-${preferences.subtitleFontSize}${practiceMode === "dictation" ? " is-dictation" : ""}`} aria-live={practiceMode === "dictation" ? "off" : "polite"}>
           <div className="yt-cue-badge-row"><span className="cue-time-pill">{cue.timestampLabel}</span>
@@ -861,7 +866,7 @@ function YouTubeLearningPageContent() {
                 <div className="config-group"><span className="config-label">{ui("Subtitle display")}</span><div className="speed-pills">
                   {(["original", "target", "bilingual", "multilingual", "blur"] as const).map(mode =>
                     <button key={mode} type="button" className={"speed-pill" + (languageMode === mode ? " active" : "")}
-                      onClick={() => { setLanguageMode(mode); savePreference({ subtitleMode: mode }); }}>{ui(mode)}</button>)}
+                      onClick={() => { setLanguageMode(mode); savePreference({ subtitleMode: mode }); }}>{ui(SUBTITLE_MODE_LABELS[mode])}</button>)}
                 </div></div>
                 <div className="config-group"><span className="config-label">{ui("Font size")}</span><div className="speed-pills">{(["sm", "md", "lg"] as const).map(size => <button key={size} type="button" className={"speed-pill" + (preferences.subtitleFontSize === size ? " active" : "")} onClick={() => savePreference({ subtitleFontSize: size })}>{size}</button>)}</div></div>
                 <div className="config-group lc-language-controls">
@@ -926,7 +931,7 @@ function YouTubeLearningPageContent() {
           </div>
           {index === activeIndex && !hideAnswer ? <p className="tc-source">{wordButtons(item.sourceText)}</p> :
             <button type="button" className="tc-source lc-transcript-line" onClick={() => seekCue(index)}>
-              {practiceMode === "dictation" ? t(uiLanguage, "cueWords", { index: index + 1, count: item.sourceText.split(/\s+/).length }) : item.sourceText}
+              {practiceMode === "dictation" ? `${ui("Cue")} ${index + 1} · ${item.sourceText.trim().split(/\s+/u).filter(Boolean).length} ${uiLanguage === "vi" ? "từ" : item.sourceText.trim().split(/\s+/u).filter(Boolean).length === 1 ? "word" : "words"}` : item.sourceText}
             </button>}
           {index === activeIndex && !hideAnswer && languageMode !== "original" &&
             <p className={`tc-target${languageMode === "blur" ? " blurred-caption" : ""}`} tabIndex={languageMode === "blur" ? 0 : undefined}>{targetText}</p>}
@@ -957,7 +962,7 @@ function YouTubeLearningPageContent() {
       </section>}
       {sidebarTab === "sources" && <section className="lc-sidebar-panel lc-sources-panel" role="tabpanel" aria-label={ui("Transcript sources")}>
         <p className="lc-sources-summary">{transcriptOrigin === "catalog" ? ui("Curated transcript · NASA/Goddard") : transcriptOrigin === "user" ?
-          transcriptSourceKind === "extension" ? ui("Partial captions captured on YouTube") : `Your ${transcriptSourceKind === "file" ? "file" : "pasted"} transcript` : ui("Add a transcript for this video.")}</p>
+          transcriptSourceKind === "extension" ? ui("Partial captions captured on YouTube") : t(uiLanguage, "transcriptOrigin", { kind: t(uiLanguage, transcriptSourceKind === "file" ? "transcriptFile" : "transcriptPasted"), storage: t(uiLanguage, transcriptSaved ? "transcriptSaved" : "transcriptSession") }) : ui("Add a transcript for this video.")}</p>
       <details className="lc-transcript-import" ref={transcriptImport} open={!cues.length}>
         <summary>{cues.length ? ui("Replace transcript") : ui("Add a transcript")} <ChevronDown aria-hidden="true" size={14} /></summary>
         <form className="yt-import-card" onSubmit={prepareCaptions}>
@@ -992,12 +997,20 @@ function YouTubeLearningPageContent() {
         <div><small>{ui("WORD LOOKUP")}</small><strong>{lookup.word}</strong></div>
         <button type="button" aria-label={ui("Close word lookup")} onClick={() => { lookupRequest.current?.abort(); setLookup(null); lookupTrigger.current?.focus(); }}><X aria-hidden="true" size={17} /></button>
       </header>
-      {(lookup.phonetic || lookup.audioUrl) && <div className="lc-word-phonetic">
+      <div className="lc-word-phonetic">
         {lookup.phonetic && <span>{lookup.phonetic}</span>}
-        {lookup.audioUrl && <button type="button" aria-label={t(uiLanguage, "pronunciationFor", { word: lookup.word })} onClick={() => {
-          void new Audio(lookup.audioUrl).play().catch(() => setLookup(current => current ? { ...current, error: "Audio unavailable." } : null));
-        }}><Volume2 aria-hidden="true" size={16} /></button>}
-      </div>}
+        <button type="button" aria-label={t(uiLanguage, "pronunciationFor", { word: lookup.word })} onClick={() => {
+          const fallback = () => {
+            if (typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+              const utterance = new SpeechSynthesisUtterance(lookup.word);
+              utterance.lang = resolveSpeechLocale(sourceLanguage, preferences.pronunciationAccent);
+              window.speechSynthesis.speak(utterance);
+            } else setLookup(current => current ? { ...current, error: "Audio unavailable." } : null);
+          };
+          if (!lookup.audioUrl) fallback();
+          else { try { void new Audio(lookup.audioUrl).play().catch(fallback); } catch { fallback(); } }
+        }}><Volume2 aria-hidden="true" size={16} /></button>
+      </div>
       {lookup.loading ? <p className="lc-word-loading" role="status">{ui("Looking up this word…")}</p> : <>
         {lookup.translation ? <div className="lc-word-translation-row"><span>{targetLanguage.toUpperCase()}</span><p>{lookup.translation}</p></div> :
           !lookup.error && <p className="lc-word-empty">{ui("No translation found for this word.")}</p>}

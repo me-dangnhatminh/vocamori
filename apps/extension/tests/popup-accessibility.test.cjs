@@ -1,0 +1,52 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { resolve } = require("node:path");
+const { runInNewContext } = require("node:vm");
+const { buildSync } = require("esbuild");
+const { renderUiMarkup } = require("./render-ui-markup.cjs");
+
+function mountTabsFixture() {
+  const output = buildSync({ entryPoints: [resolve(__dirname, "../src/ui/popup-tabs.ts")], bundle: true, write: false, platform: "node", format: "cjs" }).outputFiles[0].text;
+  const module = { exports: {} };
+  runInNewContext(output, { module, exports: module.exports });
+  const root = { activeElement: null };
+  const names = ["controls", "lookup", "shelf"];
+  const tabs = names.map(name => ({
+    dataset: { popupTab: name }, attrs: {}, listeners: {}, tabIndex: name === "controls" ? 0 : -1,
+    classList: { toggle() {} }, setAttribute(key, value) { this.attrs[key] = value; },
+    addEventListener(key, fn) { this.listeners[key] = fn; }, click() { this.listeners.click(); },
+    focus() { root.activeElement = this; },
+  }));
+  const views = names.map(name => ({ dataset: { popupView: name }, hidden: name !== "controls" }));
+  const nav = { listeners: {}, addEventListener(key, fn) { this.listeners[key] = fn; } };
+  root.querySelectorAll = selector => selector === "[data-popup-tab]" ? tabs : views;
+  root.querySelector = () => nav;
+  module.exports.mountPopupTabs(root);
+  const key = value => { let prevented = false; nav.listeners.keydown({ key: value, preventDefault() { prevented = true; } }); return prevented; };
+  return { tabs, views, root, key };
+}
+
+test("popup tab panels and sign-in controls have accessible names", () => {
+  const html = renderUiMarkup("popup.html");
+  for (const name of ["controls", "lookup", "shelf"]) {
+    assert.match(html, new RegExp(`id="popup-tab-btn-${name}"[^>]*aria-controls="tab-${name}"`));
+    assert.match(html, new RegExp(`id="tab-${name}"[^>]*role="tabpanel"[^>]*aria-labelledby="popup-tab-btn-${name}"`));
+  }
+  assert.match(html, /aria-label="Email"[^>]*id="email"/);
+  assert.match(html, /aria-label="Password"[^>]*id="password"/);
+});
+
+test("popup tabs support arrow keys, Home and End with roving focus", () => {
+  const { tabs, views, root, key } = mountTabsFixture();
+  tabs[0].focus();
+  assert.equal(key("ArrowRight"), true);
+  assert.equal(root.activeElement, tabs[1]);
+  assert.deepEqual(tabs.map(tab => tab.tabIndex), [-1, 0, -1]);
+  assert.deepEqual(views.map(view => view.hidden), [true, false, true]);
+  assert.equal(tabs[1].attrs["aria-selected"], "true");
+  key("End"); assert.equal(root.activeElement, tabs[2]);
+  key("ArrowRight"); assert.equal(root.activeElement, tabs[0]);
+  key("ArrowLeft"); assert.equal(root.activeElement, tabs[2]);
+  key("Home"); assert.equal(root.activeElement, tabs[0]);
+  assert.equal(key("Tab"), false);
+});

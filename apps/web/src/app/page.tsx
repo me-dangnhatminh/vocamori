@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, Captions, Moon, Pause, Play, Plus, Sun, Volume2 } from "lucide-react";
 import { useLearningCenter } from "../features/learning-center/LearningCenterContext";
+import { useModalFocus } from "../features/learning-center/useModalFocus";
 import { LanguagePicker } from "../features/learning-center/LanguagePicker";
 import { t, translateFixedUi } from "@lingora/shared/i18n";
 
@@ -47,6 +48,8 @@ export default function Home() {
   const [language, setLanguage] = useState("Vietnamese");
   const [toast, setToast] = useState("");
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const authModalRef = useModalFocus(showAuthModal, authBusy, () => setShowAuthModal(false));
   const [authError, setAuthError] = useState("");
   const [authMode, setAuthMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [authDestination, setAuthDestination] = useState("/home");
@@ -395,14 +398,16 @@ export default function Home() {
       </footer>
 
       {showAuthModal && (
-        <div className="modal-backdrop" onClick={() => setShowAuthModal(false)}>
-          <div className="lc-auth-card" onClick={e => e.stopPropagation()}>
+        <div className="modal-backdrop" onClick={() => { if (!authBusy) setShowAuthModal(false); }}>
+          <div ref={authModalRef} className="lc-auth-card" role="dialog" aria-modal="true" aria-labelledby="lc-auth-modal-title" tabIndex={-1} onClick={e => e.stopPropagation()}>
             <span className="eyebrow-badge">{ui("LEARNING CENTER SIGN IN")}</span>
-            <h2>{authMode === "sign-in" ? ui("Welcome back") : ui("Create your account")}</h2>
-            {extensionAccount && <button type="button" className="secondary-cta" onClick={() => {
+            <h2 id="lc-auth-modal-title">{authMode === "sign-in" ? ui("Welcome back") : ui("Create your account")}</h2>
+            {extensionAccount && <button type="button" disabled={authBusy} className="secondary-cta" onClick={() => {
+              setAuthBusy(true);
               setAuthError("");
               void continueWithExtension().then(() => { setShowAuthModal(false); router.push(authDestination); })
-                .catch(error => setAuthError(error instanceof Error ? error.message : "Extension unavailable."));
+                .catch(error => setAuthError(error instanceof Error ? error.message : "Extension unavailable."))
+                .finally(() => setAuthBusy(false));
             }}>{t(uiLanguage, "continueExtension", { email: extensionAccount.email || extensionAccount.userId })}</button>}
             <p>
               {authMode === "sign-in"
@@ -413,6 +418,8 @@ export default function Home() {
               className="lc-auth-form"
               onSubmit={e => {
                 e.preventDefault();
+                if (authBusy) return;
+                setAuthBusy(true);
                 setAuthError("");
                 void (authMode === "sign-in"
                   ? signIn(emailInput, passwordInput).then(() => true)
@@ -428,7 +435,7 @@ export default function Home() {
                   })
                   .catch(error => {
                     setAuthError(error instanceof Error ? error.message : "Unable to sign in");
-                  });
+                  }).finally(() => setAuthBusy(false));
               }}
             >
               <label>
@@ -451,12 +458,13 @@ export default function Home() {
                 />
               </label>
               {authError && <p className="auth-error" role="alert">{ui(authError)}</p>}
-              <button type="submit" className="btn-solid full-width">
+              <button type="submit" disabled={authBusy} className="btn-solid full-width">
                 {authMode === "sign-in" ? ui("Sign in & Go to /home") : ui("Create account")}<ArrowRight aria-hidden="true" size={16} />
               </button>
               <button
                 type="button"
                 className="auth-mode-toggle"
+                disabled={authBusy}
                 onClick={() => {
                   setAuthError("");
                   setAuthMode(current => current === "sign-in" ? "sign-up" : "sign-in");

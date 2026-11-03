@@ -52,17 +52,17 @@ export function PopupMarkup() {
         </label>
       </section>
       <nav className="popup-tabs" role="tablist" aria-label="Popup sections">
-        <button type="button" className="popup-tab active" data-popup-tab="controls" role="tab" aria-selected="true">{"Controls"}</button>
+        <button type="button" className="popup-tab active" id="popup-tab-btn-controls" aria-controls="tab-controls" tabIndex={0} data-popup-tab="controls" role="tab" aria-selected="true">{"Controls"}</button>
         {" "}
-        <button type="button" className="popup-tab" data-popup-tab="lookup" role="tab" aria-selected="false">{"Quick Lookup"}</button>
+        <button type="button" className="popup-tab" id="popup-tab-btn-lookup" aria-controls="tab-lookup" tabIndex={-1} data-popup-tab="lookup" role="tab" aria-selected="false">{"Quick Lookup"}</button>
         {" "}
-        <button type="button" className="popup-tab" data-popup-tab="shelf" role="tab" aria-selected="false">
+        <button type="button" className="popup-tab" id="popup-tab-btn-shelf" aria-controls="tab-shelf" tabIndex={-1} data-popup-tab="shelf" role="tab" aria-selected="false">
           {" Saved ("}
           <span id="count">{"0"}</span>
           {") "}
         </button>
       </nav>
-      <div className="popup-view" data-popup-view="controls">
+      <div className="popup-view" id="tab-controls" role="tabpanel" aria-labelledby="popup-tab-btn-controls" data-popup-view="controls">
         <section className="control-section card-surface" aria-label="Browsing controls">
           <label className="switch-row" htmlFor="enabled">
             <span className="row-icon icon-red" aria-hidden="true">{"CC"}</span>
@@ -144,8 +144,8 @@ export function PopupMarkup() {
               <div id="signed-out">
                 <p>{"Sign in to keep your words and preferences synced across devices."}</p>
                 <form id="auth-form">
-                  <input id="email" type="email" autoComplete="email" placeholder="Email" required={true} />
-                  <input id="password" type="password" autoComplete="current-password" placeholder="Password (min. 6 chars)" minLength={6} required={true} />
+                  <input aria-label="Email" id="email" type="email" autoComplete="email" placeholder="Email" required={true} />
+                  <input aria-label="Password" id="password" type="password" autoComplete="current-password" placeholder="Password (min. 6 chars)" minLength={6} required={true} />
                   <div className="auth-actions">
                     <button type="submit" className="btn-primary">{"Sign in"}</button>
                     {" "}
@@ -168,7 +168,7 @@ export function PopupMarkup() {
           </details>
         </div>
       </div>
-      <section className="popup-view card-surface quick-lookup-card" data-popup-view="lookup" hidden={true} aria-label="Quick translation lookup">
+      <section className="popup-view card-surface quick-lookup-card" id="tab-lookup" role="tabpanel" aria-labelledby="popup-tab-btn-lookup" data-popup-view="lookup" hidden={true}>
         <form id="quick-lookup-form" className="quick-lookup-form">
           <input id="quick-lookup-input" type="search" placeholder="Type a word or phrase to translate…" aria-label="Word or phrase to translate" />
           <button type="submit" className="btn-primary">{"Translate"}</button>
@@ -177,7 +177,7 @@ export function PopupMarkup() {
           <p className="empty-msg">{"Test your active engine or look up any word with phonetic & POS details."}</p>
         </div>
       </section>
-      <section className="popup-view saved-section card-surface" data-popup-view="shelf" hidden={true} aria-labelledby="saved-title">
+      <section className="popup-view saved-section card-surface" id="tab-shelf" role="tabpanel" aria-labelledby="popup-tab-btn-shelf" data-popup-view="shelf" hidden={true}>
         <div className="saved-head">
           <div className="saved-title-group">
             <span className="mini-heart" aria-hidden="true">{"♥"}</span>

@@ -7,8 +7,8 @@ import { useState } from "react";
 export function LanguagePicker() {
   const { uiLanguage, setUiLanguage } = useLearningCenter();
   const [error, setError] = useState("");
-  return <label>
-    <select aria-label={t(uiLanguage, "language")} value={uiLanguage} onChange={event => {
+  return <label className="lc-language-picker">
+    <select className="lc-language-select" aria-label={t(uiLanguage, "language")} value={uiLanguage} onChange={event => {
       setError("");
       void setUiLanguage(event.target.value as UiLanguage).catch(() => setError(uiLanguage === "vi" ? "Không thể đồng bộ ngôn ngữ." : "Unable to sync language."));
     }}>

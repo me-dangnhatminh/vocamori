@@ -310,3 +310,13 @@
 
 .rd-side-heading h2, .rd-side-row strong, .rd-deck-name button, .rd-word-cell strong, .rd-study-word { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 @media (min-width: 1180px) { .rd-deck-head, .rd-deck-row { grid-template-columns: minmax(90px, 1fr) repeat(3, 42px) minmax(268px, auto); } .rd-row-actions { flex-wrap: nowrap; gap: 6px; } }
+
+.rd-confirm-dialog { width: min(440px, 92vw); padding: 0; color: var(--rd-text); background: var(--rd-surface); border: 1px solid var(--rd-strong); border-radius: 16px; box-shadow: 0 24px 64px #0009; }
+.rd-confirm-dialog::backdrop { background: #080a0fb8; backdrop-filter: blur(4px); }
+.rd-confirm-dialog h2 { margin: 5px 0 0; font-size: 20px; }
+.rd-button.danger { background: #ef444429; color: #fca5a5; border-color: #ef444459; }
+@media (max-width: 520px) {
+  .rd-metrics, .rd-queue { grid-template-columns: 1fr; }
+  .rd-queue > div { border-right: 0; border-bottom: 1px solid var(--rd-line); }
+  .rd-queue > div:last-child { border-bottom: 0; }
+}

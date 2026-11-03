@@ -18,8 +18,8 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Saved words", "Từ đã lưu"], ["Save a word from a caption or page to see it here.", "Lưu một từ từ phụ đề hoặc trang web để xem tại đây."],
   ["No saved words match this search.", "Không tìm thấy từ đã lưu phù hợp."], ["Selected text is sent to translation services.", "Văn bản được chọn sẽ được gửi đến dịch vụ dịch."], ["Dictionary source", "Nguồn từ điển"],
   ["Export CSV", "Xuất CSV"], ["Vocabulary Deck", "Bộ từ vựng"], ["Vocabulary deck", "Bộ từ vựng"], ["All decks", "Tất cả bộ từ"],
-  ["+ New deck", "+ Bộ từ mới"], ["Rename", "Đổi tên"], ["Delete", "Xóa"], ["Deck name", "Tên bộ từ"], ["Save", "Lưu"], ["Cancel", "Hủy"],
-  ["Library", "Thư viện"], ["On page", "Trên trang"], ["Due", "Đến hạn"], ["Always allow on", "Luôn cho phép trên"],
+  ["+ New deck", "+ Bộ từ mới"], ["Rename", "Đổi tên"], ["Delete", "Xóa"], ["Save", "Lưu"], ["Cancel", "Hủy"],
+  ["Library", "Thư viện"], ["On page", "Trên trang"], ["Always allow on", "Luôn cho phép trên"],
   ["Open an HTTP(S) page to scan.", "Mở trang HTTP(S) để quét."], ["Blacklist · 0", "Trang bị chặn · 0"], ["Words detected on this page", "Từ tìm thấy trên trang"],
   ["Collapse", "Thu gọn"], ["No saved words on this page", "Không có từ đã lưu trên trang này"],
   ["Select any word while reading to save it here.", "Chọn một từ khi đọc để lưu vào đây."], ["All saved words", "Tất cả từ đã lưu"],
@@ -61,7 +61,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Follow a line, replay it, then try shadowing or dictation.", "Theo dõi từng câu, phát lại rồi thử nói nhại hoặc nghe chép."], ["Open YouTube studio", "Mở YouTube Studio"],
   ["02 / REMEMBER", "02 / GHI NHỚ"], ["Review your words", "Ôn tập từ vựng"], ["Set the pace for a focused spaced repetition session.", "Chọn nhịp độ cho một phiên ôn tập ngắt quãng."], ["Start a review", "Bắt đầu ôn tập"],
   ["03 / ORGANIZE", "03 / SẮP XẾP"], ["Explore your Decks", "Khám phá các bộ từ"], ["Find the words you saved and choose a Deck to practice.", "Tìm từ đã lưu và chọn bộ từ để luyện tập."], ["Open Deck library", "Mở thư viện bộ từ"],
-  ["Recent activity", "Hoạt động gần đây"], ["Open Decks", "Mở bộ từ"], ["Reviewed", "Đã ôn"], ["Saved sentence", "Đã lưu câu"], ["Saved word", "Đã lưu từ"],
+  ["Recent activity", "Hoạt động gần đây"], ["Open Decks", "Mở bộ từ"], ["Saved sentence", "Đã lưu câu"], ["Saved word", "Đã lưu từ"],
   ["Your first saved word or review will appear here.", "Từ hoặc lần ôn đầu tiên của bạn sẽ xuất hiện tại đây."],
   ["Back", "Quay lại"], ["Breadcrumb", "Đường dẫn"], ["My Decks", "Bộ từ của tôi"], ["Learn", "Học"], ["Home", "Trang chủ"], ["Review", "Ôn tập"],
   ["Open menu", "Mở menu"], ["Learning library", "Thư viện học tập"], ["Saved Sentences", "Câu đã lưu"],
@@ -154,7 +154,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Practice controls", "Điều khiển luyện tập"], ["Seek video", "Tua video"], ["Video playback", "Phát video"], ["Previous caption", "Phụ đề trước"], ["Next caption", "Phụ đề tiếp theo"],
   ["Auto-pause after caption", "Tự dừng sau phụ đề"], ["Caption loop", "Lặp phụ đề"], ["Loop this caption", "Lặp lại phụ đề này"], ["Practice playback", "Phát âm thanh luyện tập"],
   ["Play original caption", "Phát phụ đề gốc"], ["Play your recording", "Phát bản thu của bạn"], ["Reveal next word hint", "Gợi ý từ tiếp theo"], ["Playback speed", "Tốc độ phát"],
-  ["Subtitle settings", "Cài đặt phụ đề"], ["Subtitle display", "Hiển thị phụ đề"], ["Font size", "Cỡ chữ"], ["Original", "Bản gốc"], ["Translation", "Bản dịch"], ["Additional", "Bổ sung"],
+  ["Subtitle settings", "Cài đặt phụ đề"], ["Subtitle display", "Hiển thị phụ đề"], ["Font size", "Cỡ chữ"], ["Original", "Bản gốc"], ["Additional", "Bổ sung"],
   ["Choose learning mode", "Chọn chế độ học"], ["Learning mode", "Chế độ học"], ["Your shadowing recording", "Bản thu nói nhại của bạn"], ["Study content", "Nội dung học"], ["Resize transcript sidebar", "Điều chỉnh kích thước bảng phụ đề"],
   ["Study collections", "Kho học tập"], ["Subtitles", "Phụ đề"], ["Transcript:", "Phụ đề:"], ["Add a transcript", "Thêm phụ đề"], ["Transcript lines", "Các dòng phụ đề"], ["Copied", "Đã sao chép"], ["Copy", "Sao chép"], ["Back to current line", "Về dòng hiện tại"],
   ["Saved words in this video", "Từ đã lưu trong video"], ["Words from this video", "Từ trong video này"], ["Open library", "Mở thư viện"], ["No words saved from this video yet. Select a word in the transcript to save it.", "Chưa có từ nào được lưu từ video này. Chọn một từ trong phụ đề để lưu."],
@@ -169,7 +169,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Need an account? Create one", "Chưa có tài khoản? Tạo tài khoản"], ["Already have an account? Sign in", "Đã có tài khoản? Đăng nhập"],
   ["Hide transcript sidebar", "Ẩn bảng phụ đề"], ["Show transcript sidebar", "Hiện bảng phụ đề"], ["Loading lesson transcript…", "Đang tải phụ đề bài học…"],
   ["Press play to follow the transcript.", "Bấm phát để theo dõi phụ đề."], ["Ready when your transcript is.", "Thêm phụ đề để bắt đầu."], ["Preparing timed captions for this video.", "Đang chuẩn bị phụ đề có mốc thời gian cho video."],
-  ["Choose a timestamp on the right to jump to a line.", "Chọn mốc thời gian bên phải để chuyển đến câu tương ứng."], ["Add subtitles on the right to unlock replay, translation and practice.", "Thêm phụ đề bên phải để phát lại, dịch và luyện tập."],
+  ["Choose a timestamp in the transcript panel to jump to a line.", "Chọn mốc thời gian trong bảng phụ đề để chuyển đến câu tương ứng."], ["Add subtitles in the transcript panel to unlock replay, translation and practice.", "Thêm phụ đề trong bảng phụ đề để phát lại, dịch và luyện tập."],
   ["Type below the hints. Tap the text to move the cursor.", "Nhập bên dưới gợi ý. Bấm vào văn bản để di chuyển con trỏ."], ["Recording now. Press Stop when you finish.", "Đang thu âm. Bấm Dừng khi hoàn tất."],
   ["Record your voice, then listen back. You can edit the transcript before comparing.", "Thu âm giọng nói rồi nghe lại. Bạn có thể sửa bản chép lời trước khi so sánh."],
   ["Your browser can transcribe speech, but cannot save audio here. You can also type below.", "Trình duyệt có thể chép lời nói nhưng không lưu âm thanh tại đây. Bạn cũng có thể nhập bên dưới."],
@@ -181,12 +181,6 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Curated transcript · NASA/Goddard", "Phụ đề chọn lọc · NASA/Goddard"], ["Add a transcript for this video.", "Thêm phụ đề cho video này."], ["Replace transcript", "Thay phụ đề"],
   ["Unable to read subtitle file.", "Không thể đọc tệp phụ đề."], ["Audio unavailable.", "Không thể phát âm thanh."], ["Save word", "Lưu từ"], ["Back to Decks", "Về danh sách bộ từ"], ["Back to Deck", "Về bộ từ"],
   ["Saved", "Đã lưu"], ["Video", "Video"], ["Shadowing", "Nói nhại"], ["Words", "Từ"], ["Sentences", "Câu"], ["Sources", "Nguồn"],
-  ["Unable to save preferences.", "Không thể lưu cài đặt."], ["Unable to load the curated transcript.", "Không thể tải phụ đề chọn lọc."], ["The curated transcript could not load. You can still add your own.", "Không thể tải phụ đề chọn lọc. Bạn vẫn có thể thêm phụ đề của mình."],
-  ["Saved lesson items could not load. Retry by reopening the lesson.", "Không thể tải các mục đã lưu. Hãy mở lại bài học để thử lại."], ["Enter a valid YouTube video URL or ID.", "Nhập URL hoặc ID video YouTube hợp lệ."],
-  ["Sign in again to save this word.", "Đăng nhập lại để lưu từ này."], ["Unable to save word.", "Không thể lưu từ."], ["Invalid caption file.", "Tệp phụ đề không hợp lệ."], ["Sign in to save this transcript.", "Đăng nhập để lưu phụ đề này."],
-  ["Invalid transcript.", "Phụ đề không hợp lệ."], ["Your transcript was removed from this browser.", "Đã xóa phụ đề khỏi trình duyệt này."], ["Transcript discarded.", "Đã bỏ phụ đề."], ["Unable to remove the saved transcript from this browser.", "Không thể xóa phụ đề đã lưu khỏi trình duyệt này."],
-  ["Speech playback is unavailable.", "Không thể phát giọng đọc."], ["This item is not yet available to delete. Reload the lesson.", "Mục này chưa sẵn sàng để xóa. Hãy tải lại bài học."], ["Sign in again to delete this item.", "Đăng nhập lại để xóa mục này."], ["Unable to delete this item.", "Không thể xóa mục này."],
-  ["Unable to copy this sentence. Check clipboard access.", "Không thể sao chép câu này. Kiểm tra quyền truy cập bộ nhớ tạm."], ["Sign in again to save this sentence.", "Đăng nhập lại để lưu câu này."], ["Unable to save this sentence.", "Không thể lưu câu này."], ["Sentence saved to your collection.", "Đã lưu câu vào bộ sưu tập."],
   ["Sign in again to view your progress.", "Đăng nhập lại để xem tiến độ."], ["Progress unavailable.", "Không thể tải tiến độ."], ["Sign in again to load your vocabulary.", "Đăng nhập lại để tải từ vựng."], ["Unable to load decks.", "Không thể tải các bộ từ."], ["Unable to load vocabulary.", "Không thể tải từ vựng."],
   ["Sign in again to save this review.", "Đăng nhập lại để lưu lần ôn này."], ["Review unavailable.", "Không thể lưu lần ôn."], ["Sign in again to save your changes.", "Đăng nhập lại để lưu thay đổi."], ["Unable to save.", "Không thể lưu."],
   ["Sign in again to delete this word.", "Đăng nhập lại để xóa từ này."], ["Sign in again to delete this sentence.", "Đăng nhập lại để xóa câu này."], ["Sign in again to delete this Deck.", "Đăng nhập lại để xóa bộ từ này."], ["Sign in again to move this word.", "Đăng nhập lại để chuyển từ này."],
@@ -194,7 +188,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Translating…", "Đang dịch…"], ["＋ Save to word shelf", "＋ Lưu vào kho từ"], ["Session expired. Sign in again.", "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."],
   ["Offline. Pending words will sync when the service is available.", "Đang ngoại tuyến. Từ chờ lưu sẽ đồng bộ khi dịch vụ hoạt động trở lại."], ["Remove", "Xóa"],
   ["Enter an email and a password of at least 6 characters.", "Nhập email và mật khẩu có ít nhất 6 ký tự."], ["Connecting…", "Đang kết nối…"],
-  ["Looking up…", "Đang tra cứu…"], ["base", "gốc"], ["No definition available.", "Chưa có định nghĩa."], ["Remove saved word", "Xóa từ đã lưu"],
+  ["base", "gốc"], ["No definition available.", "Chưa có định nghĩa."], ["Remove saved word", "Xóa từ đã lưu"],
   ["words not processed", "từ chưa được xử lý"], ["Select multiple", "Chọn nhiều"], ["Select word", "Chọn từ"], ["Selected", "Đã chọn"], ["Move", "Chuyển"], ["Delete selected words?", "Xóa các từ đã chọn?"], ["Move to deck", "Chuyển sang bộ từ"], ["Copy word", "Sao chép từ"], ["Edit word & context", "Sửa từ và ngữ cảnh"], ["Meaning", "Nghĩa"], ["Save changes", "Lưu thay đổi"], ["Open source page", "Mở trang nguồn"],
   ["Practice complete!", "Đã hoàn thành luyện tập!"], ["Start another session", "Bắt đầu phiên khác"], ["Flip Card (Show Meaning & Answer)", "Lật thẻ (xem nghĩa và đáp án)"], ["Reveal word", "Hiện từ"],
   ["Type the missing word…", "Nhập từ còn thiếu…"], ["Load meaning", "Tải nghĩa"], ["Meaning unavailable. Try again later.", "Không thể tải nghĩa. Hãy thử lại sau."], ["Type the target word…", "Nhập từ cần nhớ…"],
@@ -211,7 +205,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Load the meaning before starting reverse recall.", "Tải nghĩa trước khi luyện nhớ từ theo nghĩa."], ["Play Audio & Type Word", "Nghe âm thanh và nhập từ"],
   ["Saved locally; sync pending.", "Đã lưu trên thiết bị; đang chờ đồng bộ."], ["Offline. Changes will sync later.", "Đang ngoại tuyến. Thay đổi sẽ được đồng bộ sau."],
   ["Use a unique name, up to 60 characters.", "Dùng tên chưa trùng, tối đa 60 ký tự."], ["Deck saved; active deck could not sync.", "Đã lưu bộ từ; không thể đồng bộ bộ từ đang chọn."], ["Enter a valid website domain.", "Nhập tên miền hợp lệ."],
-  ["original", "Bản gốc"], ["target", "Bản dịch"], ["bilingual", "Song ngữ"], ["multilingual", "Đa ngôn ngữ"], ["blur", "Làm mờ"],
+  ["Bilingual", "Song ngữ"], ["Multilingual", "Đa ngôn ngữ"],
   ["Your YouTube video", "Video YouTube của bạn"], ["Translation unavailable", "Không thể dịch"],
   ["Unable to save preferences.", "Không thể lưu cài đặt."], ["Unable to load the curated transcript.", "Không thể tải bản chép lời có sẵn."],
   ["The curated transcript could not load. You can still add your own.", "Không thể tải bản chép lời có sẵn. Bạn vẫn có thể thêm bản của mình."],
@@ -221,8 +215,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Sign in to save this transcript.", "Đăng nhập để lưu bản chép lời này."], ["Your transcript was removed from this browser.", "Đã xóa bản chép lời khỏi trình duyệt này."],
   ["Transcript discarded.", "Đã bỏ bản chép lời."], ["Unable to remove the saved transcript from this browser.", "Không thể xóa bản chép lời đã lưu khỏi trình duyệt này."],
   ["Speech playback is unavailable.", "Không thể phát âm thanh."], ["This item is not yet available to delete. Reload the lesson.", "Chưa thể xóa mục này. Hãy tải lại bài học."],
-  ["Sign in again to delete this item.", "Đăng nhập lại để xóa mục này."], ["Unable to delete this item.", "Không thể xóa mục này."],
-  ["Unable to copy this sentence. Check clipboard access.", "Không thể sao chép câu này. Hãy kiểm tra quyền truy cập bộ nhớ tạm."],
+  ["Sign in again to delete this item.", "Đăng nhập lại để xóa mục này."], ["Unable to copy this sentence. Check clipboard access.", "Không thể sao chép câu này. Hãy kiểm tra quyền truy cập bộ nhớ tạm."],
   ["Sign in again to save this sentence.", "Đăng nhập lại để lưu câu này."], ["Unable to save this sentence.", "Không thể lưu câu này."],
   ["Sentence saved to your collection.", "Đã lưu câu vào bộ sưu tập."],
 
@@ -281,7 +274,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Invalid sentence", "Câu không hợp lệ"], ["Invalid sentence page", "Trang của câu không hợp lệ"], ["Invalid deck", "Bộ từ không hợp lệ"], ["Invalid deck name", "Tên bộ từ không hợp lệ"],
   ["Word not found", "Không tìm thấy từ"], ["Word already exists", "Từ đã tồn tại"], ["Word unavailable for editing", "Không thể sửa từ này"], ["Word unavailable for offline move", "Không thể chuyển từ này khi ngoại tuyến"],
   ["Vocabulary service unavailable", "Dịch vụ từ vựng không khả dụng"], ["Preferences service unavailable", "Dịch vụ cài đặt không khả dụng"], ["Dictionary unavailable", "Từ điển không khả dụng"],
-  ["Lingora API timed out. Try again.", "Kết nối Lingora đã hết thời gian. Hãy thử lại."], ["Select up to 1,000 characters and check the language settings.", "Chọn tối đa 1.000 ký tự và kiểm tra cài đặt ngôn ngữ."],
+  ["Lingora API timed out. Try again.", "Kết nối Lingora đã hết thời gian. Hãy thử lại."], ["Select up to 2,000 characters and check the language settings.", "Chọn tối đa 2.000 ký tự và kiểm tra cài đặt ngôn ngữ."],
 
   ["Extension", "Tiện ích"],
   ["↗ Studio", "↗ Studio"], ["Open in Lingora Studio", "Mở trong Lingora Studio"], ["Unable to open Studio", "Không thể mở Studio"],
@@ -314,15 +307,22 @@ const pairs: readonly (readonly [string, string])[] = [
   ["This word could not be verified. It has been restored; refresh and try again.", "Không thể xác minh từ này nên từ đã được khôi phục; hãy tải lại và thử lại."],
   ["Source URL", "Địa chỉ nguồn"], ["Target language", "Ngôn ngữ đích"], ["Lemma", "Dạng gốc"],
   ["Timestamp (milliseconds)", "Mốc thời gian (mili giây)"], ["Word ID", "Mã từ"],
+  ["Cue", "Câu"], ["Overview", "Tổng quan"], ["5 Vocab", "5 từ"], ["10 Vocab", "10 từ"], ["20 Vocab", "20 từ"],
+  ["Unable to save word. Please try again.", "Không thể lưu từ. Vui lòng thử lại."],
 
 ];
 
-const lookup = new Map<string, readonly [string, string]>();
-for (const pair of pairs) { lookup.set(pair[0], pair); lookup.set(pair[1], pair); }
+const englishToVietnamese = new Map<string, string>();
+const vietnameseToEnglish = new Map<string, string>();
+for (const [english, vietnamese] of pairs) {
+  englishToVietnamese.set(english, vietnamese);
+  if (!vietnameseToEnglish.has(vietnamese)) vietnameseToEnglish.set(vietnamese, english);
+}
 
 export function translateFixedUi(text: string, language: "en" | "vi"): string {
   const original = text.trim();
-  const pair = lookup.get(original);
-  if (!pair) return text;
-  return text.replace(original, pair[language === "vi" ? 1 : 0]);
+  const translated = language === "vi"
+    ? englishToVietnamese.get(original)
+    : englishToVietnamese.has(original) ? original : vietnameseToEnglish.get(original);
+  return translated ? text.replace(original, translated) : text;
 }

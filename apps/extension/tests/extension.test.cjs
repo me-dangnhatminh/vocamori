@@ -539,6 +539,16 @@ test("selected word card saves with the heart and toggles known status separatel
   saved.listeners.click();
   assert.equal(messages.filter(message => message.type === "stage-word-deletion").at(-1).id, noun.id);
   assert.equal(saved.title, "Lưu từ");
+
+  selectedText = "a ".repeat(1000).trimEnd() + "!";
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  assert.equal(trigger.classList.contains("open"), true, "2,000-character selection has a translation trigger");
+  trigger.listeners.click();
+  assert.equal(messages.filter(message => message.type === "translate-selection").at(-1).text, selectedText);
+  const count = messages.filter(message => message.type === "translate-selection").length;
+  selectedText += "!";
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  assert.equal(messages.filter(message => message.type === "translate-selection").length, count, "over-limit selections are ignored");
 });
 
 test("manual selection mode shows a Lingora button before opening the lookup card", async () => {
@@ -801,6 +811,51 @@ test("background translates only valid YouTube caption requests", async () => {
   assert.equal(fetches, 1);
   assert.equal((await send(message, "https://example.com/")).error, "Unsupported page");
   assert.equal((await send({ ...message, language: "invalid" })).error, "Invalid caption or language");
+});
+
+test("selection translation accepts 2,000 characters and rejects 2,001", async () => {
+  let onMessage;
+  let submitted;
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder,
+    fetch: async (_url, options) => {
+      submitted = JSON.parse(options.body).text;
+      return { ok: true, json: async () => ({ translation: "Bản dịch" }) };
+    }
+  });
+  const send = text => new Promise(resolve => onMessage(
+    { type: "translate-selection", text, sourceLanguage: "en", language: "vi" },
+    { tab: { url: "https://example.com/" } }, resolve
+  ));
+  const longText = "a ".repeat(1000).trimEnd() + "!";
+  assert.equal(longText.length, 2000);
+  assert.equal((await send(longText)).translation, "Bản dịch");
+  assert.equal(submitted, longText);
+  assert.match((await send(longText + "!")).error, /2,000/);
+});
+
+test("direct MyMemory fallback translates the entire long selection", async () => {
+  let onMessage;
+  const chunks = [];
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder, TypeError,
+    fetch: async url => {
+      if (String(url).includes("/api/translate")) throw new TypeError("Failed to fetch");
+      const chunk = new URL(url).searchParams.get("q");
+      chunks.push(chunk);
+      return { ok: true, json: async () => ({ responseStatus: 200, responseData: { translatedText: chunk } }) };
+    }
+  });
+  const text = "界".repeat(700);
+  const result = await new Promise(resolve => onMessage(
+    { type: "translate-selection", text, sourceLanguage: "ja", language: "vi", engine: "mymemory" },
+    { tab: { url: "https://example.com/" } }, resolve
+  ));
+  assert.equal(chunks.join(""), text);
+  assert.ok(chunks.every(chunk => new TextEncoder().encode(chunk).length <= 460));
+  assert.equal(result.translation.replaceAll(" ", ""), text);
 });
 
 test("selection explains when the configured Lingora API cannot be reached", async () => {

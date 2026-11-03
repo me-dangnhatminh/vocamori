@@ -518,14 +518,13 @@ export function startYoutubeContent() {
   document.addEventListener("fullscreenchange", mountHost);
   document.addEventListener("keydown", event => {
     if (!enabled || box.classList.contains("off")) return;
-    const target = event.target as Element | null;
-    if (
-      target &&
-      target.closest &&
-      target.closest("input,textarea,select,[contenteditable='true']")
-    ) {
-      return;
-    }
+    const targets = [...(typeof event.composedPath === "function" ? event.composedPath() : [event.target]), document.activeElement];
+    if (targets.some(target => {
+      if (!target || typeof target !== "object") return false;
+      const element = target as HTMLElement;
+      return element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) ||
+        Boolean(typeof element.closest === "function" && element.closest("input,textarea,select,[contenteditable]:not([contenteditable='false'])"));
+    })) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = String(event.key || "").toLowerCase();
     if (key === "a") seekRelative(-4);

@@ -68,3 +68,14 @@ test("fixed UI text is localized across Web and Extension markup", () => {
   }
   assert.deepEqual(errors, [], `Fixed UI copy must use the two-language catalog:\n${errors.join("\n")}`);
 });
+
+test("subtitle labels and study counts retain their English identity and translate to Vietnamese", () => {
+  const module = { exports: {} };
+  const code = buildSync({ entryPoints: [resolve(__dirname, "../../../packages/shared/src/i18n/index.ts")], bundle: true, write: false, format: "cjs", platform: "node" }).outputFiles[0].text;
+  runInNewContext(code, { module, exports: module.exports });
+  const translate = module.exports.translateFixedUi;
+  for (const [english, vietnamese] of [["Original", "Bản gốc"], ["Translation", "Bản dịch"], ["Bilingual", "Song ngữ"], ["Multilingual", "Đa ngôn ngữ"], ["Blur", "Làm mờ"], ["Overview", "Tổng quan"], ["5 Vocab", "5 từ"], ["10 Vocab", "10 từ"], ["20 Vocab", "20 từ"]]) {
+    assert.equal(translate(english, "en"), english);
+    assert.equal(translate(english, "vi"), vietnamese);
+  }
+});

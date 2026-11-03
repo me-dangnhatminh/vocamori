@@ -271,21 +271,21 @@ export async function handleMoveWordRequest(request: Request, params: Promise<{ 
     const body: unknown = await request.json();
     const input = body && typeof body === "object" ? body as Record<string, unknown> : {};
     const updates: Database["public"]["Tables"]["vocabs"]["Update"] = {};
-    const fields = { deck: 60, context: 2000, translation: 500, phonetic: 120 } as const;
+    const fields = { deck: 60, context: 2000, translation: 500, phonetic: 80, word: 100 } as const;
     if (input.deck === undefined && typeof input.book === "string") input.deck = input.book;
     if (input.deck === undefined && typeof input.desk === "string") input.deck = input.desk;
     for (const field of Object.keys(fields) as (keyof typeof fields)[]) {
       if (input[field] === undefined) continue;
       if (typeof input[field] !== "string") return Response.json({ error: "Invalid word update" }, { status: 400 });
       const value = input[field].trim().normalize("NFC");
-      if (value.length > fields[field] || (field === "deck" && !value)) return Response.json({ error: "Invalid word update" }, { status: 400 });
+      if (value.length > fields[field] || ((field === "deck" || field === "word") && !value)) return Response.json({ error: "Invalid word update" }, { status: 400 });
       updates[field] = value;
     }
     if (input.targetLanguage !== undefined) {
       if (typeof input.targetLanguage !== "string" || !LANGUAGE_CODES.has(input.targetLanguage)) return Response.json({ error: "Invalid word update" }, { status: 400 });
       updates.target_language_code = input.targetLanguage;
     }
-    if (input.sourceLanguage !== undefined || input.lemma !== undefined || input.partOfSpeech !== undefined) {
+    if (input.word !== undefined || input.sourceLanguage !== undefined || input.lemma !== undefined || input.partOfSpeech !== undefined) {
       const { data: existing, error: readError } = await account.database.from("vocabs")
         .select("word,lexeme_id").eq("id", id).eq("user_id", account.userId).maybeSingle();
       if (readError) throw readError;
@@ -298,11 +298,11 @@ export async function handleMoveWordRequest(request: Request, params: Promise<{ 
       const partOfSpeech = input.partOfSpeech ?? lexeme.part_of_speech;
       if (typeof languageCode !== "string" || !LANGUAGE_CODES.has(languageCode) ||
           typeof lemma !== "string" || !lemma.trim() || lemma.trim().length > 100 ||
-          typeof partOfSpeech !== "string" || !partOfSpeech.trim() || partOfSpeech.trim().length > 80) {
+          typeof partOfSpeech !== "string" || !partOfSpeech.trim() || (input.partOfSpeech !== undefined && partOfSpeech.trim().length > 40)) {
         return Response.json({ error: "Invalid word update" }, { status: 400 });
       }
       const { data: entries, error: ensureError } = await account.database.rpc("ensure_lexemes", {
-        p_entries: [{ languageCode, lemma: lemma.trim().normalize("NFC"), form: existing.word, partOfSpeech: partOfSpeech.trim().toLowerCase() }],
+        p_entries: [{ languageCode, lemma: lemma.trim().normalize("NFC"), form: updates.word ?? existing.word, partOfSpeech: partOfSpeech.trim().toLowerCase() }],
       });
       if (ensureError || !entries?.[0]) throw ensureError || new Error("Missing lexeme");
       updates.lexeme_id = entries[0].lexeme_id;

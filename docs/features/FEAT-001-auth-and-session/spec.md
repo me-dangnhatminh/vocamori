@@ -101,6 +101,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 
 - **`AC-001-07` (`observed`)**: **Given** a linked Extension is unavailable and the Web token has expired, **When** the learner explicitly signs in again on Web and the Extension reconnects, **Then** the newly verified same-account session replaces the older Extension session and old-session sign-out events cannot clear the new one.
 
+- **`AC-001-08` (`observed`)**: **Given** the Web sign-in dialog, **When** a learner navigates with the keyboard, **Then** focus remains within the dialog, Escape closes it when idle, and closing restores focus to the opener. The Extension Popup labels both sign-in fields and exposes keyboard-operable tabs.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/auth/session` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `auth-state`, `sign-in`, `sign-up`, `sign-out` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -120,6 +122,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - `apps/extension/src/ui/popup.ts`
 
 ## 18. Test References
+
+- `apps/extension/tests/popup-accessibility.test.cjs` checks Popup field labels, tab semantics, roving focus and arrow/Home/End navigation. `apps/extension/tests/modal-focus.test.cjs` exercises the shared dialog focus handler; integrated Web dialog interaction still requires a browser regression.
 - `apps/extension/tests/learning-center-api.test.cjs` (`"auth validates credentials and handles sign-in, sign-up and sign-out"`)
 - `apps/extension/tests/learning-center.test.cjs` (`"stored session validation and expiry refresh are deterministic"`, `"auth refresh distinguishes expired tokens from upstream outages"`)
 - `apps/extension/tests/extension.test.cjs` (`"offline words and sentences sync after sign-in without importing another account's queue"`)

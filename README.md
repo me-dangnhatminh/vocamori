@@ -19,7 +19,7 @@ pnpm dev:web
 `pnpm dev:web` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local`. Để thử tiện ích:
 
 1. Chạy `pnpm build:ext` để WXT tạo bản Extension tại `.output/chrome-mv3/`.
-2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/.output/chrome-mv3/`](apps/extension/.output/chrome-mv3/).
+2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới `apps/extension/.output/chrome-mv3/`.
 3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
 
 ## Kiểm tra và đóng gói
@@ -49,7 +49,7 @@ Trên Vercel, đặt **Root Directory** là `apps/web`. Bản build web gọi l�
 
 Lệnh build trên Vercel sẽ từ chối gói extension nếu API vẫn trỏ về localhost. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
 
-Schema mới có bốn phiên bản migration: `20261025000000_core_v1.sql`, `20261026000000_learning_center.sql`, `20261027000000_deck_management.sql` và `20261028000000_vocab_sync_and_crud.sql`. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Database cục bộ của repo đã được nâng cấp và kiểm tra giữ nguyên dữ liệu. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
+Schema mới có năm phiên bản migration: `20261025000000_core_v1.sql`, `20261026000000_learning_center.sql`, `20261027000000_deck_management.sql` và `20261028000000_vocab_sync_and_crud.sql` và `20261030000000_vocab_mutation_revision.sql`. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Database cục bộ của repo đã được nâng cấp và kiểm tra giữ nguyên dữ liệu. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
 
 ## Tài liệu & Quản trị AI-First
 

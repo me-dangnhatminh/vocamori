@@ -291,3 +291,11 @@
   .lc-home-page .lc-stat { padding: 18px; }
   .lc-stat-icon { top: 16px; right: 16px; }
 }
+
+.lc-language-picker { display: inline-flex; align-items: center; gap: 8px; }
+.lc-language-select { min-height: 34px; padding: 6px 30px 6px 10px; color: #f5f2eb; background: #20242d; border: 1px solid #ffffff24; border-radius: 8px; }
+.lc-language-select:focus-visible, .lingora-undo-btn:focus-visible { outline: 2px solid #a3b1ff; outline-offset: 2px; }
+.lingora-undo-notices { position: fixed; bottom: 1rem; right: 1rem; z-index: 10000; max-width: min(24rem, 90vw); max-height: 45vh; overflow-y: auto; }
+.lingora-undo-toast, .lingora-undo-alert { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .5rem; padding: .75rem 1rem; color: #f5f2eb; background: #1e222d; border: 1px solid #a3b1ff47; border-radius: 12px; box-shadow: 0 16px 40px #0007; }
+.lingora-undo-btn { min-height: 34px; padding: .3rem .65rem; color: #f5f2eb; background: #343b4c; border: 1px solid #a3b1ff80; border-radius: 8px; cursor: pointer; }
+.lingora-undo-btn:hover { background: #454e62; }

@@ -1,6 +1,6 @@
 import {
   resolveSpeechLocale, normalizeTranslationEngine as normalizeEngine,
-  DEFAULT_HIGHLIGHT_COLOR, DEFAULT_HIGHLIGHT_STYLE, DEFAULT_AUTO_TRANSLATE_SELECTION,
+  DEFAULT_HIGHLIGHT_COLOR, DEFAULT_HIGHLIGHT_STYLE, DEFAULT_AUTO_TRANSLATE_SELECTION, MAX_SELECTION_TRANSLATION_CHARS,
   normalizeHighlightColor, normalizeHighlightStyle,
   siteAllowed as domainAllowed,
   CJK_CHAR, escapeRegExp, wordsOnPage as matchingWordsOnPage, isRecord,
@@ -482,7 +482,7 @@ export function startWebContent() {
         .trim()
         .normalize("NFC")
         .replace(/\s+/g, " ") || "";
-    if (!text || text.length > 1000 || !selection?.rangeCount) {
+    if (!text || text.length > MAX_SELECTION_TRANSLATION_CHARS || !selection?.rangeCount) {
       if (!text) closeBubble();
       return;
     }

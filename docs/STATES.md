@@ -55,7 +55,7 @@ Staged word deletions use a server revision to preserve records updated before d
 | **Chrome Extension MV3** | `apps/extension/` | `existing` (`observed`) | WXT-built Manifest V3 extension with Background Service Worker, HTTP(S) Web Content Script, YouTube Content Script, Action Popup (`popup.html`), and Vocabulary Side Panel (`vocabulary.html`). |
 | **Shared Domain Package** | `packages/shared/` | `existing` (`observed`) | Pure TypeScript domain modules, including the new `i18n` catalog, with zero runtime dependencies. |
 | **Shared UI Design System** | `packages/ui/` | `partial` (`observed`) | Tokens (`tokens.css`) are consumed by both `apps/web` and `apps/extension`. React components (`Button`, `Card`, `Dialog`, `Tabs`, `Logo`, etc.) are implemented and unit-tested in `packages/ui/tests/ui.test.cjs`, though `apps/web` and `apps/extension` currently use custom CSS/DOM markup in most views rather than importing all `@lingora/ui` React components. |
-| **Database Schema & RPCs** | `supabase/migrations/` | `existing` (`observed`) | 4 ordered migrations (`20261025000000` through `20261028000000`) establishing OntoLex-Lemon tables, user tables, RLS policies, and 7 `security definer` functions. |
+| **Database Schema & RPCs** | `supabase/migrations/` | `existing` (`observed`) | 5 ordered migrations (`20261025000000` through `20261030000000`) establish OntoLex-Lemon tables, user tables, RLS policies, and functions; `20261030000000_vocab_mutation_revision.sql` adds vocabulary mutation revisions for safe staged deletion. |
 
 ---
 
@@ -77,7 +77,8 @@ Staged word deletions use a server revision to preserve records updated before d
 
 ## 3. Known Technical Limitations & Operational Constraints (`Observed`)
 
-- **2026-11-03 remediation verification:** Automated unit and integration tests cover additional offline deck synchronization, caption parsing and content-card cases. The new interactive browser scenarios have not been run in this environment because Chromium lacks system libraries. Translation-provider throttling, multi-device Chrome sync quota and physical microphone behavior also require real-environment checks. The user confirmed retaining the 500-cue import limit and strictly increasing start timestamps, resolving [`CONFLICT-011`](operations/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan). Do not treat the remediation plan's release gates as passed until the remaining checks are completed.
+- **2026-11-03 remediation verification:** Automated unit and integration tests cover additional offline deck synchronization, caption parsing and content-card cases. The authenticated browser smoke and layout fixtures pass with locally supplied Chromium runtime libraries. Translation-provider throttling, multi-device Chrome sync quota, physical microphone behavior and real-GPU landing performance still require real-environment checks. The user confirmed retaining the 500-cue import limit and strictly increasing start timestamps, resolving [`CONFLICT-011`](operations/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan).
+- **Landing performance measurement:** Headless Chromium with software rendering captured the full page in approximately 552 ms at 1440×900; the observed scroll rate was approximately 46 FPS. This does not verify the target of a stable 60 FPS on a real GPU.
 
 - **2026-11-02 browser verification**: The Deck multi-selection, mixed-mode session, custom length, and updated Extension layout scenarios have automated tests, but the opt-in Chromium smoke tests could not complete in this environment because Chromium did not start. Re-run `pnpm test:audit-layout:browser` and `pnpm test:phase2a:browser` in an environment with working Chromium and the local Supabase stack.
 

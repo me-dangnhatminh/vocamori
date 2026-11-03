@@ -63,7 +63,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - **Text Length & Pattern Constraints**:
   - `POST /api/translate`: `text` must be `1..2000` NFC-trimmed chars (`translation/server.ts:5`).
   - Extension `translate-caption`: `source` must be `1..2000` chars (`translation/background.ts:323`); cached in memory for 5 minutes (max 300 entries).
-  - Extension `translate-selection`: `text` must be `1..1000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../operations/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog)).
+  - Extension `translate-selection`: `text` must be `1..2000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../operations/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog)).
   - `POST /api/dictionary`: `word` must match `/^\p{L}[\p{L}\p{M}'’\-]*$/u` and be `1..100` chars (`dictionary/server.ts:3, 18`).
 
 ## 10. Main Flows
@@ -80,7 +80,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 ## 11. Alternative Flows
 - **MyMemory Byte-Limit Chunking (`translation/server.ts:72-122`)**: When text exceeds 460 UTF-8 bytes, `splitTextByByteLimit` splits by sentence boundaries (or word boundaries for long sentences) into up to 5 chunks and translates each chunk via `api.mymemory.translated.net/get`.
-- **Extension Direct Browser Fallback (`translation/background.ts:194`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error.
+- **Extension Direct Browser Fallback (`translation/background.ts`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error. Direct MyMemory requests split the complete text into chunks of at most 460 UTF-8 bytes, including long unspaced text, instead of silently dropping the remainder.
 
 ## 12. Edge Cases
 - **Dictionary Unavailable During Word Lookup (`translation/background.ts:248-265`)**: `lookupWord` and `translateSelection` run translation and dictionary lookup via `Promise.allSettled`. If the dictionary fails but translation succeeds, the response still succeeds with `dictionaryUnavailable: true`.
@@ -98,6 +98,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - **`AC-002-04` (`observed`)**: **Given** a request to `GET /api/dictionary/audio?url=https://evil.example/audio.mp3`, **When** `handleDictionaryAudioRequest` checks `ALLOWED_AUDIO_HOSTS`, **Then** it rejects the request with HTTP `400` `{ error: "Invalid audio URL" }`.
 
 - **`AC-002-05` (`observed`)**: **Given** a translated sentence in the Extension selection card, **When** the learner copies it, **Then** a persistent status region reports success or clipboard failure, including when the clipboard API is unavailable.
+- **`AC-002-06` (`observed`)**: **Given** an Extension selection translation, **When** normalized text contains 2,000 characters, **Then** background validation accepts it; text containing 2,001 characters is rejected.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -127,7 +128,6 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - `apps/extension/tests/shared-linguistics.test.cjs`
 
 ## 19. Known Gaps
-- `CONFLICT-002`: Web selection in extension is capped at `1,000` characters while `/api/translate` supports `2,000` characters.
 - `CONFLICT-005`: OntoLex-Lemon sense/pronunciation tables exist in Postgres but are not populated by `dictionary/server.ts`.
 
 ## 20. Open Questions

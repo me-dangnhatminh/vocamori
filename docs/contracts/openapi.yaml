@@ -408,7 +408,7 @@ paths:
           description: Vocabulary service unavailable
   /api/words/{id}:
     patch:
-      summary: Update a saved word's deck, context, translation, phonetic, or lexical metadata
+      summary: Update a saved word's surface form, deck, context, translation, phonetic, or lexical metadata
       operationId: handleMoveWordRequest
       security:
         - BearerAuth: []
@@ -419,6 +419,23 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Surface edits retain the existing lemma unless lemma is explicitly supplied. Lexeme and target-language uniqueness remains enforced; review scheduling is preserved.
+              properties:
+                word: { type: string, minLength: 1, maxLength: 100 }
+                deck: { type: string, minLength: 1, maxLength: 60 }
+                context: { type: string, maxLength: 2000 }
+                translation: { type: string, maxLength: 500 }
+                phonetic: { type: string, maxLength: 80 }
+                sourceLanguage: { type: string }
+                targetLanguage: { type: string }
+                lemma: { type: string, minLength: 1, maxLength: 100 }
+                partOfSpeech: { type: string, minLength: 1, maxLength: 40 }
       responses:
         "200":
           description: Updated word
