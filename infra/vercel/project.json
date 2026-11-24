@@ -1,0 +1,16 @@
+{
+  "teamId": "team_haRjf3Uofqn6e9R71ZwbLYnI",
+  "projectId": "prj_HY4c0429dUG3bfkh3m58uhdPID8F",
+  "git": {
+    "owner": "me-dangnhatminh",
+    "repo": "lingora",
+    "productionBranch": "main"
+  },
+  "settings": {
+    "framework": "nextjs",
+    "rootDirectory": "apps/web",
+    "sourceFilesOutsideRootDirectory": true,
+    "enableAffectedProjectsDeployments": false,
+    "autoExposeSystemEnvs": true
+  }
+}

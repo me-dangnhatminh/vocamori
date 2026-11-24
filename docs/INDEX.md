@@ -116,7 +116,7 @@ To prevent duplicated or contradictory definitions, every piece of project knowl
 | **Design Tokens & UI Component Rules** | [`docs/standards/coding.md`](standards/coding.md) (`DOC-STD-001`) | `packages/ui/src/tokens/index.ts`, `packages/ui/README.md` |
 | **Testing & Quality Gates** | [`docs/standards/testing.md`](standards/testing.md) (`DOC-STD-002`) | `apps/extension/tests/*.cjs`, `packages/*/tests/*.cjs` |
 | **Security & Packaging Controls** | [`docs/standards/security.md`](standards/security.md) (`DOC-STD-003`) | `apps/extension/scripts/package_extension.py` |
-| **Operations, Deployment & Migrations** | [`docs/operations/runbook.md`](operations/runbook.md) (`DOC-OPS-001`) | `package.json`, `scripts/*.mjs`, `apps/web/vercel.json` |
+| **Operations, Deployment & Migrations** | [`docs/operations/runbook.md`](operations/runbook.md) (`DOC-OPS-001`) | `.github/workflows/ci.yml`, `infra/vercel/project.json`, `apps/web/vercel.json`, `supabase/migrations/` |
 | **Conflict Register (`CONFLICT-*`)** | [`docs/operations/conflicts.md`](operations/conflicts.md) (`DOC-CONFLICTS-001`) | N/A |
 | **Requirement-to-Test Traceability** | [`docs/operations/traceability.md`](operations/traceability.md) (`DOC-TRACE-001`) | All `*.test.cjs` and `supabase/tests/learning_center.sql` |
 
