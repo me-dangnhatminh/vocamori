@@ -79,15 +79,9 @@ This opt-in test requires Node.js 22+, Docker and a headless Chrome/Chromium exe
 ## 3. Database Migration & Upgrade Procedures (`Observed`)
 
 ### 3.1 Applying Migrations to a Fresh or Existing Database
-Apply the five ordered migrations in `supabase/migrations/`:
-1. `20261025000000_core_v1.sql`
-2. `20261026000000_learning_center.sql`
-3. `20261027000000_deck_management.sql`
-4. `20261028000000_vocab_sync_and_crud.sql`
-5. `20261030000000_vocab_mutation_revision.sql`
+The committed files in [`supabase/migrations/`](../../supabase/migrations/) define the schema in timestamp order. Add a new timestamped file for each schema change and keep applied files in Git. CI starts a disposable Supabase database, applies the committed migrations, and runs [`learning_center.sql`](../../supabase/tests/learning_center.sql) with `ON_ERROR_STOP=1`.
 
 ### 3.2 Repairing Legacy Migration History (`20261025000001` / `20261025000002`)
-Per `README.md`:
 - If upgrading a database that previously recorded legacy migration versions `20261025000001` or `20261025000002` in `supabase_migrations.schema_migrations`:
   1. Mark **only the applied legacy versions** as `reverted` using `supabase migration repair --status reverted <version>` before running `supabase db push`.
   2. `20261026000000_learning_center.sql` automatically renames legacy tables (`vocabulary` → `vocabs`, `saved_sentences` → `sentences`, `review_events` → `reviews`) and migrates data in place.
@@ -97,23 +91,42 @@ Per `README.md`:
 
 ## 4. Packaging & Production Deployment (Vercel + Supabase)
 
+Use the [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) for web deployments and the [Supabase GitHub integration](https://supabase.com/docs/guides/deployment/branching/github-integration) for schema deployment. [`vercel.json`](../../apps/web/vercel.json) owns the build command and HTTP headers. [`ci.yml`](../../.github/workflows/ci.yml) runs the verification commands on pull requests and `main` using local fixtures. The [Vercel Marketplace connection](https://supabase.com/docs/guides/integrations/vercel-marketplace) manages the database resource and supplies the runtime environment variables.
+
 ### 4.1 Environment Variables
-Configure the following in your production environment (see `.env.example`):
+Use the Marketplace connection for the Supabase variables in this table and Vercel project settings for optional overrides. Give CI a disposable local database. Connect a separate Supabase project or Supabase Branching before using Preview to test changes against live database services. Keep Marketplace credentials out of untrusted preview builds.
 
 | Variable | Required | Scope | Description |
 | :--- | :--- | :--- | :--- |
-| `SUPABASE_URL` | Yes | `apps/web` Server | HTTPS URL of the Supabase project (`https://<project>.supabase.co`). |
-| `SUPABASE_PUBLISHABLE_KEY` | Yes | `apps/web` Server | Supabase anon / publishable key (`sb_publishable_...`). Never use `service_role`. |
-| `EXTENSION_API_ORIGIN` | Recommended | Build (`wxt.config.ts` & `package_extension.py`) | Canonical HTTPS origin of the deployed Next.js API (e.g., `https://lingora.example.com`). Falls back to `https://${VERCEL_URL}` on Vercel or `http://localhost:3000` locally. |
+| `SUPABASE_URL` | Yes | `apps/web` Server | Supabase project HTTPS URL, supplied by Marketplace. |
+| `SUPABASE_PUBLISHABLE_KEY` | Yes | `apps/web` Server | Supabase publishable key supplied by Marketplace. Application queries use the signed-in user's token and RLS. |
+| `EXTENSION_API_ORIGIN` | Override | Web build | An explicit HTTPS origin takes precedence. Production defaults to `https://${VERCEL_PROJECT_PRODUCTION_URL}` and Preview uses `https://${VERCEL_URL}`. Local builds can supply an origin explicitly. |
 | `SILICONFLOW_API_KEY` | Optional | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users. |
 | `SILICONFLOW_MODEL` | Optional | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`). |
 
-### 4.2 Vercel Build Configuration
-- Set Vercel **Root Directory** to `apps/web` (`README.md`, `apps/web/vercel.json`).
-- `apps/web/package.json` runs `"prebuild": "pnpm --dir ../.. package:extension"` before `next build`, which:
-  1. Compiles the WXT Chrome MV3 extension with `EXTENSION_API_ORIGIN`.
-  2. Runs `python3 apps/extension/scripts/package_extension.py` to validate the bundle and generate `apps/web/public/lingora-extension.zip`.
-- **Fail-Safe**: If `VERCEL=1` and `EXTENSION_API_ORIGIN` / `VERCEL_URL` resolves to `localhost:3000`, the build aborts immediately (`package_extension.py:21`, `wxt.config.ts:11`).
+### 4.2 One-Time Connections
+
+1. In Vercel, reuse the Git-linked Lingora project or select the intended team and project when restoring it. Set **Production Branch** to `main` in Vercel Environments. [`infra/vercel/project.json`](../../infra/vercel/project.json) holds the desired project settings, including the root directory, access to the workspace and system variables, and the setting that lets changes limited to the extension trigger a build.
+2. Open the Marketplace database in Supabase Studio. Compare its migration history with `main` before enabling automatic deployment. In **Project Settings → Integrations → GitHub**, authorize the repository, set **Working directory** to `.`, and enable **Deploy to production** for `main`. Leave automatic Supabase branching off unless you set up separate preview databases. The cloud integration applies migration files. Local Auth, ports, and seed settings in `supabase/config.toml` stay local.
+3. Use `Verify Lingora` as a required status check for `main` when repository rules are available. Review the check and the Vercel Preview before merging. CI uses no production credentials.
+
+### 4.3 Applying Vercel Project Settings
+
+This is an on-demand operation for project setup or configuration drift. Use a [Vercel access token](https://vercel.com/docs/rest-api#authentication) scoped to the intended team in the local `VERCEL_TOKEN` environment variable.
+
+```sh
+node infra/vercel/sync.mjs
+node infra/vercel/sync.mjs --apply
+```
+
+The first command shows the differences and the second applies the listed project settings. The script checks the project and Git connection before updating, and reads back the result. To adopt a replacement project, link the repository in Vercel and then update the team and project IDs in the manifest. Vercel continues to release from Git without this command. Vercel's Marketplace connection and Supabase's GitHub authorization are configured in their respective dashboards.
+
+### 4.4 Release and Rollback
+
+- For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
+- Check that Vercel shows the expected commit as `READY`, the production homepage and `/lingora-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
+- To roll back the app, revert the app PR or use Vercel rollback. Correct database changes with a new forward migration. A web rollback leaves applied migrations in place.
+- The web `prebuild` uses [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs) to select the origin before WXT and `package_extension.py` validate and generate `apps/web/public/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production fails without a stable origin. The Preview archive is for testing with that deployment's access restrictions.
 
 ---
 

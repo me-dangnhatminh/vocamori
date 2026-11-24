@@ -19,7 +19,7 @@ pnpm dev:web
 `pnpm dev:web` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local`. Để thử tiện ích:
 
 1. Chạy `pnpm build:ext` để WXT tạo bản Extension tại `.output/chrome-mv3/`.
-2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới [`apps/extension/.output/chrome-mv3/`](apps/extension/.output/chrome-mv3/).
+2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới `apps/extension/.output/chrome-mv3/`.
 3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
 
 ## Kiểm tra và đóng gói
@@ -41,15 +41,9 @@ Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm sup
 
 ## Triển khai
 
-1. Áp dụng các migration trong [`supabase/migrations/`](supabase/migrations/) theo thứ tự tên tệp và bật đăng nhập email/password trong dự án Supabase.
-2. Đặt `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` cho ứng dụng Next.js theo [`.env.example`](.env.example).
-3. Khi đóng gói cho domain riêng, đặt `EXTENSION_API_ORIGIN` thành origin HTTPS của API rồi chạy `pnpm build:web`. Gói extension tải từ trang sản phẩm.
+Vercel build Preview từ nhánh PR và deploy Production từ `main`. GitHub Actions kiểm tra tài liệu, kiểu dữ liệu, test, gói Chrome extension và schema trên Supabase cục bộ. Tích hợp Supabase Marketplace cấp biến kết nối cho web. Sau khi bật tích hợp GitHub ở Supabase, `main` cũng là nguồn cho các migration production.
 
-Trên Vercel, đặt **Root Directory** là `apps/web`. Bản build web gọi lệnh ở gốc workspace để tạo `apps/web/public/lingora-extension.zip` trước khi chạy Next.js.
-
-Lệnh build trên Vercel sẽ từ chối gói extension nếu API vẫn trỏ về localhost. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
-
-Schema mới có bốn phiên bản migration: `20261025000000_core_v1.sql`, `20261026000000_learning_center.sql`, `20261027000000_deck_management.sql` và `20261028000000_vocab_sync_and_crud.sql`. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Database cục bộ của repo đã được nâng cấp và kiểm tra giữ nguyên dữ liệu. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
+Cấu hình project Vercel nằm trong [`infra/vercel/project.json`](infra/vercel/project.json), cấu hình build trong [`apps/web/vercel.json`](apps/web/vercel.json) và thay đổi schema trong [`supabase/migrations/`](supabase/migrations/). Chạy `node infra/vercel/sync.mjs` để xem chênh lệch cấu hình khi cần. Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
 
 ## Tài liệu & Quản trị AI-First
 
