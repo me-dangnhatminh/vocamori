@@ -74,7 +74,7 @@ export async function handleSaveTranscriptRequest(request: Request): Promise<Res
       p_video_id: parsed.videoId,
       p_language: parsed.language,
       p_source_kind: parsed.sourceKind,
-      p_cues: parsed.cues as unknown as Record<string, unknown>[],
+      p_cues: parsed.cues.map(cue => ({ ...cue })),
     });
     if (error) {
       if (error.code === "22023") return Response.json({ error: "Invalid transcript" }, { status: 400 });

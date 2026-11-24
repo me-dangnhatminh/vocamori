@@ -143,6 +143,8 @@ describe("Recall Deck workspace", () => {
     vi.mocked(fetch).mockImplementation((input, options) => {
       const path = String(input);
       if (path.startsWith("/api/words")) {
+        const params = new URL(path, "http://localhost").searchParams;
+        if (params.get("status") === "due") return respond({ words: [first, second], nextCursor: null });
         wordRequests += 1;
         return respond(wordRequests === 1
           ? { words: [first, second, ...fillers], nextCursor: "initial-page-2" }
@@ -158,7 +160,7 @@ describe("Recall Deck workspace", () => {
     const user = userEvent.setup();
     render(<RecallDeckWorkspace />);
     await user.click(await screen.findByRole("button", { name: /Review All Due/ }));
-    expect(screen.getByText("first-due")).toBeInTheDocument();
+    expect(await screen.findByText("first-due")).toBeInTheDocument();
     await act(async () => {
       window.dispatchEvent(new CustomEvent("lingora-deletion-superseded", { detail: { owner: "user-1", kind: "words" } }));
     });
