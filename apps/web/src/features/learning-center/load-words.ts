@@ -34,12 +34,12 @@ export async function loadWordsPage(
   return { words: result.words, nextCursor: result.nextCursor || null };
 }
 
-export async function loadSavedWords(headers: HeadersInit): Promise<SavedWord[]> {
+export async function loadSavedWords(headers: HeadersInit, options: Omit<LoadWordsPageOptions, "cursor"> = {}): Promise<SavedWord[]> {
   const words: SavedWord[] = [];
   const seenCursors = new Set<string>();
   let cursor = "";
   do {
-    const page = await loadWordsPage(headers, cursor ? { cursor } : {});
+    const page = await loadWordsPage(headers, { ...options, cursor });
     words.push(...page.words);
     const next = page.nextCursor || "";
     if (next && (next === cursor || seenCursors.has(next))) throw new Error("Invalid vocabulary pagination.");

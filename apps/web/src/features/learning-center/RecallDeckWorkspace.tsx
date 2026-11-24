@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLearningCenter } from "./LearningCenterContext";
 import { SavedSentencesLibrary } from "./SavedSentencesLibrary";
 import { loadSavedSentences } from "./load-sentences";
-import { loadWordsPage } from "./load-words";
+import { loadSavedWords, loadWordsPage } from "./load-words";
 import { useTheme } from "@lingora/ui";
 import { translationModel } from "./translation-preferences";
 import { createRecallSettingsStore } from "./recall-settings-storage";
@@ -32,7 +32,8 @@ type Deck = { name: string; wordCount: number };
 type View = "library" | "detail" | "study";
 type Tab = "overview" | "setup" | "activity" | "details";
 type Grade = "again" | "hard" | "good" | "easy";
-type Session = { scope: { kind: "deck"; name: string } | { kind: "all-due" }; ids: string[]; modes: RecallMode[]; index: number; settings: RecallSettings; correct: number };
+type Session = { scope: { kind: "deck"; name: string } | { kind: "all-due" }; cards: SavedWord[]; modes: RecallMode[]; index: number; settings: RecallSettings; correct: number };
+type DeckQuery = { deck: string; q: string; status: string };
 type PendingReview = { wordId: string; grade: Grade; id: string };
 type ReviewEvent = { id: string; wordId: string; word: string; deck: string; grade: Grade; reviewedAt: string };
 
@@ -89,14 +90,15 @@ function RecallDeckWorkspaceContent() {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [storedWords, setWords] = useState<SavedWord[]>([]);
   const [wordsNextCursor, setWordsNextCursor] = useState<string | null>(null);
-  const [deckNextCursor, setDeckNextCursor] = useState<string | null>(null);
+  const [deckCursor, setDeckCursor] = useState<{ query: DeckQuery; next: string | null } | null>(null);
+  const deckRequest = useRef<AbortController | null>(null);
   const [loadingMoreWords, setLoadingMoreWords] = useState(false);
   const [storedSentences, setSentences] = useState<SavedSentence[]>([]);
   const words = storedWords.filter(word => !undoDeletion.isPending("words", word.id));
   const sentences = storedSentences.filter(sentence => !undoDeletion.isPending("sentences", sentence.id));
   const [libraryTab, setLibraryTab] = useState<"decks" | "sentences">("decks");
   const [loading, setLoading] = useState(true);
-  const [dataLoaded, setDataLoaded] = useState(false);
+  const [dataVersion, setDataVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -111,6 +113,8 @@ function RecallDeckWorkspaceContent() {
   const [deckPage, setDeckPage] = useState(1);
   const [wordSearch, setWordSearch] = useState("");
   const [wordFilter, setWordFilter] = useState("all");
+  const deckQuery = useMemo(() => ({ deck: deckName, q: wordSearch.trim(), status: wordFilter }), [deckName, wordSearch, wordFilter]);
+  const deckNextCursor = deckCursor?.query === deckQuery ? deckCursor.next : null;
   const [wordSort, setWordSort] = useState("saved");
   const [wordPage, setWordPage] = useState(1);
   const [settingsByDeck, setSettingsByDeck] = useState<Record<string, RecallSettings>>({});
@@ -298,9 +302,9 @@ function RecallDeckWorkspaceContent() {
     setDecks(Array.isArray(deckResult.decks) ? deckResult.decks : []);
     setWords(firstPage.words);
     setWordsNextCursor(firstPage.nextCursor);
-    setDeckNextCursor(null);
+    setDeckCursor(null);
     setSentences(sentences);
-    setDataLoaded(true);
+    setDataVersion(version => version + 1);
   }, [getAccessToken]);
 
   const mergeUniqueWords = useCallback((existing: SavedWord[], incoming: SavedWord[]) => {
@@ -311,9 +315,10 @@ function RecallDeckWorkspaceContent() {
   }, []);
 
   useEffect(() => {
-    if (!ready || !user || !dataLoaded || view !== "detail" || !deckName) return;
-    if (!wordsNextCursor && !wordSearch.trim() && wordFilter === "all") return;
+    if (!ready || !user || !dataVersion || view !== "detail" || !deckQuery.deck) return;
+    if (!wordsNextCursor && !deckQuery.q && deckQuery.status === "all") return;
     const controller = new AbortController();
+    deckRequest.current = controller;
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
@@ -321,40 +326,37 @@ function RecallDeckWorkspaceContent() {
           if (!token || controller.signal.aborted) return;
           const page = await loadWordsPage(
             { Authorization: `Bearer ${token}` },
-            { limit: 100, deck: deckName, q: wordSearch, status: wordFilter, signal: controller.signal },
+            { ...deckQuery, limit: 100, signal: controller.signal },
           );
           if (!mounted.current || controller.signal.aborted) return;
           setWords(previous => mergeUniqueWords(previous, page.words));
-          setDeckNextCursor(page.nextCursor);
+          setDeckCursor({ query: deckQuery, next: page.nextCursor });
         } catch { /* Keep loaded words visible on transient filter errors. */ }
       })();
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [ready, user, dataLoaded, view, deckName, wordSearch, wordFilter, wordsNextCursor, getAccessToken, mergeUniqueWords]);
+  }, [ready, user, dataVersion, view, deckQuery, wordsNextCursor, getAccessToken, mergeUniqueWords]);
 
   const loadMoreWords = useCallback(async () => {
-    const cursor = view === "detail" ? (deckNextCursor || wordsNextCursor) : wordsNextCursor;
-    if (!cursor || loadingMoreWords) return;
+    const signal = deckRequest.current?.signal;
+    if (!deckNextCursor || !signal || signal.aborted || loadingMoreWords) return;
     setLoadingMoreWords(true);
     try {
       const token = await getAccessToken();
       if (!token) return;
       const page = await loadWordsPage(
         { Authorization: `Bearer ${token}` },
-        view === "detail" && deckNextCursor
-          ? { limit: 100, cursor, deck: deckName, q: wordSearch, status: wordFilter }
-          : { limit: 100, cursor },
+        { ...deckQuery, limit: 100, cursor: deckNextCursor, signal },
       );
-      if (!mounted.current) return;
+      if (!mounted.current || signal.aborted) return;
       setWords(previous => mergeUniqueWords(previous, page.words));
-      if (view === "detail" && deckNextCursor) setDeckNextCursor(page.nextCursor);
-      else setWordsNextCursor(page.nextCursor);
+      setDeckCursor({ query: deckQuery, next: page.nextCursor });
     } catch (failure) {
-      if (mounted.current) setError(failure instanceof Error ? failure.message : "Unable to load more words.");
+      if (mounted.current && !signal.aborted) setError(failure instanceof Error ? failure.message : "Unable to load more words.");
     } finally {
       if (mounted.current) setLoadingMoreWords(false);
     }
-  }, [view, deckNextCursor, wordsNextCursor, loadingMoreWords, getAccessToken, deckName, wordSearch, wordFilter, mergeUniqueWords]);
+  }, [deckNextCursor, loadingMoreWords, getAccessToken, deckQuery, mergeUniqueWords]);
 
   useEffect(() => {
     let active = true;
@@ -395,10 +397,13 @@ function RecallDeckWorkspaceContent() {
   const setCustomLimit = (value: string) => setCustomLimitDraft({ deck: deckName, value });
   const customLimitInvalid = customLimit === "" ? typeof settings.limit === "number" && ![5, 10, 20].includes(settings.limit) : (!/^\d+$/.test(customLimit) || Number(customLimit) < 1 || Number(customLimit) > 500);
   const selectedModes = settings.modes?.length ? settings.modes : [settings.mode];
-  const current = session?.ids[session.index] ? words.find(word => word.id === session.ids[session.index]) || null : null;
+  const card = session?.cards[session.index];
+  const current = card && !undoDeletion.isPending("words", card.id)
+    ? words.find(word => word.id === card.id) ?? card
+    : null;
   const activeMode = session?.modes[session.index] || session?.settings.mode;
   const meaning = current ? meanings[current.id || ""] || current.translation || "" : "";
-  const sessionDone = Boolean(session && session.index >= session.ids.length);
+  const sessionDone = Boolean(session && session.index >= session.cards.length);
   const sessionName = session?.scope.kind === "deck" ? session.scope.name : t(uiLanguage, "allDecks");
 
   function selectDeck(name: string, nextTab: Tab = "overview") {
@@ -450,19 +455,36 @@ function RecallDeckWorkspaceContent() {
       return;
     }
     setDeckName(name); setError(""); setTab("overview");
-    setSession({ scope: { kind: "deck", name }, ids: queue.map(word => word.id!), modes: assignSessionModes(queue, selected, choice), index: 0, settings: { ...choice }, correct: 0 });
+    setSession({ scope: { kind: "deck", name }, cards: queue, modes: assignSessionModes(queue, selected, choice), index: 0, settings: { ...choice }, correct: 0 });
     setRevealed(false); setChecked(false); setAnswer(""); setMeaningError(""); setPendingReview(null); setQuiz(null);
     setView("study"); window.scrollTo(0, 0);
   }
 
-  function startAllDue() {
+  async function startAllDue() {
+    if (busy) return;
+    let candidates = words;
+    if (wordsNextCursor) {
+      setBusy(true);
+      try {
+        const token = await getAccessToken();
+        if (!token) throw new Error("Sign in again to load your vocabulary.");
+        const dueWords = await loadSavedWords({ Authorization: `Bearer ${token}` }, { status: "due" });
+        if (!mounted.current) return;
+        candidates = dueWords.filter(word => !undoDeletion.isPending("words", word.id));
+      } catch (failure) {
+        if (mounted.current) setError(failure instanceof Error ? failure.message : "Unable to load vocabulary.");
+        return;
+      } finally {
+        if (mounted.current) setBusy(false);
+      }
+    }
     const choice: RecallSettings = { ...DEFAULT_RECALL_SETTINGS, scope: "dueOnly", mode: "flashcard", modes: ["flashcard"], limit: "all" };
-    const queue = recallQueue(words, choice);
+    const queue = recallQueue(candidates, choice);
     if (!queue.length) {
       setView("library"); setLibraryTab("decks"); setSession(null); setError(t(uiLanguage, "allCaughtUp"));
       return;
     }
-    setError(""); setSession({ scope: { kind: "all-due" }, ids: queue.map(word => word.id!), modes: assignSessionModes(queue, words, choice), index: 0, settings: choice, correct: 0 });
+    setError(""); setSession({ scope: { kind: "all-due" }, cards: queue, modes: assignSessionModes(queue, candidates, choice), index: 0, settings: choice, correct: 0 });
     setRevealed(false); setChecked(false); setAnswer(""); setMeaningError(""); setPendingReview(null); setQuiz(null);
     setView("study"); window.scrollTo(0, 0);
   }
@@ -474,15 +496,15 @@ function RecallDeckWorkspaceContent() {
   }
 
   useEffect(() => {
-    if (!dataLoaded || loading || requestedDueApplied.current || new URLSearchParams(window.location.search).get("start") !== "due") return;
+    if (!dataVersion || loading || requestedDueApplied.current || new URLSearchParams(window.location.search).get("start") !== "due") return;
     requestedDueApplied.current = true;
-    startAllDue();
+    void startAllDue();
     const url = new URL(window.location.href);
     url.searchParams.delete("start");
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-    // The query is consumed once after all pages of words have loaded.
+    // The query is consumed once after the first page has loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataLoaded, loading]);
+  }, [dataVersion, loading]);
 
   async function loadMeaning(word: SavedWord) {
     if (!word.id || meanings[word.id] || word.translation || meaningLoading === word.id) return;
@@ -825,7 +847,7 @@ function RecallDeckWorkspaceContent() {
           <div className="rd-eyebrow">{ui("01 / DECK LIBRARY")}</div>
           <div className="rd-title-row"><div><h1>{ui("My Decks")}</h1><p>{ui("Quản lý Deck và học ngay. Mở một Deck để xem danh sách từ và cấu hình riêng.")}</p></div>
             <button type="button" className="rd-button primary" onClick={() => { setWordForNewDeck(null); setFormName(""); setModal("deck"); }}><Plus size={16} /> {ui("Create Deck")}</button></div>
-          <button type="button" className="rd-button primary" onClick={startAllDue} disabled={!allCounts.due && !allCounts.learning}><Play size={16} /> {t(uiLanguage, "reviewAllDue", { count: allCounts.due + allCounts.learning })}</button>
+          <button type="button" className="rd-button primary" onClick={() => void startAllDue()} disabled={loading || busy || (!wordsNextCursor && !allCounts.due && !allCounts.learning)}><Play size={16} /> {t(uiLanguage, "reviewAllDue", { count: allCounts.due + allCounts.learning })}</button>
           <div className="rd-metrics">
             <div><span>{ui("Decks")}</span><strong>{decks.length}</strong><small>{ui("Bộ từ vựng")}</small></div>
             <div><span>{ui("Vocab")}</span><strong>{allCounts.total}</strong><small>{ui("Từ trong tài khoản")}</small></div>
@@ -888,12 +910,12 @@ function RecallDeckWorkspaceContent() {
                 <button type="button" aria-label={t(uiLanguage, "editWord", { word: word.word })} onClick={() => { setEditingWord(word); setFormName(word.word); setFormContext(word.context || ""); setFormTranslation(word.translation || ""); setFormPhonetic(word.phonetic || ""); setFormPartOfSpeech(word.partOfSpeech || ""); setFormSourceLanguage(word.sourceLanguage || "en"); setFormTargetLanguage(word.targetLanguage || "vi"); setModal("edit-word"); }}><Pencil size={17} /></button>
                 <button type="button" aria-label={`${t(uiLanguage, "listen")} ${word.word}`} onClick={() => speak(word.word, word.sourceLanguage)}><Volume2 size={17} /></button><button type="button" aria-label={t(uiLanguage, "deleteWord", { word: word.word })} onClick={() => void deleteWord(word)} disabled={busy}><Trash2 size={17} /></button></div>
             </div>) : <div className="rd-empty">{selectedWords.length ? ui("Không có từ phù hợp với bộ lọc.") : ui("Deck này chưa có từ. Chọn Add Vocab để bắt đầu.")}</div>}
-            <div className="rd-pager"><span>{filteredWords.length} {ui("Vocab")}{(deckNextCursor || wordsNextCursor) && <> · <button type="button" className="rd-button small" disabled={loadingMoreWords} onClick={() => void loadMoreWords()}>{t(uiLanguage, loadingMoreWords ? "loadingMoreWords" : "loadMoreWords")}</button></>}</span><div><button type="button" disabled={wordPage <= 1} onClick={() => setWordPage(page => page - 1)} aria-label={ui("Trang trước")}><ChevronLeft size={17} /></button><span>{Math.min(wordPage, wordPages)} / {wordPages}</span><button type="button" disabled={wordPage >= wordPages} onClick={() => setWordPage(page => page + 1)} aria-label={ui("Trang sau")}><ChevronRight size={17} /></button></div></div>
+            <div className="rd-pager"><span>{filteredWords.length} {ui("Vocab")}{deckNextCursor && <> · <button type="button" className="rd-button small" disabled={loadingMoreWords} onClick={() => void loadMoreWords()}>{t(uiLanguage, loadingMoreWords ? "loadingMoreWords" : "loadMoreWords")}</button></>}</span><div><button type="button" disabled={wordPage <= 1} onClick={() => setWordPage(page => page - 1)} aria-label={ui("Trang trước")}><ChevronLeft size={17} /></button><span>{Math.min(wordPage, wordPages)} / {wordPages}</span><button type="button" disabled={wordPage >= wordPages} onClick={() => setWordPage(page => page + 1)} aria-label={ui("Trang sau")}><ChevronRight size={17} /></button></div></div>
           </section>
-        </> : sessionDone ? <div className="rd-study-layout"><div className="rd-eyebrow">{ui("SESSION / COMPLETED")}</div><section className="rd-complete rd-panel"><div className="rd-complete-icon"><Check size={36} /></div><h1>{ui("Session complete")}</h1><p>{ui("Bạn đã hoàn thành")} {session?.ids.length} {ui("Vocab trong")} <strong>{sessionName}</strong>.</p><div className="rd-done-stats"><div><strong>{session?.ids.length}</strong><span>{ui("Vocab reviewed")}</span></div><div><strong>{session?.correct}</strong><span>{ui("Good / Easy")}</span></div></div><div className="rd-study-actions"><button type="button" className="rd-button" onClick={leaveStudy}><ArrowLeft size={16} /> {session?.scope.kind === "all-due" ? ui("Back to Decks") : ui("Back to Deck")}</button>{session?.scope.kind === "deck" && <button type="button" className="rd-button primary" onClick={() => startStudy(session.scope.kind === "deck" ? session.scope.name : "")}><Play size={16} /> {ui("Quick Learn again")}</button>}</div></section></div> : current && session ? <div className="rd-study-layout">
+        </> : sessionDone ? <div className="rd-study-layout"><div className="rd-eyebrow">{ui("SESSION / COMPLETED")}</div><section className="rd-complete rd-panel"><div className="rd-complete-icon"><Check size={36} /></div><h1>{ui("Session complete")}</h1><p>{ui("Bạn đã hoàn thành")} {session?.cards.length} {ui("Vocab trong")} <strong>{sessionName}</strong>.</p><div className="rd-done-stats"><div><strong>{session?.cards.length}</strong><span>{ui("Vocab reviewed")}</span></div><div><strong>{session?.correct}</strong><span>{ui("Good / Easy")}</span></div></div><div className="rd-study-actions"><button type="button" className="rd-button" onClick={leaveStudy}><ArrowLeft size={16} /> {session?.scope.kind === "all-due" ? ui("Back to Decks") : ui("Back to Deck")}</button>{session?.scope.kind === "deck" && <button type="button" className="rd-button primary" onClick={() => startStudy(session.scope.kind === "deck" ? session.scope.name : "")}><Play size={16} /> {ui("Quick Learn again")}</button>}</div></section></div> : current && session ? <div className="rd-study-layout">
           <div className="rd-eyebrow">{ui("FOCUS MODE /")} {sessionName}</div>
-          <div className="rd-study-top"><div><strong>{activeMode === "flashcard" ? ui("Flashcard") : activeMode === "recall" ? ui("Active Recall") : activeMode === "quiz" ? ui("Quick Quiz") : ui("Dictation")}</strong><small>{ui("Vocab")} {session.index + 1} / {session.ids.length}</small></div><button type="button" className="rd-button small" onClick={leaveStudy} disabled={Boolean(pendingReview)}><X size={15} /> {ui("End session")}</button></div>
-          <div className="rd-progress" role="progressbar" aria-label={ui("Session progress")} aria-valuenow={session.index} aria-valuemin={0} aria-valuemax={session.ids.length}><span style={{ width: `${session.index / session.ids.length * 100}%` }} /></div>
+          <div className="rd-study-top"><div><strong>{activeMode === "flashcard" ? ui("Flashcard") : activeMode === "recall" ? ui("Active Recall") : activeMode === "quiz" ? ui("Quick Quiz") : ui("Dictation")}</strong><small>{ui("Vocab")} {session.index + 1} / {session.cards.length}</small></div><button type="button" className="rd-button small" onClick={leaveStudy} disabled={Boolean(pendingReview)}><X size={15} /> {ui("End session")}</button></div>
+          <div className="rd-progress" role="progressbar" aria-label={ui("Session progress")} aria-valuenow={session.index} aria-valuemin={0} aria-valuemax={session.cards.length}><span style={{ width: `${session.index / session.cards.length * 100}%` }} /></div>
           <div className="rd-study-card"><div className="rd-study-cap"><span>{sessionName}</span><span className={`rd-status ${status(current).toLowerCase()}`}>{ui(status(current))}</span></div>
             {activeMode === "flashcard" ? <div className="rd-study-center">
               <span className="rd-micro">{revealed ? ui("ANSWER / BACK") : ui("QUESTION / FRONT")}</span>
