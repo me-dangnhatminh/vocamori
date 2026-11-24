@@ -146,7 +146,12 @@ export function recallQueue(
         : word.srs?.stage === "new" || !word.srs
         ? 2
         : 3;
-    candidates.sort((a, b) => rank(a) - rank(b));
+    candidates.sort((a, b) => {
+      const aRank = rank(a);
+      const difference = aRank - rank(b);
+      if (difference || aRank > 1) return difference;
+      return (a.srs?.dueAt ?? Number.POSITIVE_INFINITY) - (b.srs?.dueAt ?? Number.POSITIVE_INFINITY);
+    });
   } else if (settings.order === "random") {
     for (let index = candidates.length - 1; index > 0; index--) {
       const swap = Math.floor(random() * (index + 1));

@@ -79,6 +79,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 ## 11. Alternative Flows
 - **Valid stored session hydration**: Web can display a valid stored session while the Extension bridge is checked in the background. A linked sign-out reported by the bridge clears that session. Expired sessions still wait for bridge/refresh resolution.
 - **Offline Sign-Out**: Web and Extension clear their local sessions even if remote sign-out fails. If the linked Extension is unreachable, Web stores only the non-secret session ID and retries on the next Web page load or focus. The background checks both owner and session ID before clearing; a newer login is retained.
+- **Pending Sign-Out**: Web clears local credentials immediately, disables duplicate sign-out actions and shows a localized pending label while remote revocation or bridge coordination completes. Standalone remote sign-out times out after six seconds.
 - **Transient Auth Service Outage during Refresh**: If `refreshSession` fails with a status other than `400`/`401` (or throws a network error), `/api/auth/session` returns `503 { error: "Authentication service unavailable" }`, and the client keeps its stored session for later retry (`shouldClearStoredSession(503) === false`).
 
 ## 12. Edge Cases

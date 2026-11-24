@@ -292,9 +292,13 @@ paths:
             format: uri
       responses:
         "200":
-          description: Audio stream (audio/mpeg)
+          description: Audio response (audio MIME type, maximum 5 MiB; attachment and nosniff headers)
         "400":
           description: Invalid audio URL
+        "429":
+          description: Rate limit exceeded (120 req/min/IP)
+        "502":
+          description: Invalid or oversized audio response
         "503":
           description: Audio unavailable
   /api/words:
@@ -321,11 +325,38 @@ paths:
           required: false
           schema:
             type: string
+        - name: limit
+          in: query
+          description: Maximum words per page; defaults to 500 for compatibility
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 500
+        - name: deck
+          in: query
+          description: Exact Deck name for the paginated vocabulary view
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+        - name: q
+          in: query
+          description: Case-insensitive literal substring of word, translation, context and part of speech
+          schema:
+            type: string
+            maxLength: 200
+        - name: status
+          in: query
+          description: Due includes all non-new words due now; Review and Mastered exclude currently due words
+          schema:
+            type: string
+            enum: [all, new, learning, due, review, mastered]
       responses:
         "200":
           description: Paginated words or term array
         "400":
-          description: Invalid offset or cursor
+          description: Invalid offset, cursor or vocabulary filter
         "401":
           description: Sign in required
         "503":
@@ -584,6 +615,31 @@ paths:
         "503":
           description: Sentences unavailable
   /api/sentences/{id}:
+    patch:
+      summary: Submit an idempotent SM-2 SRS review for a saved sentence
+      operationId: handleReviewSentenceRequest
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Updated sentence SRS state and replayed flag
+        "400":
+          description: Invalid sentence ID or review payload
+        "401":
+          description: Sign in required
+        "404":
+          description: Sentence not found
+        "409":
+          description: Mutation ID already used for a different sentence or grade
+        "503":
+          description: Sentences unavailable
     delete:
       summary: Delete a saved sentence by UUID
       operationId: handleDeleteSentenceRequest
@@ -608,6 +664,34 @@ paths:
         "503":
           description: Sentences unavailable
   /api/reviews:
+    get:
+      summary: List recent review events, optionally filtered by the word's current Deck
+      operationId: handleListReviewsRequest
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - name: deck
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+      responses:
+        "200":
+          description: Recent reviews with id, wordId, word, deck, grade, and reviewedAt; no-store
+        "400":
+          description: Invalid review query
+        "401":
+          description: Sign in required
+        "503":
+          description: Review unavailable
     post:
       summary: Record an idempotent SM-2 vocabulary review grade
       operationId: handleReviewRequest
@@ -667,3 +751,58 @@ paths:
           description: Sign in required
         "503":
           description: Preferences service unavailable
+  /api/transcripts:
+    get:
+      summary: List cloud-synced user YouTube transcripts (up to 8 tracks per account)
+      operationId: handleListTranscriptsRequest
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: videoId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Saved transcripts and maxTracks quota (8)
+        "400":
+          description: Invalid video ID
+        "401":
+          description: Sign in required
+        "503":
+          description: Transcripts unavailable
+    post:
+      summary: Upsert a user-supplied YouTube transcript and enforce the 8-track quota
+      operationId: handleSaveTranscriptRequest
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Saved timestamp, totalSaved, evictedCount, and maxTracks (8)
+        "400":
+          description: Invalid JSON or invalid transcript (max 500 cues, 200KB, strictly increasing starts)
+        "401":
+          description: Sign in required
+        "503":
+          description: Transcripts unavailable
+    delete:
+      summary: Delete cloud-synced transcript(s) for a video ID
+      operationId: handleDeleteTranscriptRequest
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: videoId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transcript deleted
+        "400":
+          description: Invalid video ID
+        "401":
+          description: Sign in required
+        "503":
+          description: Transcripts unavailable

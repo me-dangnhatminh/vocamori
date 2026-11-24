@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { t, translateFixedUi, type UiLanguage } from "@lingora/shared/i18n";
+import { t, type UiLanguage } from "@lingora/shared/i18n";
 
 export interface YouTubePlayerApi {
   getIframe?(): HTMLIFrameElement;
@@ -72,7 +72,7 @@ export function YouTubePlayer({ videoId, onPlayer, onError, onRateChange, uiLang
   useEffect(() => {
     const iframe = playerRef.current?.getIframe?.();
     if (iframe) {
-      const label = translateFixedUi("YouTube video player", uiLanguage);
+      const label = t(uiLanguage, "youtubePlayerLabel");
       iframe.title = label;
       iframe.setAttribute("aria-label", label);
     }
@@ -93,7 +93,7 @@ export function YouTubePlayer({ videoId, onPlayer, onError, onRateChange, uiLang
             playerRef.current = event.target;
             const iframe = event.target.getIframe?.();
             if (iframe) {
-              const label = translateFixedUi("YouTube video player", callbacks.current.uiLanguage);
+              const label = t(callbacks.current.uiLanguage, "youtubePlayerLabel");
               iframe.title = label;
               iframe.setAttribute("aria-label", label);
             }
@@ -107,5 +107,5 @@ export function YouTubePlayer({ videoId, onPlayer, onError, onRateChange, uiLang
     return () => { active = false; playerRef.current = null; callbacks.current.onPlayer(null); player?.destroy(); };
   }, [videoId]);
 
-  return <div className="yt-iframe-wrapper"><div ref={container} aria-label={translateFixedUi("YouTube video player", uiLanguage)} /></div>;
+  return <div className="yt-iframe-wrapper"><div ref={container} aria-label={t(uiLanguage, "youtubePlayerLabel")} /></div>;
 }

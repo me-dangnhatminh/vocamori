@@ -16,7 +16,7 @@ test("existing extension and Learning Center API paths keep their methods and de
     ["src/app/api/dictionary/route.ts", ["POST"], "features/dictionary/server", ["handleDictionaryLookupRequest"]],
     ["src/app/api/dictionary/audio/route.ts", ["GET"], "features/dictionary/server", ["handleDictionaryAudioRequest"]],
     ["src/app/api/learning/overview/route.ts", ["GET"], "features/learning-center/overview-server", ["handleLearningOverviewRequest"]],
-    ["src/app/api/reviews/route.ts", ["POST"], "features/learning-center/reviews-server", ["handleReviewRequest"]],
+    ["src/app/api/reviews/route.ts", ["GET", "POST"], "features/learning-center/reviews-server", ["handleListReviewsRequest", "handleReviewRequest"]],
     ["src/app/api/sentences/route.ts", ["GET", "POST"], "features/learning-center/sentences-server", ["handleListSentencesRequest", "handleSaveSentenceRequest"]],
     ["src/app/api/sentences/[id]/route.ts", ["DELETE"], "features/learning-center/sentences-server", ["handleDeleteSentenceRequest"]],
     ["src/app/api/decks/route.ts", ["GET", "POST", "PATCH", "DELETE"], "features/learning-center/decks-server", ["handleListDecksRequest", "handleCreateDeckRequest", "handleRenameDeckRequest", "handleDeleteDeckRequest"]],

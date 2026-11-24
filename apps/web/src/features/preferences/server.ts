@@ -39,20 +39,9 @@ export async function handlePatchPreferencesRequest(request: Request): Promise<R
     if (!settings || !Object.keys(settings).length) {
       return Response.json({ error: "Invalid preferences" }, { status: 400 });
     }
-    const { data: current, error: readError } = await account.database
-      .from("user_preferences")
-      .select("settings")
-      .eq("user_id", account.userId)
-      .maybeSingle();
-    if (readError) return unavailable();
-    const merged = { ...(normalizeStoredDeckSettings(current?.settings) as Record<string, Json>), ...settings } as Json;
-    const { data, error } = await account.database
-      .from("user_preferences")
-      .upsert({ user_id: account.userId, settings: merged, updated_at: new Date().toISOString() })
-      .select("settings,updated_at")
-      .single();
-    if (error) return unavailable();
-    return Response.json({ settings: data.settings, updatedAt: data.updated_at });
+    const { data, error } = await account.database.rpc("merge_user_preferences", { p_patch: settings as Json });
+    if (error || !data?.[0]) return unavailable();
+    return Response.json({ settings: normalizeStoredDeckSettings(data[0].settings), updatedAt: data[0].updated_at });
   } catch (error) {
     if (error instanceof SyntaxError) return Response.json({ error: "Invalid JSON" }, { status: 400 });
     return unavailable();

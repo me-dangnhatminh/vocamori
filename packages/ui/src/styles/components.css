@@ -220,7 +220,7 @@
 }
 .lg-btn-danger {
   background-color: var(--color-danger);
-  color: var(--primitive-white);
+  color: var(--color-on-danger);
   border-color: transparent;
 }
 .lg-btn-danger:hover:not(:disabled) {

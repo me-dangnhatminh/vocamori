@@ -239,17 +239,89 @@ test("the ninth saved transcript reports the oldest eviction", () => {
   assert.equal(countSavedTranscripts(storage, "user"), 8);
 });
 
-test("rate limiter separates endpoints and returns retry information", () => {
+test("rate limiter separates endpoints and returns retry information", async () => {
   const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
   const shim = { exports: {} };
-  runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response });
+  runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, require, process: { env: {} } });
   const { rateLimitResponse } = shim.exports;
   const request = new Request("http://localhost", { headers: { "x-forwarded-for": "192.0.2.1" } });
-  assert.equal(rateLimitResponse(request, "auth", 1), null);
-  const limited = rateLimitResponse(request, "auth", 1);
+  assert.equal(await rateLimitResponse(request, "auth", 1), null);
+  const limited = await rateLimitResponse(request, "auth", 1);
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get("Retry-After")) > 0);
-  assert.equal(rateLimitResponse(request, "translate", 1), null);
+  assert.equal(await rateLimitResponse(request, "translate", 1), null);
+});
+
+test("rate limiter evicts old buckets and ignores a forged first forwarded IP", () => {
+  const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+  const shim = { exports: {} };
+  runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, require, process: { env: {} } });
+  const { checkRateLimit } = shim.exports;
+  const request = address => new Request("http://localhost", { headers: { "x-forwarded-for": address } });
+  assert.equal(checkRateLimit(request("spoof-a, 192.0.2.1"), "auth", 1).allowed, true);
+  assert.equal(checkRateLimit(request("spoof-b, 192.0.2.1"), "auth", 1).allowed, false);
+  for (let i = 0; i < 5500; i++) assert.equal(checkRateLimit(request(`client-${i}`), "auth", 1).allowed, true);
+  assert.equal(checkRateLimit(request("client-final"), "auth", 1).allowed, true);
+});
+
+test("separate limiter instances share Redis counts and fall back when Redis fails", async () => {
+  const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+  const counters = new Map();
+  const members = new Set();
+  let fail = false;
+  const fetchMock = async (url, options) => {
+    assert.equal(String(url), "https://redis.example/");
+    assert.equal(options.headers.Authorization, "Bearer test-token");
+    if (fail) throw new Error("offline");
+    const [command, script, numberOfKeys, key, limit, window, member] = JSON.parse(options.body);
+    assert.equal(command, "EVAL");
+    assert.match(script, /redis\.call\('TIME'\)/);
+    assert.equal(numberOfKeys, "1");
+    assert.equal(window, "60000");
+    assert.equal(members.has(member), false);
+    members.add(member);
+    const count = counters.get(key) || 0;
+    if (count >= Number(limit)) return Response.json({ result: [0, 30] });
+    counters.set(key, count + 1);
+    return Response.json({ result: [1, 0] });
+  };
+  const loadLimiter = () => {
+    const shim = { exports: {} };
+    runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, URL, AbortSignal, require, fetch: fetchMock,
+      console: { warn() {} }, process: { env: { UPSTASH_REDIS_REST_URL: "https://redis.example", UPSTASH_REDIS_REST_TOKEN: "test-token" } } });
+    return shim.exports.rateLimitResponse;
+  };
+  const one = loadLimiter();
+  const two = loadLimiter();
+  const request = new Request("http://localhost", { headers: { "x-forwarded-for": "192.0.2.1" } });
+  for (let i = 0; i < 30; i++) assert.equal(await (i % 2 ? one : two)(request, "auth", 30), null);
+  const limited = await one(request, "auth", 30);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("Retry-After"), "30");
+  fail = true;
+  assert.equal(await one(request, "auth", 1), null);
+  assert.equal((await one(request, "auth", 1)).status, 429);
+});
+
+test("production rate limiting rejects missing or unavailable stores and preserves 429 responses", async () => {
+  const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+  const request = new Request("http://localhost", { headers: { "x-forwarded-for": "192.0.2.1" } });
+  const loadLimiter = (env, fetchMock) => {
+    const shim = { exports: {} };
+    runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, URL, AbortSignal, require,
+      fetch: fetchMock, console: { warn() {} }, process: { env: { NODE_ENV: "production", ...env } } });
+    return shim.exports.rateLimitResponse;
+  };
+  const missing = loadLimiter({}, async () => { throw new Error("unexpected fetch"); });
+  const noStore = await missing(request, "auth", 30);
+  assert.equal(noStore.status, 503);
+  assert.equal(noStore.headers.get("cache-control"), "no-store");
+  assert.equal((await loadLimiter({ UPSTASH_REDIS_REST_URL: "http://redis.example", UPSTASH_REDIS_REST_TOKEN: "token" }, async () => { throw new Error("unexpected fetch"); })(request, "auth", 30)).status, 503);
+  const configured = { UPSTASH_REDIS_REST_URL: "https://redis.example", UPSTASH_REDIS_REST_TOKEN: "token" };
+  assert.equal((await loadLimiter(configured, async () => { throw new Error("offline"); })(request, "auth", 30)).status, 503);
+  const limited = await loadLimiter(configured, async () => Response.json({ result: [0, 17] }))(request, "auth", 30);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "17");
 });
 
 test("dictation prompt masks letters and reveals only the first hint letter", () => {

@@ -54,7 +54,7 @@ This document records all security controls observed in the repository and manda
 ## 3. Input Validation, SSRF Prevention & Rate Limiting (`Observed`)
 
 1. **SSRF & Audio Host Allowlisting**:
-   - `GET /api/dictionary/audio` (`apps/web/src/features/dictionary/server.ts:2`) only proxies URLs where `target.protocol === "https:"` and `target.hostname` is in `ALLOWED_AUDIO_HOSTS` (`api.dictionaryapi.dev`, `ssl.gstatic.com`).
+   - `GET /api/dictionary/audio` only proxies HTTPS URLs on `api.dictionaryapi.dev` or `ssl.gstatic.com`, with no credentials or custom port. One redirect is allowed only after the same validation; bodies must be audio and at most 5 MiB, with attachment and nosniff headers.
    - In the extension (`apps/extension/src/features/dictionary/background.ts:119`), `safePronunciationAudio()` similarly restricts audio URLs to `https:` on `[new URL(API_BASE_URL).hostname, "api.dictionaryapi.dev", "ssl.gstatic.com"]`.
 2. **URL Protocol & Credential Validation**:
    - Saved word URLs (`vocabulary/server.ts:31`) and saved sentence URLs (`sentences-server.ts:24`) must parse as valid `http:` or `https:` URLs (`<= 2048` chars).
@@ -67,9 +67,11 @@ This document records all security controls observed in the repository and manda
    - `POST /api/auth/session`: 30 requests / 60s per IP.
    - `POST /api/translate`: 120 requests / 60s per IP.
    - `POST /api/dictionary`: 120 requests / 60s per IP.
-   - Caps in-memory map at `MAX_BUCKETS = 5000` to prevent memory exhaustion.
+   - `GET /api/dictionary/audio`: 120 requests / 60s per IP.
+   - Configured Upstash Redis REST provides a shared sliding window. Production returns HTTP 503 when the store is unavailable or unconfigured; local development falls back to a per-instance fixed window capped at 5,000 buckets with LRU eviction.
+   - Vercel must supply its trusted forwarding header; other deployments must sanitize the rightmost `X-Forwarded-For` at their trusted proxy. Direct exposure with unsanitized forwarding headers is not a reliable per-IP defense.
 5. **HTTP Security Headers (`apps/web/vercel.json`)**:
-   - Sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(self), geolocation=()`.
+   - Sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS. CSP is report-only pending a deployed preview and browser validation; it is not yet an enforced XSS control.
 
 ---
 
@@ -83,5 +85,5 @@ This document records all security controls observed in the repository and manda
    - `open-caption-word`, `translate-caption`, and `save-caption-sentence` verify `sender.tab.url` starts with `https://www.youtube.com/`.
 3. **Build-Time & Packaging Verification (`apps/extension/scripts/package_extension.py`)**:
    - Enforces exact MV3 permissions `["storage", "tabs", "sidePanel"]`.
-   - Rejects non-HTTPS `EXTENSION_API_ORIGIN` outside `localhost:3000` and rejects `localhost:3000` on Vercel (`VERCEL=1`).
+   - Release packaging requires an HTTPS `EXTENSION_API_ORIGIN`; `--dev` permits `localhost:3000` only for a separate development archive. Vercel rejects localhost even in development mode.
    - Scans every packaged file and aborts if `.map`, `.ts`, `.tsx`, `.env`, `process.env`, `import.meta.env`, private keys, or any environment secret value (`>= 16` chars matching `SECRET|TOKEN|PASSWORD|PRIVATE_KEY|SERVICE_ROLE`) is present.

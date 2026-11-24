@@ -4,5 +4,5 @@ import { rateLimitResponse } from "../../../lib/rate-limit";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  return rateLimitResponse(request, "translate", 120) || handleTranslationRequest(request);
+  return await rateLimitResponse(request, "translate", 120) || handleTranslationRequest(request);
 }

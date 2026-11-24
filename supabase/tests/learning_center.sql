@@ -122,11 +122,23 @@ $test$;
 select set_config('request.jwt.claim.sub', current_setting('test.owner_id'), true);
 set local role authenticated;
 do $test$
+declare v_id uuid; v_revision uuid; v_new_revision uuid; v_lexeme bigint; v_temp_id uuid;
 begin
   perform public.create_deck('Authenticated deck');
   if (select count(*) from public.vocabs) <> 1 or (select count(*) from public.decks) <> 3
     or (select count(*) from public.sentences) <> 1 or (select count(*) from public.reviews) <> 1 then
     raise exception 'Owner cannot read their learning data';
+  end if;
+  if not exists (select 1 from public.list_decks_with_counts() where name = 'My words' and word_count = 1)
+    or not exists (select 1 from public.list_decks_with_counts() where name = 'Authenticated deck' and word_count = 0)
+    or (select count(*) from public.list_decks_with_counts()) <> 3 then
+    raise exception 'Deck counts omitted a word or an empty deck';
+  end if;
+  if (select count(*) from public.filter_user_vocabs(p_deck => 'My words', p_search => 'PROBE', p_status => 'due')) <> 1
+    or (select count(*) from public.filter_user_vocabs(p_deck => 'Authenticated deck')) <> 0
+    or (select count(*) from public.filter_user_vocabs(p_search => 'no such word')) <> 0
+    or (select count(*) from public.filter_user_vocabs(p_status => 'new')) <> 0 then
+    raise exception 'Vocabulary filters returned incorrect rows';
   end if;
   if not exists (select 1 from public.lexemes where lemma = 'probe' and language_code = 'en') then
     raise exception 'Authenticated user cannot read lexical entries';
@@ -136,6 +148,76 @@ begin
     raise exception 'Direct dictionary write unexpectedly succeeded';
   exception when insufficient_privilege then null;
   end;
+  select id, mutation_revision into v_id, v_revision from public.vocabs where word = 'probe';
+  perform set_config('test.vocab_id', v_id::text, true);
+  begin
+    update public.vocabs set reps = 99 where id = v_id;
+    raise exception 'Direct SRS update unexpectedly succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.decks where name_key = 'my words';
+    raise exception 'Direct default deck deletion unexpectedly succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.edit_user_vocab(v_id, '{"reps":99}'::jsonb);
+    raise exception 'RPC accepted SRS changes';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.edit_user_vocab(v_id, '{"word":"unregistered"}'::jsonb);
+    raise exception 'RPC accepted an unregistered word form';
+  exception when invalid_parameter_value then null;
+  end;
+  select lexeme_id into v_lexeme from public.ensure_lexemes(
+    '[{"languageCode":"en","lemma":"different","form":"different","partOfSpeech":"unknown"}]'::jsonb);
+  begin
+    perform public.upsert_user_vocabs(jsonb_build_array(jsonb_build_object(
+      'lexeme_id', v_lexeme, 'target_language_code', 'vi', 'word', 'probe', 'saved_at', now())));
+    raise exception 'Save RPC accepted a lexeme without the word form';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.edit_user_vocab(v_id, jsonb_build_object('lexeme_id', v_lexeme));
+    raise exception 'RPC accepted a lexeme without the word form';
+  exception when invalid_parameter_value then null;
+  end;
+  select lexeme_id into v_lexeme from public.ensure_lexemes(
+    '[{"languageCode":"en","lemma":"probe","form":"probed","partOfSpeech":"unknown"}]'::jsonb);
+  perform public.edit_user_vocab(v_id, jsonb_build_object('word', 'probed', 'lexeme_id', v_lexeme));
+  if not exists (select 1 from public.vocabs where id = v_id and word = 'probed' and reps = 1) then
+    raise exception 'Registered surface edit failed or changed review progress';
+  end if;
+  perform public.edit_user_vocab(v_id, '{"word":"probe"}'::jsonb);
+  perform public.edit_user_vocab(v_id, '{"context":"Edited through RPC"}'::jsonb);
+  select mutation_revision into v_new_revision from public.vocabs where id = v_id;
+  if v_new_revision = v_revision or (select reps from public.vocabs where id = v_id) <> 1 then
+    raise exception 'Word edit did not preserve SRS and update the revision';
+  end if;
+  if public.delete_user_vocab(v_id, v_revision) <> 'changed' then
+    raise exception 'Stale delete did not preserve the newer word';
+  end if;
+  perform public.edit_user_vocab(v_id, '{"context":"Newer context"}'::jsonb);
+  perform public.move_user_vocabs(array[v_id], 'Authenticated deck');
+  if (select deck from public.vocabs where id = v_id) <> 'Authenticated deck' then
+    raise exception 'Batch move did not update the owner word';
+  end if;
+  perform public.move_user_vocabs(array[v_id], 'My words');
+  select lexeme_id into v_lexeme from public.ensure_lexemes(
+    '[{"languageCode":"en","lemma":"rpc probe","form":"rpc probe","partOfSpeech":"unknown"}]'::jsonb);
+  perform public.upsert_user_vocabs(jsonb_build_array(
+    jsonb_build_object('lexeme_id', v_lexeme, 'target_language_code', 'vi', 'word', 'rpc probe', 'saved_at', now()),
+    jsonb_build_object('lexeme_id', v_lexeme, 'target_language_code', 'ja', 'word', 'rpc probe', 'saved_at', now())));
+  perform public.delete_user_vocabs(p_word => 'RPC probe', p_target_language => 'ja');
+  if (select count(*) from public.vocabs where word = 'rpc probe') <> 1
+    or not exists (select 1 from public.vocabs where word = 'rpc probe' and target_language_code = 'vi') then
+    raise exception 'Name deletion did not preserve other target languages';
+  end if;
+  select id into v_temp_id from public.vocabs where word = 'rpc probe';
+  if not exists (select 1 from public.delete_user_vocabs(array[v_temp_id])) then
+    raise exception 'Batch deletion did not remove owner word';
+  end if;
 end;
 $test$;
 reset role;
@@ -146,6 +228,13 @@ begin
   if (select count(*) from public.vocabs) <> 0 or (select count(*) from public.decks) <> 1
     or (select count(*) from public.sentences) <> 0 or (select count(*) from public.reviews) <> 0 then
     raise exception 'RLS leaked another account''s learning data';
+  end if;
+  if (select count(*) from public.list_decks_with_counts()) <> 1
+    or not exists (select 1 from public.list_decks_with_counts() where name = 'My words' and word_count = 0) then
+    raise exception 'Deck counts leaked another account''s words or decks';
+  end if;
+  if exists (select 1 from public.filter_user_vocabs(p_deck => 'My words')) then
+    raise exception 'Filtered vocabulary leaked another account''s words';
   end if;
   begin
     insert into public.sentences (user_id, source_text)
@@ -160,6 +249,12 @@ begin
     'saved_at', now(), 'deck', 'My words')));
   if (select count(*) from public.vocabs) <> 1 then
     raise exception 'RPC did not scope inserted vocab to the authenticated account';
+  end if;
+  if exists (select 1 from public.edit_user_vocab(current_setting('test.vocab_id')::uuid, '{"context":"stolen"}'::jsonb))
+    or exists (select 1 from public.move_user_vocabs(array[current_setting('test.vocab_id')::uuid], 'My words'))
+    or exists (select 1 from public.delete_user_vocabs(array[current_setting('test.vocab_id')::uuid]))
+    or public.delete_user_vocab(current_setting('test.vocab_id')::uuid) <> 'missing' then
+    raise exception 'Word mutation RPC accessed another account';
   end if;
 end;
 $test$;

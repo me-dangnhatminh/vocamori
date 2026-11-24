@@ -56,3 +56,39 @@ export function countSavedTranscripts(storage: Pick<Storage, "getItem">, userId:
 export function removeSavedTranscript(storage: Pick<Storage, "getItem" | "setItem">, userId: string, videoId: string): void {
   storage.setItem(transcriptStorageKey(userId), JSON.stringify(readAll(storage, userId).filter(item => item.videoId !== videoId)));
 }
+
+export async function fetchCloudTranscript(
+  headers: HeadersInit,
+  videoId: string,
+  signal?: AbortSignal,
+): Promise<SavedTranscript | null> {
+  if (!VIDEO_ID.test(videoId)) return null;
+  const response = await fetch(`/api/transcripts?videoId=${encodeURIComponent(videoId)}`, { headers, signal });
+  if (!response.ok) return null;
+  const result = await response.json() as { transcripts?: SavedTranscript[] };
+  if (!Array.isArray(result.transcripts) || !result.transcripts.length) return null;
+  return result.transcripts.sort((a, b) => b.savedAt - a.savedAt)[0] || null;
+}
+
+export async function saveCloudTranscript(
+  headers: HeadersInit,
+  track: Omit<SavedTranscript, "savedAt">,
+): Promise<{ savedAt: number; totalSaved: number; evictedCount: number }> {
+  const response = await fetch("/api/transcripts", {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify(track),
+  });
+  const result = await response.json() as { savedAt?: number; totalSaved?: number; evictedCount?: number; error?: string };
+  if (!response.ok || typeof result.savedAt !== "number") throw new Error(result.error || "Unable to sync transcript.");
+  return {
+    savedAt: result.savedAt,
+    totalSaved: result.totalSaved ?? 1,
+    evictedCount: result.evictedCount ?? 0,
+  };
+}
+
+export async function deleteCloudTranscript(headers: HeadersInit, videoId: string): Promise<void> {
+  if (!VIDEO_ID.test(videoId)) return;
+  await fetch(`/api/transcripts?videoId=${encodeURIComponent(videoId)}`, { method: "DELETE", headers });
+}

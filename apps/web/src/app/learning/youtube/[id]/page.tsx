@@ -17,7 +17,7 @@ import { cueIndexForStudyTime, formatCueTime, parseTranscriptInput, parseUserCap
 import { requestStudioBridge, type StudioCaptionSnapshot } from "../../../../features/learning-center/studio-bridge";
 import { useUndoDeletion } from "../../../../features/learning-center/UndoDeletionProvider";
 import type { TranscriptDraftRow } from "../../../../features/learning-center/captions";
-import { loadSavedTranscript, removeSavedTranscript, saveTranscript, MAX_SAVED_TRANSCRIPTS } from "../../../../features/learning-center/transcript-storage";
+import { deleteCloudTranscript, fetchCloudTranscript, loadSavedTranscript, removeSavedTranscript, saveCloudTranscript, saveTranscript, MAX_SAVED_TRANSCRIPTS } from "../../../../features/learning-center/transcript-storage";
 import type { TranscriptSourceKind } from "../../../../features/learning-center/transcript-storage";
 import { extractYouTubeVideoId, youtubeWatchUrl } from "../../../../features/learning-center/youtube";
 import { YOUTUBE_RECOMMENDATIONS } from "../../../../features/learning-center/youtube-recommendations";
@@ -124,6 +124,7 @@ function YouTubeLearningPageContent() {
     cueId: string; mode: PracticeMode; value: DictationEvaluationResult | ShadowingEvaluationResult;
   } | null>(null);
   const [translations, setTranslations] = useState<Record<string, string>>({});
+  const translationConfiguration = useRef("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [copiedCueId, setCopiedCueId] = useState("");
@@ -229,31 +230,50 @@ function YouTubeLearningPageContent() {
     const catalog = YOUTUBE_RECOMMENDATIONS.find(item => item.id === videoId);
     setTranscriptLoading(true);
     setCues([]); setTranscriptOrigin(null); setTranscriptSaved(false); setActiveIndex(0); activeIndexRef.current = 0;
+    let localSaved: ReturnType<typeof loadSavedTranscript> = null;
     try {
-      const saved = loadSavedTranscript(window.localStorage, user.id, videoId);
-      if (saved) {
-        setCues(saved.cues); setSourceLanguage(saved.language); setTranscriptOrigin("user");
-        setTranscriptSaved(true); setTranscriptSourceKind(saved.sourceKind);
+      localSaved = loadSavedTranscript(window.localStorage, user.id, videoId);
+      if (localSaved) {
+        setCues(localSaved.cues); setSourceLanguage(localSaved.language); setTranscriptOrigin("user");
+        setTranscriptSaved(true); setTranscriptSourceKind(localSaved.sourceKind);
         setTranscriptLoading(false);
-        return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
       }
-    } catch { /* Storage may be disabled; catalog lessons can still load. */ }
-    if (!catalog?.transcriptPath) {
-      setTranscriptLoading(false);
-      return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
-    }
-    void fetch(catalog.transcriptPath, { signal: controller.signal })
-      .then(async response => {
+    } catch { /* Storage may be disabled; cloud and catalog lessons can still load. */ }
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        if (token && !controller.signal.aborted) {
+          const remote = await fetchCloudTranscript({ Authorization: `Bearer ${token}` }, videoId, controller.signal);
+          if (remote && !controller.signal.aborted && (!localSaved || remote.savedAt > localSaved.savedAt)) {
+            setCues(remote.cues); setSourceLanguage(remote.language); setTranscriptOrigin("user");
+            setTranscriptSaved(true); setTranscriptSourceKind(remote.sourceKind);
+            try {
+              saveTranscript(window.localStorage, user.id, { videoId: remote.videoId, language: remote.language, sourceKind: remote.sourceKind, cues: remote.cues }, remote.savedAt);
+            } catch { /* Local cache is best-effort. */ }
+            setTranscriptLoading(false);
+            return;
+          }
+        }
+      } catch { /* Offline or cloud unavailable; continue with local/catalog fallback. */ }
+      if (localSaved || controller.signal.aborted) return;
+      if (!catalog?.transcriptPath) {
+        setTranscriptLoading(false);
+        return;
+      }
+      try {
+        const response = await fetch(catalog.transcriptPath, { signal: controller.signal });
         if (!response.ok) throw new Error("Unable to load the curated transcript.");
-        return parseUserCaptions(await response.text());
-      }).then(parsed => {
+        const parsed = parseUserCaptions(await response.text());
         if (controller.signal.aborted) return;
         setCues(parsed); setSourceLanguage("en"); setTranscriptOrigin("catalog"); setError("");
-      }).catch(() => {
+      } catch {
         if (!controller.signal.aborted) setError("The curated transcript could not load. You can still add your own.");
-      }).finally(() => { if (!controller.signal.aborted) setTranscriptLoading(false); });
+      } finally {
+        if (!controller.signal.aborted) setTranscriptLoading(false);
+      }
+    })();
     return () => { controller.abort(); if (catalogLoad.current === controller) catalogLoad.current = null; };
-  }, [user?.id, videoId, reloadTranscript]);
+  }, [user?.id, videoId, reloadTranscript, getAccessToken]);
   useEffect(() => {
     if (!user || transcriptLoading) return;
     const id = new URLSearchParams(window.location.hash.slice(1)).get("lingora-transfer");
@@ -292,6 +312,9 @@ function YouTubeLearningPageContent() {
         saveTranscript(window.localStorage, user.id, { videoId, language: data.language, sourceKind: "extension", cues: parsed });
         setTranscriptSaved(true);
       } catch { setTranscriptSaved(false); }
+      void getAccessToken().then(token => {
+        if (token) return saveCloudTranscript({ Authorization: `Bearer ${token}` }, { videoId, language: data.language, sourceKind: "extension", cues: parsed });
+      }).catch(() => {});
       setMessage(`${ui("Partial captions captured on YouTube")}: ${parsed.length} · ${formatCueTime(parsed[0]!.startMs)}–${formatCueTime(parsed[parsed.length - 1]!.endMs)} · ${ui("Times are estimated")}${data.truncated ? ` · ${ui("Capture limit reached")}` : ""}`);
     }
     setPendingTransfer(null);
@@ -475,21 +498,24 @@ function YouTubeLearningPageContent() {
       if (fallback) setSecondaryLanguage(fallback.code);
     }
   }, [secondaryLanguage, sourceLanguage, targetLanguage]);
-  useEffect(() => { setTranslations({}); }, [preferences.captionEngine]);
+  useEffect(() => { setTranslations({}); }, [preferences.captionEngine, preferences.siliconflowModel]);
   useEffect(() => {
     if (!cue || languageMode === "original") return;
     const nearby = cues.slice(Math.max(0, activeIndex - 1), activeIndex + 2);
+    const configuration = JSON.stringify([preferences.captionEngine, preferences.siliconflowModel]);
+    const configurationChanged = translationConfiguration.current !== configuration;
+    translationConfiguration.current = configuration;
     const requests = nearby.map(item => ({ item, language: targetLanguage }));
     if (languageMode === "multilingual") requests.push({ item: cue, language: secondaryLanguage });
     const pending = requests.filter(({ item, language }, index, all) => language !== sourceLanguage &&
-      !translations[`${item.id}:${language}`] && all.findIndex(candidate =>
+      (configurationChanged || !translations[`${item.id}:${language}`]) && all.findIndex(candidate =>
         candidate.item.id === item.id && candidate.language === language) === index);
     const tokenPromise = preferences.captionEngine === "siliconflow" ? getAccessToken().catch(() => null) : Promise.resolve(null);
     const controllers = pending.map(({ item, language }) => {
       const controller = new AbortController();
       void tokenPromise.then(token => fetch("/api/translate", {
         method: "POST", headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: controller.signal,
-        body: JSON.stringify({ text: item.sourceText, sourceLanguage, targetLanguage: language, engine: preferences.captionEngine }),
+        body: JSON.stringify({ text: item.sourceText, sourceLanguage, targetLanguage: language, engine: preferences.captionEngine, ...(preferences.captionEngine === "siliconflow" && preferences.siliconflowModel ? { model: preferences.siliconflowModel } : {}) }),
       })).then(async response => {
         const body = (await response.json()) as { translation?: string };
         return response.ok ? body.translation : undefined;
@@ -500,7 +526,7 @@ function YouTubeLearningPageContent() {
       return controller;
     });
     return () => controllers.forEach(controller => controller.abort());
-  }, [activeIndex, cue?.id, cues, languageMode, secondaryLanguage, sourceLanguage, targetLanguage, preferences.captionEngine, getAccessToken]);
+  }, [activeIndex, cue?.id, cues, languageMode, secondaryLanguage, sourceLanguage, targetLanguage, preferences.captionEngine, preferences.siliconflowModel, getAccessToken]);
 
   function openVideo(event: React.FormEvent) {
     event.preventDefault();
@@ -530,7 +556,7 @@ function YouTubeLearningPageContent() {
         fetch("/api/dictionary", { method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ word }), signal: controller.signal }),
         fetch("/api/translate", { method: "POST", headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ text: word, sourceLanguage, targetLanguage, engine: preferences.translationEngine }), signal: controller.signal }),
+          body: JSON.stringify({ text: word, sourceLanguage, targetLanguage, engine: preferences.translationEngine, ...(preferences.translationEngine === "siliconflow" && preferences.siliconflowModel ? { model: preferences.siliconflowModel } : {}) }), signal: controller.signal }),
       ]);
       const dictionary = (await dictionaryResponse.json()) as { entry?: {
         phonetic?: string; phonetics?: Array<{ text?: string; audio?: string }>;
@@ -599,6 +625,11 @@ function YouTubeLearningPageContent() {
         const saved = saveTranscript(window.localStorage, user.id, { videoId, language: sourceLanguage, sourceKind: importSourceKind, cues: parsed });
         setTranscriptSaved(true);
         setMessage(t(uiLanguage, "captionsSaved", { count: parsed.length, used: saved.totalSaved, max: MAX_SAVED_TRANSCRIPTS, evicted: saved.evictedCount ? t(uiLanguage, "trackReplaced") : "" }));
+        void getAccessToken().then(token => {
+          if (token) return saveCloudTranscript({ Authorization: `Bearer ${token}` }, { videoId, language: sourceLanguage, sourceKind: importSourceKind, cues: parsed });
+        }).catch(() => {
+          setMessage(t(uiLanguage, "transcriptCloudSyncError"));
+        });
       } catch {
         setMessage(t(uiLanguage, "captionsSession", { count: parsed.length }));
       }
@@ -607,7 +638,10 @@ function YouTubeLearningPageContent() {
   function removeTranscript() {
     if (!user) return;
     try {
-      if (transcriptSaved) removeSavedTranscript(window.localStorage, user.id, videoId);
+      if (transcriptSaved) {
+        removeSavedTranscript(window.localStorage, user.id, videoId);
+        void getAccessToken().then(token => { if (token) return deleteCloudTranscript({ Authorization: `Bearer ${token}` }, videoId); }).catch(() => {});
+      }
       resetShadowingCapture(); setDraftRows([]); setCaptionInput(""); setTranslations({});
       setSavedCueIds(new Set()); setCopiedCueId(""); setTranscriptDetached(false);
       studyRevision.current += 1; setSavingCueIds(new Set()); savingCueIdsRef.current.clear(); sentenceMutationIds.current.clear();
@@ -703,7 +737,7 @@ function YouTubeLearningPageContent() {
       if (!translatedText || translatedText === "Translation unavailable") {
         const translationResponse = await fetch("/api/translate", {
           method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ text: selected.sourceText, sourceLanguage, targetLanguage, engine: preferences.captionEngine }),
+          body: JSON.stringify({ text: selected.sourceText, sourceLanguage, targetLanguage, engine: preferences.captionEngine, ...(preferences.captionEngine === "siliconflow" && preferences.siliconflowModel ? { model: preferences.siliconflowModel } : {}) }),
         });
         const body = await translationResponse.json().catch(() => ({})) as { translation?: string };
         translatedText = translationResponse.ok ? body.translation?.trim() || "" : "";

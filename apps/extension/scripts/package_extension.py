@@ -3,13 +3,18 @@
 import json
 import os
 import re
+import argparse
 from pathlib import Path
 from urllib.parse import urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parents[1]
 source = root / ".output" / "chrome-mv3"
-destination = root.parent / "web" / "public" / "lingora-extension.zip"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--dev", action="store_true", help="allow a local API and write a development-only archive")
+args = parser.parse_args()
+destination = (root / ".output" / "lingora-extension-dev.zip" if args.dev
+               else root.parent / "web" / "public" / "lingora-extension.zip")
 origin = (os.environ.get("EXTENSION_API_ORIGIN") or
           (f"https://{os.environ['VERCEL_URL']}" if os.environ.get("VERCEL_URL") else "http://localhost:3000")).rstrip("/")
 parsed = urlparse(origin)
@@ -20,6 +25,8 @@ if parsed.scheme != "https" and parsed.netloc != "localhost:3000":
     raise SystemExit("EXTENSION_API_ORIGIN must use HTTPS outside localhost:3000")
 if os.environ.get("VERCEL") in {"1", "true"} and parsed.netloc == "localhost:3000":
     raise SystemExit("Vercel builds require EXTENSION_API_ORIGIN or VERCEL_URL; refusing to package a localhost API")
+if parsed.scheme != "https" and not args.dev:
+    raise SystemExit("Release packaging requires an HTTPS EXTENSION_API_ORIGIN; use --dev for a local archive")
 
 manifest_path = source / "manifest.json"
 if not manifest_path.is_file():

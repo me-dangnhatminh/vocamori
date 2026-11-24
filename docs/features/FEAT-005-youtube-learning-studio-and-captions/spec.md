@@ -108,6 +108,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-09` (`observed`)**: **Given** the YouTube catalog, **When** a learner submits a valid YouTube URL or video ID, **Then** the Studio opens for that video; malformed input displays an error without navigation.
 
 - **`AC-005-10` (`observed`)**: **Given** a learner typing into an editable control, including within a Shadow DOM, **When** a YouTube shortcut key is pressed, **Then** the Extension does not execute the shortcut.
+- **`AC-005-11` (`observed`)**: **Given** a Japanese or Chinese cue without spaces, **When** a learner submits a shadowing or dictation attempt, **Then** scoring aligns segmented words; where word segmentation is unavailable, CJK characters are compared individually.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `POST /api/words`, `POST /api/sentences` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -138,6 +139,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - `apps/extension/tests/cross-surface.test.cjs` (handoff validation and isolation)
 - `apps/extension/tests/extension.test.cjs` (`"caption translation, saving with context, and caption removal"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
 - `packages/shared/tests/shared.test.cjs` (Tests 5 & 6)
+- `supabase/tests/cloud_transcripts_and_sentence_srs.sql` (eight-track quota, account isolation and sentence-review replay with disposable SQL fixtures)
 
 ## 19. Known Gaps
 - The catalog URL form and Studio speech fallback are exercised in `scripts/test-phase-2a-browser.cjs` against a local Supabase stack; URL parsing also has Node coverage.

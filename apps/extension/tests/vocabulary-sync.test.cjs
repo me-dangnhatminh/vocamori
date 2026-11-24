@@ -6,7 +6,7 @@ const { runInNewContext } = require("node:vm");
 
 const root = resolve(__dirname, "..");
 const { outputFiles } = buildSync({
-  stdin: { contents: 'import { startBackground } from "./src/background/index.ts"; startBackground();', resolveDir: root },
+  stdin: { contents: 'import { startBackground } from "./src/background/index.ts"; import { syncPendingReviews, fetchAllWordsFromApi } from "./src/features/vocabulary/background.ts"; import { withSavedWordsMutation, withSyncQueueMutation } from "./src/shared/storage.ts"; globalThis.testSyncPendingReviews = syncPendingReviews; globalThis.testFetchAllWords = fetchAllWordsFromApi; globalThis.testWithSavedWordsMutation = withSavedWordsMutation; globalThis.testWithSyncQueueMutation = withSyncQueueMutation; startBackground();', resolveDir: root },
   bundle: true, write: false, format: "iife", platform: "browser", target: "chrome116",
   define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
 });
@@ -17,7 +17,7 @@ const userId = "reader";
 const session = { userId, email: "reader@example.com", accessToken: "token", refreshToken: "refresh",
   expiresAt: Math.floor(Date.now() / 1000) + 3600 };
 
-function harness(initial, respond, initialSync = {}) {
+function harness(initial, respond, initialSync = {}, hooks = {}) {
   const storage = { ...initial };
   const syncStorage = { ...initialSync };
   let onMessage;
@@ -28,20 +28,24 @@ function harness(initial, respond, initialSync = {}) {
     storage: { local: {
       async get(query) {
         if (query && !Array.isArray(query) && typeof query === "object") query = JSON.parse(JSON.stringify(query));
-        if (typeof query === "string") return { [query]: storage[query] };
-        if (Array.isArray(query)) return Object.fromEntries(query.map(key => [key, storage[key]]));
-        return Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback]));
+        const result = typeof query === "string" ? { [query]: storage[query] }
+          : Array.isArray(query) ? Object.fromEntries(query.map(key => [key, storage[key]]))
+          : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback]));
+        if (hooks.afterGet) await hooks.afterGet(query, result);
+        return result;
       },
       async set(values) { Object.assign(storage, values); },
       async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key]; },
     }, sync: { async get(keys) { return Object.fromEntries(keys.filter(key => key in syncStorage).map(key => [key, syncStorage[key]])); }, async set(values) { Object.assign(syncStorage, values); }, async remove() {} } },
   };
-  runInNewContext(background, { chrome, URL, TextEncoder, Date,
+  const context = { chrome, URL, TextEncoder, Date,
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++mutationSequence).padStart(12, "0")}` },
     fetch: (url, options) => respond(String(url).replace("http://localhost:3000", ""), options),
-  });
+  };
+  runInNewContext(background, context);
   const popup = { id: "test", url: "chrome-extension://test/vocabulary.html" };
-  return { storage, send: message => new Promise(resolve => onMessage(message, popup, resolve)) };
+  return { storage, syncReviews: context.testSyncPendingReviews, fetchAllWords: context.testFetchAllWords, withSavedWords: context.testWithSavedWordsMutation,
+    withSyncQueue: context.testWithSyncQueueMutation, send: message => new Promise(resolve => onMessage(message, popup, resolve)) };
 }
 const ok = body => ({ ok: true, status: 200, json: async () => body });
 
@@ -122,6 +126,166 @@ test("deck rename waits for an in-flight word save to finish", async () => {
   assert.equal(deckWrites, 0);
   releaseSave();
   await listing;
+});
+
+test("concurrent sync calls serialize edits and rerun for work queued during a pass", async () => {
+  let unblock, started;
+  const blocked = new Promise(resolve => { unblock = resolve; });
+  const firstStarted = new Promise(resolve => { started = resolve; });
+  const sent = [];
+  let concurrent = 0, maximum = 0;
+  const initialEdit = { mutationId: "first", id: wordId, word: "one", ownerId: userId, editedAt: 1, context: "first", translation: "" };
+  const { send, storage } = harness({ session, pendingWordEdits: [initialEdit] }, async (path, options) => {
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/decks") return ok({ decks: [] });
+    if (path.startsWith("/api/words?")) return ok({ words: [], nextOffset: null });
+    if (path === `/api/words/${wordId}` && options.method === "PATCH") {
+      concurrent++; maximum = Math.max(maximum, concurrent);
+      sent.push(JSON.parse(options.body).context);
+      if (sent.length === 1) { started(); await blocked; }
+      concurrent--;
+      return ok({});
+    }
+    throw new Error(`Unexpected ${path}`);
+  });
+  const first = send({ type: "list-words" });
+  await firstStarted;
+  const edit = send({ type: "update-word", id: wordId, word: "one", context: "second", translation: "" });
+  const otherCalls = Array.from({ length: 4 }, () => send({ type: "list-words" }));
+  // Wait until the new operation has actually entered the durable queue.
+  for (let attempt = 0; attempt < 1000 && !storage.pendingWordEdits.some(item => item.context === "second"); attempt++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.ok(storage.pendingWordEdits.some(item => item.context === "second"));
+  unblock();
+  await Promise.all([first, edit, ...otherCalls]);
+  assert.deepEqual(sent, ["first", "second"]);
+  assert.equal(maximum, 1);
+  assert.equal(storage.pendingWordEdits.length, 0);
+});
+
+test("a failed sync releases its lock so a later attempt can replay the queue", async () => {
+  let attempts = 0;
+  const queued = { mutationId: "first", id: wordId, word: "one", ownerId: userId, editedAt: 1, context: "first", translation: "" };
+  const { send, storage } = harness({ session, pendingWordEdits: [queued] }, async (path, options) => {
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/decks") return ok({ decks: [] });
+    if (path.startsWith("/api/words?")) return ok({ words: [], nextOffset: null });
+    if (path === `/api/words/${wordId}` && options.method === "PATCH") {
+      if (++attempts === 1) throw new Error("Offline");
+      return ok({});
+    }
+    throw new Error(`Unexpected ${path}`);
+  });
+  await send({ type: "list-words" });
+  assert.equal(storage.pendingWordEdits.length, 1);
+  await send({ type: "list-words" });
+  assert.equal(attempts, 2);
+  assert.equal(storage.pendingWordEdits.length, 0);
+});
+
+test("review sync retains the first owner's queue when the account changes in flight", async () => {
+  let release, markStarted;
+  const blocked = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const sent = [];
+  const review = (ownerId, clientMutationId) => ({ ownerId, clientMutationId, wordId, word: "one", grade: "good", reviewedAt: 1 });
+  const { storage, syncReviews } = harness({ session, pendingReviews: [review(userId, "first"), review("other", "second")] }, async (path, options) => {
+    assert.equal(path, "/api/reviews");
+    sent.push({ id: JSON.parse(options.body).clientMutationId, auth: options.headers.Authorization });
+    if (sent.length === 1) { markStarted(); await blocked; }
+    return ok({});
+  });
+  const first = syncReviews();
+  await started;
+  storage.session = { ...session, userId: "other", accessToken: "other-token" };
+  const more = Array.from({ length: 4 }, () => syncReviews());
+  release();
+  const settled = await Promise.allSettled([first, ...more]);
+  assert.equal(settled[0].status, "rejected");
+  assert.ok(settled.slice(1).every(result => result.status === "fulfilled"), "later callers receive their own rerun even after an earlier failure");
+  assert.deepEqual(sent, [{ id: "first", auth: "Bearer token" }, { id: "second", auth: "Bearer other-token" }]);
+  assert.equal(storage.pendingReviews.length, 1);
+  assert.equal(storage.pendingReviews[0].ownerId, userId);
+});
+
+test("offline move and rejected-word processing use the same lock order", async () => {
+  let acquired, release, readCache;
+  const held = new Promise(resolve => { acquired = resolve; });
+  const proceed = new Promise(resolve => { release = resolve; });
+  const cacheRead = new Promise(resolve => { readCache = resolve; });
+  const cached = { id: wordId, word: "one", deck: "Old", context: "", savedAt: 1, ownerId: userId };
+  const h = harness({ session, wordCache: { userId, words: [cached] } }, async () => { throw new Error("Offline"); }, {}, {
+    async afterGet(query) { if (query === "wordCache") readCache(); },
+  });
+  // Rejected-word processing takes the saved-word lock, then the sync-queue lock.
+  const rejection = h.withSavedWords(async () => { acquired(); await proceed; await h.withSyncQueue(async () => {}); });
+  await held;
+  const move = h.send({ type: "move-word", id: wordId, word: "one", deck: "New" });
+  await cacheRead;
+  for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve));
+  release();
+  let timer;
+  const result = await Promise.race([
+    Promise.all([rejection, move]),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("queue locks deadlocked")), 2000); }),
+  ]).finally(() => clearTimeout(timer));
+  assert.equal(result[1].ok, true);
+  assert.equal(h.storage.savedWords[0].deck, "New");
+});
+
+test("concurrent review syncs coalesce and replay newly queued grades in order", async () => {
+  let release, markStarted;
+  const blocked = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const sent = [];
+  const review = clientMutationId => ({ ownerId: userId, clientMutationId, wordId, word: "one", grade: "good", reviewedAt: sent.length + 1 });
+  const { storage, syncReviews } = harness({ session, pendingReviews: [review("first")] }, async (_path, options) => {
+    sent.push(JSON.parse(options.body).clientMutationId);
+    if (sent.length === 1) { markStarted(); await blocked; }
+    return ok({});
+  });
+  const first = syncReviews();
+  await started;
+  storage.pendingReviews.push(review("second"));
+  const more = Array.from({ length: 4 }, () => syncReviews());
+  release();
+  await Promise.all([first, ...more]);
+  assert.deepEqual(sent, ["first", "second"]);
+  assert.equal(storage.pendingReviews.length, 0);
+});
+
+test("concurrent offline grades are queued atomically without replacing another owner's review", async () => {
+  const foreign = { ownerId: "other", clientMutationId: "other-grade", wordId, word: "one", grade: "hard", reviewedAt: 1 };
+  const { storage, send } = harness({ session, pendingReviews: [foreign] }, async () => { throw new Error("Offline"); });
+  const result = await Promise.all([
+    send({ type: "review-word", id: wordId, word: "one", grade: "good" }),
+    send({ type: "review-word", id: wordId, word: "one", grade: "good" }),
+  ]);
+  assert.ok(result.every(item => item.ok && item.pending));
+  const own = storage.pendingReviews.filter(item => item.ownerId === userId);
+  assert.equal(own.length, 2);
+  assert.notEqual(own[0].clientMutationId, own[1].clientMutationId);
+  assert.equal(storage.pendingReviews.filter(item => item.ownerId === "other").length, 1);
+  assert.equal(storage.wordSrsMap[`${userId}:${wordId}`].reps, 2);
+});
+
+test("a review is not queued under another user when the account switches before enqueue", async () => {
+  let release, started, blocked = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const captured = new Promise(resolve => { started = resolve; });
+  const { storage, send } = harness({ session }, async () => { throw new Error("Offline"); }, {}, {
+    async afterGet(query) {
+      if (!blocked && query === "session") { blocked = true; started(); await gate; }
+    },
+  });
+  const request = send({ type: "review-word", id: wordId, word: "one", grade: "good" });
+  await captured;
+  storage.session = { ...session, userId: "other" };
+  release();
+  assert.match((await request).error, /Account changed/);
+  assert.equal(storage.pendingReviews, undefined);
+  assert.equal(storage.wordSrsMap, undefined);
 });
 
 test("invalid queued word is isolated while valid words continue syncing", async () => {
@@ -233,6 +397,16 @@ test("Side Panel loads every vocabulary page after the 500-word boundary", async
   assert.equal(result.words.length, 1001);
   assert.deepEqual(offsets, [0, 500, 1000]);
   assert.equal(storage.wordCache.words.length, 1001);
+});
+
+test("Side Panel rejects a repeated multi-page vocabulary cursor", async () => {
+  let requests = 0;
+  const { fetchAllWords } = harness({ session }, async () => {
+    requests++;
+    return ok({ words: [], nextCursor: requests % 2 ? "first" : "second" });
+  });
+  await assert.rejects(fetchAllWords(), /Invalid vocabulary cursor/);
+  assert.equal(requests, 3);
 });
 
 test("offline deletion stays hidden, retries, and never crosses account owners", async () => {

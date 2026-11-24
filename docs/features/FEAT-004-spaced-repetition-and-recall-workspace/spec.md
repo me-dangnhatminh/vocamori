@@ -24,7 +24,7 @@ related_docs:
 ## 1. Metadata
 - **Feature ID**: `FEAT-004`
 - **Status**: `draft`
-- **Implementation State**: `partial` (SM-2 scheduling, idempotent `review_vocab` RPC, Web `/learning/vocab` workspace, and Extension Side Panel practice are implemented; per-grade review event history in the Activity tab is explicitly noted as incomplete in `RecallDeckWorkspace.tsx:419` and tracked in [`PLAN-004`](plan.md))
+- **Implementation State**: `partial` (SM-2 scheduling, idempotent reviews, Web and Extension practice, and recent per-grade Activity history are implemented; see Known Gaps).
 - **Evidence Level**: `observed`
 - **Owner**: `shared-domain` / `backend` / `extension`
 
@@ -41,7 +41,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 ## 5. Scope
 - SM-2 computation (`computeSm2Review`), due checking (`isWordDue`), deck counts (`wordCounts`), and queue generation (`recallQueue`, `parseRecallSettings`) in `packages/shared/src/srs/index.ts`.
 - Cloze word masking (`maskWordInContext`) in `packages/shared/src/practice/index.ts`.
-- Server review endpoint (`POST /api/reviews`, `apps/web/src/features/learning-center/reviews-server.ts`) and `public.review_vocab` RPC (`supabase/migrations/20261026000000_learning_center.sql:399`).
+- Server review endpoints (`GET` and `POST /api/reviews`, `apps/web/src/features/learning-center/reviews-server.ts`) and `public.review_vocab` RPC (`supabase/migrations/20261026000000_learning_center.sql:399`).
 - Web study workspace (`RecallDeckWorkspace.tsx`) and Extension Side Panel practice stage (`apps/extension/src/ui/vocabulary.ts`, `practice-queue.ts`).
 
 ## 6. Out of Scope
@@ -55,6 +55,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`REQ-013`**: Compute SM-2 progressions for `again`, `hard`, `good`, and `easy` grades and persist reviews idempotently via `POST /api/reviews` (`clientMutationId`).
 - **`REQ-014`**: Provide Web `/learning/vocab` Deck Library, Deck Detail, Study Setup (`order`, `scope`, selected modes, `limit`, `direction`), and 4 interactive study modes (`flashcard`, `recall`, `dictation`, `quiz`) with keyboard shortcuts (`Space`, `1`–`4`). Multiple modes can be combined and custom session limits are supported.
 - **`REQ-015`**: Provide Extension Side Panel Practice (`flashcard`, `cloze`, `dictation`, `reverse`) snapshotting the session queue via `createPracticeQueue`.
+- The Deck Activity tab loads recent per-grade review events, supports retry on failure, and refreshes after grading. Equal-priority due words are ordered by due time.
 
 ## 9. Business Rules
 - **`BR-SRS-001`**: `isWordDue(word, now)` is `true` only when `word.srs` exists, `word.srs.stage !== "new"`, and `word.srs.dueAt <= now`.
@@ -105,9 +106,10 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`AC-004-07` (`observed`)**: **Given** matching review state, **When** a grade is computed by TypeScript and PostgreSQL, **Then** the interval and ease match, including Easy's two-day minimum, 9.99 ease cap and decimal ties; Web grading buttons display the interval calculated from the shared scheduler.
 
 - **`AC-004-08` (`observed`)**: **Given** a context containing repeated occurrences of a saved word, **When** Active Recall builds the prompt, **Then** every case-insensitive whole-word occurrence is masked; CJK terms are matched as substrings. Inflected forms are not implicitly masked.
+- **`AC-004-10` (`observed`)**: **Given** reviews of words in the selected Deck, **When** Activity loads, **Then** it displays recent grades and review times, with loading, empty and retry states. The API returns only the authenticated user's events.
 
 ## 15. Related API/Data Contracts
-- OpenAPI: `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
+- OpenAPI: `GET` and `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `review-word` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
 
 ## 16. Dependencies
@@ -134,9 +136,12 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `apps/extension/tests/vocabulary-sync.test.cjs` (`"review retries the same mutation ID and keeps the latest SRS"`, `"a partially synced review batch keeps the later offline grade visible"`)
 - `apps/extension/tests/practice-queue.test.cjs`
 - `supabase/tests/learning_center.sql`
+- `supabase/tests/srs_grade_parity.sql` and `packages/shared/tests/shared.test.cjs` (paired first-review cases for all four grades)
+- `apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx` (all-due pagination and in-session refresh regression cases currently fail)
 
 ## 19. Known Gaps
-1. **Detailed Per-Grade Review History (`RecallDeckWorkspace.tsx:419`)**: The Deck Activity sidebar tab explicitly notes: *"Lịch sử chi tiết từng mức đánh giá chưa có trong dữ liệu trả về của API"* because `GET /api/words` returns only current `vocabs` SRS columns and not historical rows from `public.reviews` (see [`PLAN-004`](plan.md)).
+1. **History scope**: Activity shows up to 30 events for words currently in the selected Deck. Moving a word changes where its history appears; deleting it cascades its review events. Browser integration coverage remains outstanding.
+2. **Web session snapshot**: The all-due queue omits unloaded pages, and refreshing the first page can make a remaining session card unavailable. The regression tests above document both failures.
 
 ## 20. Open Questions
 - None currently recorded for SM-2 parity.

@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, Clock3, FolderOpen, Layers3, MessageSquareText, Play } from "lucide-react";
 import { useLearningCenter } from "../../features/learning-center/LearningCenterContext";
 import { LearningCenterNav } from "../../features/learning-center/LearningCenterNav";
-import { translateFixedUi } from "@lingora/shared/i18n";
+import { t, translateFixedUi } from "@lingora/shared/i18n";
 
 interface Overview {
   wordCount: number;
@@ -26,14 +26,23 @@ export default function LearningCenterHome() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (ready && !user) router.replace("/");
   }, [ready, router, user]);
 
+  const retryLoad = useCallback(() => {
+    setError("");
+    setLoading(true);
+    setReloadTick(tick => tick + 1);
+  }, []);
+
   useEffect(() => {
     if (!ready || !user) return;
     let active = true;
+    setLoading(true);
+    setError("");
     void (async () => {
       try {
         const token = await getAccessToken();
@@ -49,7 +58,7 @@ export default function LearningCenterHome() {
       }
     })();
     return () => { active = false; };
-  }, [getAccessToken, ready, user]);
+  }, [getAccessToken, ready, user, reloadTick]);
 
   if (!ready || !user) return null;
 
@@ -68,12 +77,21 @@ export default function LearningCenterHome() {
         <div className="lc-home-hero-action">
           <span>{user.email}</span>
           <Link className="btn-solid" href={overview?.dueCount ? "/learning/vocab?start=due" : "/learning"}>
-            {overview?.dueCount ? uiLanguage === "vi" ? `Ôn ${overview.dueCount} từ đến hạn` : `Review ${overview.dueCount} due ${overview.dueCount === 1 ? "word" : "words"}` : ui("Choose a lesson")}<ArrowRight aria-hidden="true" size={17} />
+            {overview?.dueCount
+              ? overview.dueCount === 1
+                ? t(uiLanguage, "homeReviewDueOne")
+                : t(uiLanguage, "homeReviewDueMany", { count: overview.dueCount })
+              : ui("Choose a lesson")}<ArrowRight aria-hidden="true" size={17} />
           </Link>
         </div>
       </div>
       {loading && <p role="status">{ui("Loading your activity…")}</p>}
-      {error && <p className="auth-error" role="alert">{ui(error)}</p>}
+      {error && (
+        <div className="lc-inline-error" role="alert">
+          <p className="auth-error">{ui(error)}</p>
+          <button type="button" className="lc-nav-signout" onClick={retryLoad}>{t(uiLanguage, "tryAgain")}</button>
+        </div>
+      )}
       {overview && <>
         <section className="lc-stats" aria-label={ui("Learning progress")}>
           <Link href="/learning/vocab" className="lc-stat"><BookOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.wordCount}</strong><span>{ui("Saved words")}</span></Link>
@@ -84,7 +102,7 @@ export default function LearningCenterHome() {
         </section>
         <section className="lc-progress-card" aria-label={ui("Review progress")}>
           <div className="lc-section-heading"><div><span className="lc-kicker">{ui("RETENTION")}</span><h2>{ui("Words becoming familiar")}</h2></div><strong>{progress}%</strong></div>
-          <p>{uiLanguage === "vi" ? `Đã thành thạo ${overview.masteredCount}/${overview.wordCount} từ đã lưu · ${overview.reviewsLast7Days} lượt ôn trong 7 ngày qua` : `${overview.masteredCount} mastered of ${overview.wordCount} saved words · ${overview.reviewsLast7Days} reviews in the last 7 days`}</p>
+          <p>{t(uiLanguage, "homeMasteredProgress", { mastered: overview.masteredCount, total: overview.wordCount, reviews: overview.reviewsLast7Days })}</p>
           <div className="lc-progress-track" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={ui("Mastered words")}>
             <span style={{ width: `${progress}%` }} />
           </div>

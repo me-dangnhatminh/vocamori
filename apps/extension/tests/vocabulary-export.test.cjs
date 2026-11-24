@@ -1,0 +1,43 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { buildSync } = require("esbuild");
+const { resolve } = require("node:path");
+const { runInNewContext } = require("node:vm");
+
+test("CSV export button handles an empty library and downloads the current words with escaped fields", async () => {
+  const output = buildSync({
+    entryPoints: [resolve(__dirname, "../src/ui/export-vocabulary.ts")], bundle: true,
+    platform: "node", format: "cjs", write: false,
+  }).outputFiles[0].text;
+  let blob;
+  const revoked = [];
+  const links = [];
+  const context = {
+    module: { exports: {} }, exports: {}, Blob, Date,
+    URL: { createObjectURL(value) { blob = value; return "blob:lingora"; }, revokeObjectURL(value) { revoked.push(value); } },
+    document: { createElement(tag) {
+      assert.equal(tag, "a");
+      const link = { clicked: false, click() { this.clicked = true; } };
+      links.push(link);
+      return link;
+    } },
+  };
+  runInNewContext(output, context);
+  const button = { addEventListener(name, callback) { assert.equal(name, "click"); this.click = callback; } };
+  let words = [];
+  let empty = 0;
+  const exported = [];
+  context.module.exports.bindVocabularyExport(button, () => words, () => empty++, count => exported.push(count));
+  button.click();
+  assert.equal(empty, 1);
+  assert.equal(links.length, 0);
+  words = [{ word: 'say "hello"', translation: "one, two", phonetic: "/hɛloʊ/", deck: "", context: "first\nsecond", url: "https://example.com/", savedAt: Date.parse("2026-01-02T00:00:00Z") }];
+  button.click();
+  assert.equal(blob.type, "text/csv;charset=utf-8");
+  assert.equal(await blob.text(), 'Word,Translation,Phonetic,Deck,Context,URL,SavedAt,SRS_Stage\n"say ""hello""","one, two","/hɛloʊ/","My words","first\nsecond","https://example.com/","2026-01-02T00:00:00.000Z","new"');
+  assert.equal(links[0].href, "blob:lingora");
+  assert.match(links[0].download, /^lingora-vocabulary-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(links[0].clicked, true);
+  assert.deepEqual(revoked, ["blob:lingora"]);
+  assert.deepEqual(exported, [1]);
+});

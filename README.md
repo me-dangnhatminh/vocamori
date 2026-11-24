@@ -26,8 +26,8 @@ pnpm dev:web
 
 ```sh
 pnpm typecheck                       # Kiểm tra kiểu toàn workspace
-pnpm test                            # Kiểm tra web, extension và các package có test
-pnpm build:web                       # Đóng gói extension và build Next.js
+pnpm test                            # Build extension và chạy test Web, Extension và các package
+pnpm build:web                       # Cần EXTENSION_API_ORIGIN HTTPS để đóng gói và build
 pnpm build:ext                       # Chỉ build extension
 pnpm package:extension               # Chỉ tạo gói extension
 pnpm --filter @lingora/ui typecheck  # Kiểm tra kiểu package UI
@@ -47,9 +47,9 @@ Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm sup
 
 Trên Vercel, đặt **Root Directory** là `apps/web`. Bản build web gọi lệnh ở gốc workspace để tạo `apps/web/public/lingora-extension.zip` trước khi chạy Next.js.
 
-Lệnh build trên Vercel sẽ từ chối gói extension nếu API vẫn trỏ về localhost. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
+Lệnh đóng gói phát hành từ chối API localhost trong mọi môi trường. Để tạo gói thử cục bộ sau `pnpm build:ext`, chạy `python3 apps/extension/scripts/package_extension.py --dev`; gói thử nằm trong `apps/extension/.output/`. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
 
-Schema mới có năm phiên bản migration: `20261025000000_core_v1.sql`, `20261026000000_learning_center.sql`, `20261027000000_deck_management.sql` và `20261028000000_vocab_sync_and_crud.sql` và `20261030000000_vocab_mutation_revision.sql`. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Database cục bộ của repo đã được nâng cấp và kiểm tra giữ nguyên dữ liệu. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
+Schema được quản lý bằng các migration theo thứ tự trong [`supabase/migrations/`](supabase/migrations/). Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
 
 ## Tài liệu & Quản trị AI-First
 

@@ -174,18 +174,60 @@ export type Database = {
           source_language: string; target_language: string; source_url: string;
           timestamp_ms: number | null; saved_at: string;
           client_mutation_id: string | null;
+          review_stage: "new" | "learning" | "review" | "mastered";
+          interval_days: number; ease_factor: number; reps: number; lapses: number;
+          due_at: string; last_reviewed_at: string | null;
         };
         Insert: {
           id?: string; user_id: string; source_text: string; translated_text?: string;
           source_language?: string; target_language?: string; source_url?: string;
           timestamp_ms?: number | null; saved_at?: string;
           client_mutation_id?: string | null;
+          review_stage?: "new" | "learning" | "review" | "mastered";
+          interval_days?: number; ease_factor?: number; reps?: number; lapses?: number;
+          due_at?: string; last_reviewed_at?: string | null;
         };
         Update: {
-          id?: string; user_id?: string; source_text?: string; translated_text?: string;
+          id?: string; user_id: string; source_text?: string; translated_text?: string;
           source_language?: string; target_language?: string; source_url?: string;
           timestamp_ms?: number | null; saved_at?: string;
           client_mutation_id?: string | null;
+          review_stage?: "new" | "learning" | "review" | "mastered";
+          interval_days?: number; ease_factor?: number; reps?: number; lapses?: number;
+          due_at?: string; last_reviewed_at?: string | null;
+        };
+        Relationships: [];
+      };
+      sentence_reviews: {
+        Row: {
+          id: string; user_id: string; sentence_id: string; client_mutation_id: string;
+          grade: "again" | "hard" | "good" | "easy"; reviewed_at: string;
+        };
+        Insert: {
+          id?: string; user_id: string; sentence_id: string; client_mutation_id: string;
+          grade: "again" | "hard" | "good" | "easy"; reviewed_at?: string;
+        };
+        Update: {
+          id?: string; user_id?: string; sentence_id?: string; client_mutation_id?: string;
+          grade?: "again" | "hard" | "good" | "easy"; reviewed_at?: string;
+        };
+        Relationships: [];
+      };
+      user_transcripts: {
+        Row: {
+          id: string; user_id: string; video_id: string; language: string;
+          source_kind: "paste" | "file" | "extension"; cues: Json;
+          saved_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; user_id: string; video_id: string; language: string;
+          source_kind: "paste" | "file" | "extension"; cues: Json;
+          saved_at?: string; updated_at?: string;
+        };
+        Update: {
+          id?: string; user_id?: string; video_id?: string; language?: string;
+          source_kind?: "paste" | "file" | "extension"; cues?: Json;
+          saved_at?: string; updated_at?: string;
         };
         Relationships: [];
       };
@@ -202,11 +244,18 @@ export type Database = {
           id?: string; user_id?: string; vocab_id?: string; client_mutation_id?: string;
           grade?: "again" | "hard" | "good" | "easy"; reviewed_at?: string;
         };
-        Relationships: [];
+        Relationships: [{ foreignKeyName: "reviews_vocab_id_fkey"; columns: ["vocab_id"]; isOneToOne: false; referencedRelation: "vocabs"; referencedColumns: ["id"] }];
       };
     };
     Views: { [_ in never]: never };
     Functions: {
+      merge_user_preferences: { Args: { p_patch: Json }; Returns: { settings: Json; updated_at: string }[] };
+      list_decks_with_counts: { Args: Record<PropertyKey, never>; Returns: { name: string; word_count: number }[] };
+      filter_user_vocabs: { Args: { p_deck?: string; p_search?: string; p_status?: string }; Returns: Database["public"]["Tables"]["vocabs"]["Row"][] };
+      edit_user_vocab: { Args: { p_id: string; p_updates: Json }; Returns: Database["public"]["Tables"]["vocabs"]["Row"][] };
+      move_user_vocabs: { Args: { p_ids: string[]; p_deck: string }; Returns: Array<{ id: string }> };
+      delete_user_vocabs: { Args: { p_ids?: string[]; p_word?: string; p_target_language?: string }; Returns: Array<{ id: string }> };
+      delete_user_vocab: { Args: { p_id: string; p_revision?: string }; Returns: string };
       upsert_user_vocabs: { Args: { p_rows: Json }; Returns: number };
       ensure_lexemes: {
         Args: { p_entries: Json };
@@ -217,6 +266,14 @@ export type Database = {
       delete_deck: { Args: { p_name: string }; Returns: Json };
       review_vocab: {
         Args: { p_vocab_id: string; p_grade: string; p_mutation_id: string };
+        Returns: Json;
+      };
+      save_user_transcript: {
+        Args: { p_video_id: string; p_language: string; p_source_kind: string; p_cues: Json };
+        Returns: Json;
+      };
+      review_sentence: {
+        Args: { p_sentence_id: string; p_grade: string; p_mutation_id: string };
         Returns: Json;
       };
       learning_overview: { Args: Record<PropertyKey, never>; Returns: Json };

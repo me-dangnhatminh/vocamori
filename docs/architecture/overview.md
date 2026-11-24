@@ -104,7 +104,7 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 ### 3.1 `apps/web` (Next.js 15 Application)
 - **App Router Pages (`apps/web/src/app/`)**:
   - `layout.tsx`: Loads `@lingora/ui/tokens.css`, global styles, theme initialization script (`lingora-theme` in `localStorage`), and wraps the app in `<LearningCenterProvider>` and the durable deletion coordinator.
-  - `page.tsx`: Public landing page with interactive caption/word-shelf preview (`lingora-demo-saved-words` in `localStorage`), extension download link (`/lingora-extension.zip`), and authentication modal.
+  - `page.tsx`: Public landing page with interactive caption/word-shelf preview (`lingora-demo-saved-words` in `localStorage`), extension download link (`/lingora-extension.zip`), and authentication modal. `/settings` lets signed-in users configure language, translation engines, SiliconFlow model and local appearance.
   - `home/page.tsx`: Authenticated dashboard calling `GET /api/learning/overview`.
   - `learning/page.tsx`: Hub to choose between YouTube Studio and Vocabulary Review.
   - `learning/vocab/page.tsx`: Renders `<RecallDeckWorkspace />` (Deck Library, Deck Detail, Study Session, and Saved Sentences tab).
@@ -202,4 +202,4 @@ sequenceDiagram
 3. **Web Prebuild & Vercel Deployment (`pnpm build:web`)**:
    - `apps/web/package.json` defines `"prebuild": "pnpm --dir ../.. package:extension"`.
    - Every `next build` automatically packages the extension into `apps/web/public/lingora-extension.zip` so users can download the extension directly from the web landing page (`/lingora-extension.zip`).
-   - On Vercel (`VERCEL=1`), both `wxt.config.ts` and `package_extension.py` fail the build if `EXTENSION_API_ORIGIN` / `VERCEL_URL` resolves to `http://localhost:3000`.
+   - Release packaging rejects non-HTTPS origins in every environment. A separate `--dev` archive supports localhost; Vercel builds still reject it.

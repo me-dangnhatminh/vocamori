@@ -16,7 +16,7 @@
   --primitive-ink: #292524;
   --primitive-muted: #78716c;
   --primitive-danger: #b42318;
-  --primitive-danger-dark: #f87171;
+  --primitive-danger-dark: #ffa3a3;
   --primitive-success: #15803d;
   --primitive-success-soft: #dcfce7;
   --primitive-warning: #b45309;
@@ -59,6 +59,7 @@
 
   /* 3. Semantic Status & Feedback Tokens */
   --color-danger: var(--primitive-danger);
+  --color-on-danger: var(--primitive-white);
   --color-danger-soft: #fee2e2;
   --color-success: var(--primitive-success);
   --color-success-soft: var(--primitive-success-soft);
@@ -109,6 +110,22 @@
   --color-study-accent-hover: #bec6ff;
   --color-study-accent-soft: rgb(163 174 252 / 10%);
   --color-study-on-accent: #141827;
+
+  /* Light counterpart for opt-in Learning Center surfaces. */
+  --color-study-light-page: var(--primitive-cream);
+  --color-study-light-workspace: var(--primitive-lavender);
+  --color-study-light-surface: var(--primitive-white);
+  --color-study-light-raised: var(--primitive-sage);
+  --color-study-light-hover: var(--primitive-sage-light);
+  --color-study-light-line: var(--primitive-border);
+  --color-study-light-line-strong: var(--primitive-muted);
+  --color-study-light-text: var(--primitive-ink);
+  --color-study-light-secondary: #44403c;
+  --color-study-light-muted: #44403c;
+  --color-study-light-accent: #075d60;
+  --color-study-light-accent-hover: #06494b;
+  --color-study-light-accent-soft: #e1f2ef;
+  --color-study-light-on-accent: var(--primitive-white);
 
   /* 7. Typography Tokens */
   --font-sans: Outfit, Arial, sans-serif;
@@ -231,14 +248,16 @@
     --color-border-strong: #6e655f;
     --color-action-on-dark: #292524;
     --color-danger: var(--primitive-danger-dark);
+    --color-on-danger: var(--primitive-ink);
     --color-danger-soft: rgb(248 113 113 / 16%);
     --color-success: #4ade80;
     --color-success-soft: rgb(74 222 128 / 16%);
     --color-warning: #fbbf24;
     --color-warning-soft: rgb(251 191 36 / 16%);
-    --color-info: #38bdf8;
+    --color-info: #7dd3fc;
     --color-info-soft: rgb(56 189 248 / 16%);
-    --color-focus-ring: rgb(163 174 252 / 35%);
+    --color-focus: #b9c2ff;
+    --color-focus-ring: rgb(185 194 255 / 60%);
     --color-srs-new-bg: rgb(56 189 248 / 16%);
     --color-srs-new-text: #7dd3fc;
     --color-srs-learning-bg: rgb(251 191 36 / 16%);
@@ -268,14 +287,16 @@
   --color-border-strong: #6e655f;
   --color-action-on-dark: #292524;
   --color-danger: var(--primitive-danger-dark);
+  --color-on-danger: var(--primitive-ink);
   --color-danger-soft: rgb(248 113 113 / 16%);
   --color-success: #4ade80;
   --color-success-soft: rgb(74 222 128 / 16%);
   --color-warning: #fbbf24;
   --color-warning-soft: rgb(251 191 36 / 16%);
-  --color-info: #38bdf8;
+  --color-info: #7dd3fc;
   --color-info-soft: rgb(56 189 248 / 16%);
-  --color-focus-ring: rgb(163 174 252 / 35%);
+  --color-focus: #b9c2ff;
+  --color-focus-ring: rgb(185 194 255 / 60%);
   --color-srs-new-bg: rgb(56 189 248 / 16%);
   --color-srs-new-text: #7dd3fc;
   --color-srs-learning-bg: rgb(251 191 36 / 16%);
@@ -305,5 +326,15 @@
   --color-action-primary: var(--color-study-accent);
   --color-action-primary-hover: var(--color-study-accent-hover);
   --color-action-on-primary: var(--color-study-on-accent);
+  --color-danger: var(--primitive-danger-dark);
+  --color-on-danger: var(--primitive-ink);
+  --color-danger-soft: rgb(248 113 113 / 16%);
+  --color-success: #4ade80;
+  --color-success-soft: rgb(74 222 128 / 16%);
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgb(251 191 36 / 16%);
+  --color-info: #7dd3fc;
+  --color-info-soft: rgb(56 189 248 / 16%);
   --color-focus: var(--color-study-accent);
+  --color-focus-ring: rgb(163 174 252 / 60%);
 }

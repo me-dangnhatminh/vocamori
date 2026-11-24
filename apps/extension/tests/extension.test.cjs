@@ -105,12 +105,15 @@ test("Vercel packaging requires a deployed Next.js API origin", () => {
 
 test("packaging keeps the WXT API origin and runtime assets", () => {
   const script = `${__dirname}/../scripts/package_extension.py`;
-  const output = execFileSync("python3", [script], {
+  assert.throws(() => execFileSync("python3", [script], {
+    env: { ...process.env, VERCEL: "", VERCEL_URL: "", EXTENSION_API_ORIGIN: "http://localhost:3000" }, stdio: "pipe"
+  }), /Release packaging requires an HTTPS EXTENSION_API_ORIGIN/);
+  const output = execFileSync("python3", [script, "--dev"], {
     env: { ...process.env, EXTENSION_API_ORIGIN: "http://localhost:3000" },
     encoding: "utf8"
   });
   const zipPath = output.trim();
-  assert.equal(zipPath.endsWith("public/lingora-extension.zip"), true);
+  assert.equal(zipPath.endsWith(".output/lingora-extension-dev.zip"), true);
   const listing = execFileSync("unzip", ["-p", zipPath, "background.js"], { encoding: "utf8" });
   const manifest = JSON.parse(execFileSync("unzip", ["-p", zipPath, "manifest.json"], { encoding: "utf8" }));
   const members = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).trim().split("\n");
@@ -479,10 +482,15 @@ test("selected word card saves with the heart and toggles known status separatel
   known.listeners.click();
   assert.equal(storageChanges.at(-1).knownWords[0], "minutes");
   assert.equal(known.title, "Đã biết");
+  const deckSelect = bubble.querySelector(".word-deck-select");
+  deckSelect.value = "Travel";
+  deckSelect.listeners.change();
+  assert.equal(messages.filter(message => message.type === "select-save-deck").at(-1).deck, "Travel", "an unsaved word changes the default destination");
+  assert.equal(messages.some(message => message.type === "move-word"), false, "choosing the destination of an unsaved word must not move an existing word");
   saved.listeners.click();
   assert.equal(messages.filter(message => message.type === "save-word").at(-1).item.context, "Take three minutes.");
+  assert.equal(messages.filter(message => message.type === "save-word").at(-1).item.deck, "Travel");
   assert.equal(saved.title, "Xóa từ");
-  const deckSelect = bubble.querySelector(".word-deck-select");
   assert.equal(deckSelect.value, "Travel", "saved word displays its actual deck");
   onStorageChanged({ activeDeck: { newValue: "My words" } }, "sync");
   assert.equal(deckSelect.value, "Travel", "changing default deck must not replace the saved word's deck");
@@ -811,6 +819,35 @@ test("background translates only valid YouTube caption requests", async () => {
   assert.equal(fetches, 1);
   assert.equal((await send(message, "https://example.com/")).error, "Unsupported page");
   assert.equal((await send({ ...message, language: "invalid" })).error, "Invalid caption or language");
+});
+
+test("SiliconFlow translations use the saved model and caption cache distinguishes model changes", async () => {
+  let onMessage;
+  let model = "vendor/first";
+  const requests = [];
+  runInNewContext(readExtension("background.js"), {
+    chrome: {
+      runtime: { onMessage: { addListener: callback => { onMessage = callback; } } },
+      storage: {
+        sync: { get: async () => ({ siliconflowModel: model }) },
+        local: { get: async () => ({}) },
+      },
+    },
+    URL, TextEncoder, Date,
+    fetch: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ translation: `Result ${requests.length}` }) };
+    },
+  });
+  const send = message => new Promise(resolve => onMessage(message, { tab: { url: "https://www.youtube.com/watch?v=123" } }, resolve));
+  const caption = { type: "translate-caption", source: "Hello again", sourceLanguage: "en", language: "vi", engine: "siliconflow" };
+  assert.equal((await send(caption)).translation, "Result 1");
+  assert.equal((await send(caption)).translation, "Result 1");
+  model = "vendor/second";
+  assert.equal((await send(caption)).translation, "Result 2");
+  assert.deepEqual(requests.map(request => request.model), ["vendor/first", "vendor/second"]);
+  await send({ type: "translate-selection", text: "A whole sentence", sourceLanguage: "en", language: "vi", engine: "siliconflow", model: "explicit/model" });
+  assert.equal(requests[2].model, "explicit/model");
 });
 
 test("selection translation accepts 2,000 characters and rejects 2,001", async () => {

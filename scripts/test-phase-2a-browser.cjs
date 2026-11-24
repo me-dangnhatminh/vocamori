@@ -14,6 +14,8 @@ const root = resolve(__dirname, "..");
 const testPort = process.env.TEST_WEB_PORT || "3000";
 if (!/^\d+$/.test(testPort) || Number(testPort) < 1 || Number(testPort) > 65535) throw new Error("Invalid TEST_WEB_PORT");
 const webOrigin = `http://localhost:${Number(testPort)}`;
+const testDbContainer = process.env.TEST_DB_CONTAINER || "supabase_db_lingora";
+if (!/^supabase_db_[A-Za-z0-9_-]+$/.test(testDbContainer)) throw new Error("Invalid test database container name");
 const testWebDir = process.env.TEST_WEB_DIR ? realpathSync(process.env.TEST_WEB_DIR) : join(root, "apps/web");
 const extension = realpathSync(process.env.TEST_EXTENSION_DIR || join(root, "apps/extension/.output/chrome-mv3"));
 const manifest = JSON.parse(readFileSync(join(extension, "manifest.json"), "utf8"));
@@ -314,12 +316,26 @@ async function main() {
   const worker = await waitFor(async () => (await targets()).find(target => target.type === "service_worker" && target.url === `chrome-extension://${extensionId}/background.js`));
   const browser = await cdp((await (await fetch(`${endpoint}/json/version`)).json()).webSocketDebuggerUrl);
   assert.equal((await browser.call("Target.closeTarget", { targetId: worker.id })).success, true);
+  const bridgeOwner = await studio.evaluate(`(async () => {
+    const requestId = crypto.randomUUID();
+    return await new Promise(resolve => {
+      const timeout = setTimeout(() => { window.removeEventListener('message', receive); resolve(null); }, 5000);
+      function receive(event) {
+        if (event.source !== window || event.origin !== location.origin || event.data?.channel !== 'lingora.auth.v1' ||
+          event.data?.direction !== 'extension' || event.data?.requestId !== requestId) return;
+        clearTimeout(timeout); window.removeEventListener('message', receive); resolve(event.data.result?.userId || null);
+      }
+      window.addEventListener('message', receive);
+      window.postMessage({channel:'lingora.auth.v1', direction:'web', requestId, type:'bridge-status', payload:{}}, location.origin);
+    });
+  })()`);
+  assert.equal(bridgeOwner, session.userId, "Web bridge must recover the owning session after worker restart");
   await delay(5700);
   await panel.evaluate('chrome.runtime.sendMessage({type:"auth-state"})');
   await waitFor(async () => !(await words()).some(entry => entry.id === item.id));
   const pending = await panel.evaluate('(async()=> (await chrome.storage.local.get("pendingUndoDeletions")).pendingUndoDeletions || [])()');
   assert.equal(pending.some(entry => entry.id === staged.operation.id), false);
-  console.log("PASS: staged deletion survived a worker stop and was committed after restart.");
+  console.log("PASS: Web bridge and staged deletion recovered after the Extension worker restarted.");
 
   const extensionConflictWord = `crosssurface${randomUUID().replaceAll("-", "").slice(0, 8)}`;
   const extensionPayload = { word: extensionConflictWord, lemma: extensionConflictWord, partOfSpeech: "noun", context: "initial", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" };
@@ -415,7 +431,14 @@ async function main() {
   assert.equal((await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify(editPayload) })).status, 200);
   const editItem = (await words()).find(entry => entry.word === editWord);
   assert.ok(editItem?.id);
+  const filteredResponse = await fetch(`${webOrigin}/api/words?${new URLSearchParams({ deck: "My words", q: editWord, status: "new" })}`, { headers: { authorization } });
+  assert.equal(filteredResponse.status, 200);
+  assert.ok((await filteredResponse.json()).words.some(entry => entry.id === editItem.id), "Filtered vocabulary must include the matching owned word");
   assert.equal((await fetch(`${webOrigin}/api/reviews`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ wordId: editItem.id, grade: "good", clientMutationId: randomUUID() }) })).status, 200);
+  const historyResponse = await fetch(`${webOrigin}/api/reviews?limit=30`, { headers: { authorization } });
+  assert.equal(historyResponse.status, 200);
+  const history = await historyResponse.json();
+  assert.ok(history.reviews.some(entry => entry.wordId === editItem.id && entry.grade === "good"), "Review history includes the recorded grade");
   const reviewedItem = (await words()).find(entry => entry.id === editItem.id);
   assert.ok(reviewedItem.srs.reps > 0, "The fixture has review progress before editing");
   await studio.call("Page.reload");
@@ -633,7 +656,7 @@ main().catch(error => { console.error(error.stack || error.message); process.exi
   stop(chrome); stop(web);
   for (const testUserId of [userId, otherUserId].filter(Boolean)) {
     try {
-      execFileSync("docker", ["exec", "supabase_db_lingora", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c",
+      execFileSync("docker", ["exec", testDbContainer, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c",
         `DELETE FROM auth.users WHERE id = '${testUserId}'::uuid AND email LIKE 'phase2a-%@example.com'`], { stdio: "ignore" });
     } catch { console.error("Failed to remove the disposable local test account."); process.exitCode = 1; }
   }

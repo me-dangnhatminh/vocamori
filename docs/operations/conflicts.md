@@ -32,13 +32,22 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 | Conflict ID | Severity | Category | Summary | Status | Canonical Owner |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CONFLICT-018`](#conflict-018-rate-limit-store-outage-policy) | **High** | Supplied plan vs security standard | The plan calls for a bounded local fallback during Redis outages; the security standard requires production HTTP 503. | `open` | `DOC-STD-003` / operations |
+| [`CONFLICT-019`](#conflict-019-overdue-order-across-priority-ranks) | **Medium** | Supplied plan vs product rule | The plan says more overdue words always come first; the feature specification orders due review words before due learning words. | `open` | `FEAT-004` / product |
+| [`CONFLICT-020`](#conflict-020-transcript-sync-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The feature specification says transcripts do not sync; the HTTP contract and local implementation provide cloud sync. | `open` | `FEAT-005` / `DOC-CONTRACT-001` |
+| [`CONFLICT-021`](#conflict-021-saved-sentence-review-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The feature specification describes temporary sentence practice; the HTTP contract and UI persist graded SRS reviews. | `open` | `FEAT-003` / `DOC-CONTRACT-001` |
 | [`CONFLICT-012`](#conflict-012-editing-a-words-surface-form-and-vocabulary-identity) | **Medium** | Product rule vs remediation plan | The user confirmed that surface-form edits retain the lemma and existing lexeme-based uniqueness. | `resolved` | `FEAT-003` / `DOC-PROD-003` |
+| [`CONFLICT-013`](#conflict-013-preference-patch-validation) | **Medium** | Product rule vs supplied plan | Retain atomic preference validation. | `resolved` | `FEAT-007` |
+| [`CONFLICT-014`](#conflict-014-transcript-track-quota) | **Medium** | Product rule vs supplied plan | Retain the eight-track quota. | `resolved` | `FEAT-005` |
+| [`CONFLICT-015`](#conflict-015-mastered-interval-threshold) | **Medium** | Product rule vs supplied plan | The proposed uniform threshold conflicts with existing grade-specific rules; retain current behavior pending an explicit product change. | `open` | `FEAT-004` |
+| [`CONFLICT-017`](#conflict-017-automatic-credential-free-linked-session-recovery-vs-publishable-key-boundary) | **Medium** | Session recovery goal (`P1-DEBT-01`) vs runtime trust boundary | Automatic credential-free Web recovery after linked Extension token expiry cannot mint an independent Supabase session without credentials or a forbidden service-role key. | `open` | `FEAT-001` / `DOC-STD-003` |
+| [`CONFLICT-016`](#conflict-016-shared-dictionary-cache-write-trust) | **High** | Shared cache integrity vs runtime trust boundary | A public read-through cache cannot safely write shared lexical records through the publishable-key client without a trusted ingestion identity. | `open` | `FEAT-002` / `DOC-ARCH-002` |
 | [`CONFLICT-001`](#conflict-001-sm-2-easy-grade-interval-formula-divergence-between-ts-and-sql) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical Easy interval and ease-cap drift; TypeScript now follows SQL. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
 | [`CONFLICT-009`](#conflict-009-sm-2-floating-point-rounding-diverges-from-sql-numeric) | **Medium** | Implementation Drift (`TS` vs `SQL`) | Historical binary rounding drift; TypeScript now uses decimal-aligned integer arithmetic. | `resolved` | `FEAT-004` / `DOC-PROD-003` |
 | [`CONFLICT-010`](#conflict-010-chrome-storage-drops-undefined-session-default) | **High** | Runtime discrepancy (Chrome vs test mock) | Offline sync could omit the session when Chrome serialized an `undefined` storage default. | `resolved` | `FEAT-003` / `REQ-011` |
 | [`CONFLICT-011`](#conflict-011-transcript-import-limits-in-remediation-plan) | **Medium** | Product rule vs remediation plan | The remediation plan proposed 2,000 cues and duplicate start times; the user confirmed the existing 500-cue limit and strictly increasing starts. | `resolved` | `FEAT-005` / `DOC-PROD-003` |
 | [`CONFLICT-002`](#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog) | **Low** | Contract Discrepancy (`Extension` vs `API`) | The user-directed remediation aligns Extension selection with the 2,000-character API limit. | `resolved` | `FEAT-002` / `DOC-CONTRACT-001` |
-| [`CONFLICT-003`](#conflict-003-siliconflow-preference-key-validated-in-shared-schema-but-absent-from-ui-and-web-preferences-state) | **Low** | Incomplete Wiring (`Shared` vs `UI`) | `ALLOWED_PREFERENCE_KEYS` includes `"siliconflowModel"`, but neither `UserPreferencesState` (Web) nor Extension UI exposes a setting control for it. | `open` | `FEAT-007` / `DOC-CONTRACT-001` |
+| [`CONFLICT-003`](#conflict-003-siliconflow-preference-key-validated-in-shared-schema-but-absent-from-ui-and-web-preferences-state) | **Low** | Incomplete Wiring (`Shared` vs `UI`) | Web settings now exposes the model and both Web and Extension forward the synchronized value. | `resolved` | `FEAT-007` / `DOC-CONTRACT-001` |
 | [`CONFLICT-004`](#conflict-004-bilingualparagraphmode-preference-key-validated-in-shared-schema-but-unimplemented-in-content-scripts) | **Low** | Unimplemented Preference (`Shared` vs `Extension`) | `ALLOWED_PREFERENCE_KEYS` allows `"bilingualParagraphMode"`, but no content script or web view reads or acts on this setting. | `open` | `FEAT-006` / `FEAT-007` |
 | [`CONFLICT-005`](#conflict-005-ontolex-lemon-sense-and-pronunciation-tables-provisioned-in-sql-but-unused-by-dictionary-api) | **Low** | Schema vs Runtime Drift (`SQL` vs `Server`) | Migration V2 creates 6 OntoLex-Lemon sense/pronunciation/example tables, but `dictionary/server.ts` queries `api.dictionaryapi.dev` live without reading or populating them. | `open` | `DOC-ARCH-002` / `FEAT-002` |
 | [`CONFLICT-006`](#conflict-006-lingora-ui-react-component-library-is-tested-but-largely-bypassed-by-web-and-extension-views) | **Low** | Architectural Drift (`@lingora/ui` vs `apps/*`) | `packages/ui` implements 20+ React components (`Button`, `Card`, `Dialog`, `Tabs`, `ToastProvider`), but `apps/web` and `apps/extension` only import `@lingora/ui/tokens.css` and write custom CSS/DOM markup. | `open` | `DOC-ARCH-001` / `DOC-STD-001` |
@@ -48,6 +57,57 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 ---
 
 ## 2. Detailed Conflict Records
+
+### `CONFLICT-020`: Transcript Sync Specification Drift
+
+- **Conflicting sources**: `docs/features/FEAT-005-youtube-learning-studio-and-captions/spec.md:146` says custom transcripts do not sync across devices. `docs/contracts/openapi.yaml:754` documents cloud transcripts and `apps/web/src/features/learning-center/transcripts-server.ts:34-88` implements their list/save endpoints.
+- **Impact and owner**: The feature specification understates the implemented cross-device behavior. `FEAT-005` / product and the HTTP contract owner must reconcile the documented lifecycle and failure behavior.
+- **Agent guardrail**: A disposable local two-profile test observed synchronization; this does not establish Preview or production behavior. Do not alter the cloud or local-storage contract without the owners' decision.
+
+### `CONFLICT-021`: Saved Sentence Review Specification Drift
+
+- **Conflicting sources**: `docs/features/FEAT-003-vocabulary-decks-and-sync/spec.md:60` describes sentence practice as temporary and says it does not alter scheduling. `docs/contracts/openapi.yaml:618` documents a persisted review, which `apps/web/src/features/learning-center/SavedSentencesLibrary.tsx:128-147` submits to the server.
+- **Impact and owner**: Documentation disagrees on whether grading a sentence changes its schedule. `FEAT-003` / product and the HTTP contract owner must reconcile the intended practice and review flows.
+- **Agent guardrail**: Preserve existing behavior during verification; do not silently decide which sentence-review contract is authoritative.
+
+### `CONFLICT-018`: Rate-Limit Store Outage Policy
+
+- **Conflicting sources**: The supplied improvement plan `T-02` (`.tmp/k_ho_ch_c_i_thi_n_ph_n_m_m_to_n_di_n_h_th_ng_lingora.html:645`) proposes bounded fail-open local fallback on Redis failure. `docs/standards/security.md:71` specifies HTTP 503 in production, implemented by `apps/web/src/lib/rate-limit.ts:76-81`.
+- **Impact and owner**: The existing policy protects the shared limit but makes affected API routes unavailable during a Redis outage; the proposed fallback keeps each instance available but cannot enforce a shared limit. Security and operations own the availability/security decision.
+- **Agent guardrail**: Preserve the existing production policy until its owner resolves the conflict; do not infer production Redis behavior from a mock.
+
+### `CONFLICT-019`: Overdue Order Across Priority Ranks
+
+- **Conflicting sources**: The supplied improvement plan `T-14a` (`.tmp/k_ho_ch_c_i_thi_n_ph_n_m_m_to_n_di_n_h_th_ng_lingora.html:861`) says a word five days overdue always precedes one overdue by one day. `docs/features/FEAT-004-spaced-repetition-and-recall-workspace/spec.md:102` prioritizes due review words over due learning words, and `packages/shared/src/srs/index.ts:143-155` sorts by due time only within a priority rank.
+- **Impact and owner**: A recently due review word can precede a more overdue learning word. Product / `FEAT-004` owns the queue-ordering rule.
+- **Agent guardrail**: Preserve the documented rank order until product resolves the conflict; do not change learner scheduling in a verification-only task.
+
+### `CONFLICT-017`: Automatic Credential-Free Linked-Session Recovery vs Publishable-Key Boundary
+
+- **Conflicting sources**: Plan `T-10` (`P1-DEBT-01`) calls for automatic credential-free Web session recovery when the linked Extension is unavailable and the Web access token expires. `AGENTS.md` section 6 forbids introducing `SUPABASE_SERVICE_ROLE_KEY` into `apps/web` or `apps/extension`, and Supabase publishable-key Auth rotates single-use refresh tokens without a credential-free session-fork API.
+- **Impact**: Reusing a shared refresh token independently on Web while the Extension is offline risks refresh-token reuse revocation across both surfaces; minting a second independent session on `continueWithExtension` is impossible without user credentials or privileged server auth.
+- **Owner and guardrail**: `FEAT-001` and security maintainers. Retain the explicit Web re-sign-in and same-account relinking path (`AC-001-07`) and standalone Web refresh (`standalone-session.ts`) until an approved OAuth/SSO or backend-managed independent session architecture is specified.
+
+### `CONFLICT-016`: Shared Dictionary Cache Write Trust
+
+- **Conflicting sources**: The supplied plan T-14b proposes writing provider responses to shared `senses` and `pronunciations` as a read-through cache. `docs/architecture/data-model.md` section 3.1 and `supabase/migrations/20261026000000_learning_center.sql` restrict direct lexical writes; `AGENTS.md` section 6 forbids service-role credentials in the Web runtime. `/api/dictionary` in `apps/web/src/features/dictionary/server.ts` also accepts anonymous requests.
+- **Impact**: An anonymous or authenticated public RPC that accepts purported provider content could allow arbitrary clients to poison shared definitions. The current publishable-key runtime has no credential that distinguishes a genuine upstream response from a direct RPC invocation.
+- **Owner and guardrail**: `FEAT-002` and data-model maintainers. Retain provider lookups and existing lexical-table restrictions until a trusted ingestion mechanism and cache ownership/TTL contract are specified. Do not expose a general shared-cache write RPC or introduce a service-role key into the Web app.
+
+### `CONFLICT-013`: Preference Patch Validation
+
+- **Conflicting sources**: The supplied plan T-11 proposes accepting valid fields from a partly invalid patch; `docs/features/FEAT-007-user-preferences-and-learning-overview/spec.md:78` requires rejection of the entire invalid patch.
+- **Resolution**: On 2026-11-19 the user delegated the choice. Preserve the documented atomic contract to avoid silently losing updates; unknown keys continue to be stripped. T-11's partial-acceptance behavior is not implemented.
+
+### `CONFLICT-014`: Transcript Track Quota
+
+- **Conflicting sources**: The supplied plan T-14b proposes 15 tracks; `docs/features/FEAT-005-youtube-learning-studio-and-captions/spec.md:100` and `REQ-016` specify eight with oldest-track eviction.
+- **Resolution**: On 2026-11-19 the user delegated the choice. Preserve the existing eight-track behavior; a future cloud implementation must keep that rule unless product changes it.
+
+### `CONFLICT-015`: Mastered Interval Threshold
+
+- **Conflicting sources**: The supplied plan T-14a proposes a uniform 14-day threshold, while `docs/features/FEAT-004-spaced-repetition-and-recall-workspace/spec.md` documents grade-specific 10-day Easy and 14-day Hard/Good thresholds implemented in SQL and TypeScript.
+- **Impact and owner**: Changing the threshold changes learner progress classification. `FEAT-004` / product owns the rule; preserve the existing thresholds pending a separately specified product change.
 
 ### `CONFLICT-011`: Transcript Import Limits in Remediation Plan
 
@@ -107,9 +167,9 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 - **Classification**: Incomplete Wiring (`Observed`)
 - **Conflicting Sources**:
   1. `packages/shared/src/preferences/index.ts:61`: `ALLOWED_PREFERENCE_KEYS` includes `"siliconflowModel"`.
-  2. `apps/web/src/features/learning-center/LearningCenterContext.tsx:12`, `apps/extension/src/ui/popup.ts`, and `apps/extension/src/ui/vocabulary.ts`: None of the UI surfaces read, display, or pass `siliconflowModel` in `/api/translate` requests.
+  2. The historical gap was that neither UI nor client translation requests used the stored value.
 - **Canonical Owner**: `FEAT-007` (`docs/features/FEAT-007-user-preferences-and-learning-overview/spec.md`).
-- **Impact**: Users can persist `siliconflowModel` via `PATCH /api/preferences`, but client translation calls do not forward `preferences.siliconflowModel` as `model` to `/api/translate`.
+- **Resolution**: Web `/settings` now exposes the model; Web and Extension translation requests use the synchronized setting. The Extension also preserves explicit request model overrides.
 - **Agent Guardrail**: Keep `"siliconflowModel"` in `ALLOWED_PREFERENCE_KEYS` for backward compatibility.
 
 ---

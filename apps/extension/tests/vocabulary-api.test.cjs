@@ -66,21 +66,38 @@ test("word list provides stable pages and rejects invalid offsets", async () => 
   assert.equal(secondData.nextOffset, null);
   assert.deepEqual(ranges, [[0, 499], [500, 999]]);
   assert.equal((await handleListWordsRequest(new Request("http://localhost:3000/api/words?offset=-1"))).status, 400);
+  const limited = await (await handleListWordsRequest(new Request("http://localhost:3000/api/words?limit=25"))).json();
+  assert.equal(limited.words.length, 25);
+  assert.equal(limited.nextOffset, 25);
+  assert.deepEqual(ranges.at(-1), [0, 24]);
+  for (const limit of ["0", "501", "1.5", "", "-1", "1e2"]) {
+    assert.equal((await handleListWordsRequest(new Request(`http://localhost:3000/api/words?limit=${limit}`))).status, 400);
+  }
+});
+
+test("filtered word pages validate input and pass filters to the RLS-scoped query", async () => {
+  const calls = [];
+  const wordQuery = { select() { return this; }, eq(key, value) { calls.push([key, value]); return this; },
+    order() { return this; }, async range(start, end) { calls.push([start, end]); return { data: [], error: null }; } };
+  const database = { rpc(name, args) { calls.push([name, JSON.parse(JSON.stringify(args))]); return wordQuery; } };
+  const server = loadServer({ userId: "reader", database });
+  const response = await server.handleListWordsRequest(new Request("http://localhost/api/words?deck=Travel&q=Going&status=due"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { words: [], nextOffset: null, nextCursor: null });
+  assert.deepEqual(calls, [["filter_user_vocabs", { p_deck: "Travel", p_search: "Going", p_status: "due" }], ["user_id", "reader"], [0, 499]]);
+  assert.equal((await server.handleListWordsRequest(new Request("http://localhost/api/words?status=bad"))).status, 400);
+  assert.equal((await server.handleListWordsRequest(new Request("http://localhost/api/words?deck=%20"))).status, 400);
 });
 
 test("deleting by word scopes the query to the current user", async () => {
-  const filters = [];
-  const query = {
-    delete() { return this; },
-    eq(column, value) { filters.push([column, value]); return this; },
-    then(resolve) { resolve({ error: null }); },
-  };
-  const { handleDeleteWordByNameRequest } = loadServer({ userId: "reader", database: { from: () => query } });
+  let call;
+  const { handleDeleteWordByNameRequest } = loadServer({ userId: "reader", database: { async rpc(name, args) { call = { name, args }; return { error: null }; } } });
   const response = await handleDeleteWordByNameRequest(new Request("http://localhost:3000/api/words", {
     method: "DELETE", body: JSON.stringify({ word: " Minutes " }),
   }));
   assert.equal(response.status, 200);
-  assert.deepEqual(filters, [["user_id", "reader"], ["normalized_word", "minutes"]]);
+  assert.equal(call.name, "delete_user_vocabs");
+  assert.equal(call.args.p_word, "Minutes");
 });
 
 test("form matches return only the signed-in user's IDs in the requested target language", async () => {
@@ -106,21 +123,16 @@ test("form matches return only the signed-in user's IDs in the requested target 
 test("batch word mutations validate input and scope every operation to the owner", async () => {
   const id = "00000000-0000-4000-8000-000000000001";
   const calls = [];
-  const query = {
-    update(value) { calls.push(["update", value.deck]); return this; },
-    delete() { calls.push(["delete"]); return this; },
-    eq(key, value) { calls.push([key, value]); return this; },
-    in(key, values) { calls.push([key, [...values]]); return this; },
-    async select() { return { data: [{ id }], error: null }; },
-  };
-  const server = loadServer({ userId: "reader", database: { from: () => query } });
+  const server = loadServer({ userId: "reader", database: { async rpc(name, args) {
+    calls.push([name, args.p_deck, [...args.p_ids]]); return { data: [{ id }], error: null };
+  } } });
   const request = (method, body) => new Request("http://localhost/api/words", { method, body: JSON.stringify(body) });
   assert.equal((await server.handleBatchMoveWordsRequest(request("PATCH", { ids: [id, id], deck: " Travel " }))).status, 200);
-  assert.deepEqual(calls, [["update", "Travel"], ["user_id", "reader"], ["id", [id]]]);
+  assert.deepEqual(calls, [["move_user_vocabs", "Travel", [id]]]);
   calls.length = 0;
   const deleted = await server.handleDeleteWordByNameRequest(request("DELETE", { ids: [id] }));
   assert.deepEqual((await deleted.json()).ids, [id]);
-  assert.deepEqual(calls, [["delete"], ["user_id", "reader"], ["id", [id]]]);
+  assert.deepEqual(calls, [["delete_user_vocabs", undefined, [id]]]);
   calls.length = 0;
   assert.equal((await server.handleBatchMoveWordsRequest(request("PATCH", { ids: ["bad"], deck: "Travel" }))).status, 400);
   assert.equal((await server.handleDeleteWordByNameRequest(request("DELETE", { ids: Array(501).fill(id) }))).status, 400);
@@ -132,16 +144,12 @@ test("conditional deletion keeps a newer revision and is owner-scoped", async ()
   const original = "00000000-0000-4000-8000-000000000002";
   const newer = "00000000-0000-4000-8000-000000000003";
   let row = { id, user_id: "reader", mutation_revision: newer };
-  const database = { from() {
-    const filters = {};
-    let deleting = false;
-    return { delete() { deleting = true; return this; }, select() { return this; },
-      eq(key, value) { filters[key] = value; return this; },
-      async maybeSingle() {
-        const found = row && Object.entries(filters).every(([key, value]) => row[key] === value) ? row : null;
-        if (found && deleting) row = null;
-        return { data: found, error: null };
-      } };
+  const database = { async rpc(name, args) {
+    assert.equal(name, "delete_user_vocab");
+    if (!row || row.id !== args.p_id || row.user_id !== "reader") return { data: "missing", error: null };
+    if (args.p_revision && args.p_revision !== row.mutation_revision) return { data: "changed", error: null };
+    row = null;
+    return { data: "deleted", error: null };
   } };
   const { handleDeleteWordRequest } = loadServer({ userId: "reader", database });
   const request = revision => new Request(`http://localhost/api/words/${id}?revision=${revision}`, { method: "DELETE" });
@@ -171,9 +179,11 @@ test("cursor keeps microseconds and applies the id tie breaker", async () => {
 test("partial word edits update only requested fields and preserve SRS", async () => {
   let update;
   const revision = "00000000-0000-4000-8000-000000000002";
-  const query = { update(value) { update = value; return this; }, eq() { return this; }, select() { return this; },
-    async maybeSingle() { return { data: { id: "00000000-0000-4000-8000-000000000001", mutation_revision: revision }, error: null }; } };
-  const server = loadServer({ userId: "reader", database: { from: () => query } });
+  const server = loadServer({ userId: "reader", database: {
+    async rpc(name, args) { assert.equal(name, "edit_user_vocab"); update = args.p_updates;
+      return { data: [{ id: args.p_id, mutation_revision: revision }], error: null }; },
+    from() { return { select() { return this; }, eq() { return this; }, async maybeSingle() { return { data: null, error: null }; } }; },
+  } });
   const id = "00000000-0000-4000-8000-000000000001";
   const result = await server.handleMoveWordRequest(new Request(`http://localhost/api/words/${id}`, {
     method: "PATCH", body: JSON.stringify({ context: "A new sentence", translation: "meaning" }),
@@ -198,7 +208,12 @@ test("word metadata edits retain SRS and report lexical collisions", async () =>
           { data: { id, word: "run", lexeme_id: 2, saved_at: "2026-01-01", due_at: "2026-01-01", reps: 4 }, error: null } :
           { data: { word: "run", lexeme_id: 1 }, error: null }; } };
     },
-    async rpc(name, args) { assert.equal(name, "ensure_lexemes"); entry = args.p_entries[0]; return { data: [{ lexeme_id: 2 }], error: null }; },
+    async rpc(name, args) {
+      if (name === "ensure_lexemes") { entry = args.p_entries[0]; return { data: [{ lexeme_id: 2 }], error: null }; }
+      assert.equal(name, "edit_user_vocab"); update = args.p_updates;
+      return collision ? { data: null, error: { code: "23505" } } :
+        { data: [{ id, word: "run", lexeme_id: 2, saved_at: "2026-01-01", due_at: "2026-01-01", reps: 4 }], error: null };
+    },
   };
   const server = loadServer({ userId: "reader", database });
   const edit = () => server.handleMoveWordRequest(new Request(`http://localhost/api/words/${id}`, {
@@ -229,7 +244,11 @@ test("surface edits retain the lemma and reject invalid words without touching r
         return { data: updating ? { id, word: update.word, lexeme_id: 1, saved_at: "2026-01-01", due_at: "2026-01-01", reps: 7 } : { word: "run", lexeme_id: 1 }, error: null };
       } };
     },
-    async rpc(name, args) { assert.equal(name, "ensure_lexemes"); entry = args.p_entries[0]; return { data: [{ lexeme_id: 1 }], error: null }; },
+    async rpc(name, args) {
+      if (name === "ensure_lexemes") { entry = args.p_entries[0]; return { data: [{ lexeme_id: 1 }], error: null }; }
+      assert.equal(name, "edit_user_vocab"); update = args.p_updates;
+      return { data: [{ id, word: update.word, lexeme_id: 1, saved_at: "2026-01-01", due_at: "2026-01-01", reps: 7 }], error: null };
+    },
   };
   const server = loadServer({ userId: "reader", database });
   const edit = body => server.handleMoveWordRequest(new Request(`http://localhost/api/words/${id}`, { method: "PATCH", body: JSON.stringify(body) }), Promise.resolve({ id }));

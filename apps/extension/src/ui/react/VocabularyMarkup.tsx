@@ -4,6 +4,7 @@ export function VocabularyMarkup() {
       <main className="panel-content">
         <div className="sync-notice">
           <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
+          <p id="storage-quota-warning" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
           <button id="inspect-sync" type="button" hidden={true}>{"Inspect & Resolve"}</button>
         </div>
         <dialog id="rejected-sync-dialog" aria-labelledby="rejected-sync-title">

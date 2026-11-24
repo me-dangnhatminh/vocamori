@@ -79,3 +79,25 @@ test("subtitle labels and study counts retain their English identity and transla
     assert.equal(translate(english, "vi"), vietnamese);
   }
 });
+
+test("fixed UI translations do not map distinct English labels to the same Vietnamese label", () => {
+  const ts = require("typescript");
+  const { readFileSync } = require("node:fs");
+  const file = resolve(__dirname, "../../../packages/shared/src/i18n/fixed-ui.ts");
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  const translations = new Map();
+  function visit(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "pairs" && node.initializer && ts.isArrayLiteralExpression(node.initializer)) {
+      for (const pair of node.initializer.elements) {
+        if (!ts.isArrayLiteralExpression(pair) || pair.elements.length !== 2 || !pair.elements.every(ts.isStringLiteral)) continue;
+        const [english, vietnamese] = pair.elements.map(value => value.text);
+        const previous = translations.get(vietnamese);
+        assert.ok(!previous || previous === english, `Ambiguous translation: ${vietnamese} (${previous}, ${english})`);
+        translations.set(vietnamese, english);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  assert.ok(translations.size > 100, "The fixed UI catalog should be checked");
+});

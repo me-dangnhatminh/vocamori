@@ -15,6 +15,7 @@ import { useControllableState } from "../../hooks/use-controllable-state";
 import { useEscapeKey } from "../../hooks/use-escape-key";
 import { useOutsideClick } from "../../hooks/use-outside-click";
 import { cn } from "../../lib/cn";
+import { assignRef } from "../../lib/compose-refs";
 export { Spinner, type SpinnerProps } from "./Spinner";
 
 /* ==========================================================================
@@ -106,8 +107,69 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const descId = `${baseId}-desc`;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const escapeOptions = useRef({ closeOnEscape, onOpenChange });
+  escapeOptions.current = { closeOnEscape, onOpenChange };
+  const setDialogRef = useCallback((node: HTMLDivElement | null) => {
+    dialogRef.current = node;
+    assignRef(ref, node);
+  }, [ref]);
 
-  useEscapeKey(open && closeOnEscape, () => onOpenChange?.(false));
+  React.useEffect(() => {
+    if (!open || !dialogRef.current) return;
+    const dialog = dialogRef.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const isVisible = (element: HTMLElement) => {
+      if (element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+      for (let current: HTMLElement | null = element; current && current !== dialog; current = current.parentElement) {
+        const style = window.getComputedStyle(current);
+        if (style.visibility === "hidden" || style.display === "none") return false;
+      }
+      return true;
+    };
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]',
+    )).filter(element => element.tabIndex >= 0 && isVisible(element));
+    const isTopDialog = () => Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"].lg-dialog')).at(-1) === dialog;
+    const focusFirst = () => {
+      const initial = dialog.querySelector<HTMLElement>("[data-modal-initial-focus]");
+      if (initial && !initial.matches(":disabled") && isVisible(initial)) {
+        initial.focus();
+        if (document.activeElement === initial) return;
+      }
+      (focusable()[0] || dialog).focus();
+    };
+    if (isTopDialog()) focusFirst();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isTopDialog() || event.defaultPrevented) return;
+      if (event.key === "Escape" && escapeOptions.current.closeOnEscape && escapeOptions.current.onOpenChange) {
+        event.preventDefault();
+        escapeOptions.current.onOpenChange(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const elements = focusable();
+      if (!elements.length) { event.preventDefault(); dialog.focus(); return; }
+      const first = elements[0]!;
+      const last = elements[elements.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !elements.includes(active as HTMLElement))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (active === last || !elements.includes(active as HTMLElement))) {
+        event.preventDefault(); first.focus();
+      }
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (isTopDialog() && event.target instanceof Node && !dialog.contains(event.target)) focusFirst();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -121,8 +183,9 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
       }}
     >
       <div
-        ref={ref}
+        ref={setDialogRef}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby={title ? titleId : rest["aria-labelledby"]}
         aria-describedby={description ? descId : rest["aria-describedby"]}
@@ -349,8 +412,17 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const counterRef = useRef(0);
+  const timers = useRef(new Map<string, number>());
+
+  React.useEffect(() => () => {
+    for (const timer of timers.current.values()) window.clearTimeout(timer);
+    timers.current.clear();
+  }, []);
 
   const dismiss = useCallback((id: string) => {
+    const timer = timers.current.get(id);
+    if (timer !== undefined) window.clearTimeout(timer);
+    timers.current.delete(id);
     setToasts(current => current.filter(item => item.id !== id));
   }, []);
 
@@ -358,9 +430,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (item: Omit<ToastItem, "id"> & { id?: string }) => {
       const id = item.id || `lg-toast-${++counterRef.current}`;
       const durationMs = item.durationMs ?? 3000;
+      const previousTimer = timers.current.get(id);
+      if (previousTimer !== undefined) window.clearTimeout(previousTimer);
+      timers.current.delete(id);
       setToasts(current => [...current.filter(existing => existing.id !== id), { ...item, id }]);
       if (durationMs > 0 && typeof window !== "undefined") {
-        window.setTimeout(() => dismiss(id), durationMs);
+        timers.current.set(id, window.setTimeout(() => dismiss(id), durationMs));
       }
       return id;
     },

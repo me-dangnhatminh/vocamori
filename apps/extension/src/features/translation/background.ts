@@ -1,6 +1,6 @@
 import { analyzeSourceText, MAX_SELECTION_TRANSLATION_CHARS, normalizeTranslationEngine, SUPPORTED_LANGUAGES, type DataRecord } from "@lingora/shared";
 import { API_BASE_URL, apiRequest } from "../../shared/api";
-import { readLocal, STORAGE_KEYS } from "../../shared/storage";
+import { readLocal, readSync, STORAGE_KEYS } from "../../shared/storage";
 import { fetchDictionaryEntry } from "../dictionary/background";
 
 const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
@@ -200,6 +200,14 @@ async function directFallbackTranslate(
 export function createTranslationService() {
   const cache = new Map<string, { translation: string; engine?: string; cachedAt: number }>();
 
+  const preferredModel = async (): Promise<string | undefined> => {
+    try {
+      const { siliconflowModel } = await readSync({ siliconflowModel: "" });
+      return typeof siliconflowModel === "string" && siliconflowModel.trim().length <= 100
+        ? siliconflowModel.trim() || undefined : undefined;
+    } catch { return undefined; }
+  };
+
   const translateFull = async (
     source: string,
     sourceLanguage: string,
@@ -217,6 +225,7 @@ export function createTranslationService() {
       };
     }
     let result: DataRecord;
+    const model = extra?.model !== undefined ? extra.model : ((engine === "siliconflow" || extra?.compare) ? await preferredModel() : undefined);
     try {
       let authenticated = false;
       if ((engine === "siliconflow" || extra?.compare) && !extra?.apiKey) {
@@ -233,7 +242,7 @@ export function createTranslationService() {
             engine,
             ...(extra?.context ? { context: extra.context } : {}),
             ...(extra?.apiKey ? { apiKey: extra.apiKey } : {}),
-            ...(extra?.model ? { model: extra.model } : {}),
+            ...(model ? { model } : {}),
             ...(extra?.compare ? { compare: true } : {}),
           }),
         },
@@ -249,7 +258,7 @@ export function createTranslationService() {
             language,
             engine,
             extra?.apiKey,
-            extra?.model,
+            model,
           );
           return {
             ...direct,
@@ -282,8 +291,9 @@ export function createTranslationService() {
     sourceLanguage: string,
     language: string,
     preferredEngine: unknown = "google",
+    model?: string,
   ): Promise<string> => {
-    const res = await translateFull(source, sourceLanguage, language, preferredEngine);
+    const res = await translateFull(source, sourceLanguage, language, preferredEngine, { model });
     return String(res.translation);
   };
 
@@ -394,13 +404,14 @@ export function createTranslationService() {
     ) {
       throw new Error("Invalid caption or language");
     }
-    const key = `${engine}:${sourceLanguage}:${language}:${source}`;
+    const model = engine === "siliconflow" ? await preferredModel() : undefined;
+    const key = JSON.stringify([engine, model || "", sourceLanguage, language, source]);
     const cached = cache.get(key);
     if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
       return { translation: cached.translation, engine: cached.engine || engine };
     }
     if (cached) cache.delete(key);
-    const translation = await translate(source, sourceLanguage, language, engine);
+    const translation = await translate(source, sourceLanguage, language, engine, model || "");
     if (cache.size >= 300) cache.delete(cache.keys().next().value!);
     cache.set(key, { translation, engine, cachedAt: Date.now() });
     return { translation, engine };

@@ -104,7 +104,8 @@ Configure the following in your production environment (see `.env.example`):
 | :--- | :--- | :--- | :--- |
 | `SUPABASE_URL` | Yes | `apps/web` Server | HTTPS URL of the Supabase project (`https://<project>.supabase.co`). |
 | `SUPABASE_PUBLISHABLE_KEY` | Yes | `apps/web` Server | Supabase anon / publishable key (`sb_publishable_...`). Never use `service_role`. |
-| `EXTENSION_API_ORIGIN` | Recommended | Build (`wxt.config.ts` & `package_extension.py`) | Canonical HTTPS origin of the deployed Next.js API (e.g., `https://lingora.example.com`). Falls back to `https://${VERCEL_URL}` on Vercel or `http://localhost:3000` locally. |
+| `EXTENSION_API_ORIGIN` | Required for release builds unless `VERCEL_URL` is set | Build (`wxt.config.ts` & `package_extension.py`) | Canonical HTTPS origin of the deployed Next.js API. A local extension build defaults to `http://localhost:3000`, but release packaging rejects it. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Required in production | `apps/web` Server | Upstash REST endpoint and token for a shared rate-limit store. Missing or unavailable configuration returns HTTP 503 in production; local development uses per-instance limits. |
 | `SILICONFLOW_API_KEY` | Optional | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users. |
 | `SILICONFLOW_MODEL` | Optional | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`). |
 
@@ -113,7 +114,8 @@ Configure the following in your production environment (see `.env.example`):
 - `apps/web/package.json` runs `"prebuild": "pnpm --dir ../.. package:extension"` before `next build`, which:
   1. Compiles the WXT Chrome MV3 extension with `EXTENSION_API_ORIGIN`.
   2. Runs `python3 apps/extension/scripts/package_extension.py` to validate the bundle and generate `apps/web/public/lingora-extension.zip`.
-- **Fail-Safe**: If `VERCEL=1` and `EXTENSION_API_ORIGIN` / `VERCEL_URL` resolves to `localhost:3000`, the build aborts immediately (`package_extension.py:21`, `wxt.config.ts:11`).
+- **Fail-Safe**: Release packaging rejects a non-HTTPS origin in every environment. For local testing, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`; this writes a separate archive under `apps/extension/.output/`. The public release archive is generated at build time and is not tracked.
+- CSP is report-only. Validate all routes, Next.js hydration and the YouTube player on a Vercel preview before enforcing it; update the bootstrap hash when the inline theme script changes.
 
 ---
 

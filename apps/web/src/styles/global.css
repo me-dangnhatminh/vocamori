@@ -1,6 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Reenie+Beanie&display=swap");
-
 :root {
+  --font-sans: var(--font-outfit), Arial, sans-serif;
+  --font-accent: var(--font-reenie), cursive;
   --cream: var(--color-bg-page);
   --surface: var(--color-bg-surface);
   --sage: var(--color-bg-subtle);
@@ -126,15 +126,15 @@ main { overflow: hidden; }
 .figure { position: absolute; left: 48%; bottom: 26%; width: 64px; height: 152px; }
 .figure i { display: block; width: 38px; height: 38px; margin: auto; border-radius: 50%; background: var(--ink); }
 .figure b { display: block; width: 58px; height: 112px; margin-top: -2px; background: var(--ink); clip-path: polygon(27% 0, 73% 0, 100% 100%, 0 100%); }
-.caption-stack { position: absolute; right: 8%; bottom: 17%; left: 8%; padding: 16px; border-radius: 16px; background: rgb(20 20 24 / 72%); backdrop-filter: blur(8px); text-align: center; color: var(--cream); }
+.caption-stack { position: absolute; right: 8%; bottom: 85px; left: 8%; padding: 16px; border-radius: 16px; background: rgb(20 20 24 / 72%); backdrop-filter: blur(8px); text-align: center; color: var(--cream); }
 .caption-stack span, .caption-stack strong { display: block; }
 .caption-stack span { font-size: clamp(15px, 1.4vw, 19px); font-weight: 600; }
 .caption-stack strong { margin-top: 4px; font-size: clamp(13px, 1.15vw, 16px); font-weight: 500; color: #ffe4b5; }
-.player-controls { position: absolute; right: 7%; bottom: 7%; left: 7%; display: flex; align-items: center; gap: 14px; color: var(--ink); font-size: 14px; }
+.player-controls { position: absolute; right: 7%; bottom: 52px; left: 7%; display: flex; align-items: center; gap: 14px; color: var(--ink); font-size: 14px; }
 .player-controls small { font-size: 12px; }
 .track { height: 4px; flex: 1; overflow: hidden; background: rgb(41 37 36 / 25%); border-radius: 99px; }
 .track i { display: block; width: 34%; height: 4px; background: var(--ink); border-radius: 99px; }
-.image-caption { position: absolute; bottom: 19px; left: 22px; color: rgb(41 37 36 / 70%); font-size: 12px; }
+.image-caption { position: absolute; right: 7%; bottom: 10px; left: 7%; color: rgb(41 37 36 / 70%); font-size: 12px; line-height: 1.25; }
 .hero-copy { max-width: 600px; animation: rise .8s .12s ease both; }
 .hero h1 { max-width: 590px; margin: 0 0 22px; font-size: var(--display); line-height: .88; letter-spacing: -.055em; font-weight: 600; }
 .hero h1::after { display: block; margin-top: 9px; color: var(--coral); content: "with Lingora"; font-family: var(--font-accent); font-size: .5em; font-weight: 400; letter-spacing: 0; transform: rotate(-4deg); }
@@ -145,7 +145,8 @@ main { overflow: hidden; }
 .secondary-cta { display: inline-flex; align-items: center; padding: 14px 20px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-pill); font-size: 15px; font-weight: 600; }
 .secondary-cta:hover { transform: translateY(-2px); background: var(--lavender); }
 .quiet { max-width: 440px; margin-top: 16px; color: var(--muted); font-size: 13px; }
-.auth-error { margin: 0; color: #b42318; font-size: 13px; }
+.auth-error { margin: 0; color: var(--color-danger); font-size: 13px; }
+.lc-shell .auth-error { color: var(--primitive-danger-dark); }
 .nav-lc-link {
   border: 0;
   padding: 0;
@@ -182,6 +183,7 @@ main { overflow: hidden; }
 }
 .lc-auth-card h2 { margin: 8px 0; font-size: 32px; letter-spacing: -0.04em; }
 .lc-auth-card p { color: var(--muted); }
+.lc-auth-card .auth-error { color: var(--color-danger); }
 .lc-auth-form { display: grid; gap: 14px; margin-top: 22px; }
 .lc-auth-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
 .lc-auth-form input {
@@ -873,7 +875,7 @@ footer p, footer > span { color: var(--muted); font-size: 13px; }
 .lc-nav-link:hover, .lc-nav-link:focus-visible { color: var(--ink); background: var(--cream); }
 .lc-nav-link.active { color: var(--cream); background: var(--ink); }
 .lc-nav-signout { padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--cream); font-size: 12px; font-weight: 650; }
-@media (max-width: 700px) { .lc-nav { margin-top: -48px; } .lc-nav-links { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; } .lc-nav-link { white-space: nowrap; } }
+@media (max-width: 700px) { .lc-nav { margin-top: -48px; } .lc-nav-links { order: 3; width: 100%; flex-wrap: wrap; } .lc-nav-link { white-space: nowrap; } }
 .lc-video-form { display: grid; gap: 10px; max-width: 650px; }
 .lc-video-form label, .lc-search-label { font-size: 13px; font-weight: 700; }
 .lc-video-form .btn-solid { justify-self: start; }
