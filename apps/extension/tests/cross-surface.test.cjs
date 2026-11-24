@@ -84,6 +84,9 @@ test("caption transfer is bounded, tab-specific, owner-specific, and acknowledge
   assert.match(h.tabs[0].url, /\?t=12#lingora-transfer=/);
   assert.match((await h.send({ type: "read-studio-caption-transfer", id, userId: "reader" }, { ...h.studio, tab: { id: 89, url: h.studio.tab.url } })).error, /unavailable/);
   assert.match((await h.send({ type: "read-studio-caption-transfer", id, userId: "other" }, h.studio)).error, /Account changed/);
+  h.state.session = { ...session, userId: "other" };
+  assert.match((await h.send({ type: "read-studio-caption-transfer", id, userId: "other" }, h.studio)).error, /unavailable/);
+  h.state.session = session;
   assert.equal((await h.send({ type: "read-studio-caption-transfer", id, userId: "reader" }, h.studio)).transfer.cues[0].sourceText, "Hello");
   assert.equal((await h.send({ type: "ack-studio-caption-transfer", id, userId: "reader" }, h.studio)).ok, true);
   assert.equal(h.state.studioCaptionTransfers.length, 0);
@@ -194,13 +197,17 @@ test("expired deletion remains with its owner if the account switches during the
   ] });
   await h.send({ type: "stage-word-deletion", ...hello, id: wordId, revision, savedAt: 1 });
   h.advance(5001);
+  let switched = false;
   h.hooks.beforeGet = (area, query) => {
-    if (area === "local" && Array.isArray(query) && query.includes("pendingDeletions") && query.includes("pendingReviews")) {
+    if (area === "local" && Array.isArray(query) && query.includes("session") && query.includes("savedWords") &&
+        query.includes("pendingDeletions") && !query.includes("pendingWordEdits")) {
+      switched = true;
       h.hooks.beforeGet = null; h.state.session = { ...session, userId: "other" };
     }
   };
   await h.send({ type: "auth-state" });
   for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(switched, true, "the account switch must occur during the deletion's queue read");
   assert.equal(h.state.savedWords.length, 2);
   assert.equal(h.state.pendingUndoDeletions.length, 1);
   assert.equal((h.state.pendingDeletions || []).length, 0);

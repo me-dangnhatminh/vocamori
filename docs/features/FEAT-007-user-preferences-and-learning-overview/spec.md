@@ -31,7 +31,7 @@ related_docs:
 
 ## 2. Feature Overview
 Provides:
-1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes 25 whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`).
+1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes 26 whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`). Per-Deck Recall settings are stored on Web and the server, rather than Chrome sync storage.
 2. **Learning Center Overview Dashboard (`/home`)**: Displays real-time account progress metrics and recent activity (`GET /api/learning/overview` → `public.learning_overview()` RPC).
 
 ## 3. Goal
@@ -48,13 +48,13 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 - Web Learning Center context (`LearningCenterContext.tsx`) and `/home` dashboard (`apps/web/src/app/home/page.tsx`, `overview-server.ts`, `public.learning_overview()`).
 
 ## 6. Out of Scope
-- Syncing per-deck Recall study setup (`lingora-recall-settings-v1`) or custom YouTube transcripts (`lingora-youtube-transcripts-v1:{userId}`) through `/api/preferences`.
+- Syncing custom YouTube transcripts (`lingora-youtube-transcripts-v1:{userId}`) through `/api/preferences`.
 
 ## 7. Preconditions
 - For `/api/preferences` and `/api/learning/overview`: Caller provides a valid Bearer access token.
 
 ## 8. Functional Requirements
-- **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the 25 allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
+- **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the 26 allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
 - **`REQ-022`**: Compute and display `wordCount`, `sentenceCount`, `deckCount`, `dueCount`, `newCount`, `masteredCount`, `reviewsLast7Days`, and the 12 most recent activities (`word`, `sentence`, `review`) at `/home` via `GET /api/learning/overview`.
 - **`REQ-024`**: Store an interface language independently from the translation target; choose `vi` or `en` and default from the browser language when unset. Localization coverage is partial.
 - When no preference is stored, selection auto-translation defaults to `false` and the highlight style defaults to `text-color`. Existing stored choices remain in effect.
@@ -62,7 +62,7 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 ## 9. Business Rules
 
 The existing `activeDeck` preference is also changed by lookup Deck pickers. Web refreshes it on focus and asks the linked Extension to sync it after a successful Web update; Extension changes use the existing owner-scoped preference queue.
-- **25 Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
+- **26 Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
   - Booleans: `enabled`, `autoTranslateSelection`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.
   - Strict Enums:
@@ -75,7 +75,9 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
     - `knownWords` & `vocabularyDecks`: `string[]` (`<= 500` items, each `1..60` NFC chars, deduplicated).
     - `lookupCounts`: `Record<string, number>` (`<= 500` entries, key matches `/^\p{L}[\p{L}\p{M}'’\-]*$/u`, value is integer `0..1,000,000`).
     - `siteRules`: `{ blacklist: string[], whitelist: string[] }` (both arrays required, each `<= 500` items, each item `<= 253` chars, normalized to lowercase trimmed unique strings).
+    - `recallSettings`: at most 500 Deck-name entries, each a validated Recall setup or `null` to remove that Deck's setup. Web retains owner-scoped pending changes locally and retries after reconnecting; the server atomically merges each Deck entry so different Deck edits do not replace one another. Extension keeps this Web-only setting out of `chrome.storage.sync` to avoid its per-item quota.
 - **All-or-Nothing Validation (`preferences/index.ts:84`)**: Unknown keys are silently stripped, but if any recognized key has an invalid type or violates bounds, `sanitizePreferenceSettings` returns `null` and `PATCH /api/preferences` returns HTTP `400` `{ error: "Invalid preferences" }`.
+- The Web `/settings` page exposes language, text and caption engines, and `siliconflowModel`. The Web and Extension translation services forward that model for SiliconFlow requests; an explicit Extension request model takes precedence. Caption caches are invalidated or keyed when the model changes. The Extension obtains settings through the existing preference sync.
 - **Non-Destructive Deck Sync (`BR-DECK-002`)**: Updating `user_preferences.settings.vocabularyDecks` triggers `sync_preference_decks()`, which inserts any new deck names into `public.decks` and never deletes existing decks.
 - **Mutually Exclusive `dueCount` and `newCount` (`BR-SRS-001`)**: In `learning_overview()`, `dueCount` counts words where `review_stage <> 'new' and due_at <= now()`, while `newCount` counts words where `review_stage = 'new'`.
 
@@ -83,7 +85,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 1. **Preference Patch & Merge Flow (`PATCH /api/preferences`)**:
    - Client sends a partial preference patch (e.g., `{ targetLanguage: "ja", subtitleSpeed: 1.25 }`).
    - `handlePatchPreferencesRequest` validates the patch via `sanitizePreferenceSettings(body)`.
-   - Reads current `settings` from `public.user_preferences`, normalizes any legacy deck keys, shallow-merges `{ ...current, ...settings }`, upserts into `public.user_preferences`, and returns `{ settings, updatedAt }`.
+   - Calls the owner-scoped `merge_user_preferences` RPC to atomically merge top-level fields and per-Deck Recall entries, then returns `{ settings, updatedAt }`.
 2. **Learning Overview Flow (`GET /api/learning/overview` → `/home`)**:
    - `/home` calls `GET /api/learning/overview` with the user's Bearer token.
    - `handleLearningOverviewRequest` executes `account.database.rpc("learning_overview")`.
@@ -110,6 +112,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-05` (`observed`)**: **Given** a `uiLanguage` preference, **When** it is validated, **Then** `vi` and `en` are accepted and other values are rejected independently of `targetLanguage`.
 
 - **`AC-007-06` (`observed`)**: **Given** the Extension popup at 320 or 368 px, **When** its language controls are displayed, **Then** the interface language occupies its own row and the learning and target language selectors remain readable on the next row.
+- **`AC-007-07` (`observed`)**: **Given** an authenticated user edits a Deck's Recall setup while offline, **When** Web reconnects under the same account, **Then** it retries the owner-scoped change, preserves other Decks' cloud settings, and does not assign the change to another account.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -128,12 +131,14 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `apps/web/src/features/preferences/server.ts`
 - `apps/web/src/features/learning-center/overview-server.ts`
 - `apps/web/src/features/learning-center/LearningCenterContext.tsx`
+- `apps/web/src/features/learning-center/recall-settings-storage.ts`
 - `apps/web/src/app/home/page.tsx`
 - `apps/extension/src/features/preferences/background.ts`
 - `apps/extension/src/shared/storage.ts`
 - `supabase/migrations/20261025000000_core_v1.sql`
 - `supabase/migrations/20261026000000_learning_center.sql`
 - `supabase/migrations/20261028000000_vocab_sync_and_crud.sql`
+- `supabase/migrations/20261123010000_preferences_atomic_merge.sql`
 
 ## 18. Test References
 - `scripts/test-audit-layout-browser.cjs` (Chromium popup layout using production markup)
@@ -143,11 +148,15 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `apps/extension/tests/vocabulary-sync.test.cjs` (`"failed preference updates remain queued for their owner only"`)
 - `apps/extension/tests/shared-linguistics.test.cjs` (`"legacy settings migration preserves current Deck values and drops old keys"`)
 - `supabase/tests/learning_center.sql`
+- `apps/extension/tests/recall-settings-sync.test.cjs` (account isolation, retries, local unowned legacy preservation and per-Deck deletion)
+- `apps/extension/tests/preferences-owner-race.test.cjs` (Web-only Recall settings do not consume Chrome sync quota)
+- `supabase/tests/recall_preferences.sql` (atomic per-Deck merge and deletion)
 
 ## 19. Known Gaps
 - Phase 1 was closed with [`P1-DEBT-02`](../../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) still open: a full two-language audit of all Web and Extension states remains required. Chrome checks covered dynamic Popup, Side Panel practice, word-card, and YouTube controls; language changes preserve learner text and answers. Remaining application-generated errors, empty states, tooltips, accessible names and locale formatting must be inventoried and verified before claiming full coverage.
-- `CONFLICT-003`: `siliconflowModel` is validated by `sanitizePreferenceSettings` but not exposed in UI controls.
+- `CONFLICT-003`: the model setting is exposed on Web and synchronized for Extension translation; the Extension does not yet offer its own model control.
 - `CONFLICT-004`: `bilingualParagraphMode` is validated by `sanitizePreferenceSettings` but not wired to webpage rendering.
+- Legacy unscoped `lingora-recall-settings-v1` remains on the device and is not automatically assigned to an account because its owner cannot be verified; new settings use owner-scoped keys.
 
 ## 20. Open Questions
 - Should `UserPreferencesState` in `LearningCenterContext.tsx` be unified with the Extension's full 23-key settings object in `@lingora/shared`?

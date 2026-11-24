@@ -4,18 +4,9 @@ export async function handleListDecksRequest(request: Request): Promise<Response
   try {
     const account = await userClient(request);
     if (!account) return Response.json({ error: "Sign in required" }, { status: 401 });
-    const { data: decks, error: deckError } = await account.database.from("decks")
-      .select("name").eq("user_id", account.userId).order("created_at", { ascending: true });
-    if (deckError) throw deckError;
-    const counts = new Map(decks.map(deck => [deck.name, 0]));
-    for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await account.database.from("vocabs").select("deck")
-        .eq("user_id", account.userId).order("id").range(offset, offset + 999);
-      if (error) throw error;
-      for (const row of data) counts.set(row.deck, (counts.get(row.deck) || 0) + 1);
-      if (data.length < 1000) break;
-    }
-    return Response.json({ decks: [...counts].map(([name, wordCount]) => ({ name, wordCount })) },
+    const { data, error } = await account.database.rpc("list_decks_with_counts");
+    if (error) throw error;
+    return Response.json({ decks: data.map(deck => ({ name: deck.name, wordCount: deck.word_count })) },
       { headers: { "cache-control": "no-store" } });
   } catch {
     return Response.json({ error: "Decks unavailable" }, { status: 503 });

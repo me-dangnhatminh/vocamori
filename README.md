@@ -26,8 +26,8 @@ pnpm dev:web
 
 ```sh
 pnpm typecheck                       # Kiểm tra kiểu toàn workspace
-pnpm test                            # Kiểm tra web, extension và các package có test
-pnpm build:web                       # Đóng gói extension và build Next.js
+pnpm test                            # Build extension và chạy test Web, Extension và các package
+pnpm build:web                       # Cần EXTENSION_API_ORIGIN HTTPS để đóng gói và build
 pnpm build:ext                       # Chỉ build extension
 pnpm package:extension               # Chỉ tạo gói extension
 pnpm --filter @lingora/ui typecheck  # Kiểm tra kiểu package UI
@@ -44,6 +44,8 @@ Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm sup
 Vercel build Preview từ nhánh PR và deploy Production từ `main`. GitHub Actions kiểm tra tài liệu, kiểu dữ liệu, test, gói Chrome extension và schema trên Supabase cục bộ. Tích hợp Supabase Marketplace cấp biến kết nối cho web. Sau khi bật tích hợp GitHub ở Supabase, `main` cũng là nguồn cho các migration production.
 
 Cấu hình project Vercel nằm trong [`infra/vercel/project.json`](infra/vercel/project.json), cấu hình build trong [`apps/web/vercel.json`](apps/web/vercel.json) và thay đổi schema trong [`supabase/migrations/`](supabase/migrations/). Chạy `node infra/vercel/sync.mjs` để xem chênh lệch cấu hình khi cần. Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
+
+Để tạo gói extension thử cục bộ, chạy `pnpm build:ext` rồi `python3 apps/extension/scripts/package_extension.py --dev`. Gói thử nằm trong `apps/extension/.output/`.
 
 ## Tài liệu & Quản trị AI-First
 

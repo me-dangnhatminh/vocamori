@@ -1,9 +1,12 @@
 import { lucideIcon, renderLucideIcons } from "./icons";
+import { speakPronunciation } from "./pronunciation";
 import { requestRuntimeMessage } from "../shared/messaging";
 import { onStorageChanged, readSync, writeSync } from "../shared/storage";
 import { createPracticeQueue } from "./practice-queue";
 import { createUiLocalizer } from "./localize";
 import { restoreUndoDeletions, showUndoDeletion } from "./undo-deletion";
+import { bindVocabularyExport } from "./export-vocabulary";
+import { createStorageQuotaWarning } from "./storage-quota";
 import {
   errorMessage,
   vocabularyIdentity,
@@ -59,6 +62,8 @@ export function mountVocabulary() {
   const $ = (selector: string): HTMLInputElement => document.querySelector<HTMLInputElement>(selector) as HTMLInputElement;
   let settings: typeof defaults & Record<string, any> = { ...defaults };
   const ui = (text: string) => translateFixedUi(text, resolveUiLanguage(settings.uiLanguage));
+  const storageWarning = createStorageQuotaWarning(document.querySelector("#storage-quota-warning"), chrome.storage.local, () => resolveUiLanguage(settings.uiLanguage));
+  void storageWarning.refresh();
   let words: any[] = [];
   let wordsOwnerId: string | null = null;
   let wordsRequestVersion = 0;
@@ -210,35 +215,9 @@ export function mountVocabulary() {
 
   const exportBtn = $("#export-words-btn");
   if (exportBtn) {
-    exportBtn.addEventListener("click", () => {
-      if (!words.length) {
-        setStatus("No saved words to export yet.");
-        return;
-      }
-      const csvRows = [
-        ["Word", "Translation", "Phonetic", "Deck", "Context", "URL", "SavedAt", "SRS_Stage"].join(","),
-        ...words.map(w =>
-          [
-            `"${String(w.word || "").replace(/"/g, '""')}"`,
-            `"${String(w.translation || "").replace(/"/g, '""')}"`,
-            `"${String(w.phonetic || "").replace(/"/g, '""')}"`,
-            `"${String(deckOf(w)).replace(/"/g, '""')}"`,
-            `"${String(w.context || "").replace(/"/g, '""')}"`,
-            `"${String(w.url || "").replace(/"/g, '""')}"`,
-            `"${new Date(w.savedAt || Date.now()).toISOString()}"`,
-            `"${w.srs?.stage || "new"}"`,
-          ].join(","),
-        ),
-      ];
-      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `lingora-vocabulary-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setStatus(t(resolveUiLanguage(settings.uiLanguage), "exportedWords", { count: words.length }));
-    });
+    bindVocabularyExport(exportBtn, () => words,
+      () => setStatus("No saved words to export yet."),
+      count => setStatus(t(resolveUiLanguage(settings.uiLanguage), "exportedWords", { count })));
   }
 
   const closeButton = document.querySelector(".rail-close");
@@ -318,12 +297,14 @@ export function mountVocabulary() {
       }
     } catch (error) { if (ownerGeneration === rejectedOwnerGeneration && renderGeneration === rejectedRenderGeneration && rejectedDialog?.open) rejectedFeedback.textContent = ui(errorMessage(error)); }
   }
-  function confirmDeckDeletion(name: string): Promise<boolean> {
+  function confirmDeletion(heading: string, message: string): Promise<boolean> {
     return new Promise(resolve => {
       const trigger = document.activeElement as HTMLElement | null;
       const dialog = document.createElement("dialog");
-      const title = document.createElement("h2"); title.textContent = ui("Delete Deck");
-      const text = document.createElement("p"); text.textContent = t(resolveUiLanguage(settings.uiLanguage), "deleteDeckPrompt", { deck: name });
+      dialog.className = "confirm-deck-dialog";
+      const title = document.createElement("h2"); title.id = "confirm-deletion-title"; title.textContent = heading;
+      dialog.setAttribute("aria-labelledby", title.id);
+      const text = document.createElement("p"); text.textContent = message;
       const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = ui("Cancel");
       const remove = document.createElement("button"); remove.type = "button"; remove.textContent = ui("Delete");
       let confirmed = false;
@@ -479,20 +460,10 @@ export function mountVocabulary() {
     await refreshPageWords();
   }
 
-  function speak(word: any, result: any) {
+  function speak(word: string, result: any, sourceLanguage?: string) {
     const preferred = settings.pronunciationAccent === "UK" ? "UK" : "US";
-    const variant =
-      result?.pronunciations?.[preferred] ||
-      result?.pronunciations?.[preferred === "UK" ? "US" : "UK"];
-    if (variant?.audio) {
-      new Audio(variant.audio).play().catch(() => {});
-      return;
-    }
-    if (window.speechSynthesis) {
-      const speech = new SpeechSynthesisUtterance(word);
-      speech.lang = preferred === "UK" ? "en-GB" : "en-US";
-      window.speechSynthesis.speak(speech);
-    }
+    const language = sourceLanguage || settings.sourceLanguage || "en";
+    speakPronunciation(word, result, language, preferred, () => setStatus("Audio unavailable."));
   }
 
   function renderLookup(details: any, entry: any) {
@@ -503,8 +474,9 @@ export function mountVocabulary() {
       return;
     }
     if (result.error) {
-      details.textContent = result.error;
-      return;
+      const error = document.createElement("p");
+      error.textContent = result.error;
+      details.append(error);
     }
     if (result.translation) {
       const translated = document.createElement("p");
@@ -519,14 +491,14 @@ export function mountVocabulary() {
       result.pronunciations?.[accent] ||
       result.pronunciations?.[accent === "UK" ? "US" : "UK"];
     const ipa = variant?.phonetic || result.phonetic;
-    if (ipa || variant?.audio) {
+    {
       const label = document.createElement("span");
       label.textContent = `${variant?.accent ? variant.accent + "  " : ""}${ipa ? `/${ipa}/` : ""}`;
       const audio = document.createElement("button");
       audio.type = "button";
       audio.innerHTML = `${lucideIcon("play")}<span>${ui("Listen")}</span>`;
       audio.setAttribute("aria-label", t(resolveUiLanguage(settings.uiLanguage), "pronunciationFor", { word: entry.word }));
-      audio.addEventListener("click", () => speak(entry.word, result));
+      audio.addEventListener("click", () => speak(entry.word, result, entry.sourceLanguage));
       pronunciation.append(label, audio);
       details.append(pronunciation);
     }
@@ -553,8 +525,10 @@ export function mountVocabulary() {
       row.append(part, meaning);
       details.append(row);
     }
-    if (!result.translation && !(result.definitions || []).length) {
-      details.textContent = ui("No definition available.");
+    if (!result.error && !result.translation && !(result.definitions || []).length) {
+      const empty = document.createElement("p");
+      empty.textContent = ui("No definition available.");
+      details.append(empty);
     }
   }
 
@@ -569,8 +543,8 @@ export function mountVocabulary() {
         const result = await send({
           type: "lookup-word",
           word: entry.word,
-          sourceLanguage: settings.sourceLanguage,
-          language: settings.targetLanguage,
+          sourceLanguage: entry.sourceLanguage || settings.sourceLanguage,
+          language: entry.targetLanguage || settings.targetLanguage,
           engine: settings.translationEngine,
         });
         lookupCache.set(wordKey, result);
@@ -915,7 +889,7 @@ export function mountVocabulary() {
       audioBtn.type = "button";
       audioBtn.className = "text-button";
       audioBtn.innerHTML = `${lucideIcon("volume2")} ${ui("Listen pronunciation")}`;
-      audioBtn.addEventListener("click", () => speak(current.word, cached));
+      audioBtn.addEventListener("click", () => speak(current.word, cached, current.sourceLanguage));
       card.append(wordTitle, audioBtn);
 
       if (current.context) {
@@ -1057,7 +1031,7 @@ export function mountVocabulary() {
       playPrompt.type = "button";
       playPrompt.className = "srs-reveal-btn";
       playPrompt.innerHTML = `${lucideIcon("volume2")} ${ui("Play Audio & Type Word")}`;
-      playPrompt.addEventListener("click", () => speak(current.word, cached));
+      playPrompt.addEventListener("click", () => speak(current.word, cached, current.sourceLanguage));
       const form = document.createElement("form");
       form.className = "inline-form";
       const input = document.createElement("input");
@@ -1237,8 +1211,9 @@ export function mountVocabulary() {
     if (batchBusy || !selectedWords.size) return;
     const selected = getVisibleLibraryWords().filter(entry => selectedWords.has(vocabularyIdentity(entry)));
     if (!selected.length) return;
-    if (action === "delete" && !window.confirm(ui("Delete selected words?"))) return;
     const owner = wordsOwnerId;
+    if (action === "delete" && !await confirmDeletion(ui("Delete"), ui("Delete selected words?"))) return;
+    if (owner !== wordsOwnerId || batchBusy) return;
     const target = $("#batch-target-deck").value;
     batchBusy = true;
     renderBatchBar();
@@ -1327,7 +1302,7 @@ export function mountVocabulary() {
   });
   $("#delete-deck").addEventListener("click", async () => {
     const name = currentDeck;
-    if (!await confirmDeckDeletion(name)) return;
+    if (!await confirmDeletion(ui("Delete Deck"), t(resolveUiLanguage(settings.uiLanguage), "deleteDeckPrompt", { deck: name }))) return;
     try {
       await send({ type: "delete-deck", deck: name });
       currentDeck = "all";
@@ -1441,6 +1416,7 @@ export function mountVocabulary() {
       if (changes.uiLanguage) {
         settings.uiLanguage = resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language);
         localize(settings.uiLanguage);
+        storageWarning.render();
         if (showingRejectedStatus && rejectedCount) {
           setStatus(t(settings.uiLanguage, "rejectedItems", { count: rejectedCount }));
           showingRejectedStatus = true;
@@ -1452,6 +1428,7 @@ export function mountVocabulary() {
       renderWords();
       if (changes.siteRules || changes.siteMode || changes.newWordsEnabled) refreshPageWords();
     }
+    if (area === "local") void storageWarning.refresh();
     if (area === "local" && (changes.savedWords || changes.session || changes.wordSrsMap)) {
       const previousOwner = isRecord(changes.session?.oldValue) ? changes.session.oldValue.userId : undefined;
       const currentOwner = isRecord(changes.session?.newValue) ? changes.session.newValue.userId : undefined;
@@ -1479,6 +1456,7 @@ export function mountVocabulary() {
   (async () => {
     settings = await readSync(defaults);
     localize(resolveUiLanguage(settings.uiLanguage));
+    storageWarning.render();
     renderSettings();
     await loadWords();
     await refreshPageWords();

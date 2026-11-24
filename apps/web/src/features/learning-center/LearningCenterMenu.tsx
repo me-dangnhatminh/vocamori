@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronDown, LogOut, Menu } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useTheme } from "@lingora/ui";
 import { useLearningCenter } from "./LearningCenterContext";
 import { learningCenterDestinations } from "./LearningCenterNav";
 import { LanguagePicker } from "./LanguagePicker";
@@ -12,9 +13,12 @@ import { t, translateFixedUi } from "@lingora/shared/i18n";
 export function LearningCenterMenu() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, signOut, uiLanguage } = useLearningCenter();
+  const { user, signOut, signingOut, uiLanguage } = useLearningCenter();
+  const { theme, setTheme } = useTheme();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
   const menuRef = useRef<HTMLDetailsElement>(null);
+  const isLight = theme === "light";
+  const themeLabel = t(uiLanguage, isLight ? "switchToDarkTheme" : "switchToLightTheme");
 
   function closeMenu() {
     if (menuRef.current) menuRef.current.open = false;
@@ -52,16 +56,20 @@ export function LearningCenterMenu() {
             className={`lc-studio-menu-link${active ? " active" : ""}`}
             aria-current={active ? "page" : undefined}>
             <item.icon aria-hidden="true" size={18} strokeWidth={1.8} />
-            <span>{item.label === "Learning" ? t(uiLanguage, "learning") : ui(item.label)}</span>
+            <span>{item.label === "Learning" ? t(uiLanguage, "learning") : item.label === "Settings" ? t(uiLanguage, "settingsTitle") : ui(item.label)}</span>
             {active && <small>{ui("Current")}</small>}
           </Link>;
         })}
       </nav>
       <div className="lc-studio-menu-account">
         <LanguagePicker />
+        <button type="button" onClick={() => setTheme(isLight ? "dark" : "light")}>
+          {isLight ? <Moon aria-hidden="true" size={17} strokeWidth={1.8} /> : <Sun aria-hidden="true" size={17} strokeWidth={1.8} />}
+          {themeLabel}
+        </button>
         <span title={user?.email}>{user?.email}</span>
-        <button type="button" onClick={() => { closeMenu(); void signOut().then(() => router.replace("/")); }}>
-          <LogOut aria-hidden="true" size={17} strokeWidth={1.8} />{ui("Sign out")}
+        <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOut().then(() => router.replace("/"))}>
+          <LogOut aria-hidden="true" size={17} strokeWidth={1.8} />{t(uiLanguage, signingOut ? "signingOut" : "signOut")}
         </button>
       </div>
     </div>

@@ -21,7 +21,7 @@ related_docs:
 ## 1. Objective & Evidence Basis
 Address two explicitly evidenced gaps in `FEAT-004`:
 1. **`CONFLICT-001` and `CONFLICT-009` (SM-2 Parity)**: Resolved after human confirmation: TypeScript follows PostgreSQL interval minimum, ease cap, and decimal rounding, with paired TypeScript/SQL tests.
-2. **Deck Review History (`apps/web/src/features/learning-center/RecallDeckWorkspace.tsx:419`)**: The UI currently displays *"Lịch sử chi tiết từng mức đánh giá chưa có trong dữ liệu trả về của API"* because `GET /api/reviews` does not exist yet to read `public.reviews` rows for a deck.
+2. **Deck Review History**: This was missing when the plan was written. As of 2026-11-19, `GET /api/reviews` and the Activity view are implemented; browser verification remains pending.
 
 ## 2. Architecture & Boundary Impact
 - **`packages/shared/src/srs/index.ts`**: Aligned `computeSm2Review` with PostgreSQL following human confirmation.
@@ -29,4 +29,4 @@ Address two explicitly evidenced gaps in `FEAT-004`:
 
 ## 3. Phased Execution Strategy
 1. **Phase 1 (completed)**: Shared scheduler aligned with PostgreSQL; parity cases cover TypeScript and SQL.
-2. **Phase 2 (Requires Human Approval on `src-architecture.test.cjs` Route Contract)**: Add `GET` handler to `apps/web/src/app/api/reviews/route.ts` (`handleListReviewsRequest`), update `src-architecture.test.cjs`, and render per-grade history in `RecallDeckWorkspace.tsx`.
+2. **Phase 2 (implemented)**: Add `GET` handler to `apps/web/src/app/api/reviews/route.ts` (`handleListReviewsRequest`), update the route contract, and render per-grade history in `RecallDeckWorkspace.tsx`. The user authorized this as part of the supplied plan; integrated browser verification is still pending.

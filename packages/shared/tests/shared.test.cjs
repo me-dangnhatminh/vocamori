@@ -28,6 +28,19 @@ function loadShared(subpath = "src/index.ts") {
 
 const shared = loadShared("src/index.ts");
 
+test("recall preference patches validate each deck and permit explicit deletion", () => {
+  const value = { order: "priority", scope: "dueNew", mode: "flashcard", modes: ["flashcard", "recall"], limit: 10, direction: "envi" };
+  assert.deepEqual(shared.sanitizePreferenceSettings({ recallSettings: { "My words": value, Removed: null } }),
+    { recallSettings: { "My words": value, Removed: null } });
+  assert.equal(shared.sanitizePreferenceSettings({ recallSettings: { "My words": { ...value, limit: 501 } } }), null);
+  assert.equal(shared.sanitizePreferenceSettings({ recallSettings: { "My words": { ...value, modes: ["recall"] } } }), null);
+  assert.equal(shared.sanitizePreferenceSettings({ recallSettings: { "My words": { ...value, unexpected: true } } }), null);
+  const special = shared.sanitizePreferenceSettings({ recallSettings: JSON.parse('{"__proto__":null,"constructor":null,"prototype":null}') });
+  assert.deepEqual(Object.keys(special.recallSettings).sort(), ["__proto__", "constructor", "prototype"].sort());
+  assert.equal(Object.getPrototypeOf(special.recallSettings), Object.prototype);
+  assert.equal(special.recallSettings.__proto__, null);
+});
+
 test("1. Architecture & Subpath Exports: zero external dependencies, zero circular imports, all subpaths loadable", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(sharedRoot, "package.json"), "utf8"));
   assert.equal(pkg.name, "@lingora/shared");
@@ -190,6 +203,38 @@ test("6. Practice & Masking: Shadowing, Dictation, and Active Recall masking for
   assert.deepEqual(shadowing.wordsToPractice, ["fox"]);
 });
 
+test("dictionary lookup candidates prefer known base forms without changing stored lemmatization", () => {
+  const making = shared.deriveLemmaCandidates("making");
+  assert.ok(making.indexOf("make") > -1 && making.indexOf("make") < making.indexOf("mak"));
+  assert.ok(shared.deriveLemmaCandidates("went").includes("go"));
+  assert.equal(shared.lemmatizeEnglishWord("making"), "mak");
+  assert.equal(shared.analyzeSourceText("A bottle sits on the table.").keyTerms.find(term => term.word === "bottle").role, "Core term");
+});
+
+test("CJK practice scores individual words and handles missing segmenter", () => {
+  for (const [expected, attempt] of [
+    ["私は日本語を勉強しています。", "私は日本語を勉強しています"],
+    ["我喜欢学习中文。", "我喜欢学习中文"],
+  ]) {
+    const exact = shared.evaluateDictationAttempt(expected, attempt);
+    assert.equal(exact.accuracyScore, 100);
+    assert.ok(exact.totalCount > 1);
+    assert.equal(shared.evaluateShadowingAttempt(expected, attempt).accuracyScore, 100);
+    assert.ok(shared.evaluateShadowingAttempt(expected, "").accuracyScore < 100);
+  }
+
+  const segmenter = Intl.Segmenter;
+  try {
+    Intl.Segmenter = undefined;
+    const result = shared.evaluateDictationAttempt("我喜欢中文", "我喜欢英文");
+    assert.ok(result.totalCount > 1);
+    assert.ok(result.accuracyScore > 0 && result.accuracyScore < 100);
+    assert.equal(shared.evaluateDictationAttempt("我喜欢中文", "我喜欢中文").accuracyScore, 100);
+  } finally {
+    Intl.Segmenter = segmenter;
+  }
+});
+
 test("active recall masks every matching whole word and CJK occurrence", () => {
   assert.equal(shared.maskWordInContext("application", "Application, application; applications and application!"), "_____, _____; applications and _____!");
   assert.equal(shared.maskWordInContext("勉強", "勉強して、また勉強します。"), "_____して、また_____します。");
@@ -199,6 +244,20 @@ test("active recall masks every matching whole word and CJK occurrence", () => {
 test("default deck keeps its canonical name when legacy casing varies", () => {
   assert.deepEqual(shared.libraryDecks(["my words", "Travel"], [{ deck: "MY WORDS" }]), ["My words", "Travel"]);
   assert.equal(shared.deckOf({ deck: " my WORDS " }), "My words");
+});
+
+test("first vocabulary review matches the SQL fixture for all four grades", () => {
+  const cases = [
+    ["again", "learning", 0, 2.30, 0, 1],
+    ["hard", "review", 1, 2.35, 1, 0],
+    ["good", "review", 1, 2.50, 1, 0],
+    ["easy", "review", 4, 2.65, 1, 0],
+  ];
+  for (const [grade, stage, intervalDays, easeFactor, reps, lapses] of cases) {
+    const result = shared.computeSm2Review(undefined, grade, 1_700_000_000_000);
+    assert.deepEqual([result.stage, result.intervalDays, result.easeFactor, result.reps, result.lapses],
+      [stage, intervalDays, easeFactor, reps, lapses], grade);
+  }
 });
 
 test("7. SRS & Recall Queue: SM-2 grade progression, due checks, CJK recall eligibility, and queue ordering", () => {
@@ -257,6 +316,15 @@ test("SRS parity with SQL for Easy, decimal rounding and ease cap", () => {
   assert.equal(shared.computeSm2Review(base, "again", now).dueAt, now + 600000);
 });
 
+test("priority queues order due dates within each rank while preserving rank precedence", () => {
+  const now = 10_000;
+  const word = (id, stage, dueAt) => ({ id, word: id, context: "", deck: "A", url: "", savedAt: 0, srs: { stage, dueAt } });
+  const words = [word("review-recent", "review", 9000), word("learning-old", "learning", 100),
+    word("new", "new", 0), word("review-old", "review", 500), word("learning-recent", "learning", 8000)];
+  assert.deepEqual(shared.recallQueue(words, { ...shared.DEFAULT_RECALL_SETTINGS, limit: "all" }, now).map(item => item.id),
+    ["review-old", "review-recent", "learning-old", "learning-recent", "new"]);
+});
+
 test("recall settings accept custom lengths and assign eligible modes per word", () => {
   assert.equal(shared.parseRecallSettings({ limit: "50", mode: "recall" }).limit, 50);
   for (const limit of [0, 501, 1.5, "NaN"]) assert.equal(shared.parseRecallSettings({ limit }).limit, 10);
@@ -296,6 +364,14 @@ test("8. Preferences Validation, Highlight Style & Site Rules", () => {
   assert.equal(shared.resolveUiLanguage(undefined, "fr-FR"), "en");
   assert.equal(shared.resolveUiLanguage("en", "vi-VN"), "en");
   assert.equal(shared.t("vi", "reviewAllDue", { count: 3 }), "Ôn tất cả từ đến hạn (3)");
+  assert.equal(shared.t("en", "reviewHistoryLoading"), "Loading review history…");
+  assert.equal(shared.t("vi", "reviewHistoryError"), "Không thể tải lịch sử ôn tập.");
+  assert.equal(shared.t("vi", "reviewHistoryEmpty"), "Chưa có lượt ôn trong bộ từ này.");
+  assert.equal(shared.t("en", "chooseReviewDeck"), "Choose a deck to view review activity.");
+  for (const [english, vietnamese] of [["Word", "Từ"], ["Words", "Các từ"], ["Sentence", "Câu"], ["Sentences", "Các câu"], ["Cue", "Câu phụ đề"]]) {
+    assert.equal(shared.translateFixedUi(english, "vi"), vietnamese);
+    assert.equal(shared.translateFixedUi(vietnamese, "en"), english);
+  }
   assert.equal(shared.translateFixedUi("Song ngữ (2 dòng: Gốc + Dịch)", "en"), "Bilingual (2 lines: original + translation)");
   assert.equal(shared.translateFixedUi("user-written content", "vi"), "user-written content");
   assert.deepEqual(shared.sanitizePreferenceSettings({ uiLanguage: "vi" }), { uiLanguage: "vi" });
@@ -329,5 +405,23 @@ test("8. Preferences Validation, Highlight Style & Site Rules", () => {
 
   assert.equal(shared.sanitizePreferenceSettings({ subtitleSpeed: 99 }), null);
   assert.equal(shared.sanitizePreferenceSettings({ subtitleMode: "invalid" }), null);
+  for (const key of ["enabled", "autoTranslateSelection", "savedWordHoverTranslation", "newWordsEnabled", "autoPauseSubtitle", "bilingualParagraphMode"]) {
+    assert.deepEqual(shared.sanitizePreferenceSettings({ [key]: false }), { [key]: false });
+    assert.equal(shared.sanitizePreferenceSettings({ [key]: "yes", targetLanguage: "vi" }), null);
+  }
+  assert.equal(shared.sanitizePreferenceSettings({ translationEngine: true }), null);
   assert.equal(shared.sanitizePreferenceSettings("not-an-object"), null);
+});
+
+test("UUID v4 works without randomUUID and uses proper version and variant bits", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  try {
+    Object.defineProperty(globalThis, "crypto", { configurable: true, value: { getRandomValues: bytes => { bytes.fill(255); return bytes; } } });
+    assert.equal(shared.createUuidV4(), "ffffffff-ffff-4fff-bfff-ffffffffffff");
+    Object.defineProperty(globalThis, "crypto", { configurable: true, value: undefined });
+    assert.match(shared.createUuidV4(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "crypto", descriptor);
+    else delete globalThis.crypto;
+  }
 });

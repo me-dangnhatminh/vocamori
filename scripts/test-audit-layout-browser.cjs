@@ -22,6 +22,9 @@ const studio = `<!doctype html><meta charset="utf-8"><style>${css("apps/web/src/
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Nói nhại</span><small>So sánh bản chép lời nói</small></button>
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Nghe chép</span><small>Nghe và viết lại</small></button>
 </div></details></div></div></main>`;
+// A lightweight fixture of the catalog form, with the same classes and stylesheet order as the app.
+const catalog = `<!doctype html><meta charset="utf-8"><style>${css("packages/ui/src/styles/tokens.css")}\n${css("apps/web/src/styles/global.css")}\n${css("apps/web/src/features/learning-center/youtube-learning.css")}\n${css("apps/web/src/styles/web-ui-theme.css")}</style>
+<main class="lc-youtube-page lc-youtube-catalog-page"><form class="lc-catalog-url-form"><label for="catalog-video-url">YouTube URL or video ID</label><div class="lc-catalog-url-controls"><input id="catalog-video-url" type="text" placeholder="Paste a YouTube link or video ID"><button type="submit" class="btn-solid compact-btn">Open video</button></div></form></main>`;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const profile = mkdtempSync(join(tmpdir(), "lingora-layout-chrome-"));
 const chrome = spawn(browser, ["--headless=new", "--no-sandbox", "--disable-gpu", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: "ignore" });
@@ -100,7 +103,34 @@ async function main() {
     assert.ok(settings.left >= 0 && settings.right <= width && settings.top >= 0 && settings.bottom <= height, `Subtitle settings must fit at ${width}×${height}: ${JSON.stringify(settings)}`);
     assert.ok(settings.scrollWidth <= settings.clientWidth + 1, `Subtitle settings must not overflow horizontally: ${JSON.stringify(settings)}`);
   }
-  console.log("Chromium layout checks passed for popup languages and YouTube mode menu.");
+  for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [360, 844]]) {
+    for (const language of ["en", "vi"]) {
+      await load(catalog, width, height);
+      const result = await evaluate(`(() => {
+        const vi = ${JSON.stringify(language)} === 'vi';
+        const form = document.querySelector('.lc-catalog-url-form');
+        const label = form.querySelector('label');
+        const controls = form.querySelector('.lc-catalog-url-controls');
+        const input = form.querySelector('input');
+        const button = form.querySelector('button');
+        label.textContent = vi ? 'URL hoặc ID video YouTube' : 'YouTube URL or video ID';
+        input.placeholder = vi ? 'Dán liên kết hoặc ID video YouTube' : 'Paste a YouTube link or video ID';
+        button.textContent = vi ? 'Mở video' : 'Open video';
+        const rect = el => { const r = el.getBoundingClientRect(); return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height, scrollWidth:el.scrollWidth, clientWidth:el.clientWidth }; };
+        return { form:rect(form), label:rect(label), controls:rect(controls), input:rect(input), button:rect(button), documentWidth:document.documentElement.scrollWidth };
+      })()`);
+      for (const part of ["form", "label", "controls", "input", "button"]) {
+        const box = result[part];
+        assert.ok(box.width > 0 && box.height > 0 && box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= height, `Catalog ${part} must fit at ${width}×${height} (${language}): ${JSON.stringify(result)}`);
+        assert.ok(box.scrollWidth <= box.clientWidth + 1, `Catalog ${part} must not overflow horizontally at ${width}px (${language}): ${JSON.stringify(result)}`);
+      }
+      assert.ok(result.documentWidth <= width, `Catalog must not overflow the viewport at ${width}px (${language}): ${JSON.stringify(result)}`);
+      assert.ok(result.input.width >= 100, `Catalog input must remain usable at ${width}px (${language}): ${JSON.stringify(result)}`);
+      if (width <= 480) assert.ok(result.input.bottom <= result.button.top, `Catalog controls should stack at ${width}px: ${JSON.stringify(result)}`);
+      else assert.ok(result.input.right <= result.button.left, `Catalog controls should share a row at ${width}px: ${JSON.stringify(result)}`);
+    }
+  }
+  console.log("Chromium layout checks passed for popup languages, YouTube mode menu and catalog form fixtures.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   socket?.close(); chrome.kill();

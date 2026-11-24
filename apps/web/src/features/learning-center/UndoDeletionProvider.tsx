@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { vocabularyIdentity, type SavedWord } from "@lingora/shared";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createUuidV4, vocabularyIdentity, type SavedWord } from "@lingora/shared";
 import { translateFixedUi } from "@lingora/shared/i18n";
 import { useLearningCenter } from "./LearningCenterContext";
+import { handleUndoBroadcast } from "./undo-broadcast";
 import { stageUndoDeletion, type PendingUndoDeletion, type UndoDeletionKind } from "./stage-undo-deletion";
 
 type Kind = UndoDeletionKind;
@@ -13,6 +14,13 @@ type ContextValue = { stage: (kind: Kind, itemId: string, label: string, targetL
 const Context = createContext<ContextValue | null>(null);
 const DB = "lingora-undo-deletions-v1";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function samePendingList(a: Pending[], b: Pending[]): boolean {
+  return a.length === b.length && a.every((item, i) => {
+    const other = b[i];
+    return other && item.id === other.id && item.deadline === other.deadline && item.lease === other.lease && item.leaseUntil === other.leaseUntil && item.retryAt === other.retryAt;
+  });
+}
 
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -79,10 +87,14 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(Date.now());
   const channel = useRef<BroadcastChannel | null>(null);
   const running = useRef(false);
+  const tickRef = useRef<() => void>(() => {});
   const refresh = useCallback(async () => {
     const owner = ownerRef.current;
     const items = await allOperations();
-    if (ownerRef.current === owner) setPending(items.filter(item => item.owner === owner));
+    if (ownerRef.current === owner) {
+      const filtered = items.filter(item => item.owner === owner);
+      setPending(previous => samePendingList(previous, filtered) ? previous : filtered);
+    }
   }, []);
   const announce = useCallback(() => { channel.current?.postMessage("changed"); }, []);
   const stage = useCallback(async (kind: Kind, itemId: string, label: string, targetLanguage?: string, wordIdentity?: string, revision?: string, expectedOwnerId?: string | null) => {
@@ -90,7 +102,7 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
     if (expectedOwnerId !== undefined && expectedOwnerId !== owner) throw new Error("Account changed");
     if (!owner || !itemId) throw new Error("Sign in to delete this item.");
     if (kind === "words" && (!revision || !UUID.test(revision))) throw new Error("Reconnect and refresh this word before deleting it.");
-    await stageUndoDeletion({ id: crypto.randomUUID(), owner, kind, itemId, label: label.slice(0, 120), ...(targetLanguage ? { targetLanguage } : {}), ...(wordIdentity ? { wordIdentity } : {}), ...(revision ? { revision } : {}), deadline: Date.now() + 5000 }, () => ownerRef.current, {
+    await stageUndoDeletion({ id: createUuidV4(), owner, kind, itemId, label: label.slice(0, 120), ...(targetLanguage ? { targetLanguage } : {}), ...(wordIdentity ? { wordIdentity } : {}), ...(revision ? { revision } : {}), deadline: Date.now() + 5000 }, () => ownerRef.current, {
       list: allOperations, put: putOperation,
       remove: async (id, expectedOwner) => { await changeOperation(id, item => item.owner === expectedOwner ? null : undefined); },
     });
@@ -123,35 +135,37 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
     setPending([]);
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel(DB);
-      channel.current.onmessage = event => {
-        if (event.data && typeof event.data === "object" && ["committed", "superseded"].includes(event.data.type) && event.data.owner === ownerRef.current) {
-          window.dispatchEvent(new CustomEvent(`lingora-deletion-${event.data.type}`, { detail: event.data }));
-        }
-        void refresh().catch(() => {});
-      };
+      channel.current.onmessage = event => handleUndoBroadcast(event.data, ownerRef.current, {
+        onNotice: text => { const owner = ownerRef.current; if (owner) setNotice({ owner, text }); },
+        onDeletion: detail => window.dispatchEvent(new CustomEvent(`lingora-deletion-${detail.type}`, { detail })),
+        onChanged: () => { void refresh().catch(() => {}); },
+      });
     }
     const tick = async () => {
-      setNow(Date.now());
       if (running.current || !ownerRef.current) return;
       running.current = true;
       try {
         const owner = ownerRef.current;
         const items = (await allOperations()).filter(item => item.owner === owner);
-        if (alive && ownerRef.current === owner) setPending(items);
+        if (alive && ownerRef.current === owner) setPending(previous => samePendingList(previous, items) ? previous : items);
+        if (!items.length) return;
+        if (alive) setNow(Date.now());
+        let mutated = false;
         for (const item of items) {
           const time = Date.now();
           if (item.deadline > time || (item.retryAt || 0) > time || (item.leaseUntil || 0) > time || ownerRef.current !== owner) continue;
-          const lease = crypto.randomUUID();
+          const lease = createUuidV4();
           const claimed = await changeOperation(item.id, current => current.owner === owner && current.deadline <= Date.now() &&
             (current.leaseUntil || 0) <= Date.now() ? { ...current, lease, leaseUntil: Date.now() + 30000 } : undefined);
           if (!claimed) continue;
+          mutated = true;
           try {
             const token = await getAccessToken();
             if (!token || ownerRef.current !== owner) throw new Error("Sign in to finish deleting this item.");
             if (item.kind === "words" && (!item.revision || !UUID.test(item.revision))) {
               await changeOperation(item.id, current => current.lease === lease ? null : undefined);
               if (alive) setNotice({ owner, text: "This word could not be verified. It has been restored; refresh and try again." });
-              const detail = { type: "superseded", owner, kind: item.kind, id: item.itemId };
+              const detail = { type: "superseded", owner, kind: item.kind, id: item.itemId, reason: "unverified" };
               if (ownerRef.current === owner) window.dispatchEvent(new CustomEvent("lingora-deletion-superseded", { detail }));
               channel.current?.postMessage(detail);
               continue;
@@ -163,7 +177,7 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
               if (response.status === 409) {
                 await changeOperation(item.id, current => current.lease === lease ? null : undefined);
                 if (alive) setNotice({ owner, text: "This word changed after deletion was requested. It has been restored." });
-                const detail = { type: "superseded", owner, kind: item.kind, id: item.itemId };
+                const detail = { type: "superseded", owner, kind: item.kind, id: item.itemId, reason: "changed" };
                 if (ownerRef.current === owner) window.dispatchEvent(new CustomEvent("lingora-deletion-superseded", { detail }));
                 channel.current?.postMessage(detail);
                 continue;
@@ -184,28 +198,37 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
             await changeOperation(item.id, current => current.lease === lease ? { ...current, lease: undefined, leaseUntil: undefined, retryAt: Date.now() + 5000 } : undefined);
           }
         }
-        if (alive) { await refresh(); announce(); }
+        if (alive && mutated) { await refresh(); announce(); }
       } catch { if (alive && ownerRef.current) setNotice({ owner: ownerRef.current, text: "Unable to access pending deletions." }); }
       finally { running.current = false; }
     };
-    const timer = window.setInterval(() => { void tick(); }, 1000);
+    tickRef.current = () => { void tick(); };
     const resume = () => { void tick(); };
     window.addEventListener("focus", resume); window.addEventListener("online", resume);
+    void refresh().catch(() => {});
     void tick();
-    return () => { alive = false; window.clearInterval(timer); window.removeEventListener("focus", resume); window.removeEventListener("online", resume); channel.current?.close(); channel.current = null; };
+    return () => { alive = false; tickRef.current = () => {}; window.removeEventListener("focus", resume); window.removeEventListener("online", resume); channel.current?.close(); channel.current = null; };
   }, [getAccessToken, refresh, announce, user?.id]);
 
+  useEffect(() => {
+    if (!pending.length) return;
+    const timer = window.setInterval(() => tickRef.current(), 1000);
+    return () => window.clearInterval(timer);
+  }, [pending.length]);
+
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
-  const visiblePending = user?.id ? pending.filter(item => item.owner === user.id) : [];
+  const visiblePending = useMemo(() => user?.id ? pending.filter(item => item.owner === user.id) : [], [pending, user?.id]);
+  const isPending = useCallback((kind: Kind, itemId: string | undefined) => Boolean(itemId && visiblePending.some(item => item.kind === kind && item.itemId === itemId)), [visiblePending]);
+  const contextValue = useMemo(() => ({ stage, prepareWordSave, isPending }), [stage, prepareWordSave, isPending]);
   const visibleNotice = user?.id && notice?.owner === user.id ? notice.text : "";
-  return <Context.Provider value={{ stage, prepareWordSave, isPending: (kind, itemId) => Boolean(itemId && visiblePending.some(item => item.kind === kind && item.itemId === itemId)) }}>
+  return <Context.Provider value={contextValue}>
     {children}
-    {(visiblePending.length > 0 || visibleNotice) && <div className="lingora-undo-notices" aria-live="polite" style={{ position: "fixed", bottom: "1rem", right: "1rem", zIndex: 10000, maxWidth: "min(24rem, 90vw)", maxHeight: "45vh", overflowY: "auto" }}>
-      {visiblePending.length > 2 && <button type="button" onClick={() => { void Promise.all(visiblePending.filter(item => item.deadline > now).map(item => undo(item.id))); }}>{ui("Undo all")} ({visiblePending.filter(item => item.deadline > now).length})</button>}
-      {visiblePending.map(item => <div key={item.id} role="status" style={{ background: "var(--color-bg-surface, #181b22)", color: "var(--color-text-primary, white)", padding: "0.75rem", border: "1px solid currentColor", marginTop: "0.5rem" }}>
-        {ui("Deleted")} “{item.label}” {item.deadline > now ? <button type="button" onClick={() => void undo(item.id)}>{ui("Undo")} ({Math.min(5, Math.ceil((item.deadline - now) / 1000))}s)</button> : <span>{ui("Waiting to sync deletion")}</span>}
+    {(visiblePending.length > 0 || visibleNotice) && <div className="lingora-undo-notices" aria-live="polite">
+      {visiblePending.length > 2 && <button type="button" className="lingora-undo-btn" onClick={() => { void Promise.all(visiblePending.filter(item => item.deadline > now).map(item => undo(item.id))); }}>{ui("Undo all")} ({visiblePending.filter(item => item.deadline > now).length})</button>}
+      {visiblePending.map(item => <div key={item.id} role="status" className="lingora-undo-toast">
+        {ui("Deleted")} “{item.label}” {item.deadline > now ? <button type="button" className="lingora-undo-btn" onClick={() => void undo(item.id)}>{ui("Undo")} ({Math.min(5, Math.ceil((item.deadline - now) / 1000))}s)</button> : <span>{ui("Waiting to sync deletion")}</span>}
       </div>)}
-      {visibleNotice && <div role="alert" style={{ background: "#181b22", color: "#f5f2eb", padding: "0.75rem 1rem", border: "1px solid #777", borderRadius: "10px", marginTop: "0.5rem", display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>{ui(visibleNotice)} <button type="button" style={{ color: "inherit", background: "transparent", border: "1px solid currentColor", borderRadius: "6px", padding: "0.3rem 0.65rem" }} onClick={() => setNotice(null)}>{ui("Dismiss")}</button></div>}
+      {visibleNotice && <div role="alert" className="lingora-undo-alert">{ui(visibleNotice)} <button type="button" className="lingora-undo-btn" onClick={() => setNotice(null)}>{ui("Dismiss")}</button></div>}
     </div>}
   </Context.Provider>;
 }

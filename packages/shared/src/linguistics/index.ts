@@ -8,10 +8,33 @@ import { escapeRegExp } from "../utils/index.ts";
 /** Matches Han (Chinese/Kanji), Hiragana, or Katakana characters. */
 export const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
+// Lookup candidates only: these do not change stored vocabulary identities.
+const IRREGULAR_LOOKUP_FORMS: Record<string, string> = {
+  went: "go", gone: "go", was: "be", were: "be", been: "be", had: "have",
+  did: "do", done: "do", said: "say", saw: "see", seen: "see", came: "come",
+  took: "take", taken: "take", gave: "give", given: "give", made: "make",
+  knew: "know", known: "know", thought: "think", found: "find", told: "tell",
+  became: "become", began: "begin", begun: "begin", brought: "bring", bought: "buy",
+  wrote: "write", written: "write", spoke: "speak", spoken: "speak", ate: "eat",
+  eaten: "eat", drank: "drink", drunk: "drink", ran: "run", sang: "sing", sung: "sing",
+  drove: "drive", driven: "drive", broke: "break", broken: "break", chose: "choose",
+  chosen: "choose", fell: "fall", fallen: "fall", felt: "feel", kept: "keep",
+  left: "leave", lost: "lose", met: "meet", paid: "pay", read: "read", sent: "send",
+  sat: "sit", slept: "sleep", stood: "stand", taught: "teach", understood: "understand",
+  wore: "wear", worn: "wear", won: "win", built: "build", caught: "catch",
+};
+
+const SILENT_E_LOOKUP_STEMS = new Set([
+  "bak", "believ", "bik", "chang", "clos", "com", "danc", "driv", "giv", "hop",
+  "lik", "liv", "lov", "mak", "mov", "notic", "ris", "sav", "smil", "tak", "us", "writ",
+]);
+
 /** Generate candidate English base forms (lemmas) for dictionary lookup fallback. */
 export function deriveLemmaCandidates(word: string): string[] {
   const lower = word.toLowerCase();
   const candidates = new Set<string>([word, lower]);
+  const irregular = Object.hasOwn(IRREGULAR_LOOKUP_FORMS, lower) ? IRREGULAR_LOOKUP_FORMS[lower] : undefined;
+  if (irregular) candidates.add(irregular);
   if (lower.length > 4) {
     if (lower.endsWith("ies")) candidates.add(lower.slice(0, -3) + "y");
     if (lower.endsWith("ves")) {
@@ -20,12 +43,14 @@ export function deriveLemmaCandidates(word: string): string[] {
     }
     if (lower.endsWith("ing") && lower.length > 5) {
       const stem = lower.slice(0, -3);
+      if (SILENT_E_LOOKUP_STEMS.has(stem)) candidates.add(stem + "e");
       candidates.add(stem);
       candidates.add(stem + "e");
       if (/(.)\1$/.test(stem)) candidates.add(stem.slice(0, -1));
     }
     if (lower.endsWith("ed") && lower.length > 4) {
       const stem = lower.slice(0, -2);
+      if (SILENT_E_LOOKUP_STEMS.has(stem)) candidates.add(stem + "e");
       candidates.add(stem);
       candidates.add(lower.slice(0, -1));
       if (/(.)\1$/.test(stem)) candidates.add(stem.slice(0, -1));
@@ -107,7 +132,7 @@ export function wordsOnPage(terms: readonly string[], text: string): string[] {
   const lowerText = text.toLocaleLowerCase();
   const locale = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? "ja" : "zh";
   const cjkWords =
-    typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    terms.some(word => CJK_CHAR.test(word)) && typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
       ? new Set(
           [...new Intl.Segmenter(locale, { granularity: "word" }).segment(text)]
             .filter(part => part.isWordLike)
@@ -170,8 +195,7 @@ export function analyzeSourceText(text: string): TextAnalysisSummary {
       : lower.endsWith("ive") ||
         lower.endsWith("ous") ||
         lower.endsWith("ful") ||
-        lower.endsWith("able") ||
-        lower.endsWith("tle")
+        lower.endsWith("able")
       ? "Adjective"
       : lower.endsWith("ing") || lower.endsWith("ed")
       ? "Verb form"

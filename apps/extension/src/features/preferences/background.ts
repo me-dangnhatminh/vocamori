@@ -55,7 +55,12 @@ async function syncForOwner(ownerId: string | undefined, patch: DataRecord | nul
       await writeLocal({ [STORAGE_KEYS.pendingPreferencesByOwner]: { ...byOwner, [ownerId]: {} } });
       return;
     }
-    if (result.settings) await writeSync(result.settings);
+    if (result.settings) {
+      // Recall settings belong to the Web workspace and can exceed Chrome's
+      // per-item sync quota. Keep them on the server, not in chrome.storage.sync.
+      const { recallSettings: _recallSettings, ...extensionSettings } = result.settings;
+      await writeSync(extensionSettings);
+    }
     if (result.settings?.lookupCounts) await writeLocal({ [STORAGE_KEYS.wordLookupCounts]: result.settings.lookupCounts });
     await writeLocal({
       [STORAGE_KEYS.preferencesCache]: { userId: ownerId, settings: result.settings || {}, updatedAt: result.updatedAt || null },

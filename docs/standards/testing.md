@@ -24,8 +24,8 @@ This document describes the testing architecture, test suites, and execution pat
 
 ## 1. Test Runner & Compilation Architecture (`Observed`)
 
-1. **Built-in Node Test Runner (`node:test` + `node:assert/strict`)**:
-   - All JavaScript/TypeScript test suites use Node's native test runner (`node --test`) and `node:assert/strict` with `.test.cjs` files. No external test framework (Jest, Vitest, Mocha) is installed.
+1. **Node Test Runner and Web UI Tests**:
+   - Shared, UI and Extension suites use Node's native test runner (`node --test`) and `node:assert/strict` with `.test.cjs` files. Web client interactions use Vitest, jsdom and React Testing Library via `pnpm --filter @lingora/web test`.
 2. **On-the-Fly TypeScript Bundling via `esbuild` (`buildSync`)**:
    - Because source files use TypeScript (`.ts` / `.tsx`), `.test.cjs` files compile target modules in memory using `esbuild.buildSync({ bundle: true, format: "cjs", platform: "node", write: false })` and evaluate them via `new Function("module", "exports", "require", code)` with mocked dependencies (`chrome`, `fetch`, `window`, `document`, `supabase/server`).
    - React UI markup for the extension (`PopupMarkup.tsx`, `VocabularyMarkup.tsx`) is compiled and rendered to static HTML strings via `react-dom/server` (`renderToStaticMarkup`) in `apps/extension/tests/render-ui-markup.cjs`.
@@ -40,6 +40,7 @@ This document describes the testing architecture, test suites, and execution pat
 | :--- | :--- | :--- |
 | `packages/shared/tests/shared.test.cjs` | `@lingora/shared` (all 8 submodules) | Zero external/framework deps, zero circular imports, language/engine catalogs, speech locales, `wordKey`/`deckOf`/`libraryDecks`/legacy deck migration, `deriveLemmaCandidates`, `lemmatizeEnglishWord`, `wordsOnPage` (Latin + CJK + `C++`), `segmentCaptionTokens`, `analyzeSourceText`, `tokenSimilarity`, `alignPracticeTokens`, `evaluateShadowingAttempt`, `evaluateDictationAttempt`, `maskWordInContext`, `maskDictationPrompt`, `computeSm2Review`, `isWordDue`, `wordCounts`, `recallQueue`, `sanitizePreferenceSettings`, `normalizeDomain`, `siteAllowed`. |
 | `packages/ui/tests/ui.test.cjs` | `@lingora/ui` | Package boundary & zero circular deps, CSS & TS design token parity, `cn` & `composeRefs`, `<Logo />` variants/themes, Layout/Typography/Form/Display/Navigation/Feedback SSR rendering & ARIA attributes. |
+| `apps/web/src/**/__tests__/*.test.tsx` | Web client components and shared UI interaction | Settings preferences and errors; saved-sentence search, navigation, links and speech; Recall Deck library and Activity; YouTube player lifecycle; shared UI hooks, dialog focus and toast timing. These tests use mocked network and browser APIs; they do not replace browser integration or establish a coverage percentage. |
 | `apps/extension/tests/workspace-boundaries.test.cjs` | Monorepo import graph | `@lingora/shared` imports no framework/browser/app modules; `packages/*` never import `apps/*`; `apps/web` and `apps/extension` never import each other. |
 | `apps/extension/tests/src-architecture.test.cjs` | Next.js routes & Extension structure | All 12 `/api/**` routes keep their HTTP methods, `runtime = "nodejs"`, and feature delegation; Learning Center pages exist; `SUPABASE_SERVICE_ROLE_KEY` is absent; shared tokens are imported; no `.js` files in `apps/extension/src/`. |
 | `apps/extension/tests/extension.test.cjs` | End-to-end Extension flows (1,059 lines) | Brand assets, independent web/caption translation engines, Vercel packaging checks, YouTube caption translation/saving/removal, invalidated extension context resilience, word card heart/known toggles, manual selection trigger button, timeouts, US/UK pronunciation variants, provider fallback, lookup counts, offline sync isolation across accounts, deck persistence, and `?view=terms` highlighting. |
@@ -68,6 +69,8 @@ pnpm test
 pnpm --filter @lingora/shared test
 pnpm --filter @lingora/ui test
 pnpm --filter @lingora/extension test
+pnpm --filter @lingora/web test
+pnpm --filter @lingora/web test:coverage  # Coverage for the selected core Web components
 
 # 3. Run workspace-wide TypeScript typechecking
 pnpm typecheck

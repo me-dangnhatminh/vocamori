@@ -9,6 +9,7 @@ import {
   SUPPORTED_LANGUAGES,
 } from "../constants/index.ts";
 import { normalizeLegacyDeckSettings } from "../vocabulary/index.ts";
+import { ALL_RECALL_MODES, type RecallSettings } from "../srs/index.ts";
 
 export const DEFAULT_HIGHLIGHT_STYLE = "text-color" as const;
 export const DEFAULT_AUTO_TRANSLATE_SELECTION = false;
@@ -88,6 +89,44 @@ export const ALLOWED_PREFERENCE_KEYS = new Set([
   "subtitleFontSize",
   "autoPauseSubtitle",
   "bilingualParagraphMode",
+  "recallSettings",
+]);
+
+export type RecallSettingsPatch = Record<string, RecallSettings | null>;
+
+/** Validate per-deck settings without silently replacing malformed input with defaults. */
+export function sanitizeRecallSettings(value: unknown): RecallSettingsPatch | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > 500) return null;
+  const result: RecallSettingsPatch = {};
+  const seen = new Set<string>();
+  for (const [rawName, raw] of entries) {
+    const name = rawName.normalize("NFC").trim();
+    if (!name || name.length > 60 || seen.has(name)) return null;
+    seen.add(name);
+    if (raw === null) { Object.defineProperty(result, name, { value: null, enumerable: true, writable: true, configurable: true }); continue; }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const entry = raw as Record<string, unknown>;
+    if (Object.keys(entry).some(key => !["order", "scope", "mode", "modes", "limit", "direction"].includes(key)) ||
+        !["priority", "sequential", "random"].includes(String(entry.order)) ||
+        !["dueOnly", "dueNew", "all"].includes(String(entry.scope)) ||
+        !ALL_RECALL_MODES.includes(entry.mode as RecallSettings["mode"]) ||
+        !(entry.limit === "all" || typeof entry.limit === "number" && Number.isInteger(entry.limit) && entry.limit >= 1 && entry.limit <= 500) ||
+        !["envi", "vien"].includes(String(entry.direction))) return null;
+    if (entry.modes !== undefined && (!Array.isArray(entry.modes) || entry.modes.length < 1 || entry.modes.length > 4 ||
+      entry.modes.some(mode => !ALL_RECALL_MODES.includes(mode)) || new Set(entry.modes).size !== entry.modes.length || entry.modes[0] !== entry.mode)) return null;
+    const settings = { order: entry.order as RecallSettings["order"], scope: entry.scope as RecallSettings["scope"],
+      mode: entry.mode as RecallSettings["mode"], ...(entry.modes ? { modes: entry.modes as RecallSettings["modes"] } : {}),
+      limit: entry.limit as RecallSettings["limit"], direction: entry.direction as RecallSettings["direction"] };
+    Object.defineProperty(result, name, { value: settings, enumerable: true, writable: true, configurable: true });
+  }
+  return result;
+}
+
+const BOOLEAN_PREFERENCE_KEYS = new Set([
+  "enabled", "autoTranslateSelection", "savedWordHoverTranslation", "newWordsEnabled",
+  "autoPauseSubtitle", "bilingualParagraphMode",
 ]);
 
 /**
@@ -100,6 +139,17 @@ export function sanitizePreferenceSettings(value: unknown): Record<string, unkno
   const output: Record<string, unknown> = {};
   for (const [key, setting] of Object.entries(input)) {
     if (!ALLOWED_PREFERENCE_KEYS.has(key)) continue;
+    if (key === "recallSettings") {
+      const settings = sanitizeRecallSettings(setting);
+      if (!settings) return null;
+      output[key] = settings;
+      continue;
+    }
+    if (BOOLEAN_PREFERENCE_KEYS.has(key)) {
+      if (typeof setting !== "boolean") return null;
+      output[key] = setting;
+      continue;
+    }
     if (key === "knownWords" || key === "vocabularyDecks") {
       if (
         !Array.isArray(setting) ||
@@ -205,9 +255,8 @@ export function sanitizePreferenceSettings(value: unknown): Record<string, unkno
       output[key] = setting;
       continue;
     }
-    if (typeof setting !== "string" && typeof setting !== "boolean") return null;
-    if (typeof setting === "string" && setting.length > 100) return null;
-    output[key] = typeof setting === "string" ? setting.normalize("NFC").trim() : setting;
+    if (typeof setting !== "string" || setting.length > 100) return null;
+    output[key] = setting.normalize("NFC").trim();
   }
   return output;
 }

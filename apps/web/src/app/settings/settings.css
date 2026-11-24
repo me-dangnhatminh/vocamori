@@ -1,0 +1,15 @@
+.lc-settings-content { width: min(100%, 680px); margin: 0 auto; }
+:root[data-theme="dark"] .lc-settings-page .lc-nav-brand img { filter: brightness(0) invert(1); }
+.lc-settings-content h1 { margin: 0 0 12px; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.05; }
+.lc-settings-content > p { color: var(--color-text-secondary); margin: 0 0 32px; }
+.lc-settings-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.lc-settings-form label, .lc-settings-appearance label { display: grid; align-content: start; gap: 8px; font-weight: 600; }
+.lc-settings-form label small { color: var(--color-text-secondary); font-weight: 400; }
+.lc-settings-form > button { justify-self: start; }
+.lc-settings-form > p { margin: 0; align-self: center; }
+.lc-settings-content > section { margin-top: 48px; }
+.lc-settings-content h2 { font-size: 1.25rem; }
+.lc-settings-appearance label { max-width: 320px; }
+.lc-settings-appearance p { color: var(--color-text-secondary); }
+@media (max-width: 600px) { .lc-settings-form { grid-template-columns: 1fr; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lc-settings-page .lc-nav-brand img { filter: brightness(0) invert(1); } }

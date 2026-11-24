@@ -685,3 +685,6 @@ footer a {
   vertical-align: -0.14em;
   stroke-width: 2;
 }
+
+#words .word-meaning { display: block; font-size: 12px; color: var(--color-brand, #c25e4b); font-weight: 500; }
+#words .remove { flex-shrink: 0; }

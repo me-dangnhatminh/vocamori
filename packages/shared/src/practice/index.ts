@@ -17,8 +17,22 @@ function normalizeToken(token: string): string {
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 }
 
-function sentenceTokens(sentence: string): string[] {
+function sentenceTokens(sentence: string, locale: string): string[] {
+  if (CJK_CHAR.test(sentence)) {
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      return Array.from(new Intl.Segmenter(locale, { granularity: "word" }).segment(sentence))
+        .filter(part => part.isWordLike)
+        .map(part => part.segment);
+    }
+    // Keep Latin words together, but split unspaced CJK into individual characters
+    // when the runtime does not support word segmentation.
+    return sentence.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{M}\p{N}]+/gu) || [];
+  }
   return sentence.split(/\s+/).filter(token => normalizeToken(token).length > 0);
+}
+
+function practiceLocale(expected: string, actual: string): string {
+  return /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(expected + actual) ? "ja" : "zh";
 }
 
 /** Compute normalized Levenshtein similarity in [0, 1] between two tokens. */
@@ -109,8 +123,9 @@ export function evaluateShadowingAttempt(
   expectedSentence: string,
   spokenTranscript: string,
 ): ShadowingEvaluationResult {
-  const expectedRaw = sentenceTokens(expectedSentence);
-  const actualRaw = sentenceTokens(spokenTranscript);
+  const locale = practiceLocale(expectedSentence, spokenTranscript);
+  const expectedRaw = sentenceTokens(expectedSentence, locale);
+  const actualRaw = sentenceTokens(spokenTranscript, locale);
   const tokens = alignPracticeTokens(expectedRaw, actualRaw);
   const total = Math.max(1, expectedRaw.length, actualRaw.length);
   const accuracyScore = Math.round(
@@ -154,8 +169,9 @@ export function evaluateDictationAttempt(
   expectedSentence: string,
   typedInput: string,
 ): DictationEvaluationResult {
-  const expectedRaw = sentenceTokens(expectedSentence);
-  const actualRaw = sentenceTokens(typedInput);
+  const locale = practiceLocale(expectedSentence, typedInput);
+  const expectedRaw = sentenceTokens(expectedSentence, locale);
+  const actualRaw = sentenceTokens(typedInput, locale);
   const tokens = alignPracticeTokens(expectedRaw, actualRaw);
   const correctCount = tokens.filter(token => token.status === "correct").length;
   const totalCount = expectedRaw.length;

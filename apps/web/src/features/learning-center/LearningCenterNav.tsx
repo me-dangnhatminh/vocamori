@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpenCheck, House, Layers3, Video } from "lucide-react";
+import { BookOpenCheck, House, Layers3, Moon, Settings, Sun, Video } from "lucide-react";
+import { useTheme } from "@lingora/ui";
 import { useLearningCenter } from "./LearningCenterContext";
 import { LanguagePicker } from "./LanguagePicker";
 import { t, translateFixedUi } from "@lingora/shared/i18n";
@@ -12,12 +13,16 @@ export const learningCenterDestinations = [
   { href: "/learning", label: "Learning", icon: BookOpenCheck, matches: (path: string) => path === "/learning" },
   { href: "/learning/youtube", label: "YouTube", icon: Video, matches: (path: string) => path === "/learning/youtube" || path.startsWith("/learning/youtube/") },
   { href: "/learning/vocab", label: "Review", icon: Layers3, matches: (path: string) => path === "/learning/vocab" },
+  { href: "/settings", label: "Settings", icon: Settings, matches: (path: string) => path === "/settings" },
 ];
 
 export function LearningCenterNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const { signOut, uiLanguage } = useLearningCenter();
+  const { signOut, signingOut, uiLanguage } = useLearningCenter();
+  const { theme, setTheme } = useTheme();
+  const isLight = theme === "light";
+  const themeLabel = t(uiLanguage, isLight ? "switchToDarkTheme" : "switchToLightTheme");
   return (
     <nav className="lc-nav" aria-label={translateFixedUi("Learning Center navigation", uiLanguage)}>
       <Link className="lc-nav-brand" href="/home" aria-label={translateFixedUi("Lingora Learning Center home", uiLanguage)}>
@@ -26,11 +31,14 @@ export function LearningCenterNav() {
       <div className="lc-nav-links">
         {learningCenterDestinations.map(item => <Link key={item.href} href={item.href}
           className={item.matches(pathname) ? "lc-nav-link active" : "lc-nav-link"}
-          aria-current={item.matches(pathname) ? "page" : undefined}><item.icon aria-hidden="true" size={16} strokeWidth={1.8} />{item.label === "Home" ? t(uiLanguage, "home") : item.label === "Learning" ? t(uiLanguage, "learning") : item.label === "Review" ? t(uiLanguage, "review") : item.label}</Link>)}
+          aria-current={item.matches(pathname) ? "page" : undefined}><item.icon aria-hidden="true" size={16} strokeWidth={1.8} />{item.label === "Home" ? t(uiLanguage, "home") : item.label === "Learning" ? t(uiLanguage, "learning") : item.label === "Review" ? t(uiLanguage, "review") : item.label === "Settings" ? t(uiLanguage, "settingsTitle") : item.label}</Link>)}
       </div>
       <LanguagePicker />
-      <button type="button" className="lc-nav-signout" onClick={() => void signOut().then(() => router.replace("/"))}>
-        {t(uiLanguage, "signOut")}
+      <button type="button" className="lc-nav-theme" aria-label={themeLabel} title={themeLabel} onClick={() => setTheme(isLight ? "dark" : "light")}>
+        {isLight ? <Moon aria-hidden="true" size={16} strokeWidth={1.8} /> : <Sun aria-hidden="true" size={16} strokeWidth={1.8} />}
+      </button>
+      <button type="button" className="lc-nav-signout" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOut().then(() => router.replace("/"))}>
+        {t(uiLanguage, signingOut ? "signingOut" : "signOut")}
       </button>
     </nav>
   );

@@ -1,6 +1,8 @@
 type ChromeStorageQuery = string | string[] | Record<string, unknown>;
 
 interface ChromeStorageArea {
+  readonly QUOTA_BYTES?: number;
+  getBytesInUse?(keys: ChromeStorageQuery | null): Promise<number>;
   get(keys?: ChromeStorageQuery): Promise<Record<string, unknown>>;
   get(keys: ChromeStorageQuery, callback: (items: Record<string, unknown>) => void): void;
   set(items: Record<string, unknown>): Promise<void>;

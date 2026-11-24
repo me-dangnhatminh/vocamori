@@ -14,11 +14,90 @@ function load(path, account, extra = {}) {
   const source = readFileSync(resolve(root, "apps/web/src/features", path), "utf8");
   const code = transformSync(source, { loader: "ts", format: "cjs" }).code;
   const module = { exports: {} };
-  runInNewContext(code, { module, exports: module.exports, Request, Response, URL, Date, AbortController, setTimeout, clearTimeout,
+  runInNewContext(code, { module, exports: module.exports, Request, Response, URL, Date, AbortController, AbortSignal, Uint8Array, setTimeout, clearTimeout,
     process: { env: { SILICONFLOW_API_KEY: "server-secret" } },
     require: name => name === "@lingora/shared" ? shared.exports : { userClient: async () => account, authClient: () => ({ auth: account.auth }) }, ...extra });
   return module.exports;
 }
+
+test("dictionary audio checks redirects, MIME and bounded response bodies", async () => {
+  const request = url => new Request(`http://localhost/api/dictionary/audio?url=${encodeURIComponent(url)}`);
+  const target = "https://api.dictionaryapi.dev/audio.mp3";
+  let calls = 0;
+  const redirects = load("dictionary/server.ts", null, { fetch: async (_url, options) => {
+    assert.equal(options.redirect, "manual");
+    calls++;
+    return new Response(null, { status: 302, headers: { location: "https://evil.example/audio" } });
+  } });
+  assert.equal((await redirects.handleDictionaryAudioRequest(request(target))).status, 400);
+  assert.equal(calls, 1);
+  const html = load("dictionary/server.ts", null, { fetch: async () => new Response("<svg/>", { headers: { "content-type": "text/html" } }) });
+  assert.equal((await html.handleDictionaryAudioRequest(request(target))).status, 502);
+  const oversized = load("dictionary/server.ts", null, { fetch: async () => new Response(new Uint8Array(5 * 1024 * 1024 + 1), { headers: { "content-type": "audio/mpeg" } }) });
+  assert.equal((await oversized.handleDictionaryAudioRequest(request(target))).status, 502);
+  const audio = load("dictionary/server.ts", null, { fetch: async () => new Response("sound", { headers: { "content-type": "audio/mpeg" } }) });
+  const response = await audio.handleDictionaryAudioRequest(request(target));
+  assert.equal(await response.text(), "sound");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("content-disposition"), "attachment");
+  assert.equal((await audio.handleDictionaryAudioRequest(request("https://evil.example/x"))).status, 400);
+});
+
+test("dictionary fetches apply a deadline and report aborted providers", async () => {
+  const server = load("dictionary/server.ts", null, { fetch: async (_url, options) => {
+    assert.ok(options.signal);
+    throw new Error("aborted");
+  } });
+  const lookup = new Request("http://localhost/api/dictionary", { method: "POST", body: JSON.stringify({ word: "word" }) });
+  assert.equal((await server.handleDictionaryLookupRequest(lookup)).status, 503);
+  assert.equal((await server.handleDictionaryAudioRequest(new Request("http://localhost/api/dictionary/audio?url=https%3A%2F%2Fssl.gstatic.com%2Fa.mp3"))).status, 503);
+});
+
+test("dictionary audio aborts a stalled upstream at the six-second deadline", { timeout: 9000 }, async () => {
+  const server = load("dictionary/server.ts", null, { fetch: async (_url, { signal }) =>
+    new Promise((_resolve, reject) => {
+      const watchdog = setTimeout(() => reject(new Error("upstream was not aborted")), 8000);
+      signal.addEventListener("abort", () => { clearTimeout(watchdog); reject(signal.reason); }, { once: true });
+    }),
+  });
+  const started = Date.now();
+  const response = await server.handleDictionaryAudioRequest(new Request("http://localhost/api/dictionary/audio?url=https%3A%2F%2Fssl.gstatic.com%2Fa.mp3"));
+  const elapsed = Date.now() - started;
+  assert.equal(response.status, 503);
+  assert.ok(elapsed >= 5900 && elapsed < 7500, `expected the 6,000ms abort, observed ${elapsed}ms`);
+});
+
+test("dictionary audio route allows 120 requests and limits the 121st in a local window", async () => {
+  const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/app/api/dictionary/audio/route.ts")], bundle: true,
+    format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+  const module = { exports: {} };
+  let upstreamCalls = 0;
+  runInNewContext(output, { module, exports: module.exports, Request, Response, URL, Date, Map, Uint8Array,
+    AbortSignal, require, process: { env: {} }, fetch: async () => {
+      upstreamCalls++;
+      return new Response("sound", { headers: { "content-type": "audio/mpeg" } });
+    } });
+  const request = () => new Request("http://localhost/api/dictionary/audio?url=https%3A%2F%2Fssl.gstatic.com%2Fa.mp3",
+    { headers: { "x-forwarded-for": "192.0.2.120" } });
+  for (let index = 0; index < 120; index++) assert.equal((await module.exports.GET(request())).status, 200);
+  const limited = await module.exports.GET(request());
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get("retry-after")) > 0);
+  assert.equal(upstreamCalls, 120, "a limited request must not reach the audio provider");
+});
+
+test("dictionary lookup shares one deadline across fallback candidates", async () => {
+  const signals = [];
+  const server = load("dictionary/server.ts", null, { fetch: async (_url, options) => {
+    signals.push(options.signal);
+    if (signals.length === 1) return new Response(null, { status: 404 });
+    throw new Error("deadline expired");
+  } });
+  const request = new Request("http://localhost/api/dictionary", { method: "POST", body: JSON.stringify({ word: "running" }) });
+  assert.equal((await server.handleDictionaryLookupRequest(request)).status, 503);
+  assert.equal(signals.length, 2);
+  assert.equal(signals[0], signals[1]);
+});
 
 test("anonymous translation cannot consume the server SiliconFlow key", async () => {
   const requests = [];
@@ -70,17 +149,16 @@ test("sentence pagination provides stable offsets and cursors", async () => {
 
 test("preferences merge preserves existing values and rejects unsupported settings", async () => {
   let written;
-  const query = { select() { return this; }, eq() { return this; },
-    async maybeSingle() { return { data: { settings: { sourceLanguage: "en", targetLanguage: "vi" } }, error: null }; },
-    upsert(value) { written = value; return this; }, async single() { return { data: { settings: written.settings, updated_at: null }, error: null }; } };
-  const server = load("preferences/server.ts", { userId: "reader", database: { from: () => query } });
+  const server = load("preferences/server.ts", { userId: "reader", database: { rpc: async (name, args) => {
+    assert.equal(name, "merge_user_preferences"); written = args.p_patch;
+    return { data: [{ settings: { sourceLanguage: "en", ...written }, updated_at: null }], error: null };
+  } } });
   const request = body => new Request("http://localhost/api/preferences", { method: "PATCH", body: JSON.stringify(body) });
   assert.equal((await server.handlePatchPreferencesRequest(request({ subtitleSpeed: 0.7 }))).status, 400);
   const response = await server.handlePatchPreferencesRequest(request({ targetLanguage: "ja" }));
   assert.equal(response.status, 200);
-  assert.equal(written.user_id, "reader");
-  assert.equal(written.settings.sourceLanguage, "en");
-  assert.equal(written.settings.targetLanguage, "ja");
+  assert.equal(written.targetLanguage, "ja");
+  assert.equal((await response.json()).settings.sourceLanguage, "en");
 });
 
 test("review and overview handlers expose account and RPC failures", async () => {
@@ -97,6 +175,24 @@ test("review and overview handlers expose account and RPC failures", async () =>
   const overview = load("learning-center/overview-server.ts", account);
   const body = await (await overview.handleLearningOverviewRequest(new Request("http://localhost/api/learning/overview"))).json();
   assert.deepEqual(body.overview, { dueCount: 2, newCount: 3 });
+});
+
+test("review history is authenticated, bounded and scoped to the selected deck", async () => {
+  const calls = [];
+  const query = { select(value) { calls.push(["select", value]); return this; }, eq(key, value) { calls.push(["eq", key, value]); return this; },
+    order(key, options) { calls.push(["order", key, options.ascending]); return this; }, limit(value) { calls.push(["limit", value]); return this; },
+    then(resolve) { resolve({ data: [{ id: "r1", vocab_id: "v1", grade: "hard", reviewed_at: "2026-01-01T00:00:00Z", vocabs: { word: "learn", deck: "A" } }], error: null }); } };
+  const server = load("learning-center/reviews-server.ts", { userId: "reader", database: { from(table) { assert.equal(table, "reviews"); return query; } } });
+  const response = await server.handleListReviewsRequest(new Request("http://localhost/api/reviews?limit=30&deck=A"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual((await response.json()).reviews, [{ id: "r1", wordId: "v1", word: "learn", deck: "A", grade: "hard", reviewedAt: "2026-01-01T00:00:00Z" }]);
+  assert.ok(calls.some(call => call[0] === "eq" && call[1] === "user_id" && call[2] === "reader"));
+  assert.ok(calls.some(call => call[0] === "eq" && call[1] === "vocabs.deck" && call[2] === "A"));
+  assert.ok(calls.some(call => call[0] === "limit" && call[1] === 30));
+  assert.equal((await server.handleListReviewsRequest(new Request("http://localhost/api/reviews?limit=101"))).status, 400);
+  const anonymous = load("learning-center/reviews-server.ts", null);
+  assert.equal((await anonymous.handleListReviewsRequest(new Request("http://localhost/api/reviews"))).status, 401);
 });
 
 test("auth validates credentials and handles sign-in, sign-up and sign-out", async () => {

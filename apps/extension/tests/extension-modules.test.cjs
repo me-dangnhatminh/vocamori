@@ -46,7 +46,7 @@ test("vocabulary decks keep stable, case insensitive unique names", () => {
 
 test("packaging rejects credential values present in a runtime asset", () => {
   const script = resolve(__dirname, "../scripts/package_extension.py");
-  assert.throws(() => execFileSync("python3", [script], {
+  assert.throws(() => execFileSync("python3", [script, "--dev"], {
     env: {
       ...process.env,
       VERCEL: "",

@@ -13,13 +13,13 @@ interface LearningCenterUser {
 }
 
 export interface UserPreferencesState {
-  sourceLanguage: string; targetLanguage: string; translationEngine: string; captionEngine: string;
+  sourceLanguage: string; targetLanguage: string; translationEngine: string; captionEngine: string; siliconflowModel: string;
   pronunciationAccent: "US" | "UK"; subtitleMode: "bilingual" | "multilingual" | "original" | "target" | "blur";
   subtitleSpeed: number; subtitleSecondaryLanguage: string; subtitleFontSize: "sm" | "md" | "lg";
   autoPauseSubtitle: boolean; activeDeck: string;
   uiLanguage?: UiLanguage;
 }
-const DEFAULT_PREFERENCES: UserPreferencesState = { sourceLanguage: "en", targetLanguage: "vi", translationEngine: "google", captionEngine: "google", pronunciationAccent: "US", subtitleMode: "bilingual", subtitleSpeed: 1, subtitleSecondaryLanguage: "ja", subtitleFontSize: "md", autoPauseSubtitle: false, activeDeck: "My words" };
+const DEFAULT_PREFERENCES: UserPreferencesState = { sourceLanguage: "en", targetLanguage: "vi", translationEngine: "google", captionEngine: "google", siliconflowModel: "", pronunciationAccent: "US", subtitleMode: "bilingual", subtitleSpeed: 1, subtitleSecondaryLanguage: "ja", subtitleFontSize: "md", autoPauseSubtitle: false, activeDeck: "My words" };
 
 interface LearningCenterContextValue {
   user: LearningCenterUser | null;
@@ -27,6 +27,7 @@ interface LearningCenterContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
+  signingOut: boolean;
   getAccessToken: () => Promise<string | null>;
   preferences: UserPreferencesState;
   updatePreferences: (patch: Partial<UserPreferencesState>) => Promise<void>;
@@ -45,6 +46,8 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const [user, setUser] = useState<LearningCenterUser | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
   const [preferences, setPreferences] = useState<UserPreferencesState>(DEFAULT_PREFERENCES);
   const [uiLanguage, setUiLanguageState] = useState<UiLanguage>("en");
   const [extensionAccount, setExtensionAccount] = useState<{ userId: string; email: string } | null>(null);
@@ -60,7 +63,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const preferenceVersion = useRef(0);
   const ownerRef = useRef<string | undefined>(undefined);
   const sessionRef = useRef<Session | null>(null);
-  ownerRef.current = user?.id;
+  ownerRef.current = signingOutRef.current ? undefined : user?.id;
   sessionRef.current = session;
 
   const applyUiLanguage = useCallback((language: UiLanguage) => {
@@ -314,7 +317,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   }
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
-    if (!session) return null;
+    if (!session || signingOutRef.current || sessionRef.current !== session) return null;
     const epoch = sessionEpoch.current;
     if (linkedUser.current === session.userId) {
       // An unexpired access token remains usable while the bridge is unavailable.
@@ -463,7 +466,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       if (!response.ok) throw new Error(result.error || "Unable to save preferences.");
       const settings = sanitizePreferenceSettings(result.settings);
       if (settings) try { window.localStorage.setItem(`lingora-preferences:${owner}`, JSON.stringify(settings)); } catch {}
-      if ((patch.uiLanguage || patch.activeDeck) && linkedUser.current === owner) {
+      if (linkedUser.current === owner) {
         void requestExtensionSession("bridge-sync-preferences", { userId: owner });
       }
     });
@@ -493,34 +496,44 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   }
 
   async function signOut(): Promise<void> {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
     sessionEpoch.current++;
+    const signOutEpoch = sessionEpoch.current;
     ownerRef.current = undefined;
     const previousSession = session;
     const wasLinked = linkedUser.current === previousSession?.userId;
     linkedUser.current = null;
     sessionRef.current = null;
     setSession(null);
-    setUser(null);
     setWebRecoveryAvailable(false);
     try { window.localStorage.removeItem(SESSION_STORAGE_KEY); window.localStorage.removeItem(LINKED_USER_KEY); window.localStorage.removeItem(WEB_RECOVERY_USER_KEY); } catch {}
-    if (wasLinked && previousSession) {
-      let sessionId: string | null = null;
-      try { sessionId = queueExtensionSignOut(window.localStorage, previousSession); } catch { /* Storage may be unavailable. */ }
-      const result = await requestExtensionSession("bridge-sign-out", { userId: previousSession.userId, ...(sessionId ? { sessionId } : {}) });
-      if (result && !result.error) {
-        if (sessionId) try { clearExtensionSignOut(window.localStorage, previousSession.userId, sessionId); } catch {}
-        setExtensionAccount(null); setLocalWordCount(0); return;
+    try {
+      if (wasLinked && previousSession) {
+        let sessionId: string | null = null;
+        try { sessionId = queueExtensionSignOut(window.localStorage, previousSession); } catch { /* Storage may be unavailable. */ }
+        const result = await requestExtensionSession("bridge-sign-out", { userId: previousSession.userId, ...(sessionId ? { sessionId } : {}) });
+        if (result && !result.error) {
+          if (sessionId) try { clearExtensionSignOut(window.localStorage, previousSession.userId, sessionId); } catch {}
+          setExtensionAccount(null); setLocalWordCount(0); return;
+        }
+        setBridgeError(sessionId ? "Extension sign-out will complete when it reconnects." : "Extension unavailable. Sign out from the extension when it is available.");
       }
-      setBridgeError(sessionId ? "Extension sign-out will complete when it reconnects." : "Extension unavailable. Sign out from the extension when it is available.");
-    }
-    if (previousSession) {
-      try {
-        await fetch("/api/auth/session", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "sign-out", accessToken: previousSession.accessToken,
-            refreshToken: previousSession.refreshToken }),
-        });
-      } catch { /* Local sign-out is complete even if the remote session expired. */ }
+      if (previousSession) {
+        try {
+          await fetch("/api/auth/session", {
+            method: "POST", headers: { "content-type": "application/json" },
+            signal: AbortSignal.timeout(6000),
+            body: JSON.stringify({ action: "sign-out", accessToken: previousSession.accessToken,
+              refreshToken: previousSession.refreshToken }),
+          });
+        } catch { /* Local sign-out is complete even if the remote session expired. */ }
+      }
+    } finally {
+      if (sessionEpoch.current === signOutEpoch) setUser(null);
+      signingOutRef.current = false;
+      setSigningOut(false);
     }
   }
 
@@ -531,6 +544,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       signIn,
       signUp,
       signOut,
+      signingOut,
       getAccessToken,
       preferences,
       updatePreferences,
@@ -539,7 +553,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       uiLanguage,
       setUiLanguage,
     }),
-    [extensionAccount, getAccessToken, preferences, ready, session, setUiLanguage, uiLanguage, updatePreferences, user],
+    [extensionAccount, getAccessToken, preferences, ready, session, setUiLanguage, signingOut, uiLanguage, updatePreferences, user],
   );
 
   return <LearningCenterContext.Provider value={value}>{children}

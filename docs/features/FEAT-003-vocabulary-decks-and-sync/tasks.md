@@ -26,8 +26,8 @@ related_docs:
   - **Target Files**: `apps/extension/src/ui/vocabulary.ts`, `apps/extension/tests/vocabulary-sync.test.cjs`
   - **Verification**: `pnpm test`
 
-## Milestone 2: Server-Side Deck Word Count Aggregation (`Proposed — Requires Human Approval`)
-- [ ] **TASK-003-03**: Create migration `supabase/migrations/20261029000000_list_decks_rpc.sql` defining `public.list_user_decks()` with `LEFT JOIN public.vocabs GROUP BY decks.id` and update `apps/web/src/features/learning-center/decks-server.ts`.
+## Milestone 2: Server-Side Deck Word Count Aggregation (implemented)
+- [x] **TASK-003-03**: Add `public.list_decks_with_counts()` in `supabase/migrations/20261123000000_list_decks_with_counts.sql` and update `apps/web/src/features/learning-center/decks-server.ts`.
   - **Requirements**: `REQ-009`
   - **Target Files**: `supabase/migrations/`, `apps/web/src/features/learning-center/decks-server.ts`, `apps/extension/tests/decks-api.test.cjs`
   - **Verification**: `pnpm test` and `supabase/tests/learning_center.sql`

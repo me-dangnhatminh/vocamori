@@ -1,6 +1,6 @@
 import { apiRequest } from "../../shared/api";
 import { computeSm2Review, isRecord, libraryDecks, vocabularyIdentity, type DataRecord, type PendingDeletion, type PendingReview, type PendingUndoDeletion, type SavedWord, type Session, type SrsRecord, type WordCache } from "@lingora/shared";
-import { STORAGE_KEYS, readLocal, withSavedWordsMutation, withSyncQueueMutation, writeLocal } from "../../shared/storage";
+import { STORAGE_KEYS, readLocal, withSavedWordsMutation, withSessionMutation, withSyncQueueMutation, writeLocal } from "../../shared/storage";
 import { syncPreferences, withPreferencesSyncMutation } from "../preferences/background";
 import { quarantineRejected } from "./rejected-sync";
 import { invalidateSaveDeckFetch } from "./save-decks";
@@ -33,28 +33,30 @@ export function isWordSaveInFlight(owner: string | null, identity: string): bool
 
 async function attachSrsToWords(words: SavedWord[]): Promise<SavedWord[]> {
   try {
-    const { wordSrsMap = {}, session, pendingReviews = [] } = await readLocal<{
-      wordSrsMap?: Record<string, SrsRecord>; session?: Session; pendingReviews?: PendingReview[];
-    }>([STORAGE_KEYS.wordSrsMap, STORAGE_KEYS.session, STORAGE_KEYS.pendingReviews]);
-    if (!wordSrsMap || typeof wordSrsMap !== "object") return words;
-    let changed = false;
-    const merged = words.map(item => {
-      const key = session && item.id ? `${session.userId}:${item.id}` : `anonymous:${item.word.toLocaleLowerCase()}`;
-      const local = wordSrsMap[key];
-      const remote = item.srs;
-      if (local && session && pendingReviews.some(review =>
-        review.ownerId === session.userId && review.wordId === item.id)) return { ...item, srs: local };
-      if (remote && (!local || (remote.lastReviewedAt || 0) >= (local.lastReviewedAt || 0))) {
-        if (!local || (remote.lastReviewedAt || 0) > (local.lastReviewedAt || 0)) {
-          wordSrsMap[key] = remote as SrsRecord;
-          changed = true;
+    return await withSyncQueueMutation(async () => {
+      const { wordSrsMap = {}, session, pendingReviews = [] } = await readLocal<{
+        wordSrsMap?: Record<string, SrsRecord>; session?: Session; pendingReviews?: PendingReview[];
+      }>([STORAGE_KEYS.wordSrsMap, STORAGE_KEYS.session, STORAGE_KEYS.pendingReviews]);
+      if (!wordSrsMap || typeof wordSrsMap !== "object") return words;
+      let changed = false;
+      const merged = words.map(item => {
+        const key = session && item.id ? `${session.userId}:${item.id}` : `anonymous:${item.word.toLocaleLowerCase()}`;
+        const local = wordSrsMap[key];
+        const remote = item.srs;
+        if (local && session && pendingReviews.some(review =>
+          review.ownerId === session.userId && review.wordId === item.id)) return { ...item, srs: local };
+        if (remote && (!local || (remote.lastReviewedAt || 0) >= (local.lastReviewedAt || 0))) {
+          if (!local || (remote.lastReviewedAt || 0) > (local.lastReviewedAt || 0)) {
+            wordSrsMap[key] = remote as SrsRecord;
+            changed = true;
+          }
+          return item;
         }
-        return item;
-      }
-      return local ? { ...item, srs: local } : item;
+        return local ? { ...item, srs: local } : item;
+      });
+      if (changed) await writeLocal({ [STORAGE_KEYS.wordSrsMap]: wordSrsMap });
+      return merged;
     });
-    if (changed) await writeLocal({ [STORAGE_KEYS.wordSrsMap]: wordSrsMap });
-    return merged;
   } catch {
     return words;
   }
@@ -76,7 +78,7 @@ async function hideUndoWords(words: SavedWord[], ownerId: string | null): Promis
 }
 
 async function queueWord(item: SavedWord, ownerId?: string, cancelUndo = false, preservePending = false): Promise<void> {
-  const perform = () => withSavedWordsMutation(async () => {
+  const perform = async () => {
     const { session, savedWords = [], pendingUndoDeletions = [], pendingWordEdits = [] } = await readLocal<{ session?: Session; savedWords?: SavedWord[]; pendingUndoDeletions?: PendingUndoDeletion[]; pendingWordEdits?: PendingWordEdit[] }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.pendingUndoDeletions, STORAGE_KEYS.pendingWordEdits]);
     if ((session?.userId || null) !== (ownerId || null)) throw new Error("Account changed");
     const identity = wordIdentity(item);
@@ -99,13 +101,14 @@ async function queueWord(item: SavedWord, ownerId?: string, cancelUndo = false, 
     await writeLocal({ [STORAGE_KEYS.savedWords]: [item, ...other], ...(cancelUndo ? {
       [STORAGE_KEYS.pendingUndoDeletions]: pendingUndoDeletions.filter(entry => entry.ownerId !== (ownerId || null) || entry.wordIdentity !== identity),
     } : {}) });
-  });
-  if (preservePending) await withSyncQueueMutation(perform);
-  else await perform();
+  };
+  // Rejected-word processing takes these locks in the same order.
+  await withSavedWordsMutation(() => preservePending ? withSyncQueueMutation(perform) : perform());
 }
 
 export async function fetchAllWordsFromApi(): Promise<SavedWord[]> {
   const words: SavedWord[] = [];
+  const seenCursors = new Set<string>();
   let offset: number | null = 0;
   let cursor: string | null = null;
   while (offset !== null) {
@@ -113,7 +116,8 @@ export async function fetchAllWordsFromApi(): Promise<SavedWord[]> {
     if (!Array.isArray(result.words)) throw new Error("Invalid vocabulary response");
     words.push(...result.words as SavedWord[]);
     if (typeof result.nextCursor === "string" && result.nextCursor) {
-      if (result.nextCursor === cursor) throw new Error("Invalid vocabulary cursor");
+      if (seenCursors.has(result.nextCursor)) throw new Error("Invalid vocabulary cursor");
+      seenCursors.add(result.nextCursor);
       cursor = result.nextCursor;
       continue;
     }
@@ -133,10 +137,34 @@ async function removeQueued<T extends SavedWord | PendingDeletion | PendingRevie
     await writeLocal({ [key]: (data[key] || []).filter(item => !matches(item, entry)) });
   };
   if (key === STORAGE_KEYS.savedWords || key === STORAGE_KEYS.pendingDeletions) await withSavedWordsMutation(remove);
-  else await remove();
+  else await withSyncQueueMutation(remove);
 }
 
-export async function syncPendingReviews(): Promise<void> {
+// Coalesce concurrent worker events, then take a fresh snapshot if another
+// caller queued work during the current pass, even if that pass failed.
+function singleFlightWithRerun(run: () => Promise<void>): () => Promise<void> {
+  let inFlight: Promise<void> | null = null;
+  let queued: Promise<void> | null = null;
+  const start = () => {
+    const task = Promise.resolve().then(run);
+    inFlight = task;
+    const clear = () => { if (inFlight === task && !queued) inFlight = null; };
+    void task.then(clear, clear);
+    return task;
+  };
+  return () => {
+    if (!inFlight) return start();
+    if (!queued) {
+      queued = inFlight.catch(() => undefined).then(() => {
+        queued = null;
+        return start();
+      });
+    }
+    return queued;
+  };
+}
+
+async function flushPendingReviews(): Promise<void> {
   const { session, pendingReviews = [] } = await readLocal<{ session?: Session; pendingReviews?: PendingReview[] }>(
     [STORAGE_KEYS.session, STORAGE_KEYS.pendingReviews]);
   if (!session) return;
@@ -155,23 +183,29 @@ export async function syncPendingReviews(): Promise<void> {
       throw error;
     }
     const remote = result.review as Record<string, unknown> | undefined;
-    if (remote) {
-      const key = `${session.userId}:${review.wordId}`;
-      const { wordSrsMap = {} } = await readLocal<{ wordSrsMap?: Record<string, SrsRecord> }>({ [STORAGE_KEYS.wordSrsMap]: {} });
-      const lastReviewedAt = typeof remote.lastReviewedAt === "string" ? Date.parse(remote.lastReviewedAt) : Number(remote.lastReviewedAt || 0);
-      const dueAt = typeof remote.dueAt === "string" ? Date.parse(remote.dueAt) : Number(remote.dueAt || 0);
-      const confirmed: SrsRecord = { stage: remote.stage as SrsRecord["stage"], intervalDays: Number(remote.intervalDays),
-        easeFactor: Number(remote.easeFactor), reps: Number(remote.reps), lapses: Number(remote.lapses), dueAt, lastReviewedAt };
-      const remaining = (await readLocal<{ pendingReviews?: PendingReview[] }>(STORAGE_KEYS.pendingReviews)).pendingReviews || [];
-      if (!remaining.some(item => item.ownerId === session.userId && item.wordId === review.wordId &&
-        item.clientMutationId !== review.clientMutationId)) {
-        wordSrsMap[key] = confirmed;
-        await writeLocal({ [STORAGE_KEYS.wordSrsMap]: wordSrsMap });
+    await withSyncQueueMutation(async () => {
+      const { wordSrsMap = {}, pendingReviews = [] } = await readLocal<{ wordSrsMap?: Record<string, SrsRecord>; pendingReviews?: PendingReview[] }>(
+        [STORAGE_KEYS.wordSrsMap, STORAGE_KEYS.pendingReviews]);
+      const remaining = pendingReviews.filter(item => item.clientMutationId !== review.clientMutationId);
+      const updates: Record<string, unknown> = { [STORAGE_KEYS.pendingReviews]: remaining };
+      if (remote) {
+        const key = `${session.userId}:${review.wordId}`;
+        const lastReviewedAt = typeof remote.lastReviewedAt === "string" ? Date.parse(remote.lastReviewedAt) : Number(remote.lastReviewedAt || 0);
+        const dueAt = typeof remote.dueAt === "string" ? Date.parse(remote.dueAt) : Number(remote.dueAt || 0);
+        const confirmed: SrsRecord = { stage: remote.stage as SrsRecord["stage"], intervalDays: Number(remote.intervalDays),
+          easeFactor: Number(remote.easeFactor), reps: Number(remote.reps), lapses: Number(remote.lapses), dueAt, lastReviewedAt };
+        if (!remaining.some(item => item.ownerId === session.userId && item.wordId === review.wordId &&
+          item.clientMutationId !== review.clientMutationId)) {
+          wordSrsMap[key] = confirmed;
+          updates[STORAGE_KEYS.wordSrsMap] = wordSrsMap;
+        }
       }
-    }
-    await removeQueued<PendingReview>(STORAGE_KEYS.pendingReviews, review, (a, b) => a.clientMutationId === b.clientMutationId);
+      await writeLocal(updates);
+    });
   }
 }
+
+export const syncPendingReviews = singleFlightWithRerun(flushPendingReviews);
 
 async function overlayPendingWords(remote: SavedWord[], ownerId: string): Promise<SavedWord[]> {
   const { savedWords = [], pendingDeletions = [], pendingWordEdits = [] } = await readLocal<{
@@ -203,7 +237,7 @@ async function overlayPendingWords(remote: SavedWord[], ownerId: string): Promis
   return [...visible.values()];
 }
 
-export async function syncPending(): Promise<void> {
+async function flushPending(): Promise<void> {
   const { session, savedWords = [], pendingDeletions = [], pendingWordEdits = [] } = await readLocal<{
     session?: Session; savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[]; pendingWordEdits?: PendingWordEdit[];
   }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.pendingDeletions, STORAGE_KEYS.pendingWordEdits]);
@@ -328,6 +362,8 @@ export async function syncPending(): Promise<void> {
   }
   await syncPendingReviews();
 }
+
+export const syncPending = singleFlightWithRerun(flushPending);
 
 function uniqueTerms(groups: string[][]): string[] {
   const unique = new Map<string, string>();
@@ -586,22 +622,29 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       ? (message.grade as "again" | "hard" | "good" | "easy")
       : "good";
     if (!word || word.length > 100) throw new Error("Invalid word");
-    const { wordSrsMap = {}, session, wordCache, pendingReviews = [] } = await readLocal<{
-      wordSrsMap?: Record<string, SrsRecord>; session?: Session; wordCache?: WordCache; pendingReviews?: PendingReview[];
-    }>([STORAGE_KEYS.wordSrsMap, STORAGE_KEYS.session, STORAGE_KEYS.wordCache, STORAGE_KEYS.pendingReviews]);
     const id = typeof message.id === "string" && WORD_ID.test(message.id) ? message.id : undefined;
-    const key = session && id ? `${session.userId}:${id}` : `anonymous:${word.toLocaleLowerCase()}`;
-    const cached = session && wordCache?.userId === session.userId
-      ? wordCache.words.find(item => item.id === id)?.srs : undefined;
-    const prior = wordSrsMap[key] && (wordSrsMap[key].lastReviewedAt || 0) > (cached?.lastReviewedAt || 0)
-      ? wordSrsMap[key] : cached as SrsRecord | undefined;
-    const nextRecord = computeSm2Review(prior, grade);
-    const updatedMap = { ...wordSrsMap, [key]: nextRecord };
-    await writeLocal({ [STORAGE_KEYS.wordSrsMap]: updatedMap });
+    const initialOwner = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId || null;
+    const { nextRecord, session } = await withSessionMutation(() => withSyncQueueMutation(async () => {
+      const { wordSrsMap = {}, session, wordCache, pendingReviews = [] } = await readLocal<{
+        wordSrsMap?: Record<string, SrsRecord>; session?: Session; wordCache?: WordCache; pendingReviews?: PendingReview[];
+      }>([STORAGE_KEYS.wordSrsMap, STORAGE_KEYS.session, STORAGE_KEYS.wordCache, STORAGE_KEYS.pendingReviews]);
+      if ((session?.userId || null) !== initialOwner) throw new Error("Account changed");
+      const key = session && id ? `${session.userId}:${id}` : `anonymous:${word.toLocaleLowerCase()}`;
+      const cached = session && wordCache?.userId === session.userId
+        ? wordCache.words.find(item => item.id === id)?.srs : undefined;
+      const prior = wordSrsMap[key] && (wordSrsMap[key].lastReviewedAt || 0) >= (cached?.lastReviewedAt || 0)
+        ? wordSrsMap[key] : cached as SrsRecord | undefined;
+      const nextRecord = computeSm2Review(prior, grade);
+      const updates: Record<string, unknown> = { [STORAGE_KEYS.wordSrsMap]: { ...wordSrsMap, [key]: nextRecord } };
+      if (session && id) {
+        const review: PendingReview = { wordId: id, word, grade, clientMutationId: crypto.randomUUID(),
+          reviewedAt: nextRecord.lastReviewedAt, ownerId: session.userId };
+        updates[STORAGE_KEYS.pendingReviews] = [...pendingReviews, review];
+      }
+      await writeLocal(updates);
+      return { nextRecord, session };
+    }));
     if (session && id) {
-      const review: PendingReview = { wordId: id, word, grade, clientMutationId: crypto.randomUUID(),
-        reviewedAt: nextRecord.lastReviewedAt, ownerId: session.userId };
-      await writeLocal({ [STORAGE_KEYS.pendingReviews]: [...pendingReviews, review] });
       try { await syncPendingReviews(); }
       catch { return { ok: true, srs: nextRecord, pending: true }; }
     }
@@ -821,9 +864,9 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
     const key = word.toLocaleLowerCase();
     const deletedAt = Date.now();
     const session = await withSavedWordsMutation(async () => {
-      const { session, savedWords = [], pendingDeletions = [], pendingReviews = [] } = await readLocal<{
-        session?: Session; savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[]; pendingReviews?: PendingReview[];
-      }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.pendingDeletions, STORAGE_KEYS.pendingReviews]);
+      const { session, savedWords = [], pendingDeletions = [] } = await readLocal<{
+        session?: Session; savedWords?: SavedWord[]; pendingDeletions?: PendingDeletion[];
+      }>([STORAGE_KEYS.session, STORAGE_KEYS.savedWords, STORAGE_KEYS.pendingDeletions]);
       if (expectedOwner && session?.userId !== expectedOwner) throw new Error("Account changed");
       const queued = savedWords.filter(item => (item.ownerId || null) !== (session?.userId || null) || !identity || wordIdentity(item) !== identity ||
         (queueMutationId ? item.queueMutationId !== queueMutationId : queuedSavedAt === undefined || !!item.queueMutationId || item.savedAt !== queuedSavedAt));
@@ -834,7 +877,6 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       await writeLocal({
         [STORAGE_KEYS.savedWords]: queued,
         [STORAGE_KEYS.pendingDeletions]: session && id && revision ? [...pendingDeletions, deletion] : pendingDeletions,
-        [STORAGE_KEYS.pendingReviews]: pendingReviews,
       });
       return session;
     });

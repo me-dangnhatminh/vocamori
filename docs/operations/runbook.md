@@ -101,6 +101,7 @@ Use the Marketplace connection for the Supabase variables in this table and Verc
 | `SUPABASE_URL` | Yes | `apps/web` Server | Supabase project HTTPS URL, supplied by Marketplace. |
 | `SUPABASE_PUBLISHABLE_KEY` | Yes | `apps/web` Server | Supabase publishable key supplied by Marketplace. Application queries use the signed-in user's token and RLS. |
 | `EXTENSION_API_ORIGIN` | Override | Web build | An explicit HTTPS origin takes precedence. Production defaults to `https://${VERCEL_PROJECT_PRODUCTION_URL}` and Preview uses `https://${VERCEL_URL}`. Local builds can supply an origin explicitly. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Required for deployed rate-limited APIs | `apps/web` Server | Supply the shared rate-limit store to Production and any Preview that tests those APIs. A deployed build returns HTTP 503 on those routes when the store is missing or unavailable. Local development uses per-instance limits. |
 | `SILICONFLOW_API_KEY` | Optional | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users. |
 | `SILICONFLOW_MODEL` | Optional | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`). |
 
@@ -126,7 +127,9 @@ The first command shows the differences and the second applies the listed projec
 - For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
 - Check that Vercel shows the expected commit as `READY`, the production homepage and `/lingora-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
 - To roll back the app, revert the app PR or use Vercel rollback. Correct database changes with a new forward migration. A web rollback leaves applied migrations in place.
-- The web `prebuild` uses [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs) to select the origin before WXT and `package_extension.py` validate and generate `apps/web/public/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production fails without a stable origin. The Preview archive is for testing with that deployment's access restrictions.
+- The web `prebuild` uses [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs) to select the origin before WXT and `package_extension.py` validate and generate `apps/web/public/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production fails without a stable origin. The Preview archive is for testing with that deployment's access restrictions. For a separate local archive, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`.
+
+- CSP is report-only. Validate routes, hydration, and the YouTube player on a Vercel Preview before enforcing it. Update the bootstrap hash when the inline theme script changes.
 
 ---
 

@@ -79,6 +79,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 ## 11. Alternative Flows
 - **Valid stored session hydration**: Web can display a valid stored session while the Extension bridge is checked in the background. A linked sign-out reported by the bridge clears that session. Expired sessions still wait for bridge/refresh resolution.
 - **Offline Sign-Out**: Web and Extension clear their local sessions even if remote sign-out fails. If the linked Extension is unreachable, Web stores only the non-secret session ID and retries on the next Web page load or focus. The background checks both owner and session ID before clearing; a newer login is retained.
+- **Pending Sign-Out**: Web clears local credentials immediately, disables duplicate sign-out actions and shows a localized pending label while remote revocation or bridge coordination completes. Standalone remote sign-out times out after six seconds.
 - **Transient Auth Service Outage during Refresh**: If `refreshSession` fails with a status other than `400`/`401` (or throws a network error), `/api/auth/session` returns `503 { error: "Authentication service unavailable" }`, and the client keeps its stored session for later retry (`shouldClearStoredSession(503) === false`).
 
 ## 12. Edge Cases
@@ -101,6 +102,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 
 - **`AC-001-07` (`observed`)**: **Given** a linked Extension is unavailable and the Web token has expired, **When** the learner explicitly signs in again on Web and the Extension reconnects, **Then** the newly verified same-account session replaces the older Extension session and old-session sign-out events cannot clear the new one.
 
+- **`AC-001-08` (`observed`)**: **Given** the Web sign-in dialog, **When** a learner navigates with the keyboard, **Then** focus remains within the dialog, Escape closes it when idle, and closing restores focus to the opener. The Extension Popup labels both sign-in fields and exposes keyboard-operable tabs.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/auth/session` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `auth-state`, `sign-in`, `sign-up`, `sign-out` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -120,6 +123,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - `apps/extension/src/ui/popup.ts`
 
 ## 18. Test References
+
+- `apps/extension/tests/popup-accessibility.test.cjs` checks Popup field labels, tab semantics, roving focus and arrow/Home/End navigation. `apps/extension/tests/modal-focus.test.cjs` exercises the shared dialog focus handler; integrated Web dialog interaction still requires a browser regression.
 - `apps/extension/tests/learning-center-api.test.cjs` (`"auth validates credentials and handles sign-in, sign-up and sign-out"`)
 - `apps/extension/tests/learning-center.test.cjs` (`"stored session validation and expiry refresh are deterministic"`, `"auth refresh distinguishes expired tokens from upstream outages"`)
 - `apps/extension/tests/extension.test.cjs` (`"offline words and sentences sync after sign-in without importing another account's queue"`)

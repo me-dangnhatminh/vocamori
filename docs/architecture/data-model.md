@@ -37,6 +37,10 @@ All migrations live in `supabase/migrations/` and are applied in lexical order:
 | `20261027000000_deck_management.sql` | Adds transactional `public.rename_deck(p_old_name, p_new_name)` and `public.delete_deck(p_name)` RPCs. |
 | `20261028000000_vocab_sync_and_crud.sql` | Adds `translation` and `phonetic` columns to `public.vocabs`; updates `sync_preference_decks()` to never delete decks from stale preference snapshots; adds `public.upsert_user_vocabs(p_rows)` RPC; adds cursor pagination indexes (`vocabs_user_cursor_idx`, `sentences_user_cursor_idx`); updates `public.learning_overview()` so `dueCount` (`review_stage <> 'new'`) and `newCount` (`review_stage = 'new'`) are mutually exclusive. |
 | `20261030000000_vocab_mutation_revision.sql` | Adds an opaque UUID revision to every vocabulary row and refreshes it on every update so a staged deletion can be conditional on the version originally observed. |
+| `20261119000000_vocab_write_rpcs.sql` | Revokes authenticated direct Deck and vocabulary writes, adds owner-scoped vocabulary mutation RPCs, and validates registered lexical forms on saves and edits. |
+| `20261123000000_list_decks_with_counts.sql` | Adds an owner-scoped aggregation RPC that lists decks and their vocabulary counts in one database query. |
+| `20261123000001_filter_vocab.sql` | Adds an invoker-scoped vocabulary query with optional Deck, literal search and study-status filters. |
+| `20261123010000_preferences_atomic_merge.sql` | Adds an invoker-scoped atomic merge RPC for preference patches, including per-Deck Recall settings and deletion markers. |
 
 ---
 
@@ -162,8 +166,8 @@ All 5 user tables reference `auth.users(id) on delete cascade`, enable RLS, revo
 | Table | Primary Key | Unique & Check Constraints | Indexes | Granted Privileges (`authenticated`) |
 | :--- | :--- | :--- | :--- | :--- |
 | `user_preferences` | `user_id` (`uuid`) | `settings jsonb not null default '{}'::jsonb`, `updated_at timestamptz` | PK on `user_id` | `SELECT`, `INSERT`, `UPDATE` |
-| `decks` | `id` (`uuid`) | `name` (`1..60` trimmed chars), `name_key` (`generated always as (lower(btrim(name))) stored`), `UNIQUE (user_id, name_key)` | `decks_user_name_idx (user_id, name)` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
-| `vocabs` | `id` (`uuid`) | `mutation_revision` (`uuid`, generated on insert and every update), `word` (`1..100`), `normalized_word` (`generated lower(btrim(word))`), `context` (`<= 2000`), `translation` (`<= 500`), `phonetic` (`<= 120`), `url` (`<= 2048`), `deck` (`1..60`, default `'My words'`), `lexeme_id` (`not null` FK `lexemes`), `target_language_code` (FK `languages`, default `'vi'`), `review_stage in ('new','learning','review','mastered')`, `interval_days >= 0`, `ease_factor between 1.30 and 9.99`, `reps >= 0`, `lapses >= 0`. | `vocabs_user_lexeme_target_idx UNIQUE (user_id, lexeme_id, target_language_code)`, `vocabs_user_saved_idx`, `vocabs_user_deck_idx`, `vocabs_user_normalized_word_idx`, `vocabs_user_due_idx`, `vocabs_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `decks` | `id` (`uuid`) | `name` (`1..60` trimmed chars), `name_key` (`generated always as (lower(btrim(name))) stored`), `UNIQUE (user_id, name_key)` | `decks_user_name_idx (user_id, name)` | `SELECT`; writes through RPCs |
+| `vocabs` | `id` (`uuid`) | `mutation_revision` (`uuid`, generated on insert and every update), `word` (`1..100`), `normalized_word` (`generated lower(btrim(word))`), `context` (`<= 2000`), `translation` (`<= 500`), `phonetic` (`<= 120`), `url` (`<= 2048`), `deck` (`1..60`, default `'My words'`), `lexeme_id` (`not null` FK `lexemes`), `target_language_code` (FK `languages`, default `'vi'`), `review_stage in ('new','learning','review','mastered')`, `interval_days >= 0`, `ease_factor between 1.30 and 9.99`, `reps >= 0`, `lapses >= 0`. | `vocabs_user_lexeme_target_idx UNIQUE (user_id, lexeme_id, target_language_code)`, `vocabs_user_saved_idx`, `vocabs_user_deck_idx`, `vocabs_user_normalized_word_idx`, `vocabs_user_due_idx`, `vocabs_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`; writes through RPCs |
 | `sentences` | `id` (`uuid`) | `source_text` (`1..2000`), `translated_text` (`<= 2000`), `source_language` (`2..12`), `target_language` (`2..12`), `source_url` (`<= 2048`), `timestamp_ms between 0 and 864000000`, `UNIQUE (user_id, client_mutation_id)` | `sentences_user_saved_idx`, `sentences_user_cursor_idx (user_id, saved_at desc, id asc)` | `SELECT`, `INSERT`, `DELETE` |
 | `reviews` | `id` (`uuid`) | `vocab_id` (FK `vocabs` cascade), `client_mutation_id not null`, `grade in ('again','hard','good','easy')`, `UNIQUE (user_id, client_mutation_id)` | `reviews_user_time_idx (user_id, reviewed_at desc)` | `SELECT` only (writes go through `review_vocab` RPC) |
 
@@ -183,18 +187,26 @@ All 5 user tables reference `auth.users(id) on delete cascade`, enable RLS, revo
 5. **`vocab_mutation_revision`** (`BEFORE UPDATE ON public.vocabs` → `public.refresh_vocab_mutation_revision()`):
    - Assigns a fresh opaque UUID even for updates that leave the visible content unchanged. An observed revision is used by conditional deletion to protect later saves across clients.
 
-### 4.2 Security-Definer RPC Functions (`public.*`)
-All 7 RPC functions declare `security definer set search_path = public, pg_temp`, revoke execution from `public` and `anon`, and grant `execute` only to `authenticated`:
+### 4.2 RPC Functions (`public.*`)
+The following RPCs revoke execution from `public` and `anon` and grant `execute` to `authenticated`. Unless marked as security invoker, they declare `security definer set search_path = public, pg_temp`:
 
 | Function Signature | Purpose & Transactional Behavior | Error Codes Raised |
 | :--- | :--- | :--- |
 | `ensure_lexemes(p_entries jsonb)` | Accepts a JSONB array (`1..500` items) of `{ languageCode, lemma, form, partOfSpeech }`. Upserts `public.lexemes`, inserts `canonical` form (`lemma`) and `other` form (`form` if different) into `public.forms`, and returns `(language_code, lemma_key, part_of_speech, lexeme_id)`. | `42501` (unauthenticated), `22023` (invalid payload/entry) |
 | `upsert_user_vocabs(p_rows jsonb)` | Accepts `1..500` vocab rows, forces `user_id = auth.uid()`, and upserts on `(user_id, lexeme_id, target_language_code)`. Only overwrites `word`, `context`, `url`, `translation`, `phonetic`, and `deck` when `excluded.saved_at >= vocabs.saved_at` (or when existing optional fields are `''`). Preserves SRS columns. Returns count of affected rows. | `28000` (unauthenticated), `22023` (invalid rows) |
+| `merge_user_preferences(p_patch jsonb)` | Security invoker; atomically merges the signed-in user's preference fields and individual `recallSettings` Deck entries, removing entries whose values are `null`. The HTTP endpoint validates the patch before invoking it. | `28000` (unauthenticated), `22023` (invalid patch shape) |
+| `edit_user_vocab(p_id uuid, p_updates jsonb)` | Owner-scoped, locked edit with a field whitelist and registered-form validation; never directly edits scheduling fields. | `28000`, `22023`, `23505` |
+| `move_user_vocabs(p_ids uuid[], p_deck text)` | Moves up to 500 owned words and returns affected IDs. | `28000`, `22023` |
+| `delete_user_vocabs(p_ids uuid[], p_word text, p_target_language text)` | Deletes owned words selected by IDs or surface form and returns affected IDs. | `28000`, `22023` |
+| `delete_user_vocab(p_id uuid, p_revision uuid)` | Locks an owned word and returns `deleted`, `missing`, or `changed` after the optional revision check. | `28000` |
 | `create_deck(p_name text)` | Validates `1..60` NFC-trimmed chars, locks `user_preferences`, verifies deck count `< 500` and uniqueness, inserts into `public.decks`, appends to `user_preferences.settings.vocabularyDecks`, and returns `{"name": v_name, "wordCount": 0}`. | `28000` (unauthenticated), `22023` (invalid name), `23505` (duplicate), `54000` (`>= 500` decks) |
 | `rename_deck(p_old_name text, p_new_name text)` | Rejects `'My words'`. Updates `public.decks.name`, updates all matching `public.vocabs.deck`, and synchronizes `user_preferences.settings` (`activeDeck` and `vocabularyDecks`) in one transaction. | `28000`, `22023`, `P0002` (not found), `23505` (conflict) |
 | `delete_deck(p_name text)` | Rejects `'My words'`. Moves all words in `p_name` to `'My words'`, deletes the deck from `public.decks`, updates `user_preferences.settings`, and returns `{"movedWords": v_moved}`. | `28000`, `22023`, `P0002` (not found) |
 | `review_vocab(p_vocab_id uuid, p_grade text, p_mutation_id uuid)` | Locks the user's `vocabs` row. Checks `public.reviews` for `(user_id, p_mutation_id)`: if found with same `(vocab_id, grade)`, returns current state with `replayed: true`; if found with different parameters, raises `23505`. Otherwise computes next SM-2 state, updates `vocabs`, inserts into `reviews`, and returns the updated SRS record with `replayed: false`. | `28000`, `22023`, `P0002` (word not found), `23505` (mutation ID conflict) |
 | `learning_overview()` | `STABLE` function returning `{ wordCount, sentenceCount, deckCount, dueCount, newCount, masteredCount, reviewsLast7Days, activity }` where `activity` is the 12 most recent word saves, sentence saves, and reviews. | `28000` (unauthenticated) |
+| `list_decks_with_counts()` | Returns the authenticated user's Deck names and word counts, including empty Decks and legacy unmatched vocabulary Deck names; preserves creation order for saved Decks. | `28000` (unauthenticated) |
+
+The separate `filter_user_vocabs(p_deck, p_search, p_status)` function is `security invoker`: it uses the caller's RLS permissions and returns only the current user's matching vocabulary. The HTTP endpoint validates its optional filters and paginates by saved time and ID.
 
 ---
 
@@ -233,3 +245,13 @@ Defined in `apps/extension/src/shared/storage.ts`:
 | `chrome.storage.local` | `wordLookupCounts` | `Record<string, number>` — Per-word lookup frequency map (capped at 500 words). |
 | `chrome.storage.local` | `wordSrsMap` | `Record<string, SrsRecord>` — Local SRS state keyed by `${userId}:${wordId}` or `anonymous:${word}`. |
 | `chrome.storage.sync` | 23 preference keys | Synced extension preferences (`enabled`, `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siteMode`, `siteRules`, `highlightStyle`, `highlightColor`, `knownWords`, `activeDeck`, `vocabularyDecks`, etc.). Automatically migrates legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk`. |
+
+---
+
+## 6. Cloud Transcripts & Sentence SRS Extension (`20261124000000_cloud_transcripts_and_sentence_srs.sql`)
+
+- **`public.user_transcripts`**: Stores account-scoped custom YouTube transcripts (`user_id`, `video_id`, `language`, `source_kind`, `cues` jsonb capped at 1..500 cues and <= 200KB, `saved_at`, `updated_at`), unique on `(user_id, video_id, language, source_kind)`. RLS allows `SELECT` and `DELETE` where `(select auth.uid()) = user_id`.
+- **`public.save_user_transcript(p_video_id, p_language, p_source_kind, p_cues)`**: `SECURITY DEFINER` RPC verifying `auth.uid()`, acquiring a per-user advisory transaction lock, upserting the transcript, and evicting oldest tracks beyond the canonical **8-track quota** (`CONFLICT-014` / `REQ-016`).
+- **`public.sentences` SRS columns**: Adds `review_stage`, `interval_days`, `ease_factor`, `reps`, `lapses`, `due_at`, and `last_reviewed_at` (matching `public.vocabs`).
+- **`public.sentence_reviews`**: Stores idempotent SM-2 sentence review history keyed by `(user_id, client_mutation_id)` with `ON DELETE CASCADE` from `public.sentences` and `SELECT`-only RLS for `(select auth.uid()) = user_id`.
+- **`public.review_sentence(p_sentence_id, p_grade, p_mutation_id)`**: `SECURITY DEFINER` RPC verifying `auth.uid()` and executing SM-2 scheduling with exact parity to `public.review_vocab`.

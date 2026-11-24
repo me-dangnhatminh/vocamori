@@ -12,6 +12,9 @@ import type {
 /** Canonical default vocabulary deck name across Web, Extension, and Database. */
 export const DEFAULT_DECK_NAME = "My words" as const;
 
+/** Maximum length of a normalized web selection sent for translation. */
+export const MAX_SELECTION_TRANSLATION_CHARS = 2000;
+
 export const TRANSLATION_ENGINE_CATALOG: readonly TranslationEngineMeta[] = [
   {
     id: "google",

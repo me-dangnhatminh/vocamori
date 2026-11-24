@@ -78,7 +78,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
    - Hovering `<mark data-lingora-highlight>` (when `savedWordHoverTranslation === true`) opens `hoverTip` (`renderWordCard`), checking `hoverCache` (max 300 entries) before sending `translate-selection`.
    - Clicking a `<mark>` or clicking the selection trigger button on a single word opens `bubble` as a draggable Word Card (`makeDraggableCard`), increments the lookup counter (`record-word-lookup`), allows toggling Known (`☑`/`☐`) or Saved (`♥`), switching `US`/`UK` pronunciation, and expanding `"Chi tiết"` (`detail = true`) to view morphology, Free Dictionary definitions, examples, and page context.
 3. **Long Sentence Card Flow**:
-   - Selecting a phrase/sentence (`usesSentenceCard(text) === true`) opens `bubble.long`, sends `translate-selection` (`<= 1,000` chars), renders the translation, engine badge, CEFR level, clickable `"Key Vocabulary (Click to save)"` chips (`analyzeSourceText`), and a `"Save sentence"` button (`save-selection-sentence`).
+   - Selecting a phrase/sentence (`usesSentenceCard(text) === true`) opens `bubble.long`, sends `translate-selection` (`<= 2,000` chars), renders the translation, engine badge, CEFR level, clickable `"Key Vocabulary (Click to save)"` chips (`analyzeSourceText`), and a `"Save sentence"` button (`save-selection-sentence`).
 
 ## 11. Alternative Flows
 - **Extension Context Invalidated Resilience (`messaging.ts:46`, `extension.test.cjs:222`)**: If the extension was updated/reloaded while a tab remains open, `sendRuntimeMessageWithCallback` catches `Extension context invalidated` without throwing an unhandled exception and displays `"The extension was updated. Reload this page to continue."`
@@ -87,7 +87,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **Page Vocabulary Detection When Highlighting Is Disabled (`web.ts:242`, `extension.test.cjs:994`)**: When the Side Panel sends `{ type: "get-page-vocabulary" }`, `wordsOnPage()` scans `document.body.innerText` against `terms` directly, returning all saved terms present on the page even if highlighting is disabled for that site.
 
 ## 13. Error Handling
-- Selection `> 1,000` chars: Ignored by `lookupSelection()` (`web.ts:407`) or rejected by background with `"Select up to 1,000 characters and check the language settings."`
+- Selection `> 2,000` chars: Ignored by `lookupSelection()` or rejected by background with `"Select up to 2,000 characters and check the language settings."`
 - Translation failure in card: Displays error message with a `"↻ Try again"` button (`word-retry`).
 
 ## 14. Acceptance Criteria
@@ -95,6 +95,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **`AC-006-02` (`observed`)**: **Given** `autoTranslateSelection = true`, **When** a user selects a single word on a webpage, **Then** only the floating `.selection-trigger` icon appears; **When** the user selects a multi-word phrase, **Then** the `.bubble.long` translation card opens immediately.
 - **`AC-006-03` (`observed`)**: **Given** a single word looked up in the Word Card, **When** the user clicks the Heart (`♥`) button, **Then** it saves/removes the word in the active deck without altering the Known (`☑`) state, and **When** the user clicks the Known button, **Then** it updates `knownWords` without deleting the saved word.
 - **`AC-006-04` (`observed`)**: **Given** an open translation card, **When** the user drags `.long-head`, `.head`, or `.hover-header`, **Then** `makeDraggableCard` repositions the card within `[12px, viewport - size - 12px]` without intercepting clicks on action buttons inside the header.
+- **`AC-006-05` (`observed`)**: **Given** a normalized web selection of 2,000 characters, **When** the user selects it, **Then** the translation control is available; a selection over 2,000 characters does not issue a translation request.
 
 ## 15. Related API/Data Contracts
 - Extension Messages: `get-highlight-words`, `refresh-highlights`, `open-word-card`, `get-page-vocabulary`, `translate-selection`, `record-word-lookup`, `get-word-lookup-count`, `save-word`, `delete-word`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -120,10 +121,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - `scripts/test-phase-2a-browser.cjs` (includes Popup overlapping lookup and phonetic formatting scenarios)
 
 ## 19. Known Gaps
-- `CONFLICT-002`: Web selection is capped at `1,000` chars whereas `save-selection-sentence` and `/api/translate` support `2,000` chars.
 - `CONFLICT-004`: `bilingualParagraphMode` exists in `ALLOWED_PREFERENCE_KEYS` but is not implemented in `web.ts`.
 - The highlight list contains inflected forms as well as saved surface words, but word-card move/delete candidate lookup matches saved surface words. An inflected form can therefore appear saved while no exact candidate is available. Resolving it requires an owner-scoped form-to-lexeme mapping and an explicit choice when multiple entries match; the card must not guess an identity.
-- Browser verification of the new saved-Deck display, hover focus, link exclusion and long-card positioning remains pending in the current environment because the available Chromium executable is missing system libraries. The word-card fixture covers mutually exclusive move/delete pickers and phonetic slash normalization; it does not establish real browser layout or native select behavior.
+- Browser verification of the new saved-Deck display, hover focus, link exclusion and long-card positioning remains pending. The word-card fixture covers mutually exclusive move/delete pickers and phonetic slash normalization; it does not establish real browser layout or native select behavior. Chromium can run here with locally supplied runtime libraries.
 
 ## 20. Open Questions
-- Should `lookupSelection` and `translateSelection` raise their character cap from `1,000` to `2,000` to match `TRANSLATION_ENGINE_CATALOG` and `/api/sentences`?

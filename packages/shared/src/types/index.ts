@@ -115,6 +115,7 @@ export interface SavedSentence {
   sourceUrl: string;
   timestampMs: number | null;
   savedAt: number;
+  srs?: WordReviewStats;
 }
 
 /** Offline queue item for a sentence waiting to be synced to the server. */

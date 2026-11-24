@@ -23,12 +23,12 @@ related_docs:
   - **Target Files**: `packages/shared/src/srs/index.ts`, `packages/shared/tests/shared.test.cjs`, `docs/operations/conflicts.md`
   - **Verification**: `pnpm --filter @lingora/shared test` and `supabase/tests/learning_center.sql`
 
-## Milestone 2: Per-Grade Review Activity History in `/learning/vocab` (`Proposed — Requires Human Approval`)
-- [ ] **TASK-004-02**: Implement `handleListReviewsRequest` in `apps/web/src/features/learning-center/reviews-server.ts` and expose `GET` in `apps/web/src/app/api/reviews/route.ts`.
+## Milestone 2: Per-Grade Review Activity History in `/learning/vocab` (implemented; browser verification pending)
+- [x] **TASK-004-02**: Implement `handleListReviewsRequest` in `apps/web/src/features/learning-center/reviews-server.ts` and expose `GET` in `apps/web/src/app/api/reviews/route.ts`.
   - **Requirements**: `REQ-013`, `REQ-014`
   - **Target Files**: `apps/web/src/features/learning-center/reviews-server.ts`, `apps/web/src/app/api/reviews/route.ts`, `apps/extension/tests/src-architecture.test.cjs`, `docs/contracts/openapi.yaml`
   - **Verification**: `pnpm test`
-- [ ] **TASK-004-03**: Update the `Activity` tab in `apps/web/src/features/learning-center/RecallDeckWorkspace.tsx:417` to display per-event `grade` badges and remove the limitation notice in `docs/STATES.md`.
+- [x] **TASK-004-03**: Update the `Activity` tab in `apps/web/src/features/learning-center/RecallDeckWorkspace.tsx` to display per-event grades and remove the limitation notice in `docs/STATES.md`.
   - **Requirements**: `REQ-014`
   - **Target Files**: `apps/web/src/features/learning-center/RecallDeckWorkspace.tsx`, `docs/STATES.md`
   - **Verification**: `pnpm typecheck && pnpm test`

@@ -59,11 +59,11 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 ## 9. Business Rules
 - **`BR-AUTH-002`**: Server `SILICONFLOW_API_KEY` is used only when `request.headers.has("authorization")` and `await userClient(request)` succeeds (`apps/web/src/features/translation/server.ts:276`).
-- **`BR-DICT-001`**: `/api/dictionary/audio` only proxies `https:` URLs hosted on `api.dictionaryapi.dev` or `ssl.gstatic.com` (`apps/web/src/features/dictionary/server.ts:2`).
+- **`BR-DICT-001`**: `/api/dictionary/audio` only proxies credential-free, default-port `https:` URLs on `api.dictionaryapi.dev` or `ssl.gstatic.com`; at most one redirect is followed after the same validation. Audio must have an audio MIME type and fit within 5 MiB. Responses carry attachment and nosniff headers.
 - **Text Length & Pattern Constraints**:
   - `POST /api/translate`: `text` must be `1..2000` NFC-trimmed chars (`translation/server.ts:5`).
   - Extension `translate-caption`: `source` must be `1..2000` chars (`translation/background.ts:323`); cached in memory for 5 minutes (max 300 entries).
-  - Extension `translate-selection`: `text` must be `1..1000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../operations/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog)).
+  - Extension `translate-selection`: `text` must be `1..2000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../operations/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog)).
   - `POST /api/dictionary`: `word` must match `/^\p{L}[\p{L}\p{M}'’\-]*$/u` and be `1..100` chars (`dictionary/server.ts:3, 18`).
 
 ## 10. Main Flows
@@ -80,15 +80,17 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 ## 11. Alternative Flows
 - **MyMemory Byte-Limit Chunking (`translation/server.ts:72-122`)**: When text exceeds 460 UTF-8 bytes, `splitTextByByteLimit` splits by sentence boundaries (or word boundaries for long sentences) into up to 5 chunks and translates each chunk via `api.mymemory.translated.net/get`.
-- **Extension Direct Browser Fallback (`translation/background.ts:194`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error.
+- **Extension Direct Browser Fallback (`translation/background.ts`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error. Direct MyMemory requests split the complete text into chunks of at most 460 UTF-8 bytes, including long unspaced text, instead of silently dropping the remainder.
 
 ## 12. Edge Cases
 - **Dictionary Unavailable During Word Lookup (`translation/background.ts:248-265`)**: `lookupWord` and `translateSelection` run translation and dictionary lookup via `Promise.allSettled`. If the dictionary fails but translation succeeds, the response still succeeds with `dictionaryUnavailable: true`.
 - **Audio Host Validation in Extension (`dictionary/background.ts:119`)**: `safePronunciationAudio` accepts `https:` URLs from `new URL(API_BASE_URL).hostname`, `api.dictionaryapi.dev`, and `ssl.gstatic.com`, upgrading protocol-relative `//` URLs to `https:`.
+- Dictionary provider requests have a six-second timeout per request. Audio lookup is also limited to 120 requests per minute per client.
 
 ## 13. Error Handling
 - `400 Bad Request`: `"Invalid JSON"`, `"Invalid request"`, `"Invalid text or language"`, `"Invalid word"`, `"Invalid audio URL"`.
-- `429 Too Many Requests`: Rate limit exceeded (`120 req/min` on `translate` and `dictionary`).
+- `429 Too Many Requests`: Rate limit exceeded (`120 req/min` on translation, dictionary lookup and dictionary audio).
+- `502 Bad Gateway`: audio provider returned a non-audio or oversized body, or a redirect without a location.
 - `503 Service Unavailable`: `"Translation unavailable"`, `"Dictionary unavailable"`, `"Audio unavailable"`.
 
 ## 14. Acceptance Criteria
@@ -98,6 +100,8 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - **`AC-002-04` (`observed`)**: **Given** a request to `GET /api/dictionary/audio?url=https://evil.example/audio.mp3`, **When** `handleDictionaryAudioRequest` checks `ALLOWED_AUDIO_HOSTS`, **Then** it rejects the request with HTTP `400` `{ error: "Invalid audio URL" }`.
 
 - **`AC-002-05` (`observed`)**: **Given** a translated sentence in the Extension selection card, **When** the learner copies it, **Then** a persistent status region reports success or clipboard failure, including when the clipboard API is unavailable.
+- **`AC-002-06` (`observed`)**: **Given** an Extension selection translation, **When** normalized text contains 2,000 characters, **Then** background validation accepts it; text containing 2,001 characters is rejected.
+- **`AC-002-07` (`observed`)**: **Given** dictionary audio, **When** a redirect targets a non-allowlisted URL or the body is non-audio or exceeds 5 MiB, **Then** the proxy rejects it without returning the content.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -122,12 +126,12 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 ## 18. Test References
 - `packages/shared/tests/shared.test.cjs` (Tests 2 & 5)
 - `apps/extension/tests/learning-center-api.test.cjs` (`"anonymous translation cannot consume the server SiliconFlow key"`, `"authenticated translation can use the server SiliconFlow key"`)
+- `apps/extension/tests/learning-center-api.test.cjs` (audio route's 120/121 request boundary and a simulated stalled upstream aborted after six seconds)
 - `apps/extension/tests/extension.test.cjs` (`"free translation engines can be configured separately for web text and captions"`, `"web lookup keeps available US and UK pronunciation variants"`, `"background falls back when the primary provider rate limits"`, `"background tries the selected free engine first"`)
 - `apps/extension/tests/extension.test.cjs` (`"manual selection mode shows a Lingora button before opening the lookup card"`: clipboard success and failure)
 - `apps/extension/tests/shared-linguistics.test.cjs`
 
 ## 19. Known Gaps
-- `CONFLICT-002`: Web selection in extension is capped at `1,000` characters while `/api/translate` supports `2,000` characters.
 - `CONFLICT-005`: OntoLex-Lemon sense/pronunciation tables exist in Postgres but are not populated by `dictionary/server.ts`.
 
 ## 20. Open Questions

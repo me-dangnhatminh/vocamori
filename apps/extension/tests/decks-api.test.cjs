@@ -15,6 +15,27 @@ function loadServer(account) {
   return module.exports;
 }
 
+test("deck list reads aggregate counts in one RPC and keeps empty decks", async () => {
+  const calls = [];
+  const account = { userId: "reader", database: { async rpc(name) {
+    calls.push(name);
+    return { data: [{ name: "My words", word_count: 2001 }, { name: "Empty", word_count: 0 }], error: null };
+  } } };
+  const { handleListDecksRequest } = loadServer(account);
+  const response = await handleListDecksRequest(new Request("http://localhost/api/decks"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await response.json(), { decks: [{ name: "My words", wordCount: 2001 }, { name: "Empty", wordCount: 0 }] });
+  assert.deepEqual(calls, ["list_decks_with_counts"]);
+});
+
+test("deck list requires a session and reports aggregation failure", async () => {
+  const request = new Request("http://localhost/api/decks");
+  assert.equal((await loadServer(null).handleListDecksRequest(request)).status, 401);
+  const account = { userId: "reader", database: { async rpc() { return { data: null, error: { code: "XX000" } }; } } };
+  assert.equal((await loadServer(account).handleListDecksRequest(request)).status, 503);
+});
+
 test("deck rename and delete validate names then call one owner-scoped RPC each", async () => {
   const calls = [];
   const account = { userId: "reader", database: { async rpc(name, args) {

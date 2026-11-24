@@ -55,17 +55,18 @@ Enable learners to capture words and sentences in context from any video or webp
 - Database migrations `20261025000000` through `20261030000000` are applied.
 
 ## 8. Functional Requirements
-- **`REQ-008`**: Store, list (offset, microsecond cursor, and `?view=terms`), update, and delete saved words normalized via `ensure_lexemes` and `upsert_user_vocabs`.
+- **`REQ-008`**: Store, list (offset, microsecond cursor, and `?view=terms`), update, and delete saved words normalized via `ensure_lexemes` and `upsert_user_vocabs`. Editing a surface form retains the existing lemma, registers the new form with `ensure_lexemes`, and preserves SRS; changing language or part of speech selects the corresponding lexeme under the same lemma. The existing lexeme and target-language uniqueness rule returns HTTP 409 on collision.
 - **`REQ-009`**: Create, list (with word counts), rename, and delete custom Decks, preserving the immutable `"My words"` default deck.
-- **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences.
+- **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. The practice is temporary and does not alter review scheduling.
 - **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
 - **`REQ-028` / `REQ-029`**: Inspect and repair rejected sync items, and provide a durable five-second Undo for individual deletions.
-- The Inspector exposes invalid source URLs, language codes and lexical fields for repair. ID-based Undo preserves lexical identity so saving a different sense does not cancel a pending deletion. Word deletion uses the server revision captured when staged; if the record has changed, the deletion is canceled and its owner is notified. Legacy pending word deletions without a revision are restored rather than sent unconditionally.
+- The Inspector exposes invalid source URLs, language codes and lexical fields for repair. ID-based Undo preserves lexical identity so saving a different sense does not cancel a pending deletion. Word deletion uses the server revision captured when staged; if the record has changed, the deletion is canceled and its owner is notified. Legacy pending word deletions without a revision are restored rather than sent unconditionally. When a Web tab processes either restoration, other open Web tabs for the same account also receive the restoration notice.
 - Extension word saves enter the local queue before POST. `pendingWordSaveClaims` records the owner and lexical identity before sending; after a worker restart or uncertain response, the same identity cannot be staged for deletion until its queued save is confirmed. `undoDeletionNotices` retains owner-scoped restoration notices for conflicting or unverifiable deletions.
 - The save-destination list includes locally configured empty Decks for signed-out users and owner-scoped cached, pending and queued-word Decks while an account is offline. Creating a Deck from the Side Panel move control creates it before moving the selected word and stores the resulting destination.
 - An offline edit identifies one queued word by owner, lexical identity and queue mutation where available; an ambiguous legacy request is rejected. After a successful authenticated Deck rename or delete, the Extension updates the current owner's queued saves and relevant caches. It refuses the operation while a matching word save is in flight or has an unresolved save claim.
+- Concurrent vocabulary and review sync requests share one in-flight pass per queue and run again when another request arrives during that pass. Queues remain scoped to their recorded owner.
 
 ## 9. Business Rules
 - **`BR-VOCAB-001`**: Words are deduplicated per user by `(user_id, lexeme_id, target_language_code)` where `lexeme_id` is `(language_code, lemma_key, part_of_speech)`.
@@ -95,6 +96,7 @@ Enable learners to capture words and sentences in context from any video or webp
 ## 12. Edge Cases
 - **Deleting One Target Language Preserves Another (`vocabulary-sync.test.cjs:165`)**: `DELETE /api/words` accepts optional `targetLanguage`, so deleting `"probe"` for `'ja'` does not delete `"probe"` saved for `'vi'`.
 - **Partial Word Edit Preserves SRS (`vocabulary/server.ts:160`)**: `PATCH /api/words/[id]` updates only provided fields (`deck`, `context`, `translation`, `phonetic`, `targetLanguage`, `sourceLanguage`, `lemma`, `partOfSpeech`) and `saved_at`, leaving all SRS columns untouched.
+- The Web edit form exposes the existing surface form, pronunciation and part of speech. Surface-form edits retain the lemma under the decision in [`CONFLICT-012`](../../operations/conflicts.md#conflict-012-editing-a-words-surface-form-and-vocabulary-identity).
 
 - **Legacy default deck casing**: The shared deck list and word deck resolver normalize case variants of `"My words"` to its canonical label so the Extension treats them as the protected default.
 
@@ -119,7 +121,15 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-10` (`observed`)**: **Given** an authenticated request containing 1–500 UUIDs, **When** the batch move or immediate batch delete API runs, **Then** only rows owned by that account are affected and the response lists affected IDs. Batch deletion is immediate and has no Undo or revision guard; clients needing those protections stage conditional individual deletions.
 - **`AC-003-11` (`observed`)**: **Given** a Web Deck library, **When** the learner selects a save destination or opens the Deck list, **Then** the current save Deck and protected system Deck are identified, and custom Decks can be renamed or deleted. The word list supports multi-selection, individual moves, and staged individual deletions with Undo; partial failures are reported.
 - **`AC-003-12` (`observed`)**: **Given** selected words in the Extension Side Panel, **When** the learner moves or deletes them, **Then** only selected words visible under the current search, Deck and scope are processed; the existing owner-scoped offline queues and per-word deletion Undo apply, and errors are reported rather than silently discarding remaining selections. Switching to `On page` clears selection mode and does not display selection checkboxes.
+- **`AC-003-16` (`observed`)**: **Given** selected words in the Web or Extension library, **When** the learner requests bulk deletion, **Then** an in-app confirmation is presented before deletion. Web editing dialogs constrain their height and allow their content to scroll.
+- **`AC-003-17` (`observed`)**: **Given** an authenticated user with empty and populated Decks, **When** the Deck list is requested, **Then** counts are aggregated in the database in one owner-scoped RPC, without reading another user's rows.
+- **`AC-003-18` (`observed`)**: **Given** an authenticated vocabulary list request with Deck, literal search or status filters, **When** it is paginated by cursor, **Then** only the user's matching rows are returned; invalid filters are rejected. The Web Recall workspace still loads the complete list for session snapshots and local filters.
+  - Verification on 2026-11-24: the API returned 150 matching fixtures across two pages, but the Web workspace no longer loads a complete snapshot. Its filtered-list cursor fallback remains visible after the filtered pages end; see the failing regression cases in `apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx`.
+- **`AC-003-19` (`observed`)**: **Given** a saved sentence in Web, **When** the learner starts dictation, **Then** the original sentence is hidden while it is spoken and the learner types an answer; checking displays its accuracy and the original. If speech is unavailable, the learner may reveal the sentence or return to the library. An account change ends the active practice.
 - **`AC-003-13` (`observed`)**: **Given** a Web deletion started for an account, **When** the account changes before the pending operation is staged, **Then** the operation is rejected or rolled back. Deck word counts reflect staged deletions and recover on Undo.
+
+- **`AC-003-14` (`observed`)**: **Given** a Web Deck editor, **When** a learner uses Tab or Shift+Tab, **Then** focus stays inside the dialog; Escape closes it when idle and closing restores focus to the opener. Deck deletion confirmation is a styled native dialog on Web and Side Panel.
+- **`AC-003-15` (`observed`)**: **Given** a saved word with review progress, **When** its surface form, pronunciation or part of speech is edited, **Then** its lemma and review progress are retained; a lexeme-and-target collision returns 409 and leaves the form available for correction.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `/api/words`, `/api/words/{id}`, `/api/decks`, `/api/sentences`, `/api/sentences/{id}` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -148,6 +158,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - `supabase/migrations/20261030000000_vocab_mutation_revision.sql`
 
 ## 18. Test References
+
+- `apps/extension/tests/web-undo-broadcast.test.cjs` verifies restoration reasons and account-scoped delivery between Web tabs.
 - `scripts/test-phase-2a-browser.cjs` (authenticated Web Deck rename/delete and word move/delete against local Supabase; includes Side Panel selection and Popup lookup race scenarios)
 - `packages/shared/tests/shared.test.cjs` (`"default deck keeps its canonical name when legacy casing varies"`)
 - `apps/extension/tests/vocabulary-api.test.cjs`
@@ -159,10 +171,11 @@ Enable learners to capture words and sentences in context from any video or webp
 - `supabase/tests/learning_center.sql`
 
 ## 19. Known Gaps
+- Authenticated local browser regression covers Popup meaning/context, Side Panel speech, the saved-sentence sidebar and pagination, and idle Undo polling; multi-device verification remains open below.
 1. **Client-Side Deck Word Counting (`apps/web/src/features/learning-center/decks-server.ts:11-16`)**: `handleListDecksRequest` pages through all `public.vocabs` rows in chunks of 1,000 in Node.js to count words per deck rather than using a SQL `GROUP BY` or RPC (addressed in [`PLAN-003`](plan.md)).
 2. **Offline saves across surfaces**: Revision checks protect changes already committed on the server before a staged deletion. They cannot detect an unsynchronized save on another device or surface; if deletion commits before that save reaches the server, the subsequent save can create a new record without the deleted record's SRS history.
 3. **Deletion while a save is unresolved**: An Extension word with an unconfirmed POST cannot be staged for deletion until sync succeeds. If offline, the learner must reconnect and retry; if the item was rejected after an earlier uncertain POST, it must be repaired and retried using the original identity. Clearing it or changing its identity does not reconcile the earlier request, so the old identity remains blocked. This avoids removing the local queue while an earlier save may already have reached the server. A definitive HTTP 400 on the first attempt clears the marker.
-4. **Browser verification pending**: The added Side Panel selection and Popup lookup scenarios have not been run in the current environment: the available Chromium executable is missing system libraries. `vocabulary-sync.test.cjs` covers offline Deck lists, owner-scoped queued Deck changes, ambiguous edits and an in-flight save in an isolated worker harness; it does not replace authenticated multi-device browser verification.
+4. **Multi-device verification pending**: Authenticated Side Panel selection and Popup lookup scenarios pass in the local browser smoke. `vocabulary-sync.test.cjs` covers offline Deck lists, owner-scoped queued Deck changes, ambiguous edits and an in-flight save in an isolated worker harness; neither replaces authenticated multi-device browser verification.
 
 ## 20. Open Questions
 - Should users be able to bulk export/import `rejectedSyncItems` as JSON/CSV? The Inspector currently copies individual items as JSON.

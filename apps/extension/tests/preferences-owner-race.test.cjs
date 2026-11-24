@@ -7,6 +7,24 @@ const { runInNewContext } = require("node:vm");
 const source = buildSync({ entryPoints: [resolve(__dirname, "../src/features/preferences/background.ts")], bundle: true,
   write: false, format: "cjs", platform: "browser", define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' } }).outputFiles[0].text;
 
+test("Web recall settings do not consume Chrome sync item quota", async () => {
+  const local = { session: { userId: "a", accessToken: "token", refreshToken: "refresh", expiresAt: 9999999999 } }, sync = {};
+  const area = state => ({
+    get: async query => typeof query === "string" ? { [query]: state[query] } : Array.isArray(query)
+      ? Object.fromEntries(query.map(key => [key, state[key]]))
+      : Object.fromEntries(Object.entries(query || {}).map(([key, fallback]) => [key, state[key] ?? fallback])),
+    set: async values => { Object.assign(state, values); }, remove: async key => { delete state[key]; },
+  });
+  const shim = { exports: {} };
+  const settings = { targetLanguage: "vi", recallSettings: { "My words": { order: "priority", scope: "dueNew", mode: "flashcard", limit: 10, direction: "envi" } } };
+  runInNewContext(source, { module: shim, exports: shim.exports, chrome: { storage: { local: area(local), sync: area(sync) } },
+    fetch: async () => ({ ok: true, json: async () => ({ settings }) }), URL, Date, AbortController, setTimeout, clearTimeout });
+  await shim.exports.syncPreferences();
+  assert.equal(sync.targetLanguage, "vi");
+  assert.equal(sync.recallSettings, undefined);
+  assert.ok(local.preferencesCache.settings.recallSettings);
+});
+
 test("an anonymous preference queued before sign-in cannot be claimed by the next account", async () => {
   const makeSession = userId => ({ userId, accessToken: userId, refreshToken: "refresh", expiresAt: 9999999999 });
   const local = { session: makeSession("a") }, sync = {}, requests = [];
