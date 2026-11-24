@@ -279,7 +279,7 @@ export async function handleMoveWordRequest(request: Request, params: Promise<{ 
     const account = await userClient(request);
     if (!account) return unauthorized();
     const { id } = await params;
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
+    if (!UUID.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
     const body: unknown = await request.json();
     const input = body && typeof body === "object" ? body as Record<string, unknown> : {};
     const updates: Database["public"]["Tables"]["vocabs"]["Update"] = {};
@@ -348,7 +348,7 @@ export async function handleDeleteWordRequest(request: Request, params: Promise<
     const account = await userClient(request);
     if (!account) return unauthorized();
     const { id } = await params;
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
+    if (!UUID.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
     const revision = new URL(request.url).searchParams.get("revision");
     if (revision !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(revision)) {
       return Response.json({ error: "Invalid revision" }, { status: 400 });

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Lingora
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/validate-docs.mjs
+      - run: node infra/vercel/sync.mjs --validate
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build web and Chrome extension
+        run: pnpm build:web
+        env:
+          VERCEL: '1'
+          VERCEL_ENV: production
+          VERCEL_PROJECT_PRODUCTION_URL: lingora.example.invalid
+      - name: Verify migrations on local Supabase
+        run: |
+          pnpm exec supabase db start
+          docker exec -i supabase_db_lingora psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/learning_center.sql
