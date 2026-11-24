@@ -126,7 +126,7 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 - **Entrypoints (`apps/extension/entrypoints/`)**:
   - `background.ts` → `startBackground()` (`src/background/index.ts`).
   - `web.content.ts` (matches `http://*/*`, `https://*/*`, `document_idle`) → `startWebContent()` (`src/content/web.ts`).
-  - `youtube.content.ts` (matches `https://www.youtube.com/*`, `document_idle`) → `startYoutubeContent()` (`src/content/youtube.ts`).
+  - `youtube.content.ts` (matches `https://www.youtube.com/*`, `document_idle`) → `startYoutubeContent()` (`src/content/youtube.ts`), which activates the overlay only on valid watch pages with a detected main player.
   - `popup/main.tsx` → renders `<PopupMarkup />` and runs `mountPopup()` (`src/ui/popup.ts`).
   - `vocabulary.sidepanel/main.tsx` → renders `<VocabularyMarkup />` and runs `mountVocabulary()` (`src/ui/vocabulary.ts`).
 - **UI Pattern in Popup & Side Panel**:

@@ -495,26 +495,51 @@ test("shadowing transcript matching penalizes added words", () => {
 });
 
 class Element {
-  constructor() {
+  constructor(tagName = "div") {
     this.children = [];
     this.listeners = {};
-    this.style = {};
+    this.style = { setProperty: (name, value) => { this.style[name] = value; } };
     this.classes = new Set();
+    this.parentElement = null;
+    this.tagName = tagName.toUpperCase();
     this.classList = {
       add: name => this.classes.add(name),
       remove: name => this.classes.delete(name),
       contains: name => this.classes.has(name),
+      toggle: (name, force) => {
+        const next = force === undefined ? !this.classes.has(name) : Boolean(force);
+        if (next) this.classes.add(name); else this.classes.delete(name);
+        return next;
+      },
     };
   }
   set className(value) { this.classes = new Set(value.split(/\s+/).filter(Boolean)); }
   get className() { return [...this.classes].join(" "); }
-  append(...children) { this.children.push(...children); }
+  append(...children) {
+    for (const child of children) {
+      if (child && typeof child === "object") child.parentElement = this;
+      this.children.push(child);
+    }
+  }
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    this.parentElement = null;
+  }
   attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
-  replaceChildren(...children) { this.children = children; }
+  replaceChildren(...children) { this.children = []; this.append(...children); }
   addEventListener(type, listener) { this.listeners[type] = listener; }
   setAttribute(name, value) { this[name] = value; }
+  getAttribute(name) { return this[name] ?? null; }
+  contains(node) { return node === this || this.children.some(child => child === node || child?.contains?.(node)); }
+  closest() { return null; }
+  getBoundingClientRect() {
+    if (this.rect) return this.rect;
+    const height = this.classList.contains("caption") ? 50 : this.classList.contains("hud") ? 30 : 0;
+    return { left: 0, top: 0, right: 960, bottom: height, width: 960, height };
+  }
   set textContent(value) { this._text = value; this.children = []; }
-  get textContent() { return this._text ?? this.children.map(child => child.textContent).join(""); }
+  get textContent() { return this._text ?? this.children.map(child => child.textContent || "").join(""); }
 }
 
 function startCaptionFixture(caption = "We learn together", savedSettings = {}, translationResponses = []) {
@@ -523,17 +548,24 @@ function startCaptionFixture(caption = "We learn together", savedSettings = {}, 
     bundle: true, write: false, format: "iife", platform: "browser",
   }).outputFiles[0].text;
   const documentElement = new Element();
-  const video = { currentTime: 12, playbackRate: 1, play() {}, pause() {} };
+  const watch = new Element("ytd-watch-flexy");
+  const player = new Element("div");
+  player.rect = { left: 0, top: 0, right: 960, bottom: 540, width: 960, height: 540 };
+  const video = new Element("video");
+  Object.assign(video, { currentTime: 12, playbackRate: 1, play() {}, pause() {} });
+  player.append(video);
+  watch.querySelector = selector => selector === "#movie_player" ? player : null;
+  player.querySelector = selector => selector === "video" ? video : null;
+  player.querySelectorAll = selector => selector === ".ytp-caption-segment" ? [{ textContent: caption }] : [];
   const messages = [];
   const changes = [];
   let storageListener;
   const documentListeners = {};
   const document = {
     documentElement,
-    createElement: () => new Element(),
+    createElement: tagName => new Element(tagName),
     createTextNode: text => ({ textContent: text }),
-    querySelector: selector => selector === "video" ? video : null,
-    querySelectorAll: () => [{ textContent: caption }],
+    querySelector: selector => selector === "ytd-watch-flexy" ? watch : null,
     addEventListener: (type, listener) => { documentListeners[type] = listener; },
   };
   const chrome = {
@@ -553,12 +585,13 @@ function startCaptionFixture(caption = "We learn together", savedSettings = {}, 
       },
     },
   };
-  const window = {}; window.top = window;
+  const window = { addEventListener() {} }; window.top = window;
   runInNewContext(script, {
-    window, document, chrome, MutationObserver: class { observe() {} },
+    window, document, chrome, location: { href: "https://www.youtube.com/watch?v=abcdefghijk" }, URL, AbortController,
+    MutationObserver: class { observe() {} },
     requestAnimationFrame: callback => callback(), setTimeout: () => 0,
   });
-  const host = documentElement.children.find(child => child.id === "lingora-extension-root");
+  const host = player.children.find(child => child.id === "lingora-extension-root");
   return { host, messages, changes, video, storageListener, documentListeners };
 }
 

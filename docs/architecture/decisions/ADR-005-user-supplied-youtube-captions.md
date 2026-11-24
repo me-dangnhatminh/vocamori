@@ -5,7 +5,7 @@ type: adr
 status: verified
 owner: product
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-11-24
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -31,15 +31,15 @@ Separate caption acquisition strictly by surface:
 1. **Web YouTube Studio (`/learning/youtube/[id]`)**: Never contact YouTube caption endpoints (`BR-YT-001`). Instead:
    - Ship two public-domain curated NASA/Goddard WebVTT tracks in `apps/web/public/lessons/` (`nasa-how-light-carries-information.vtt`, `nasa-creating-a-black-hole.vtt`).
    - For all other YouTube videos, provide a client-side transcript importer (`parseTranscriptInput` in `captions.ts`) that accepts `.srt`, `.vtt`, or copied timestamped lines, allows interactive timing preview/editing, and saves up to 8 tracks per user in `window.localStorage` (`transcript-storage.ts`).
-2. **Chrome Extension (`apps/extension/src/content/youtube.ts`)**: Run a DOM `MutationObserver` on `https://www.youtube.com/*` that reads `.ytp-caption-segment` nodes already rendered by YouTube's official video player when the user enables CC.
+2. **Chrome Extension (`apps/extension/src/content/youtube.ts`)**: Run a DOM `MutationObserver` on YouTube pages, but activate the learning overlay only for a valid `/watch?v={id}` route after locating `ytd-watch-flexy #movie_player` and its `<video>`. Read `.ytp-caption-segment` only inside that main player when the user enables CC. Preview/adjacent players, miniplayer, and Picture-in-Picture are excluded. Attach the existing Shadow DOM host inside the main player and hide only that player's native CC while Lingora captions or dictation masking are displayed; restore native CC whenever Lingora is inactive.
 3. **User-initiated handoff**: The Extension may transfer the partial captions it has observed in that tab to the matching Studio tab. Cue end times are estimates; the handoff does not read or fetch caption tracks and does not claim complete video coverage.
 
 ## 4. Rationale
 - **Observed Evidence**: `README.md` (*"Ứng dụng không tự tải phụ đề từ YouTube cho URL bất kỳ."*), `apps/web/src/features/learning-center/captions.ts:104` (*"Parse a user-provided SRT/VTT track; no YouTube caption endpoint is contacted."*), and `apps/web/src/app/learning/youtube/[id]/page.tsx:644`.
 
 ## 5. Consequences
-- **Positive**: Zero server-side YouTube scraping liability or IP blocking; deterministic offline-capable transcript storage in browser `localStorage`.
-- **Trade-offs**: For non-NASA videos, the learner imports a transcript or explicitly transfers the partial captions already observed by the Extension. Saved custom transcripts live in browser `localStorage` (capped at 8 tracks) rather than syncing across devices.
+- **Positive**: Zero server-side YouTube scraping liability or IP blocking; deterministic offline-capable transcript storage in browser `localStorage`; preview cards and unrelated players cannot trigger caption translation or alter native CC; the overlay follows the main video player through normal, theater, and fullscreen layouts.
+- **Trade-offs**: For non-NASA videos, the learner imports a transcript or explicitly transfers the partial captions already observed by the Extension. Saved custom transcripts live in browser `localStorage` (capped at 8 tracks) rather than syncing across devices. Live YouTube DOM changes still require manual acceptance checks in addition to controlled Chromium fixtures.
 
 ## 6. Verification & Implementation References
 - **Source Files**: `apps/web/src/features/learning-center/captions.ts`, `apps/web/src/features/learning-center/transcript-storage.ts`, `apps/extension/src/content/youtube.ts`

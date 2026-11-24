@@ -14,6 +14,8 @@ const root = resolve(__dirname, "..");
 const testPort = process.env.TEST_WEB_PORT || "3000";
 if (!/^\d+$/.test(testPort) || Number(testPort) < 1 || Number(testPort) > 65535) throw new Error("Invalid TEST_WEB_PORT");
 const webOrigin = `http://localhost:${Number(testPort)}`;
+const testSupabasePort = process.env.TEST_SUPABASE_PORT || "55321";
+if (!/^\d+$/.test(testSupabasePort) || Number(testSupabasePort) < 1 || Number(testSupabasePort) > 65535) throw new Error("Invalid TEST_SUPABASE_PORT");
 const testDbContainer = process.env.TEST_DB_CONTAINER || "supabase_db_lingora";
 if (!/^supabase_db_[A-Za-z0-9_-]+$/.test(testDbContainer)) throw new Error("Invalid test database container name");
 const testWebDir = process.env.TEST_WEB_DIR ? realpathSync(process.env.TEST_WEB_DIR) : join(root, "apps/web");
@@ -78,8 +80,8 @@ function localConfig() {
     if (match) values[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
   }
   const url = new URL(values.SUPABASE_URL || "http://invalid");
-  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.port !== "55321" || !values.SUPABASE_PUBLISHABLE_KEY) {
-    throw new Error("Browser smoke tests require the local Supabase origin on port 55321.");
+  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.port !== String(Number(testSupabasePort)) || !values.SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error(`Browser smoke tests require the local Supabase origin on port ${testSupabasePort}.`);
   }
   return { SUPABASE_URL: url.origin, SUPABASE_PUBLISHABLE_KEY: values.SUPABASE_PUBLISHABLE_KEY };
 }
@@ -104,7 +106,7 @@ async function freePort() {
 async function main() {
   if (typeof WebSocket !== "function") throw new Error("The browser smoke test requires Node.js 22 or newer.");
   const config = localConfig();
-  assert.equal((await fetch("http://127.0.0.1:55321/auth/v1/health")).status, 200, "Local Supabase must be running");
+  assert.equal((await fetch(`http://127.0.0.1:${Number(testSupabasePort)}/auth/v1/health`)).status, 200, "Local Supabase must be running");
   try { await fetch(`${webOrigin}/`); throw new Error(`Port ${testPort} is already in use; stop the existing Web server before this test.`); }
   catch (error) { if (error.message.startsWith(`Port ${testPort}`)) throw error; }
   web = spawn("pnpm", ["exec", "next", "dev", "--hostname", "localhost", "--port", testPort],
@@ -147,17 +149,152 @@ async function main() {
   await fillCatalog(" https://www.youtube.com/watch?v=pcOxhdu5gh8&t=30s ");
   await waitFor(() => page.evaluate('location.pathname === "/learning/youtube/pcOxhdu5gh8"'));
   console.log("PASS: YouTube catalog validates and opens a submitted video URL.");
-  const fixture = '<html><body><video></video><div class="ytp-caption-segment">Hello captured subtitle</div><script>document.querySelector("video").currentTime=12;</script></body></html>';
+  const homeFixture = `<!doctype html><html><head><style>
+    body{margin:0;background:#222}.preview-card{width:320px;height:180px;position:relative}
+    .preview-card video{width:100%;height:100%}.ytp-caption-window-container{position:absolute;bottom:24px;left:0;right:0}
+  </style></head><body><div class="preview-card"><video></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment">Preview card caption must stay native</span></div></div></body></html>`;
+  const watchFixture = `<!doctype html><html><head><style>
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#202020;color:#fff;font:14px Arial}
+    ytd-watch-flexy{display:block;width:min(960px,calc(100vw - 32px));margin:24px auto}
+    #movie_player{position:relative;width:100%;height:auto;aspect-ratio:16/9;background:#000;overflow:hidden}
+    #movie_player video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .ytp-caption-window-container{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:white}
+    .ytp-chrome-bottom{position:absolute;left:0;right:0;bottom:0;height:56px;background:#000b;opacity:1}
+    .related-preview{width:240px;height:135px;position:relative;margin-top:18px}
+  </style></head><body><ytd-watch-flexy>
+    <div id="movie_player" class="html5-video-player"><video></video>
+      <div class="ytp-caption-window-container"><span class="ytp-caption-segment">Hello captured subtitle</span></div>
+      <div class="ytp-chrome-bottom"></div>
+    </div>
+    <div class="related-preview"><video></video><span class="ytp-caption-segment">Adjacent preview caption must be ignored</span></div>
+  </ytd-watch-flexy>
+  <script>document.querySelector('#movie_player video').currentTime=12;</script></body></html>`;
   page.on("Fetch.requestPaused", event => {
-    if (event.resourceType === "Document") void page.call("Fetch.fulfillRequest", { requestId: event.requestId, responseCode: 200,
-      responseHeaders: [{ name: "Content-Type", value: "text/html" }], body: Buffer.from(fixture).toString("base64") });
-    else void page.call("Fetch.continueRequest", { requestId: event.requestId });
+    if (event.resourceType === "Document") {
+      const body = event.request.url.includes("/watch?") ? watchFixture : homeFixture;
+      void page.call("Fetch.fulfillRequest", { requestId: event.requestId, responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "text/html" }], body: Buffer.from(body).toString("base64") });
+    } else void page.call("Fetch.continueRequest", { requestId: event.requestId });
   });
   await page.call("Fetch.enable", { patterns: [{ urlPattern: "https://www.youtube.com/*", requestStage: "Request" }] });
+  await page.call("Page.navigate", { url: "https://www.youtube.com/" });
+  await waitFor(() => page.evaluate('location.hostname === "www.youtube.com" && !!document.querySelector(".preview-card")'));
+  await delay(250);
+  assert.equal(await page.evaluate('!!document.querySelector("#lingora-extension-root")'), false,
+    "YouTube home preview captions must not mount Lingora");
   await page.call("Page.navigate", { url: "https://www.youtube.com/watch?v=abcdefghijk" });
-  await waitFor(() => page.evaluate('document.querySelector("#lingora-extension-root")?.shadowRoot?.textContent.includes("Hello captured subtitle")'));
+  await waitFor(() => page.evaluate('document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot?.textContent.includes("Hello captured subtitle")'));
+  assert.equal(await page.evaluate('document.querySelector("#lingora-extension-root").parentElement.id'), "movie_player",
+    "the Shadow DOM host must be attached to the main player");
+  const scopedCaptionText = await page.evaluate('document.querySelector("#lingora-extension-root").shadowRoot.textContent');
+  assert.match(scopedCaptionText, /Hello captured subtitle/);
+  assert.doesNotMatch(scopedCaptionText, /Preview card caption|Adjacent preview caption/);
+  console.log("PASS: YouTube preview cards are ignored and captions are read from the main watch player only.");
+
+  const assertPlayerGeometry = async label => {
+    const geometry = await page.evaluate(`(() => {
+      const player=document.querySelector('#movie_player'),host=player.querySelector('#lingora-extension-root');
+      const shadow=host.shadowRoot,caption=shadow.querySelector('.caption'),hud=shadow.querySelector('.hud');
+      const controls=player.querySelector('.ytp-chrome-bottom');
+      const rect=element=>{const r=element.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
+      return {player:rect(player),host:rect(host),hostDisplay:getComputedStyle(host).display,hostDirection:getComputedStyle(host).flexDirection,
+        captionClass:caption.className,hudClass:hud.className,caption:rect(caption),hud:rect(hud),controls:rect(controls),
+        wrap:getComputedStyle(caption).whiteSpace,flexWrap:getComputedStyle(hud).flexWrap,overflowX:getComputedStyle(hud).overflowX,
+        nativeHidden:getComputedStyle(player.querySelector('.ytp-caption-window-container')).visibility==='hidden'};
+    })()`);
+    assert.ok(geometry.caption.left >= geometry.player.left + 7, `${label}: caption must keep an 8px horizontal inset (${JSON.stringify(geometry)})`);
+    assert.ok(geometry.caption.right <= geometry.player.right - 7, `${label}: caption must remain inside the player`);
+    assert.ok(geometry.caption.width <= 980, `${label}: caption width must be capped at 980px`);
+    assert.ok(geometry.caption.bottom <= geometry.controls.top + 1, `${label}: caption must not overlap YouTube controls`);
+    assert.ok(geometry.hud.bottom <= geometry.controls.top + 1, `${label}: HUD must not overlap YouTube controls`);
+    assert.equal(geometry.wrap, "normal", `${label}: long captions must wrap`);
+    assert.equal(geometry.flexWrap, "nowrap", `${label}: HUD must remain a single row`);
+    assert.equal(geometry.overflowX, "auto", `${label}: HUD must scroll horizontally`);
+    assert.equal(geometry.nativeHidden, true, `${label}: native CC should be hidden only while Lingora captions are visible`);
+  };
+  await assertPlayerGeometry("normal player");
+  await page.evaluate(`(() => {
+    const player=document.querySelector('#movie_player');
+    const node=player.querySelector('.ytp-caption-segment');
+    node.textContent=${JSON.stringify("A deliberately long bilingual subtitle sentence for responsive layout testing. ".repeat(7).trim())};
+    const translation=document.querySelector('#lingora-extension-root').shadowRoot.querySelector('.translation');
+    translation.textContent=${JSON.stringify("Một câu phụ đề song ngữ rất dài để kiểm tra khả năng tự xuống dòng và giới hạn chiều cao trong khung video. ".repeat(5).trim())};
+  })()`);
+  await delay(250);
+  await assertPlayerGeometry("long bilingual caption");
+  const longCaptionHeight = await page.evaluate('document.querySelector("#lingora-extension-root").shadowRoot.querySelector(".caption").getBoundingClientRect().height');
+  const normalPlayerHeight = await page.evaluate('document.querySelector("#movie_player").getBoundingClientRect().height');
+  assert.ok(longCaptionHeight <= normalPlayerHeight * 0.33 + 2, "long bilingual caption must stay height-limited");
+
+  await page.evaluate(`(() => {
+    const watch=document.querySelector('ytd-watch-flexy'),player=document.querySelector('#movie_player');
+    watch.style.width='100vw';watch.style.margin='0';player.style.width='100%';player.style.height='min(70vh, 800px)';player.style.aspectRatio='auto';
+    window.dispatchEvent(new Event('resize'));
+  })()`);
+  await delay(250);
+  await assertPlayerGeometry("theater layout");
+
+  const fullscreenResult = await page.call("Runtime.evaluate", {
+    expression: "document.querySelector('#movie_player').requestFullscreen().then(()=>true).catch(()=>false)",
+    awaitPromise: true, returnByValue: true, userGesture: true
+  });
+  if (fullscreenResult.result?.value) {
+    await waitFor(() => page.evaluate('document.fullscreenElement === document.querySelector("#movie_player")'));
+    await delay(200);
+    await assertPlayerGeometry("fullscreen player");
+    await page.evaluate('document.exitFullscreen()');
+    await waitFor(() => page.evaluate('document.fullscreenElement === null'));
+  } else {
+    console.log("SKIP: Chromium did not grant fullscreen in this headless session.");
+  }
+
+  await page.evaluate(`(() => {const player=document.querySelector('#movie_player');player.style.height='auto';player.style.aspectRatio='16/9';window.dispatchEvent(new Event('resize'));})()`);
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await delay(300);
+  await assertPlayerGeometry("narrow player");
+  await page.evaluate(`(() => {
+    const host=document.querySelector('#lingora-extension-root'),shadow=host.shadowRoot;
+    [...shadow.querySelectorAll('button')].find(button=>button.textContent.includes('History'))?.click();
+  })()`);
+  await delay(100);
+  const drawerGeometry = await page.evaluate(`(() => {
+    const player=document.querySelector('#movie_player'),shadow=document.querySelector('#lingora-extension-root').shadowRoot;
+    const drawer=shadow.querySelector('.drawer'),caption=shadow.querySelector('.caption');
+    const p=player.getBoundingClientRect(),d=drawer.getBoundingClientRect(),c=caption.getBoundingClientRect();
+    return {visible:getComputedStyle(drawer).display!=='none',playerTop:p.top,playerBottom:p.bottom,drawerTop:d.top,drawerBottom:d.bottom,captionTop:c.top,overflow:getComputedStyle(drawer).overflowY};
+  })()`);
+  assert.equal(drawerGeometry.visible, true, "History drawer should open in the remaining player area");
+  assert.ok(drawerGeometry.drawerTop >= drawerGeometry.playerTop, "drawer must stay inside the player top edge");
+  assert.ok(drawerGeometry.drawerBottom <= drawerGeometry.captionTop + 1, "drawer must open above the caption");
+  assert.equal(drawerGeometry.overflow, "auto", "drawer content must scroll within its available height");
+  await page.call("Emulation.clearDeviceMetricsOverride");
+  await page.evaluate(`(() => {const player=document.querySelector('#movie_player');player.style.width='';player.style.height='';player.style.aspectRatio='16/9';document.querySelector('ytd-watch-flexy').style.width='';document.querySelector('ytd-watch-flexy').style.margin='';window.dispatchEvent(new Event('resize'));})()`);
+  await delay(200);
+  console.log("PASS: captions and HUD stay inside normal, theater, fullscreen (when granted), and narrow Chromium player layouts.");
+
+  await page.evaluate(`(() => {
+    const oldPlayer=document.querySelector('#movie_player');
+    document.dispatchEvent(new Event('yt-navigate-start'));
+    history.pushState({},'', '/watch?v=zyxwvutsrqp');
+    const next=document.createElement('div');next.id='movie_player';next.className='html5-video-player';
+    next.innerHTML='<video></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment">Video B: Hello captured subtitle</span></div><div class="ytp-chrome-bottom"></div>';
+    next.querySelector('video').currentTime=22;
+    oldPlayer.replaceWith(next);
+    document.dispatchEvent(new Event('yt-navigate-finish'));
+  })()`);
+  await waitFor(() => page.evaluate('document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot?.textContent.includes("Video B: Hello captured subtitle")'));
+  const videoBOverlay = await page.evaluate(`(() => {
+    const player=document.querySelector('#movie_player'),host=player.querySelector('#lingora-extension-root');
+    return {parent:host.parentElement.id,text:host.shadowRoot.textContent,nativeHidden:getComputedStyle(player.querySelector('.ytp-caption-window-container')).visibility==='hidden'};
+  })()`);
+  assert.equal(videoBOverlay.parent, "movie_player");
+  assert.match(videoBOverlay.text, /Video B: Hello captured subtitle/);
+  assert.doesNotMatch(videoBOverlay.text, /Adjacent preview caption|Preview card caption/);
+  assert.equal(videoBOverlay.nativeHidden, true);
+  console.log("PASS: same-tab video A → B navigation detaches the old overlay and captures only B cues.");
+
   await page.evaluate('Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()');
-  const studioTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.url.includes("/learning/youtube/abcdefghijk?t=12")));
+  const studioTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.url.includes("/learning/youtube/zyxwvutsrqp?t=22")));
   const studio = await cdp(studioTarget.webSocketDebuggerUrl);
   await waitFor(() => studio.evaluate('document.body?.innerText.includes("Hello captured subtitle")'));
   const text = await studio.evaluate("document.body.innerText");
@@ -177,7 +314,15 @@ async function main() {
   await studio.call("Page.addScriptToEvaluateOnNewDocument", { source: lookupFixture });
   await studio.evaluate(lookupFixture);
   await studio.evaluate('[...document.querySelectorAll(".lc-lookup-token")].find(button=>button.textContent==="Hello").click()');
-  await waitFor(() => studio.evaluate('!!document.querySelector(".lc-word-save:not([disabled])") && [...document.querySelectorAll(".lc-word-popover select option")].some(option=>option.value==="Browser deck")'));
+  try {
+    await waitFor(() => studio.evaluate('!!document.querySelector(".lc-word-save:not([disabled])") && [...document.querySelectorAll(".lc-word-popover select option")].some(option=>option.value==="Browser deck")'));
+  } catch (error) {
+    const state = await studio.evaluate(`(() => {
+      const save = document.querySelector('.lc-word-save');
+      return {hasSave:!!save, saveDisabled:save?.disabled, deckOptions:[...document.querySelectorAll('.lc-word-popover select option')].map(option=>option.value)};
+    })()`);
+    throw new Error(`Studio lookup did not become ready: ${JSON.stringify(state)}`, { cause: error });
+  }
   await studio.evaluate(`(() => { window.speechSynthesis.speak = utterance => { window.testSpeechLocale = utterance.lang; }; document.querySelector('.lc-word-phonetic button').click(); })()`);
   assert.equal(await studio.evaluate('window.testSpeechLocale'), 'en-US', "Studio lookup falls back to speech when dictionary audio is absent");
   await studio.evaluate(`(() => {const select=document.querySelector('.lc-word-popover select');select.value='Browser deck';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -187,14 +332,14 @@ async function main() {
   console.log("PASS: Studio saves a lookup into the selected Deck.");
 
   await page.evaluate('Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()');
-  const secondStudioTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.id !== studioTarget.id && target.url.includes("/learning/youtube/abcdefghijk?t=12")));
+  const secondStudioTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.id !== studioTarget.id && target.url.includes("/learning/youtube/zyxwvutsrqp?t=22")));
   const secondStudio = await cdp(secondStudioTarget.webSocketDebuggerUrl);
   await waitFor(() => secondStudio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Use captured captions"))'));
-  await secondStudio.evaluate(`(() => { const input=document.querySelector('#youtube-video-url'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'zyxwvutsrqp'); input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await secondStudio.evaluate(`(() => { const input=document.querySelector('#youtube-video-url'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'abcdefghijk'); input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
   await secondStudio.evaluate('document.querySelector(".lc-video-form").requestSubmit()');
-  await waitFor(() => secondStudio.evaluate('location.pathname === "/learning/youtube/zyxwvutsrqp"'));
+  await waitFor(() => secondStudio.evaluate('location.pathname === "/learning/youtube/abcdefghijk"'));
   await delay(500);
-  assert.equal(await secondStudio.evaluate(`(JSON.parse(localStorage.getItem(${JSON.stringify(`lingora-youtube-transcripts-v1:${session.userId}`)}) || '[]')).some(track=>track.videoId==='zyxwvutsrqp')`), false, "A pending transfer must not be saved to another video");
+  assert.equal(await secondStudio.evaluate(`(JSON.parse(localStorage.getItem(${JSON.stringify(`lingora-youtube-transcripts-v1:${session.userId}`)}) || '[]')).some(track=>track.videoId==='abcdefghijk')`), false, "A pending transfer must not be saved to another video");
   assert.equal(await secondStudio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Use captured captions"))'), false);
   console.log("PASS: pending captions are discarded when Studio changes video.");
 
@@ -208,7 +353,7 @@ async function main() {
         window.oldVideoRefreshStarted = true;
         return new Promise(resolve => { window.releaseOldVideoRefresh = () => resolve(new Response(JSON.stringify({ words: [{
           id: '00000000-0000-4000-8000-000000000099', word: 'staleVideoWord', context: '', deck: 'My words',
-          savedAt: Date.now(), url: 'https://www.youtube.com/watch?v=zyxwvutsrqp'
+          savedAt: Date.now(), url: 'https://www.youtube.com/watch?v=abcdefghijk'
         }], nextCursor: null }), { status: 200, headers: { 'content-type': 'application/json' } })); });
       }
       return original(input, options);
@@ -225,7 +370,7 @@ async function main() {
   console.log("PASS: a delayed superseded refresh cannot populate another video.");
 
   await page.evaluate('Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()');
-  const expiryTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.id !== studioTarget.id && target.id !== secondStudioTarget.id && target.url.includes("/learning/youtube/abcdefghijk?t=12")));
+  const expiryTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.id !== studioTarget.id && target.id !== secondStudioTarget.id && target.url.includes("/learning/youtube/zyxwvutsrqp?t=22")));
   const expiryStudio = await cdp(expiryTarget.webSocketDebuggerUrl);
   await waitFor(() => expiryStudio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent.includes("Use captured captions"))'));
   const savedTrackKey = `lingora-youtube-transcripts-v1:${session.userId}`;
