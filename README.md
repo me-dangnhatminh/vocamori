@@ -43,7 +43,7 @@ Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm sup
 
 Vercel build Preview từ nhánh PR và deploy Production từ `main`. GitHub Actions kiểm tra tài liệu, kiểu dữ liệu, test, gói Chrome extension và schema trên Supabase cục bộ. Tích hợp Supabase Marketplace cấp biến kết nối cho web. Sau khi bật tích hợp GitHub ở Supabase, `main` cũng là nguồn cho các migration production.
 
-Cấu hình build nằm trong [`apps/web/vercel.json`](apps/web/vercel.json) và thay đổi schema nằm trong [`supabase/migrations/`](supabase/migrations/). Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
+Cấu hình project Vercel nằm trong [`infra/vercel/project.json`](infra/vercel/project.json), cấu hình build trong [`apps/web/vercel.json`](apps/web/vercel.json) và thay đổi schema trong [`supabase/migrations/`](supabase/migrations/). Chạy `node infra/vercel/sync.mjs` để xem chênh lệch cấu hình khi cần. Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
 
 ## Tài liệu & Quản trị AI-First
 

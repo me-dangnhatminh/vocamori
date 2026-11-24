@@ -25,6 +25,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/validate-docs.mjs
+      - run: node infra/vercel/sync.mjs --validate
       - run: pnpm typecheck
       - run: pnpm test
       - name: Build web and Chrome extension

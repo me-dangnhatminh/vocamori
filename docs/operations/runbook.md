@@ -106,11 +106,22 @@ Use the Marketplace connection for the Supabase variables in this table and Verc
 
 ### 4.2 One-Time Connections
 
-1. In Vercel, reuse the Git-linked Lingora project. Set **Production Branch** to `main`, **Root Directory** to `apps/web`, and enable access to [System Environment Variables](https://vercel.com/docs/environment-variables/system-environment-variables). Include source files outside `apps/web` and disable **Skip deployment** under Root Directory so changes limited to `apps/extension` rebuild the Chrome ZIP.
+1. In Vercel, reuse the Git-linked Lingora project or select the intended team and project when restoring it. Set **Production Branch** to `main` in Vercel Environments. [`infra/vercel/project.json`](../../infra/vercel/project.json) holds the desired project settings, including the root directory, access to the workspace and system variables, and the setting that lets changes limited to the extension trigger a build.
 2. Open the Marketplace database in Supabase Studio. Compare its migration history with `main` before enabling automatic deployment. In **Project Settings → Integrations → GitHub**, authorize the repository, set **Working directory** to `.`, and enable **Deploy to production** for `main`. Leave automatic Supabase branching off unless you set up separate preview databases. The cloud integration applies migration files. Local Auth, ports, and seed settings in `supabase/config.toml` stay local.
 3. Use `Verify Lingora` as a required status check for `main` when repository rules are available. Review the check and the Vercel Preview before merging. CI uses no production credentials.
 
-### 4.3 Release and Rollback
+### 4.3 Applying Vercel Project Settings
+
+This is an on-demand operation for project setup or configuration drift. Use a [Vercel access token](https://vercel.com/docs/rest-api#authentication) scoped to the intended team in the local `VERCEL_TOKEN` environment variable.
+
+```sh
+node infra/vercel/sync.mjs
+node infra/vercel/sync.mjs --apply
+```
+
+The first command shows the differences and the second applies the listed project settings. The script checks the project and Git connection before updating, and reads back the result. To adopt a replacement project, link the repository in Vercel and then update the team and project IDs in the manifest. Vercel continues to release from Git without this command. Vercel's Marketplace connection and Supabase's GitHub authorization are configured in their respective dashboards.
+
+### 4.4 Release and Rollback
 
 - For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
 - Check that Vercel shows the expected commit as `READY`, the production homepage and `/lingora-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
