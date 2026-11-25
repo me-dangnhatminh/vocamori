@@ -217,13 +217,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "429":
-          description: Rate limit exceeded (30 req/min/IP)
+          description: Rate limit exceeded (30 req/min per IP; per instance without Redis)
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt
+              schema: { type: integer, minimum: 1 }
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
-          description: Authentication service unavailable
+          description: Authentication or configured rate-limit service unavailable
           content:
             application/json:
               schema:
@@ -263,9 +267,13 @@ paths:
         "400":
           description: Invalid text or language
         "429":
-          description: Rate limit exceeded (120 req/min/IP)
+          description: Rate limit exceeded (120 req/min per IP; per instance without Redis)
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt
+              schema: { type: integer, minimum: 1 }
         "503":
-          description: Translation unavailable
+          description: Translation or configured rate-limit service unavailable
   /api/dictionary:
     post:
       summary: Look up English word definitions and phonetics with lemma fallback
@@ -276,9 +284,13 @@ paths:
         "400":
           description: Invalid word
         "429":
-          description: Rate limit exceeded (120 req/min/IP)
+          description: Rate limit exceeded (120 req/min per IP; per instance without Redis)
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt
+              schema: { type: integer, minimum: 1 }
         "503":
-          description: Dictionary unavailable
+          description: Dictionary or configured rate-limit service unavailable
   /api/dictionary/audio:
     get:
       summary: Proxy HTTPS pronunciation audio from allowed dictionary hosts
@@ -296,11 +308,15 @@ paths:
         "400":
           description: Invalid audio URL
         "429":
-          description: Rate limit exceeded (120 req/min/IP)
+          description: Rate limit exceeded (120 req/min per IP; per instance without Redis)
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt
+              schema: { type: integer, minimum: 1 }
         "502":
           description: Invalid or oversized audio response
         "503":
-          description: Audio unavailable
+          description: Audio or configured rate-limit service unavailable
   /api/words:
     get:
       summary: List saved words (paginated) or all lemmatized highlight terms (?view=terms)

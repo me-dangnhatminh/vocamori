@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 const buckets = new Map<string, { count: number; resetAt: number }>();
 const MAX_BUCKETS = 5000;
 let warnedRedisFailure = false;
-let warnedMissingRedis = false;
 
 // A single atomic script uses Redis's clock so independent instances agree.
 const SLIDING_WINDOW_SCRIPT = `
@@ -81,14 +80,10 @@ export async function rateLimitResponse(request: Request, scope: string, limit: 
       warnedRedisFailure = true;
       if (production) return Response.json({ error: "Rate limit service unavailable" }, { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } });
     }
-  } else if (production) {
-    if (!warnedMissingRedis) console.warn("Rate limit store is not configured; rejecting requests.");
-    warnedMissingRedis = true;
-    return Response.json({ error: "Rate limit service unavailable" }, { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } });
   }
   result ??= checkRateLimit(request, scope, limit);
   return result.allowed ? null : Response.json({ error: "Too many requests. Please wait a moment and try again." },
     { status: 429, headers: { "Retry-After": String(result.retryAfterSeconds) } });
 }
 
-export function resetRateLimits(): void { buckets.clear(); warnedRedisFailure = false; warnedMissingRedis = false; }
+export function resetRateLimits(): void { buckets.clear(); warnedRedisFailure = false; }

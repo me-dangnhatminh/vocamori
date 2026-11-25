@@ -95,8 +95,9 @@ Staged word deletions use a server revision to preserve records updated before d
 1. **External Free Provider Dependency & Rate Limits**:
    - Translation relies on public/free upstream endpoints (`translate.googleapis.com`, `api.mymemory.translated.net`, `lingva.ml`, `translate.plausibility.cloud`, `clients5.google.com`) and optional `SILICONFLOW_API_KEY`.
    - English dictionary lookup relies on `api.dictionaryapi.dev`. Availability, latency, and translation quality depend on these external services (`README.md`).
-2. **In-Memory API Rate Limiting**:
-   - `apps/web/src/lib/rate-limit.ts` uses an in-process `Map` (`MAX_BUCKETS = 5000`, 60-second window: 30 req/min for `/api/auth/session`, 120 req/min for `/api/translate` and `/api/dictionary`). In serverless multi-instance deployments (e.g., Vercel), rate-limit state is per warm instance rather than globally shared across regions.
+2. **Optional Shared API Rate Limiting**:
+   - `apps/web/src/lib/rate-limit.ts` uses Upstash Redis for shared rate limits only when both REST variables are configured. Otherwise it uses an in-process `Map` (`MAX_BUCKETS = 5000`, 60-second window: 30 req/min for `/api/auth/session`, 120 req/min for translation, dictionary lookup and dictionary audio). In serverless deployments, in-memory counters are per instance and reset on restart or eviction.
+   - A configured but unavailable Redis store returns HTTP 503 in production; development falls back to memory. The production outage policy remains open in [`CONFLICT-018`](operations/conflicts.md#conflict-018-rate-limit-store-outage-policy).
 3. **Browser-Local Storage for Custom YouTube Transcripts & Deck Study Settings**:
    - Custom imported YouTube transcripts are stored in `window.localStorage` under `lingora-youtube-transcripts-v1:{userId}` (capped at `MAX_SAVED_TRANSCRIPTS = 8` tracks per user per browser) and are not synced to Supabase (`apps/web/src/features/learning-center/transcript-storage.ts`).
    - Per-Deck Recall study preferences sync through `public.user_preferences` with owner-scoped local pending records. Unowned legacy `lingora-recall-settings-v1` data is not automatically assigned to an account. When browser Web Locks are unavailable, updates remain local and the interface reports a sync warning; simultaneous edits to the same Deck from separate devices use last-arrival-wins semantics.

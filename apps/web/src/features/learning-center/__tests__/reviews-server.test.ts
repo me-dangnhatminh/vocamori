@@ -44,7 +44,9 @@ function createReviewQuery(result: {
   query.select = vi.fn(() => query);
   query.eq = vi.fn(() => query);
   query.order = vi.fn(() => query);
-  query.limit = vi.fn(async () => result);
+  query.limit = vi.fn(() => query);
+  query.then = (resolve: (value: typeof result) => unknown, reject: (reason: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return query;
 }
 
@@ -90,7 +92,7 @@ describe("reviews-server API handlers", () => {
     );
 
     it("rejects an empty or oversized Deck filter", async () => {
-      for (const deck of ["%20%20", "x".repeat(61)]) {
+      for (const deck of ["  ", "x".repeat(61)]) {
         const response = await handleListReviewsRequest(
           request(`https://lingora.test/api/reviews?deck=${encodeURIComponent(deck)}`),
         );

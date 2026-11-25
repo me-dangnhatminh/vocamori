@@ -32,6 +32,7 @@ test("terms view reads every page and includes forms of saved lexemes", async ()
   const { handleListWordsRequest } = loadServer({ userId: "reader", database: { from: table => table === "forms" ? forms : query } });
   const response = await handleListWordsRequest(new Request("http://localhost:3000/api/words?view=terms"));
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
   const result = await response.json();
   assert.equal(result.words.length, 1204);
   assert.equal(result.words.at(-1), "word1202");
@@ -116,6 +117,7 @@ test("form matches return only the signed-in user's IDs in the requested target 
   } };
   const server = loadServer({ userId: "reader", database });
   const response = await server.handleListWordsRequest(new Request("http://localhost/api/words?view=matches&term=Running&targetLanguage=vi"));
+  assert.equal(response.headers.get("cache-control"), "no-store");
   assert.deepEqual((await response.json()).ids, ["a", "b"]);
   assert.equal((await server.handleListWordsRequest(new Request("http://localhost/api/words?view=matches&term=x&targetLanguage=bad"))).status, 400);
 });

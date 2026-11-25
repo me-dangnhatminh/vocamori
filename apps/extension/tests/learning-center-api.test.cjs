@@ -67,13 +67,13 @@ test("dictionary audio aborts a stalled upstream at the six-second deadline", { 
   assert.ok(elapsed >= 5900 && elapsed < 7500, `expected the 6,000ms abort, observed ${elapsed}ms`);
 });
 
-test("dictionary audio route allows 120 requests and limits the 121st in a local window", async () => {
+test("dictionary audio route allows 120 requests and limits the 121st in production", async () => {
   const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/app/api/dictionary/audio/route.ts")], bundle: true,
     format: "cjs", platform: "node", write: false }).outputFiles[0].text;
   const module = { exports: {} };
   let upstreamCalls = 0;
   runInNewContext(output, { module, exports: module.exports, Request, Response, URL, Date, Map, Uint8Array,
-    AbortSignal, require, process: { env: {} }, fetch: async () => {
+    AbortSignal, require, process: { env: { NODE_ENV: "production" } }, fetch: async () => {
       upstreamCalls++;
       return new Response("sound", { headers: { "content-type": "audio/mpeg" } });
     } });
@@ -84,6 +84,27 @@ test("dictionary audio route allows 120 requests and limits the 121st in a local
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get("retry-after")) > 0);
   assert.equal(upstreamCalls, 120, "a limited request must not reach the audio provider");
+});
+
+test("rate-limited routes reach their handlers in production without Redis", async () => {
+  const cases = [
+    ["auth/session", "POST", "Invalid action"],
+    ["translate", "POST", "Invalid text or language"],
+    ["dictionary", "POST", "Invalid word"],
+    ["dictionary/audio", "GET", "Invalid audio URL"],
+  ];
+  for (const [path, method, error] of cases) {
+    const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/app/api", path, "route.ts")], bundle: true,
+      format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+    const module = { exports: {} };
+    runInNewContext(output, { module, exports: module.exports, Request, Response, Headers, URL, URLSearchParams, Date, Map,
+      Uint8Array, AbortSignal, TextEncoder, TextDecoder, Buffer, setTimeout, clearTimeout, require,
+      process: { env: { NODE_ENV: "production" } }, fetch: async () => { throw new Error("unexpected upstream request"); } });
+    const request = new Request(`http://localhost/api/${path}`, method === "POST" ? { method, body: "{}" } : { method });
+    const response = await module.exports[method](request);
+    assert.equal(response.status, 400, path);
+    assert.equal((await response.json()).error, error, path);
+  }
 });
 
 test("dictionary lookup shares one deadline across fallback candidates", async () => {

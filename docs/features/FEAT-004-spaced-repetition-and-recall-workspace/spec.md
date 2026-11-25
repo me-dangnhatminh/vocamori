@@ -137,11 +137,10 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `apps/extension/tests/practice-queue.test.cjs`
 - `supabase/tests/learning_center.sql`
 - `supabase/tests/srs_grade_parity.sql` and `packages/shared/tests/shared.test.cjs` (paired first-review cases for all four grades)
-- `apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx` (all-due pagination and in-session refresh regression cases currently fail)
+- `apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx` (all-due pagination, preserving the next card on refresh, and ending a filtered list at its own cursor)
 
 ## 19. Known Gaps
 1. **History scope**: Activity shows up to 30 events for words currently in the selected Deck. Moving a word changes where its history appears; deleting it cascades its review events. Browser integration coverage remains outstanding.
-2. **Web session snapshot**: The all-due queue omits unloaded pages, and refreshing the first page can make a remaining session card unavailable. The regression tests above document both failures.
 
 ## 20. Open Questions
 - None currently recorded for SM-2 parity.

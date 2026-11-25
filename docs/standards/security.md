@@ -68,7 +68,8 @@ This document records all security controls observed in the repository and manda
    - `POST /api/translate`: 120 requests / 60s per IP.
    - `POST /api/dictionary`: 120 requests / 60s per IP.
    - `GET /api/dictionary/audio`: 120 requests / 60s per IP.
-   - Configured Upstash Redis REST provides a shared sliding window. Production returns HTTP 503 when the store is unavailable or unconfigured; local development falls back to a per-instance fixed window capped at 5,000 buckets with LRU eviction.
+   - With both Upstash Redis REST variables configured, instances use a shared sliding window. A configured but unavailable store returns HTTP 503 in production and falls back to memory in development.
+   - When either Redis variable is missing, each server instance uses a fixed window capped at 5,000 IP-and-endpoint buckets with LRU eviction. Counters are not shared across instances and reset on restart or eviction, so they do not enforce a deployment-wide limit.
    - Vercel must supply its trusted forwarding header; other deployments must sanitize the rightmost `X-Forwarded-For` at their trusted proxy. Direct exposure with unsanitized forwarding headers is not a reliable per-IP defense.
 5. **HTTP Security Headers (`apps/web/vercel.json`)**:
    - Sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS. CSP is report-only pending a deployed preview and browser validation; it is not yet an enforced XSS control.

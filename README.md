@@ -49,6 +49,8 @@ Lệnh đóng gói phát hành yêu cầu API HTTPS trong mọi môi trường. 
 
 Schema được quản lý bằng các migration theo thứ tự trong [`supabase/migrations/`](supabase/migrations/). Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
 
+Để tạo gói extension thử cục bộ, chạy `pnpm build:ext` rồi `python3 apps/extension/scripts/package_extension.py --dev`. Gói thử nằm trong `apps/extension/.output/`.
+
 ## Tài liệu & Quản trị AI-First
 
 Xem [bản đồ tài liệu và quy ước](docs/README.md) hoặc truy cập trực tiếp [Trung tâm Đăng ký Tài liệu (`docs/INDEX.md`)](docs/INDEX.md):
