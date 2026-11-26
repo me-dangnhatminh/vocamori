@@ -94,16 +94,18 @@ The committed files in [`supabase/migrations/`](../../supabase/migrations/) defi
 Use the [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) for web deployments and the [Supabase GitHub integration](https://supabase.com/docs/guides/deployment/branching/github-integration) for schema deployment. [`vercel.json`](../../apps/web/vercel.json) owns the build command and HTTP headers. [`ci.yml`](../../.github/workflows/ci.yml) runs the verification commands on pull requests and `main` using local fixtures. The [Vercel Marketplace connection](https://supabase.com/docs/guides/integrations/vercel-marketplace) manages the database resource and supplies the runtime environment variables.
 
 ### 4.1 Environment Variables
-Use the Marketplace connection for the Supabase variables in this table and Vercel project settings for optional overrides. Give CI a disposable local database. Connect a separate Supabase project or Supabase Branching before using Preview to test changes against live database services. Keep Marketplace credentials out of untrusted preview builds.
+Use the Marketplace connection for the Supabase variables in this table and Vercel project settings for any overrides. Give CI a disposable local database. Connect a separate Supabase project or Supabase Branching before using Preview to test changes against live database services. Keep Marketplace credentials out of untrusted preview builds.
 
 | Variable | Required | Scope | Description |
 | :--- | :--- | :--- | :--- |
 | `SUPABASE_URL` | Yes | `apps/web` Server | Supabase project HTTPS URL, supplied by Marketplace. |
-| `SUPABASE_PUBLISHABLE_KEY` | Yes | `apps/web` Server | Supabase publishable key supplied by Marketplace. Application queries use the signed-in user's token and RLS. |
-| `EXTENSION_API_ORIGIN` | Override | Web build | An explicit HTTPS origin takes precedence. Production defaults to `https://${VERCEL_PROJECT_PRODUCTION_URL}` and Preview uses `https://${VERCEL_URL}`. Local builds can supply an origin explicitly. |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Required for deployed rate-limited APIs | `apps/web` Server | Supply the shared rate-limit store to Production and any Preview that tests those APIs. A deployed build returns HTTP 503 on those routes when the store is missing or unavailable. Local development uses per-instance limits. |
+| `SUPABASE_PUBLISHABLE_KEY` | Yes | `apps/web` Server | Supabase anon / publishable key supplied by Marketplace. Application queries use the signed-in user's token and RLS; never use `service_role`. |
+| `EXTENSION_API_ORIGIN` | Override; required for local release builds without `VERCEL_URL` | Web build | An explicit HTTPS origin takes precedence. Production web builds default to `https://${VERCEL_PROJECT_PRODUCTION_URL}` and Preview builds use `https://${VERCEL_URL}`. A local extension build defaults to `http://localhost:3000`, which release packaging rejects. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional; both required together | `apps/web` Server | Enables a shared Upstash sliding window across instances. If either is absent, limits use per-instance memory. If both are configured but the store is unavailable, production (including Preview with `NODE_ENV=production`) returns HTTP 503; development falls back to memory. |
 | `SILICONFLOW_API_KEY` | Optional | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users. |
 | `SILICONFLOW_MODEL` | Optional | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`). |
+
+Without a complete Redis configuration, rate limits use bounded in-memory counters in each Web server instance. Counters are not shared between instances and reset on restart or eviction; scaling out can increase the total requests accepted for one IP.
 
 ### 4.2 One-Time Connections
 
@@ -111,7 +113,14 @@ Use the Marketplace connection for the Supabase variables in this table and Verc
 2. Open the Marketplace database in Supabase Studio. Compare its migration history with `main` before enabling automatic deployment. In **Project Settings → Integrations → GitHub**, authorize the repository, set **Working directory** to `.`, and enable **Deploy to production** for `main`. Leave automatic Supabase branching off unless you set up separate preview databases. The cloud integration applies migration files. Local Auth, ports, and seed settings in `supabase/config.toml` stay local.
 3. Use `Verify Lingora` as a required status check for `main` when repository rules are available. Review the check and the Vercel Preview before merging. CI uses no production credentials.
 
-### 4.3 Applying Vercel Project Settings
+### 4.3 Vercel Build Configuration
+
+- Set Vercel **Root Directory** to `apps/web` (`README.md`, `infra/vercel/project.json`).
+- Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs), which selects the API origin and invokes `pnpm package:extension` at the workspace root. That builds the WXT extension, then runs `package_extension.py` to validate it and generate `apps/web/public/lingora-extension.zip`.
+- Release packaging rejects a non-HTTPS origin in every environment. For local testing, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`; this writes a separate archive under `apps/extension/.output/`. The public release archive is generated at build time and is not tracked.
+- CSP is report-only. Validate all routes, Next.js hydration and the YouTube player on a Vercel preview before enforcing it; update the bootstrap hash when the inline theme script changes.
+
+### 4.4 Applying Vercel Project Settings
 
 This is an on-demand operation for project setup or configuration drift. Use a [Vercel access token](https://vercel.com/docs/rest-api#authentication) scoped to the intended team in the local `VERCEL_TOKEN` environment variable.
 
@@ -122,13 +131,12 @@ node infra/vercel/sync.mjs --apply
 
 The first command shows the differences and the second applies the listed project settings. The script checks the project and Git connection before updating, and reads back the result. To adopt a replacement project, link the repository in Vercel and then update the team and project IDs in the manifest. Vercel continues to release from Git without this command. Vercel's Marketplace connection and Supabase's GitHub authorization are configured in their respective dashboards.
 
-### 4.4 Release and Rollback
+### 4.5 Release and Rollback
 
 - For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
 - Check that Vercel shows the expected commit as `READY`, the production homepage and `/lingora-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
 - To roll back the app, revert the app PR or use Vercel rollback. Correct database changes with a new forward migration. A web rollback leaves applied migrations in place.
-- The web `prebuild` uses [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs) to select the origin before WXT and `package_extension.py` validate and generate `apps/web/public/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production fails without a stable origin. The Preview archive is for testing with that deployment's access restrictions. For a separate local archive, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`.
-
+- The web `prebuild` uses [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs) to select the origin before WXT and `package_extension.py` validate and generate `apps/web/public/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production requires either `EXTENSION_API_ORIGIN` or `VERCEL_PROJECT_PRODUCTION_URL`. The Preview archive is for testing with that deployment's access restrictions. For a separate local archive, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`.
 - CSP is report-only. Validate routes, hydration, and the YouTube player on a Vercel Preview before enforcing it. Update the bootstrap hash when the inline theme script changes.
 
 ---

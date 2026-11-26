@@ -27,7 +27,7 @@ pnpm dev:web
 ```sh
 pnpm typecheck                       # Kiểm tra kiểu toàn workspace
 pnpm test                            # Build extension và chạy test Web, Extension và các package
-pnpm build:web                       # Cần EXTENSION_API_ORIGIN HTTPS để đóng gói và build
+pnpm build:web                       # Build cục bộ cần origin HTTPS để đóng gói extension
 pnpm build:ext                       # Chỉ build extension
 pnpm package:extension               # Chỉ tạo gói extension
 pnpm --filter @lingora/ui typecheck  # Kiểm tra kiểu package UI
@@ -43,7 +43,11 @@ Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm sup
 
 Vercel build Preview từ nhánh PR và deploy Production từ `main`. GitHub Actions kiểm tra tài liệu, kiểu dữ liệu, test, gói Chrome extension và schema trên Supabase cục bộ. Tích hợp Supabase Marketplace cấp biến kết nối cho web. Sau khi bật tích hợp GitHub ở Supabase, `main` cũng là nguồn cho các migration production.
 
-Cấu hình project Vercel nằm trong [`infra/vercel/project.json`](infra/vercel/project.json), cấu hình build trong [`apps/web/vercel.json`](apps/web/vercel.json) và thay đổi schema trong [`supabase/migrations/`](supabase/migrations/). Chạy `node infra/vercel/sync.mjs` để xem chênh lệch cấu hình khi cần. Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
+Cấu hình project Vercel nằm trong [`infra/vercel/project.json`](infra/vercel/project.json), cấu hình build trong [`apps/web/vercel.json`](apps/web/vercel.json). Đặt **Root Directory** là `apps/web`; bản build web tạo `apps/web/public/lingora-extension.zip` trước khi chạy Next.js. Chạy `node infra/vercel/sync.mjs` để xem chênh lệch cấu hình khi cần. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
+
+Lệnh đóng gói phát hành yêu cầu API HTTPS trong mọi môi trường. Khi build cục bộ, đặt `EXTENSION_API_ORIGIN` thành origin HTTPS của API. Để tạo gói thử cục bộ sau `pnpm build:ext`, chạy `python3 apps/extension/scripts/package_extension.py --dev`; gói thử nằm trong `apps/extension/.output/`. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
+
+Schema được quản lý bằng các migration theo thứ tự trong [`supabase/migrations/`](supabase/migrations/). Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
 
 Để tạo gói extension thử cục bộ, chạy `pnpm build:ext` rồi `python3 apps/extension/scripts/package_extension.py --dev`. Gói thử nằm trong `apps/extension/.output/`.
 

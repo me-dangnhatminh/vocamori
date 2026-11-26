@@ -44,7 +44,7 @@ This directory contains machine-readable interface contracts extracted from veri
 
 ## 2. Next.js HTTP API Endpoint Summary (`openapi.yaml`)
 
-All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`):
+All 12 routes run on the Node.js runtime (`export const runtime = "nodejs"`). Rate limits below use a shared sliding window when Redis is configured; otherwise they use independent fixed windows per IP, endpoint and server instance. Local counters reset on restart or eviction and are not shared across instances:
 
 | Method & Path | Handler Function | Auth | Rate Limit | Validation & Behavior Summary |
 | :--- | :--- | :--- | :--- | :--- |

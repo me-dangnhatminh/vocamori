@@ -34,7 +34,7 @@ Provides email/password account registration (`sign-up`), sign-in (`sign-in`), t
 Allow learners to use Lingora anonymously on local browser storage and seamlessly authenticate with a single account to synchronize vocabulary, decks, sentences, reviews, and preferences across Web and Extension surfaces without exposing privileged Supabase credentials.
 
 ## 4. Actors and Permissions
-- **Anonymous Caller**: Can invoke `POST /api/auth/session` (rate-limited to 30 req/min per IP) with `action: "sign-in"` or `"sign-up"`.
+- **Anonymous Caller**: Can invoke `POST /api/auth/session` (rate-limited to 30 req/min per IP) with `action: "sign-in"` or `"sign-up"`. The limit is per instance when Redis is not configured.
 - **Authenticated Caller**: Can invoke `POST /api/auth/session` with `action: "refresh"` or `"sign-out"`, and can pass `Authorization: Bearer <accessToken>` to protected `/api/*` endpoints verified via `userClient(request)`.
 
 ## 5. Scope
@@ -88,8 +88,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 ## 13. Error Handling
 - `400 Bad Request`: `"Invalid JSON"`, `"Invalid request"`, `"Invalid action"`, `"Invalid refresh token"`, `"Invalid access token"`, `"Enter a valid email and password (at least 6 characters)"`, or upstream Supabase sign-in/up error message.
 - `401 Unauthorized`: `"Session expired"` (on invalid/expired refresh token or `setSession` failure during sign-out) or `"Sign in required"` (on protected `/api/*` endpoints when `userClient(request)` returns `null`).
-- `429 Too Many Requests`: Returned by `rateLimitResponse(request, "auth", 30)` with `Retry-After` header.
-- `503 Service Unavailable`: `"Authentication service unavailable"`.
+- `429 Too Many Requests`: Returned by `rateLimitResponse(request, "auth", 30)` with `Retry-After` header when the limit is exhausted.
+- `503 Service Unavailable`: `"Authentication service unavailable"`, or `"Rate limit service unavailable"` when a configured Redis store is unavailable in production.
 
 ## 14. Acceptance Criteria
 - **`AC-001-01` (`observed`)**: **Given** an unauthenticated user submitting an email without `@` or a password shorter than 6 characters to `POST /api/auth/session`, **When** `handleSessionRequest` processes the payload, **Then** it returns HTTP `400` with `{ error: "Enter a valid email and password (at least 6 characters)" }` without calling Supabase Auth.
@@ -103,6 +103,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - **`AC-001-07` (`observed`)**: **Given** a linked Extension is unavailable and the Web token has expired, **When** the learner explicitly signs in again on Web and the Extension reconnects, **Then** the newly verified same-account session replaces the older Extension session and old-session sign-out events cannot clear the new one.
 
 - **`AC-001-08` (`observed`)**: **Given** the Web sign-in dialog, **When** a learner navigates with the keyboard, **Then** focus remains within the dialog, Escape closes it when idle, and closing restores focus to the opener. The Extension Popup labels both sign-in fields and exposes keyboard-operable tabs.
+
+- **`AC-001-09` (`observed`)**: **Given** Redis is unconfigured and one IP makes 30 session requests in an instance's 60-second window, **When** the same instance receives another, **Then** it returns HTTP `429` with `Retry-After`; another IP and a new window have independent allowance.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/auth/session` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).

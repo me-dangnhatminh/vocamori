@@ -79,7 +79,7 @@ export async function handleListWordsRequest(request: Request): Promise<Response
           if (data.length < pageSize) break;
         }
       }
-      return Response.json({ ids });
+      return Response.json({ ids }, { headers: { "cache-control": "no-store" } });
     }
     if (new URL(request.url).searchParams.get("view") === "terms") {
       const words: string[] = [];
@@ -105,7 +105,7 @@ export async function handleListWordsRequest(request: Request): Promise<Response
         }
         if (data.length < pageSize) break;
       }
-      return Response.json({ words: [...new Set(words)] });
+      return Response.json({ words: [...new Set(words)] }, { headers: { "cache-control": "no-store" } });
     }
     const params = new URL(request.url).searchParams;
     const rawOffset = params.get("offset") || "0";
@@ -156,7 +156,8 @@ export async function handleListWordsRequest(request: Request): Promise<Response
         dueAt: new Date(row.due_at).getTime(),
         lastReviewedAt: row.last_reviewed_at ? new Date(row.last_reviewed_at).getTime() : undefined },
     })), nextOffset: data.length === pageSize && !cursor ? offset + pageSize : null,
-      nextCursor: data.length === pageSize ? formatPaginationCursor(data[data.length - 1]!.saved_at, data[data.length - 1]!.id) : null });
+      nextCursor: data.length === pageSize ? formatPaginationCursor(data[data.length - 1]!.saved_at, data[data.length - 1]!.id) : null },
+      { headers: { "cache-control": "no-store" } });
   } catch { return unavailable(); }
 }
 
@@ -279,7 +280,7 @@ export async function handleMoveWordRequest(request: Request, params: Promise<{ 
     const account = await userClient(request);
     if (!account) return unauthorized();
     const { id } = await params;
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
+    if (!UUID.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
     const body: unknown = await request.json();
     const input = body && typeof body === "object" ? body as Record<string, unknown> : {};
     const updates: Database["public"]["Tables"]["vocabs"]["Update"] = {};
@@ -348,7 +349,7 @@ export async function handleDeleteWordRequest(request: Request, params: Promise<
     const account = await userClient(request);
     if (!account) return unauthorized();
     const { id } = await params;
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
+    if (!UUID.test(id)) return Response.json({ error: "Invalid word ID" }, { status: 400 });
     const revision = new URL(request.url).searchParams.get("revision");
     if (revision !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(revision)) {
       return Response.json({ error: "Invalid revision" }, { status: 400 });

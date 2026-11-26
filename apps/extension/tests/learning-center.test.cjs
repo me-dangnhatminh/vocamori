@@ -264,15 +264,49 @@ test("rate limiter evicts old buckets and ignores a forged first forwarded IP", 
   assert.equal(checkRateLimit(request("client-final"), "auth", 1).allowed, true);
 });
 
-test("separate limiter instances share Redis counts and fall back when Redis fails", async () => {
+test("production rate limiter enforces per-IP fixed windows without external services", async () => {
+  const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+  const shim = { exports: {} };
+  let now = 1_000;
+  runInNewContext(output, { module: shim, exports: shim.exports, Date: { now: () => now }, Map, Response, require,
+    console: { warn() {} }, process: { env: { NODE_ENV: "production" } } });
+  const { rateLimitResponse } = shim.exports;
+  const request = address => new Request("http://localhost", { headers: { "x-forwarded-for": address } });
+  for (let i = 0; i < 30; i++) assert.equal(await rateLimitResponse(request("192.0.2.1"), "auth", 30), null);
+  const limited = await rateLimitResponse(request("192.0.2.1"), "auth", 30);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("Retry-After"), "60");
+  assert.equal(await rateLimitResponse(request("192.0.2.2"), "auth", 30), null);
+  assert.equal(await rateLimitResponse(request("192.0.2.1"), "translate", 120), null);
+  now += 60_000;
+  assert.equal(await rateLimitResponse(request("192.0.2.1"), "auth", 30), null);
+});
+
+test("production limiters keep independent instance counters and can reset them", async () => {
+  const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+  const request = new Request("http://localhost", { headers: { "x-forwarded-for": "192.0.2.1" } });
+  const loadLimiter = () => {
+    const shim = { exports: {} };
+    runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, require,
+      console: { warn() {} }, process: { env: { NODE_ENV: "production" } } });
+    return shim.exports;
+  };
+  const one = loadLimiter();
+  const two = loadLimiter();
+  assert.equal(await one.rateLimitResponse(request, "auth", 1), null);
+  assert.equal((await one.rateLimitResponse(request, "auth", 1)).status, 429);
+  assert.equal(await two.rateLimitResponse(request, "auth", 1), null);
+  one.resetRateLimits();
+  assert.equal(await one.rateLimitResponse(request, "auth", 1), null);
+});
+
+test("configured Redis shares production rate limits across instances", async () => {
   const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
   const counters = new Map();
   const members = new Set();
-  let fail = false;
   const fetchMock = async (url, options) => {
     assert.equal(String(url), "https://redis.example/");
     assert.equal(options.headers.Authorization, "Bearer test-token");
-    if (fail) throw new Error("offline");
     const [command, script, numberOfKeys, key, limit, window, member] = JSON.parse(options.body);
     assert.equal(command, "EVAL");
     assert.match(script, /redis\.call\('TIME'\)/);
@@ -287,8 +321,8 @@ test("separate limiter instances share Redis counts and fall back when Redis fai
   };
   const loadLimiter = () => {
     const shim = { exports: {} };
-    runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, URL, AbortSignal, require, fetch: fetchMock,
-      console: { warn() {} }, process: { env: { UPSTASH_REDIS_REST_URL: "https://redis.example", UPSTASH_REDIS_REST_TOKEN: "test-token" } } });
+    runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, URL, AbortSignal, require,
+      fetch: fetchMock, console: { warn() {} }, process: { env: { NODE_ENV: "production", UPSTASH_REDIS_REST_URL: "https://redis.example", UPSTASH_REDIS_REST_TOKEN: "test-token" } } });
     return shim.exports.rateLimitResponse;
   };
   const one = loadLimiter();
@@ -298,30 +332,38 @@ test("separate limiter instances share Redis counts and fall back when Redis fai
   const limited = await one(request, "auth", 30);
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get("Retry-After"), "30");
-  fail = true;
-  assert.equal(await one(request, "auth", 1), null);
-  assert.equal((await one(request, "auth", 1)).status, 429);
 });
 
-test("production rate limiting rejects missing or unavailable stores and preserves 429 responses", async () => {
+test("configured Redis outages preserve production rejection and development fallback", async () => {
   const output = buildSync({ entryPoints: [resolve(root, "apps/web/src/lib/rate-limit.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
   const request = new Request("http://localhost", { headers: { "x-forwarded-for": "192.0.2.1" } });
-  const loadLimiter = (env, fetchMock) => {
+  let calls = 0;
+  const loadLimiter = (env, fetchMock = async () => { calls++; throw new Error("offline"); }) => {
     const shim = { exports: {} };
     runInNewContext(output, { module: shim, exports: shim.exports, Date, Map, Response, URL, AbortSignal, require,
-      fetch: fetchMock, console: { warn() {} }, process: { env: { NODE_ENV: "production", ...env } } });
+      fetch: fetchMock, console: { warn() {} }, process: { env } });
     return shim.exports.rateLimitResponse;
   };
-  const missing = loadLimiter({}, async () => { throw new Error("unexpected fetch"); });
-  const noStore = await missing(request, "auth", 30);
-  assert.equal(noStore.status, 503);
-  assert.equal(noStore.headers.get("cache-control"), "no-store");
-  assert.equal((await loadLimiter({ UPSTASH_REDIS_REST_URL: "http://redis.example", UPSTASH_REDIS_REST_TOKEN: "token" }, async () => { throw new Error("unexpected fetch"); })(request, "auth", 30)).status, 503);
-  const configured = { UPSTASH_REDIS_REST_URL: "https://redis.example", UPSTASH_REDIS_REST_TOKEN: "token" };
-  assert.equal((await loadLimiter(configured, async () => { throw new Error("offline"); })(request, "auth", 30)).status, 503);
-  const limited = await loadLimiter(configured, async () => Response.json({ result: [0, 17] }))(request, "auth", 30);
-  assert.equal(limited.status, 429);
-  assert.equal(limited.headers.get("retry-after"), "17");
+  const settings = { UPSTASH_REDIS_REST_URL: "https://redis.example", UPSTASH_REDIS_REST_TOKEN: "test-token" };
+  const production = loadLimiter({ ...settings, NODE_ENV: "production" });
+  const unavailable = await production(request, "auth", 1);
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get("cache-control"), "no-store");
+  const callsBeforeInvalidUrl = calls;
+  const invalidUrl = loadLimiter({ ...settings, NODE_ENV: "production", UPSTASH_REDIS_REST_URL: "http://redis.example" });
+  assert.equal((await invalidUrl(request, "auth", 1)).status, 503);
+  assert.equal(calls, callsBeforeInvalidUrl);
+  const invalidResponse = loadLimiter({ ...settings, NODE_ENV: "production" }, async () => Response.json({ result: "invalid" }));
+  assert.equal((await invalidResponse(request, "auth", 1)).status, 503);
+  const development = loadLimiter({ ...settings, NODE_ENV: "development" });
+  assert.equal(await development(request, "auth", 1), null);
+  assert.equal((await development(request, "auth", 1)).status, 429);
+  const callsBeforePartialConfig = calls;
+  const partial = loadLimiter({ NODE_ENV: "production", UPSTASH_REDIS_REST_URL: settings.UPSTASH_REDIS_REST_URL });
+  assert.equal(await partial(request, "auth", 1), null);
+  const tokenOnly = loadLimiter({ NODE_ENV: "production", UPSTASH_REDIS_REST_TOKEN: settings.UPSTASH_REDIS_REST_TOKEN });
+  assert.equal(await tokenOnly(request, "auth", 1), null);
+  assert.equal(calls, callsBeforePartialConfig);
 });
 
 test("dictation prompt masks letters and reveals only the first hint letter", () => {
@@ -495,26 +537,51 @@ test("shadowing transcript matching penalizes added words", () => {
 });
 
 class Element {
-  constructor() {
+  constructor(tagName = "div") {
     this.children = [];
     this.listeners = {};
-    this.style = {};
+    this.style = { setProperty: (name, value) => { this.style[name] = value; } };
     this.classes = new Set();
+    this.parentElement = null;
+    this.tagName = tagName.toUpperCase();
     this.classList = {
       add: name => this.classes.add(name),
       remove: name => this.classes.delete(name),
       contains: name => this.classes.has(name),
+      toggle: (name, force) => {
+        const next = force === undefined ? !this.classes.has(name) : Boolean(force);
+        if (next) this.classes.add(name); else this.classes.delete(name);
+        return next;
+      },
     };
   }
   set className(value) { this.classes = new Set(value.split(/\s+/).filter(Boolean)); }
   get className() { return [...this.classes].join(" "); }
-  append(...children) { this.children.push(...children); }
+  append(...children) {
+    for (const child of children) {
+      if (child && typeof child === "object") child.parentElement = this;
+      this.children.push(child);
+    }
+  }
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    this.parentElement = null;
+  }
   attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
-  replaceChildren(...children) { this.children = children; }
+  replaceChildren(...children) { this.children = []; this.append(...children); }
   addEventListener(type, listener) { this.listeners[type] = listener; }
   setAttribute(name, value) { this[name] = value; }
+  getAttribute(name) { return this[name] ?? null; }
+  contains(node) { return node === this || this.children.some(child => child === node || child?.contains?.(node)); }
+  closest() { return null; }
+  getBoundingClientRect() {
+    if (this.rect) return this.rect;
+    const height = this.classList.contains("caption") ? 50 : this.classList.contains("hud") ? 30 : 0;
+    return { left: 0, top: 0, right: 960, bottom: height, width: 960, height };
+  }
   set textContent(value) { this._text = value; this.children = []; }
-  get textContent() { return this._text ?? this.children.map(child => child.textContent).join(""); }
+  get textContent() { return this._text ?? this.children.map(child => child.textContent || "").join(""); }
 }
 
 function startCaptionFixture(caption = "We learn together", savedSettings = {}, translationResponses = []) {
@@ -523,17 +590,24 @@ function startCaptionFixture(caption = "We learn together", savedSettings = {}, 
     bundle: true, write: false, format: "iife", platform: "browser",
   }).outputFiles[0].text;
   const documentElement = new Element();
-  const video = { currentTime: 12, playbackRate: 1, play() {}, pause() {} };
+  const watch = new Element("ytd-watch-flexy");
+  const player = new Element("div");
+  player.rect = { left: 0, top: 0, right: 960, bottom: 540, width: 960, height: 540 };
+  const video = new Element("video");
+  Object.assign(video, { currentTime: 12, playbackRate: 1, play() {}, pause() {} });
+  player.append(video);
+  watch.querySelector = selector => selector === "#movie_player" ? player : null;
+  player.querySelector = selector => selector === "video" ? video : null;
+  player.querySelectorAll = selector => selector === ".ytp-caption-segment" ? [{ textContent: caption }] : [];
   const messages = [];
   const changes = [];
   let storageListener;
   const documentListeners = {};
   const document = {
     documentElement,
-    createElement: () => new Element(),
+    createElement: tagName => new Element(tagName),
     createTextNode: text => ({ textContent: text }),
-    querySelector: selector => selector === "video" ? video : null,
-    querySelectorAll: () => [{ textContent: caption }],
+    querySelector: selector => selector === "ytd-watch-flexy" ? watch : null,
     addEventListener: (type, listener) => { documentListeners[type] = listener; },
   };
   const chrome = {
@@ -553,12 +627,13 @@ function startCaptionFixture(caption = "We learn together", savedSettings = {}, 
       },
     },
   };
-  const window = {}; window.top = window;
+  const window = { addEventListener() {} }; window.top = window;
   runInNewContext(script, {
-    window, document, chrome, MutationObserver: class { observe() {} },
+    window, document, chrome, location: { href: "https://www.youtube.com/watch?v=abcdefghijk" }, URL, AbortController,
+    MutationObserver: class { observe() {} },
     requestAnimationFrame: callback => callback(), setTimeout: () => 0,
   });
-  const host = documentElement.children.find(child => child.id === "lingora-extension-root");
+  const host = player.children.find(child => child.id === "lingora-extension-root");
   return { host, messages, changes, video, storageListener, documentListeners };
 }
 

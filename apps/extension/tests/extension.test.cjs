@@ -142,70 +142,181 @@ test("packaging keeps the WXT API origin and runtime assets", () => {
 });
 
 class Element {
-  constructor() {
+  constructor(tagName = "DIV") {
     this.children = [];
     this.listeners = {};
-    this.style = {};
+    this.style = { setProperty: (name, value) => { this.style[name] = value; } };
     this.classes = new Set();
+    this.attributes = {};
+    this.parentElement = null;
+    this.tagName = tagName.toUpperCase();
+    this.classWrites = 0;
     this.classList = {
-      add: name => this.classes.add(name),
-      remove: name => this.classes.delete(name),
-      contains: name => this.classes.has(name)
+      add: name => { this.classWrites++; this.classes.add(name); },
+      remove: name => { this.classWrites++; this.classes.delete(name); },
+      contains: name => this.classes.has(name),
+      toggle: (name, force) => {
+        const next = force === undefined ? !this.classes.has(name) : Boolean(force);
+        if (next) this.classes.add(name); else this.classes.delete(name);
+        return next;
+      }
     };
   }
-  append(...children) { this.children.push(...children); }
-  attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
-  replaceChildren(...children) { this.children = children; }
+  set className(value) { this.classes = new Set(String(value).split(/\s+/).filter(Boolean)); }
+  get className() { return [...this.classes].join(" "); }
+  append(...children) {
+    for (const child of children) {
+      if (child && typeof child === "object") child.parentElement = this;
+      this.children.push(child);
+    }
+  }
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    this.parentElement = null;
+  }
+  attachShadow() { this.shadowRoot = new Element("shadow-root"); return this.shadowRoot; }
+  replaceChildren(...children) { this.children = []; this.append(...children); }
   addEventListener(name, callback) { this.listeners[name] = callback; }
-  setAttribute(name, value) { this[name] = value; }
+  setAttribute(name, value) { this[name] = value; this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
   set textContent(value) { this._text = value; this.children = []; }
-  get textContent() { return this._text ?? this.children.map(child => child.textContent).join(""); }
+  get textContent() { return this._text ?? this.children.map(child => child.textContent || "").join(""); }
+  get offsetHeight() {
+    if (this.classList.contains("off")) return 0;
+    if (this.classList.contains("caption")) return 50;
+    if (this.classList.contains("hud")) return 30;
+    return 0;
+  }
+  getBoundingClientRect() {
+    if (this.rect) return this.rect;
+    const height = this.classList.contains("caption") ? this.offsetHeight
+      : this.classList.contains("hud") ? this.offsetHeight : 0;
+    return { left: 0, top: 0, right: 980, bottom: height, width: 980, height };
+  }
+  contains(node) {
+    return node === this || this.children.some(child => child === node || child?.contains?.(node));
+  }
+  closest() { return null; }
+  querySelector(selector) {
+    if (selector === "#movie_player") return this.player || null;
+    if (selector === "video") return this.video || this.children.find(child => child?.tagName === "VIDEO") || null;
+    if (selector === ".ytp-chrome-bottom") return this.controls || null;
+    return this.children.map(child => child?.querySelector?.(selector)).find(Boolean) || null;
+  }
+  querySelectorAll(selector) {
+    if (selector === ".ytp-caption-segment") return this.captionSegments || [];
+    return this.children.flatMap(child => child?.querySelectorAll?.(selector) || []);
+  }
 }
 
-test("caption translation, saving with context, and caption removal", () => {
-  const root = new Element();
-  const actions = [];
-  const video = { pause: () => actions.push("pause") };
-  const document = {
-    documentElement: root,
-    caption: "A subtle difference",
-    createElement: () => new Element(),
-    createTextNode: text => ({ textContent: text }),
-    querySelector: selector => selector === "video" ? video : null,
-    querySelectorAll: () => document.caption ? [{ textContent: document.caption }] : [],
-    addEventListener: () => {}
-  };
+function createYoutubeHarness({ href = "https://www.youtube.com/watch?v=abcdefghijk", mainCaption = "A subtle difference", previewCaption = "", autoTranslate = true } = {}) {
+  const root = new Element("html");
+  const documentListeners = {};
+  const windowListeners = {};
   const messages = [];
+  const callbacks = [];
   let observer;
   let onStorageChange;
+  let watch = null;
+  const location = { href };
+  const makeVideo = () => {
+    const video = new Element("video");
+    video.currentTime = 12;
+    video.playbackRate = 1;
+    video.pause = () => { actions.push("pause"); };
+    video.play = () => {};
+    return video;
+  };
+  const actions = [];
+  const makePlayer = caption => {
+    const player = new Element("div");
+    player.id = "movie_player";
+    player.rect = { left: 0, top: 0, right: 1280, bottom: 720, width: 1280, height: 720 };
+    player.video = makeVideo();
+    player.captionSegments = caption ? [new Element("span")] : [];
+    if (caption) player.captionSegments[0].textContent = caption;
+    player.append(player.video, ...player.captionSegments);
+    return player;
+  };
+  const makeWatch = player => {
+    const node = new Element("ytd-watch-flexy");
+    node.player = player;
+    node.querySelector = selector => selector === "#movie_player" ? node.player : null;
+    if (player) node.append(player);
+    return node;
+  };
+  const previewSegments = previewCaption ? [new Element("span")] : [];
+  if (previewCaption) previewSegments[0].textContent = previewCaption;
+  const previewPlayer = new Element("div");
+  previewPlayer.captionSegments = previewSegments;
+  previewPlayer.append(...previewSegments);
+  const mainPlayer = makePlayer(mainCaption);
+  watch = new URL(href).pathname === "/watch" ? makeWatch(mainPlayer) : null;
+  const allSegments = () => [...previewSegments, ...(watch?.player?.captionSegments || [])];
+  const document = {
+    documentElement: root,
+    activeElement: null,
+    pictureInPictureElement: null,
+    fullscreenElement: null,
+    createElement: tagName => new Element(tagName),
+    createTextNode: text => ({ textContent: text }),
+    querySelector: selector => selector === "ytd-watch-flexy" ? watch : null,
+    querySelectorAll: selector => selector === ".ytp-caption-segment" ? allSegments() : [],
+    addEventListener: (name, callback) => { documentListeners[name] = callback; }
+  };
   const chrome = {
     storage: {
       sync: { get: (_defaults, callback) => callback({ enabled: true, sourceLanguage: "en", targetLanguage: "vi" }) },
       onChanged: { addListener: callback => { onStorageChange = callback; } }
     },
     runtime: {
+      lastError: null,
       sendMessage: (message, callback) => {
         if (message.type === "open-caption-word") actions.push("lookup");
         messages.push(message);
-        if (callback) callback({ translation: "Một sự khác biệt tinh tế" });
+        if (callback) {
+          if (autoTranslate && message.type === "translate-caption") callback({ translation: `translated:${message.source}` });
+          else if (autoTranslate && message.type === "save-caption-sentence") callback({ pending: true });
+          else callbacks.push({ message, callback });
+        }
       }
     }
   };
-  const window = {}; window.top = window;
+  const window = { addEventListener: (name, callback) => { windowListeners[name] = callback; } };
+  window.top = window;
   runInNewContext(readExtension("content.js"), {
-    window, document, chrome, location: { href: "https://www.youtube.com/watch?v=123" },
-    MutationObserver: class { constructor(callback) { observer = callback; } observe() {} },
+    window, document, chrome, location, URL, navigator: { language: "en" },
+    MutationObserver: class { constructor(callback) { observer = callback; } observe() {} disconnect() {} },
+    AbortController,
     requestAnimationFrame: callback => callback()
   });
+  return {
+    root, document, documentListeners, windowListeners, chrome, messages, callbacks, actions, mainPlayer, previewPlayer,
+    get watch() { return watch; },
+    setLocation(value) { location.href = value; },
+    setWatch(player) { watch = player ? makeWatch(player) : null; },
+    setMainCaption(value) {
+      mainPlayer.captionSegments = value ? [new Element("span")] : [];
+      if (value) mainPlayer.captionSegments[0].textContent = value;
+      mainPlayer.replaceChildren(mainPlayer.video, ...mainPlayer.captionSegments);
+    },
+    mutate() { observer?.(); },
+    changeStorage(changes) { onStorageChange(changes, "sync"); }
+  };
+}
 
-  const host = root.children.find(child => child.id === "lingora-extension-root");
+test("caption translation, saving with context, and caption removal", () => {
+  const harness = createYoutubeHarness();
+  const { mainPlayer, messages, actions, root } = harness;
+  const host = mainPlayer.children.find(child => child.id === "lingora-extension-root");
   const box = host.shadowRoot.children[1];
   const original = box.children[0];
   assert.equal(messages[0].source, "A subtle difference");
   assert.equal(messages[0].sourceLanguage, "en");
   assert.equal(messages[0].language, "vi");
-  assert.equal(box.children[1].textContent, "Một sự khác biệt tinh tế");
-  assert.equal(root.classList.contains("lingora-captions-active"), true);
+  assert.equal(box.children[1].textContent, "translated:A subtle difference");
+  assert.equal(mainPlayer.classList.contains("lingora-captions-active"), true);
   original.children.find(child => child.textContent === "subtle").listeners.click();
   assert.deepEqual(actions, ["pause", "lookup"]);
   assert.equal(messages[1].type, "open-caption-word");
@@ -213,19 +324,165 @@ test("caption translation, saving with context, and caption removal", () => {
   assert.equal(messages[1].context, "A subtle difference");
   assert.equal(box.children.length, 2, "caption clicks should use the shared web word card");
 
-  document.caption = "";
-  observer();
+  harness.setMainCaption("");
+  harness.mutate();
   assert.equal(box.classList.contains("off"), true);
-  assert.equal(root.classList.contains("lingora-captions-active"), false);
+  assert.equal(mainPlayer.classList.contains("lingora-captions-active"), false);
 
-  document.caption = "A new line";
-  observer();
-  onStorageChange({ enabled: { newValue: false } }, "sync");
+  harness.setMainCaption("A new line");
+  harness.mutate();
+  harness.changeStorage({ enabled: { newValue: false } });
   assert.equal(box.classList.contains("off"), true);
-  assert.equal(root.classList.contains("lingora-captions-active"), false);
-  onStorageChange({ enabled: { newValue: true }, sourceLanguage: { newValue: "fr" } }, "sync");
+  assert.equal(mainPlayer.classList.contains("lingora-captions-active"), false);
+  harness.changeStorage({ enabled: { newValue: true }, sourceLanguage: { newValue: "fr" } });
   assert.equal(messages.at(-1).sourceLanguage, "fr");
   assert.equal(box.classList.contains("off"), false);
+  assert.equal(root.classList.contains("lingora-captions-active"), false, "native CC state belongs to the main player, not the page");
+});
+
+test("YouTube preview cards are ignored and watch captions are scoped to the main player", () => {
+  const harness = createYoutubeHarness({
+    href: "https://www.youtube.com/",
+    mainCaption: "",
+    previewCaption: "Preview card caption"
+  });
+  assert.equal(harness.messages.length, 0, "home-page preview captions must not trigger translation");
+  assert.equal(harness.root.children.some(child => child.id === "lingora-extension-root"), false);
+
+  harness.setLocation("https://www.youtube.com/watch?v=abcdefghijk");
+  harness.setMainCaption("Main watch caption");
+  const secondaryPlayer = new Element("div");
+  secondaryPlayer.captionSegments = [new Element("span")];
+  secondaryPlayer.captionSegments[0].textContent = "Adjacent player caption";
+  secondaryPlayer.append(...secondaryPlayer.captionSegments);
+  harness.setWatch(harness.mainPlayer);
+  harness.mainPlayer.append(secondaryPlayer);
+  harness.mutate();
+
+  const translationRequests = harness.messages.filter(message => message.type === "translate-caption");
+  assert.equal(translationRequests.length, 1);
+  assert.equal(translationRequests[0].source, "Main watch caption");
+  assert.equal(translationRequests.some(message => message.source.includes("Preview") || message.source.includes("Adjacent")), false);
+  const host = harness.mainPlayer.children.find(child => child.id === "lingora-extension-root");
+  assert.equal(host.parentElement, harness.mainPlayer, "the Shadow DOM host is attached to the primary watch player");
+  assert.match(host.shadowRoot.textContent, /Main watch caption/);
+  assert.doesNotMatch(host.shadowRoot.textContent, /Preview card caption|Adjacent player caption/);
+});
+
+test("Lingora restores native CC when the main player is too small, minimized, or in Picture-in-Picture", () => {
+  const harness = createYoutubeHarness();
+  const player = harness.mainPlayer;
+  const host = player.children.find(child => child.id === "lingora-extension-root");
+  assert.equal(player.classList.contains("lingora-captions-active"), true);
+
+  player.rect = { left: 0, top: 0, right: 160, bottom: 90, width: 160, height: 90 };
+  harness.mutate();
+  assert.equal(host.style.display, "none", "an overlay that cannot fit must be hidden");
+  assert.equal(player.classList.contains("lingora-captions-active"), false, "native CC must be restored when space is insufficient");
+  harness.documentListeners.keydown({ key: "d", target: null });
+  assert.equal(player.video.currentTime, 12, "a hidden overlay must not intercept playback shortcuts");
+
+  player.rect = { left: 0, top: 0, right: 1280, bottom: 720, width: 1280, height: 720 };
+  harness.mutate();
+  assert.equal(host.style.display, "flex", "the overlay can return when the player is large enough");
+  assert.equal(player.classList.contains("lingora-captions-active"), true);
+
+  player.classList.add("ytp-player-minimized");
+  harness.mutate();
+  assert.equal(host.parentElement, null, "the host must detach from a minimized player");
+  assert.equal(player.classList.contains("lingora-captions-active"), false);
+  player.classList.remove("ytp-player-minimized");
+  harness.mutate();
+  assert.equal(host.parentElement, player, "restoring the main player should reattach Lingora");
+
+  const pipHarness = createYoutubeHarness();
+  const pipHost = pipHarness.mainPlayer.children.find(child => child.id === "lingora-extension-root");
+  pipHarness.document.pictureInPictureElement = pipHarness.mainPlayer.video;
+  pipHarness.mutate();
+  assert.equal(pipHost.parentElement, null, "Picture-in-Picture must not retain the Lingora overlay");
+  assert.equal(pipHarness.mainPlayer.classList.contains("lingora-captions-active"), false);
+  pipHarness.document.pictureInPictureElement = null;
+  pipHarness.mainPlayer.video.listeners.leavepictureinpicture();
+  assert.equal(pipHost.parentElement, pipHarness.mainPlayer, "leaving Picture-in-Picture should restore the watch overlay");
+});
+
+test("unchanged captions do not repeatedly mutate the player class", () => {
+  const harness = createYoutubeHarness();
+  const writes = harness.mainPlayer.classWrites;
+  harness.mutate();
+  harness.mutate();
+  assert.equal(harness.mainPlayer.classWrites, writes, "an observer rescan must not trigger itself by rewriting the same class");
+});
+
+test("late translations cannot cross YouTube video changes, Back navigation, or Studio transfers", () => {
+  const harness = createYoutubeHarness({ mainCaption: "Video A caption", autoTranslate: false });
+  const oldTranslation = harness.callbacks.find(entry => entry.message.type === "translate-caption");
+  assert.ok(oldTranslation);
+  harness.documentListeners["yt-navigate-start"]();
+
+  const videoB = new Element("div");
+  videoB.id = "movie_player";
+  videoB.rect = { left: 0, top: 0, right: 1280, bottom: 720, width: 1280, height: 720 };
+  videoB.video = new Element("video");
+  videoB.video.currentTime = 22;
+  videoB.video.playbackRate = 1;
+  videoB.video.pause = () => {};
+  videoB.video.play = () => {};
+  videoB.captionSegments = [new Element("span")];
+  videoB.captionSegments[0].textContent = "Video B caption";
+  videoB.append(videoB.video, ...videoB.captionSegments);
+  harness.setLocation("https://www.youtube.com/watch?v=zyxwvutsrqp");
+  harness.setWatch(videoB);
+  harness.documentListeners["yt-navigate-finish"]();
+
+  const newTranslation = harness.callbacks.find(entry => entry.message.type === "translate-caption" && entry.message.source === "Video B caption");
+  assert.ok(newTranslation);
+  oldTranslation.callback({ translation: "stale translation from A" });
+  const host = videoB.children.find(child => child.id === "lingora-extension-root");
+  const box = host.shadowRoot.children[1];
+  assert.equal(box.children[1].textContent, "…", "the superseded A response is discarded");
+  newTranslation.callback({ translation: "fresh translation from B" });
+  assert.equal(box.children[1].textContent, "fresh translation from B");
+
+  const studioButton = host.shadowRoot.children[2].children.find(button => button.textContent.includes("Studio"));
+  studioButton.listeners.click();
+  const transfer = harness.messages.find(message => message.type === "open-caption-studio").transfer;
+  assert.equal(transfer.videoId, "zyxwvutsrqp");
+  assert.deepEqual(Array.from(transfer.cues, cue => cue.sourceText), ["Video B caption"]);
+
+  harness.setLocation("https://www.youtube.com/watch?v=abcdefghijk");
+  harness.setWatch(harness.mainPlayer);
+  harness.windowListeners.popstate();
+  const backTranslation = harness.callbacks.filter(entry => entry.message.type === "translate-caption" && entry.message.source === "Video A caption").at(-1);
+  assert.ok(backTranslation, "Back should rebind the original watch player and cue");
+  oldTranslation.callback({ translation: "stale A response after Back" });
+  const backHost = harness.mainPlayer.children.find(child => child.id === "lingora-extension-root");
+  const backBox = backHost.shadowRoot.children[1];
+  assert.equal(backBox.children[1].textContent, "…", "the original A request is still stale after navigating back");
+  backTranslation.callback({ translation: "fresh A response after Back" });
+  assert.equal(backBox.children[1].textContent, "fresh A response after Back");
+  backHost.shadowRoot.children[2].children.find(button => button.textContent.includes("Studio")).listeners.click();
+  const backTransfer = harness.messages.filter(message => message.type === "open-caption-studio").at(-1).transfer;
+  assert.equal(backTransfer.videoId, "abcdefghijk");
+  assert.deepEqual(Array.from(backTransfer.cues, cue => cue.sourceText), ["Video A caption"]);
+});
+
+test("a delayed caption save cannot resume after leaving and returning to the same player", () => {
+  const harness = createYoutubeHarness({ autoTranslate: false });
+  const host = harness.mainPlayer.children.find(child => child.id === "lingora-extension-root");
+  host.shadowRoot.children[2].children.find(button => button.textContent.includes("Save line")).listeners.click();
+  const pendingSaveTranslation = harness.callbacks.filter(entry => entry.message.type === "translate-caption").at(-1);
+
+  harness.documentListeners["yt-navigate-start"]();
+  harness.setLocation("https://www.youtube.com/watch?v=zyxwvutsrqp");
+  harness.setWatch(null);
+  harness.documentListeners["yt-navigate-finish"]();
+  harness.setLocation("https://www.youtube.com/watch?v=abcdefghijk");
+  harness.setWatch(harness.mainPlayer);
+  harness.windowListeners.popstate();
+  pendingSaveTranslation.callback({ translation: "stale translation" });
+
+  assert.equal(harness.messages.some(message => message.type === "save-caption-sentence"), false);
 });
 
 test("web selection does not throw when extension context was invalidated", () => {

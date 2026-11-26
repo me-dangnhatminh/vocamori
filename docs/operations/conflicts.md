@@ -32,7 +32,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 | Conflict ID | Severity | Category | Summary | Status | Canonical Owner |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [`CONFLICT-018`](#conflict-018-rate-limit-store-outage-policy) | **High** | Supplied plan vs security standard | The plan calls for a bounded local fallback during Redis outages; the security standard requires production HTTP 503. | `open` | `DOC-STD-003` / operations |
+| [`CONFLICT-018`](#conflict-018-rate-limit-store-outage-policy) | **High** | Supplied plan vs security standard | During an outage of configured Redis, the plan calls for local fallback while the security standard requires production HTTP 503. | `open` | `DOC-STD-003` / operations |
 | [`CONFLICT-019`](#conflict-019-overdue-order-across-priority-ranks) | **Medium** | Supplied plan vs product rule | The plan says more overdue words always come first; the feature specification orders due review words before due learning words. | `open` | `FEAT-004` / product |
 | [`CONFLICT-020`](#conflict-020-transcript-sync-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The feature specification says transcripts do not sync; the HTTP contract and local implementation provide cloud sync. | `open` | `FEAT-005` / `DOC-CONTRACT-001` |
 | [`CONFLICT-021`](#conflict-021-saved-sentence-review-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The feature specification describes temporary sentence practice; the HTTP contract and UI persist graded SRS reviews. | `open` | `FEAT-003` / `DOC-CONTRACT-001` |
@@ -72,9 +72,9 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 ### `CONFLICT-018`: Rate-Limit Store Outage Policy
 
-- **Conflicting sources**: The supplied improvement plan `T-02` (`.tmp/k_ho_ch_c_i_thi_n_ph_n_m_m_to_n_di_n_h_th_ng_lingora.html:645`) proposes bounded fail-open local fallback on Redis failure. `docs/standards/security.md:71` specifies HTTP 503 in production, implemented by `apps/web/src/lib/rate-limit.ts:76-81`.
-- **Impact and owner**: The existing policy protects the shared limit but makes affected API routes unavailable during a Redis outage; the proposed fallback keeps each instance available but cannot enforce a shared limit. Security and operations own the availability/security decision.
-- **Agent guardrail**: Preserve the existing production policy until its owner resolves the conflict; do not infer production Redis behavior from a mock.
+- **Conflicting sources**: The supplied improvement plan `T-02` proposes bounded local fallback during a Redis outage. `docs/standards/security.md` requires HTTP 503 in production when a configured store is unavailable, as implemented by `apps/web/src/lib/rate-limit.ts`.
+- **User-directed scope (2026-11-25)**: Redis is optional. When either connection variable is missing, the server uses bounded local counters; these are independent per instance and reset on restart or eviction.
+- **Agent guardrail**: The outage policy for an explicitly configured store remains unresolved. Preserve the existing production HTTP 503 behavior until security and operations decide whether to allow a local fallback.
 
 ### `CONFLICT-019`: Overdue Order Across Priority Ranks
 

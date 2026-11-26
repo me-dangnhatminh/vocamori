@@ -89,9 +89,9 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 ## 13. Error Handling
 - `400 Bad Request`: `"Invalid JSON"`, `"Invalid request"`, `"Invalid text or language"`, `"Invalid word"`, `"Invalid audio URL"`.
-- `429 Too Many Requests`: Rate limit exceeded (`120 req/min` on translation, dictionary lookup and dictionary audio).
+- `429 Too Many Requests`: Rate limit exceeded (`120 req/min` per IP on translation, dictionary lookup and dictionary audio); `Retry-After` gives the wait in seconds. Limits are per instance when Redis is not configured.
 - `502 Bad Gateway`: audio provider returned a non-audio or oversized body, or a redirect without a location.
-- `503 Service Unavailable`: `"Translation unavailable"`, `"Dictionary unavailable"`, `"Audio unavailable"`.
+- `503 Service Unavailable`: `"Translation unavailable"`, `"Dictionary unavailable"`, `"Audio unavailable"`, or `"Rate limit service unavailable"` when a configured Redis store is unavailable in production.
 
 ## 14. Acceptance Criteria
 - **`AC-002-01` (`observed`)**: **Given** an unauthenticated request to `POST /api/translate` with `engine: "siliconflow"` and no client `apiKey`, **When** `handleTranslationRequest` runs on a server with `SILICONFLOW_API_KEY` set, **Then** it refuses to attach the server key and falls back to the first working free provider (`fallback: true`).
@@ -102,6 +102,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - **`AC-002-05` (`observed`)**: **Given** a translated sentence in the Extension selection card, **When** the learner copies it, **Then** a persistent status region reports success or clipboard failure, including when the clipboard API is unavailable.
 - **`AC-002-06` (`observed`)**: **Given** an Extension selection translation, **When** normalized text contains 2,000 characters, **Then** background validation accepts it; text containing 2,001 characters is rejected.
 - **`AC-002-07` (`observed`)**: **Given** dictionary audio, **When** a redirect targets a non-allowlisted URL or the body is non-audio or exceeds 5 MiB, **Then** the proxy rejects it without returning the content.
+- **`AC-002-08` (`observed`)**: **Given** Redis is unconfigured and one IP makes 120 audio requests in an instance's 60-second window, **When** it receives another, **Then** the route returns HTTP `429` with `Retry-After` without contacting the audio provider.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).

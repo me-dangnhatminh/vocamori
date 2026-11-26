@@ -47,7 +47,7 @@ graph TD
 
   subgraph "Next.js 15 Server Layer (apps/web)"
     NEXT_API["App Router Route Handlers (/api/**)<br/>runtime = 'nodejs'<br/>auth/session, words, decks, sentences, reviews,<br/>preferences, learning/overview, translate, dictionary"]
-    RATE_LIMIT["In-Memory Rate Limiter<br/>apps/web/src/lib/rate-limit.ts"]
+    RATE_LIMIT["Rate Limiter (in-memory or shared)<br/>apps/web/src/lib/rate-limit.ts"]
     SUPA_CLIENT["Request-Scoped Supabase Verifier<br/>apps/web/src/lib/supabase/server.ts<br/>(authClient & userClient)"]
   end
 
@@ -58,6 +58,7 @@ graph TD
 
   subgraph "Data & External Integrations"
     SUPABASE_DB[("Supabase Auth & PostgreSQL 17<br/>RLS + Security Definer RPCs<br/>OntoLex-Lemon + User Tables")]
+    OPTIONAL_REDIS[("Upstash Redis<br/>optional shared rate limits")]
     EXT_PROVIDERS["External Translation & Dictionary APIs<br/>Google GTX, SiliconFlow AI, MyMemory,<br/>Lingva/Plausibility, MS Edge Fallback,<br/>Free Dictionary API (api.dictionaryapi.dev)"]
   end
 
@@ -69,6 +70,7 @@ graph TD
   EXT_BG -.->|"Direct Fallback on Network TypeError"| EXT_PROVIDERS
   WEB_UI -->|"Fetch (/api/** + Bearer JWT)"| NEXT_API
   NEXT_API --> RATE_LIMIT
+  RATE_LIMIT -.->|"when configured"| OPTIONAL_REDIS
   NEXT_API --> SUPA_CLIENT
   SUPA_CLIENT -->|"Publishable Key + User Bearer JWT"| SUPABASE_DB
   NEXT_API -->|"Server-side Fetch (8s timeout)"| EXT_PROVIDERS
@@ -126,7 +128,7 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 - **Entrypoints (`apps/extension/entrypoints/`)**:
   - `background.ts` → `startBackground()` (`src/background/index.ts`).
   - `web.content.ts` (matches `http://*/*`, `https://*/*`, `document_idle`) → `startWebContent()` (`src/content/web.ts`).
-  - `youtube.content.ts` (matches `https://www.youtube.com/*`, `document_idle`) → `startYoutubeContent()` (`src/content/youtube.ts`).
+  - `youtube.content.ts` (matches `https://www.youtube.com/*`, `document_idle`) → `startYoutubeContent()` (`src/content/youtube.ts`), which activates the overlay only on valid watch pages with a detected main player.
   - `popup/main.tsx` → renders `<PopupMarkup />` and runs `mountPopup()` (`src/ui/popup.ts`).
   - `vocabulary.sidepanel/main.tsx` → renders `<VocabularyMarkup />` and runs `mountVocabulary()` (`src/ui/vocabulary.ts`).
 - **UI Pattern in Popup & Side Panel**:

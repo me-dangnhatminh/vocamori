@@ -48,7 +48,7 @@ Lingora operates with two runtime actor states:
 ## 3. Main Capabilities (`Observed`)
 
 1. **YouTube Bilingual & Multilingual Subtitle Overlay (`FEAT-005`)**:
-   - **Extension (`www.youtube.com`)**: Reads `.ytp-caption-segment` from YouTube's player DOM, hides native captions, and renders an interactive Shadow DOM overlay + HUD supporting 5 display modes (`bilingual`, `multilingual`, `original`, `target`, `blur`), playback speeds (`0.5x`–`1.5x`), auto-pause (`Q`), cue loop (`R`), clickable word lookup, sentence saving, and an in-player Drawer for Shadowing, Dictation, and 30-cue History.
+   - **Extension (`www.youtube.com` watch pages)**: Reads `.ytp-caption-segment` from the main player's DOM, hides native captions while displaying Lingora captions or dictation masking, and renders an interactive Shadow DOM overlay + HUD supporting 5 display modes (`bilingual`, `multilingual`, `original`, `target`, `blur`), playback speeds (`0.5x`–`1.5x`), auto-pause (`Q`), cue loop (`R`), clickable word lookup, sentence saving, and an in-player Drawer for Shadowing, Dictation, and 30-cue History.
    - **Web Studio (`/learning/youtube/[id]`)**: Embeds the YouTube IFrame API player alongside a resizable 4-tab sidebar (`Subtitles`, `Words`, `Sentences`, `Sources`), supporting curated NASA WebVTT tracks and user-imported SRT/VTT/timestamped transcripts (up to 8 saved tracks per user in `localStorage`).
 2. **Contextual Web Selection, Word Lookup & Page Highlighting (`FEAT-006`)**:
    - Highlights saved vocabulary (`mark[data-lingora-highlight]`) across all lemmatized/inflected forms (`GET /api/words?view=terms`) and optionally suggests new 8+ letter English words (`mark[data-lingora-new-word]`).

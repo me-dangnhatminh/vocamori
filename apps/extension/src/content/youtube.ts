@@ -42,9 +42,37 @@ export function startYoutubeContent() {
   let captureKey = "";
   let captureTruncated = false;
   let capturedCharacters = 0;
+  let activePlayer: HTMLElement | null = null;
+  let activeVideo: HTMLVideoElement | null = null;
+  let activeVideoId = "";
+  let playerGeneration = 0;
+  let layoutObserver: ResizeObserver | null = null;
+  let playerEventController: AbortController | null = null;
+  let pipListenerVideo: HTMLVideoElement | null = null;
+  let navigationPending = false;
+  let layoutScheduled = false;
 
   function currentVideoId(): string {
-    try { return new URL(location.href).searchParams.get("v") || ""; } catch { return ""; }
+    try {
+      const url = new URL(location.href);
+      const id = url.pathname === "/watch" ? url.searchParams.get("v") || "" : "";
+      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function getMainPlayer(): HTMLElement | null {
+    const videoId = currentVideoId();
+    if (!videoId || navigationPending || document.pictureInPictureElement) return null;
+    const watch = document.querySelector("ytd-watch-flexy") as HTMLElement | null;
+    const watchVideoId = watch?.getAttribute?.("video-id");
+    if (watchVideoId && watchVideoId !== videoId) return null;
+    const player = watch?.querySelector("#movie_player") as HTMLElement | null;
+    if (!player || !player.querySelector("video")) return null;
+    if (player.classList.contains("ytp-player-minimized") || player.classList.contains("ytp-miniplayer-ui")) return null;
+    if (player.closest?.("ytd-miniplayer, #miniplayer, .ytp-player-minimized, .ytp-miniplayer-ui")) return null;
+    return player;
   }
 
   function resetCaptureIfNeeded() {
@@ -56,16 +84,25 @@ export function startYoutubeContent() {
     capturedCharacters = 0;
     captureTruncated = false;
     lastSource = "";
+    lastTranslation = "";
+    lastTranslationError = false;
+    lastSecondaryTranslation = "";
+    activeDrawerTab = "none";
+    drawer?.classList.add("off");
+    applySubtitleMode();
+    requestId++;
   }
 
   const host = document.createElement("div");
   host.id = "lingora-extension-root";
   host.lang = uiLanguage;
   host.style.cssText =
-    "all:initial;position:fixed;z-index:2147483646;left:50%;bottom:14%;transform:translateX(-50%);pointer-events:none";
+    "all:initial;position:absolute;inset:0;z-index:2147483646;pointer-events:none;display:none;" +
+    "flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;" +
+    "padding:8px 8px var(--lingora-bottom-clearance,8px);box-sizing:border-box;overflow:visible";
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  style.textContent = `:host{all:initial;--color-text-primary:#fff;--color-bg-surface:#101014d8;--radius-control:12px;--font-fallback:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif}.caption{font:600 19px/1.4 var(--font-fallback);text-align:center;color:var(--color-text-primary);text-shadow:0 1px 3px #000,0 2px 7px #000;max-width:min(86vw,980px);padding:8px 16px;background:var(--color-bg-surface);border:1px solid #ffffff1f;border-radius:var(--radius-control);backdrop-filter:blur(10px);box-shadow:0 10px 28px #0006}.original{pointer-events:auto}.original.hidden-line{display:none}.word{display:inline;border:0;padding:1px 2px;border-radius:4px;background:none;color:inherit;font:inherit;text-shadow:inherit;cursor:pointer;transition:background .15s,color .15s}.word:hover,.word:focus-visible{background:#ffffff24;color:#ffd580;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;outline:none}.translation{font-size:16px;font-weight:500;color:#ffeac2;margin-top:4px;transition:filter .2s,opacity .2s;pointer-events:auto;white-space:pre-line}.translation.blurred{filter:blur(5px);opacity:.78;cursor:pointer}.translation.blurred:hover{filter:none;opacity:1}.translation.hidden-line{display:none}.off{display:none}.hud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;margin-top:6px;pointer-events:auto;opacity:.88;transition:opacity .18s}.hud:hover{opacity:1}.hud.off{display:none}.hud-btn{border:1px solid #ffffff26;border-radius:999px;background:#16161de6;color:#eceaf6;padding:3px 9px;font:600 11px/1.2 var(--font-fallback);cursor:pointer;transition:background .15s,border-color .15s,color .15s}.hud-btn:hover{background:#2a2738;border-color:#ffffff45}.hud-btn.active{background:#6336f5;border-color:#7c56ff;color:#fff}.drawer{position:fixed;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:10px;width:min(540px,90vw);max-height:270px;overflow-y:auto;padding:12px 14px;background:#14131cf5;border:1px solid #ffffff26;border-radius:15px;box-shadow:0 12px 32px #0008;pointer-events:auto;text-align:left;font:13px/1.45 var(--font-fallback);color:#f3f1fb}.drawer.off{display:none}.drawer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid #ffffff1a;font-weight:700;font-size:12px;color:#b8b2cc}.cue-row{padding:6px 8px;border-radius:8px;cursor:pointer;transition:background .15s}.cue-row:hover{background:#ffffff12}.cue-orig{font-weight:600;color:#fff}.cue-trans{font-size:12px;color:#ffdca8;margin-top:2px}.practice-input-row{display:flex;gap:6px;margin:8px 0}.practice-input{flex:1;height:32px;padding:0 10px;border:1px solid #ffffff2e;border-radius:8px;background:#1e1c2a;color:#fff;font:12.5px var(--font-fallback)}.diff-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.diff-chip{padding:2px 7px;border-radius:6px;font-size:12px;font-weight:600}.diff-correct{background:#14532d;color:#bbf7d0}.diff-close{background:#78350f;color:#fde68a}.diff-wrong,.diff-missing{background:#7f1d1d;color:#fecaca}@media(max-width:700px){.caption{font-size:15px;padding:6px 12px}.translation{font-size:13px}.hud-btn{padding:2px 7px;font-size:10px}}`;
+  style.textContent = `:host{all:initial;--color-text-primary:#fff;--color-bg-surface:#101014e8;--radius-control:12px;--font-fallback:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:8px 8px var(--lingora-bottom-clearance,8px);box-sizing:border-box;pointer-events:none;overflow:visible}.caption{box-sizing:border-box;flex:0 1 auto;width:max-content;max-width:min(100%,980px);max-height:var(--lingora-caption-max-height,30%);overflow-y:auto;overflow-wrap:anywhere;white-space:normal;font:600 19px/1.4 var(--font-fallback);text-align:center;color:var(--color-text-primary);text-shadow:0 1px 3px #000,0 2px 7px #000;padding:8px 16px;background:var(--color-bg-surface);border:1px solid #ffffff1f;border-radius:var(--radius-control);backdrop-filter:blur(10px);box-shadow:0 10px 28px #0006;margin:0 auto}.original{pointer-events:auto;overflow-wrap:anywhere}.original.hidden-line{display:none}.word{display:inline;border:0;padding:1px 2px;border-radius:4px;background:none;color:inherit;font:inherit;text-shadow:inherit;cursor:pointer;transition:background .15s,color .15s}.word:hover,.word:focus-visible{background:#ffffff24;color:#ffd580;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;outline:none}.translation{font-size:16px;font-weight:500;color:#ffeac2;margin-top:4px;transition:filter .2s,opacity .2s;pointer-events:auto;white-space:pre-line;overflow-wrap:anywhere}.translation.blurred{filter:blur(5px);opacity:.78;cursor:pointer}.translation.blurred:hover{filter:none;opacity:1}.translation.hidden-line{display:none}.off{display:none}.hud{box-sizing:border-box;display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:5px;width:max-content;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;margin-top:0;pointer-events:auto;opacity:.92;transition:opacity .18s}.hud::-webkit-scrollbar{display:none}.hud:hover{opacity:1}.hud.off{display:none}.hud-btn{flex:0 0 auto;border:1px solid #ffffff26;border-radius:999px;background:#16161de6;color:#eceaf6;padding:3px 9px;font:600 11px/1.2 var(--font-fallback);cursor:pointer;transition:background .15s,border-color .15s,color .15s}.hud-btn:hover{background:#2a2738;border-color:#ffffff45}.hud-btn.active{background:#6336f5;border-color:#7c56ff;color:#fff}.drawer{position:absolute;left:50%;bottom:var(--lingora-drawer-bottom,100%);transform:translateX(-50%);box-sizing:border-box;width:min(540px,calc(100% - 16px));max-height:var(--lingora-drawer-max-height,220px);overflow-y:auto;padding:12px 14px;background:#14131cf5;border:1px solid #ffffff26;border-radius:15px;box-shadow:0 12px 32px #0008;pointer-events:auto;text-align:left;font:13px/1.45 var(--font-fallback);color:#f3f1fb}.drawer.off{display:none}.drawer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid #ffffff1a;font-weight:700;font-size:12px;color:#b8b2cc}.cue-row{padding:6px 8px;border-radius:8px;cursor:pointer;transition:background .15s}.cue-row:hover{background:#ffffff12}.cue-orig{font-weight:600;color:#fff}.cue-trans{font-size:12px;color:#ffdca8;margin-top:2px}.practice-input-row{display:flex;gap:6px;margin:8px 0}.practice-input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid #ffffff2e;border-radius:8px;background:#1e1c2a;color:#fff;font:12.5px var(--font-fallback)}.diff-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.diff-chip{padding:2px 7px;border-radius:6px;font-size:12px;font-weight:600}.diff-correct{background:#14532d;color:#bbf7d0}.diff-close{background:#78350f;color:#fde68a}.diff-wrong,.diff-missing{background:#7f1d1d;color:#fecaca}@media(max-width:700px){.caption{font-size:15px;padding:6px 12px}.translation{font-size:13px}.hud-btn{padding:2px 7px;font-size:10px}}`;
   style.textContent += ".diff-extra{background:#7f1d1d;color:#fecaca}";
 
   // IMPORTANT: box MUST remain shadow.children[1] with exactly 2 children (original, translated)
@@ -93,7 +130,132 @@ export function startYoutubeContent() {
   drawer.classList.add("off");
 
   function getVideoElement() {
-    return typeof document.querySelector === "function" ? document.querySelector("video") : null;
+    return activePlayer && activeVideo && activePlayer.contains(activeVideo) ? activeVideo : null;
+  }
+
+  function setNativeCaptionsHidden(hidden: boolean) {
+    if (!activePlayer) return;
+    if (activePlayer.classList.contains("lingora-captions-active") !== hidden) {
+      setClassFlag(activePlayer, "lingora-captions-active", hidden);
+    }
+  }
+
+  function detachActivePlayer() {
+    playerGeneration++;
+    requestId++;
+    lastSource = "";
+    lastTranslation = "";
+    lastTranslationError = false;
+    lastSecondaryTranslation = "";
+    setNativeCaptionsHidden(false);
+    layoutObserver?.disconnect();
+    layoutObserver = null;
+    playerEventController?.abort();
+    playerEventController = null;
+    host.remove?.();
+    activePlayer = null;
+    activeVideo = null;
+    activeVideoId = "";
+  }
+
+  function setHostVisible(visible: boolean) {
+    host.style.display = visible ? "flex" : "none";
+    if (!visible) setNativeCaptionsHidden(false);
+  }
+
+  function updateOverlayLayout(): boolean {
+    if (!activePlayer || !activeVideo) return false;
+    if (host.parentElement !== activePlayer) {
+      setNativeCaptionsHidden(false);
+      return false;
+    }
+    host.style.display = "flex";
+    const rect = activePlayer.getBoundingClientRect?.();
+    const width = rect?.width || 0;
+    const height = rect?.height || 0;
+    if (width < 180 || height < 100) {
+      setHostVisible(false);
+      return false;
+    }
+
+    const controls = activePlayer.querySelector(".ytp-chrome-bottom") as HTMLElement | null;
+    let controlsClearance = 8;
+    if (controls?.getBoundingClientRect) {
+      const controlsRect = controls.getBoundingClientRect();
+      let visible = controlsRect.height > 0 && controlsRect.top < rect.bottom && controlsRect.bottom > rect.top;
+      try {
+        const computed = getComputedStyle(controls);
+        visible = visible && computed.display !== "none" && computed.visibility !== "hidden" && Number(computed.opacity || 1) > 0.05;
+      } catch { /* use measured geometry when computed styles are unavailable */ }
+      if (visible) controlsClearance = Math.max(8, Math.min(height * 0.35, rect.bottom - controlsRect.top + 8));
+    }
+
+    const availableHeight = height - controlsClearance - 16;
+    if (availableHeight < 68) {
+      setHostVisible(false);
+      return false;
+    }
+
+    host.style.setProperty?.("--lingora-bottom-clearance", `${controlsClearance + 8}px`);
+    const drawerOpen = !drawer.classList.contains("off");
+    const captionRatio = drawerOpen ? 0.2 : 0.38;
+    host.style.setProperty?.("--lingora-caption-max-height", `${Math.max(28, Math.min(availableHeight * captionRatio, height * (drawerOpen ? 0.2 : 0.32)))}px`);
+
+    const boxHeight = box.classList.contains("off") ? 0 : (box.getBoundingClientRect?.().height || box.offsetHeight || 48);
+    const hudHeight = hud.classList.contains("off") ? 0 : (hud.getBoundingClientRect?.().height || hud.offsetHeight || 30);
+    const drawerGap = boxHeight > 0 && hudHeight > 0 ? 6 : 0;
+    if (boxHeight + hudHeight + drawerGap + 10 > availableHeight) {
+      setHostVisible(false);
+      return false;
+    }
+
+    const drawerMaxHeight = Math.max(0, availableHeight - boxHeight - hudHeight - drawerGap - 18);
+    host.style.setProperty?.("--lingora-drawer-bottom", `${controlsClearance + 8 + hudHeight + boxHeight + drawerGap + 10}px`);
+    host.style.setProperty?.("--lingora-drawer-max-height", `${drawerMaxHeight}px`);
+    drawer.style.maxHeight = "";
+
+    setHostVisible(true);
+    setNativeCaptionsHidden(!box.classList.contains("off") || activeDrawerTab === "dictation");
+    return true;
+  }
+
+  function scheduleLayout() {
+    if (layoutScheduled) return;
+    layoutScheduled = true;
+    requestAnimationFrame(() => {
+      layoutScheduled = false;
+      updateOverlayLayout();
+    });
+  }
+
+  function attachToPlayer(player: HTMLElement, video: HTMLVideoElement, videoId: string) {
+    if (activePlayer === player && activeVideo === video && activeVideoId === videoId) {
+      if (host.parentElement !== player) player.append(host);
+      return;
+    }
+    if (activePlayer) detachActivePlayer();
+    activePlayer = player;
+    activeVideo = video;
+    activeVideoId = videoId;
+    lastSource = "";
+    host.style.display = "flex";
+    player.append(host);
+    playerEventController = new AbortController();
+    const listenerOptions = { passive: true, signal: playerEventController.signal };
+    player.addEventListener("mousemove", scheduleLayout, listenerOptions);
+    player.addEventListener("pointermove", scheduleLayout, listenerOptions);
+    player.addEventListener("mouseenter", scheduleLayout, listenerOptions);
+    if (pipListenerVideo !== video) {
+      pipListenerVideo?.removeEventListener?.("enterpictureinpicture", scheduleScan);
+      pipListenerVideo?.removeEventListener?.("leavepictureinpicture", scheduleScan);
+      pipListenerVideo = video;
+      video.addEventListener("enterpictureinpicture", scheduleScan);
+      video.addEventListener("leavepictureinpicture", scheduleScan);
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      layoutObserver = new ResizeObserver(scheduleLayout);
+      layoutObserver.observe(player);
+    }
   }
 
   function applyPlaybackSpeed(rate: any, persist = false) {
@@ -167,6 +329,7 @@ export function startYoutubeContent() {
       setClassFlag(drawer, "off", true);
       applySubtitleMode();
       refreshHudState();
+      scheduleLayout();
     });
     head.append(title, closeBtn);
 
@@ -300,6 +463,7 @@ export function startYoutubeContent() {
     btn.addEventListener("click", () => {
       onClick();
       refreshHudState();
+      updateOverlayLayout();
     });
     return btn;
   }
@@ -382,23 +546,32 @@ export function startYoutubeContent() {
     const sourceLang = sourceLanguage;
     const targetLang = targetLanguage;
     const timestampMs = Math.round(currentCueStart * 1000);
+    const videoId = activeVideoId;
+    const player = activePlayer;
+    const generation = playerGeneration;
+    const stillSameVideo = () => generation === playerGeneration && videoId === currentVideoId() && videoId === activeVideoId && player === activePlayer;
     const showResult = (response: any) => {
+      if (!stillSameVideo()) return;
       btnSaveSentence.textContent = chrome.runtime.lastError || response?.error
         ? ui("Save failed")
         : response?.pending
         ? ui("✓ Saved locally")
         : ui("✓ Saved");
-      setTimeout(() => { btnSaveSentence.textContent = ui("☆ Save line"); }, 2500);
+      setTimeout(() => { if (stillSameVideo()) btnSaveSentence.textContent = ui("☆ Save line"); }, 2500);
     };
-    const save = (translation: string) => chrome.runtime.sendMessage({
-      type: "save-caption-sentence", sourceText: source, translatedText: translation,
-      sourceLanguage: sourceLang, targetLanguage: targetLang, timestampMs,
-    }, showResult);
+    const save = (translation: string) => {
+      if (!stillSameVideo()) return;
+      chrome.runtime.sendMessage({
+        type: "save-caption-sentence", sourceText: source, translatedText: translation,
+        sourceLanguage: sourceLang, targetLanguage: targetLang, timestampMs,
+      }, showResult);
+    };
     const available = !lastTranslationError && lastTranslation.trim();
     if (available) save(available);
     else if (sourceLang === targetLang) save(source);
     else chrome.runtime.sendMessage({ type: "translate-caption", source, sourceLanguage: sourceLang,
       language: targetLang, engine: captionEngine }, (response: any) => {
+      if (!stillSameVideo()) return;
       const translation = !chrome.runtime.lastError && typeof response?.translation === "string" ? response.translation.trim() : "";
       if (translation) save(translation);
       else showResult({ error: "Translation unavailable" });
@@ -406,15 +579,19 @@ export function startYoutubeContent() {
   });
   const btnStudio = makeHudBtn("↗ Studio", "Open in Lingora Studio", () => {
     resetCaptureIfNeeded();
-    const videoId = currentVideoId();
+    const videoId = activeVideoId;
+    const player = activePlayer;
+    const generation = playerGeneration;
+    if (!videoId || !player || videoId !== currentVideoId()) return;
     const positionMs = Math.max(0, Math.round((getVideoElement()?.currentTime || 0) * 1000));
     const cues = [...capturedCues].sort((a, b) => a.startMs - b.startMs).map((cue, index, all) => ({
       ...cue, endMs: Math.max(cue.startMs + 1, Math.min(864000000, cue.startMs + 4000, all[index + 1]?.startMs ?? cue.startMs + 4000)),
     }));
     chrome.runtime.sendMessage({ type: "open-caption-studio", transfer: { videoId, language: sourceLanguage, positionMs, cues, truncated: captureTruncated } }, (response: any) => {
+      if (generation !== playerGeneration || player !== activePlayer || videoId !== currentVideoId()) return;
       if (chrome.runtime.lastError || response?.error) {
         btnStudio.textContent = ui("Unable to open Studio");
-        setTimeout(() => { btnStudio.textContent = ui("↗ Studio"); }, 2500);
+        setTimeout(() => { if (generation === playerGeneration && player === activePlayer && videoId === currentVideoId()) btnStudio.textContent = ui("↗ Studio"); }, 2500);
       }
     });
   });
@@ -469,7 +646,7 @@ export function startYoutubeContent() {
 
   const nativeStyle = document.createElement("style");
   nativeStyle.textContent =
-    "html.lingora-captions-active .ytp-caption-window-container{opacity:0!important}";
+    ".lingora-captions-active .ytp-caption-window-container{opacity:0!important;visibility:hidden!important}";
   document.documentElement.append(nativeStyle);
 
   readSyncWithCallback(
@@ -491,33 +668,52 @@ export function startYoutubeContent() {
       targetLanguage = settings.targetLanguage;
       uiLanguage = resolveUiLanguage(settings.uiLanguage);
       host.lang = uiLanguage;
-      if (typeof settings.subtitleSecondaryLanguage === "string") {
-        secondaryLanguage = settings.subtitleSecondaryLanguage;
-      }
+      if (typeof settings.subtitleSecondaryLanguage === "string") secondaryLanguage = settings.subtitleSecondaryLanguage;
       captionEngine = normalizeEngine(settings.captionEngine);
       if (typeof settings.subtitleMode === "string") subtitleMode = settings.subtitleMode;
-      if (typeof settings.subtitleSpeed === "number") {
-        applyPlaybackSpeed(settings.subtitleSpeed);
-      }
-      if (typeof settings.autoPauseSubtitle === "boolean") {
-        autoPauseSubtitle = settings.autoPauseSubtitle;
-      }
+      if (typeof settings.subtitleSpeed === "number") applyPlaybackSpeed(settings.subtitleSpeed);
+      if (typeof settings.autoPauseSubtitle === "boolean") autoPauseSubtitle = settings.autoPauseSubtitle;
       applyFontSize(settings.subtitleFontSize);
       applySubtitleMode();
       refreshHudState();
-      mountHost();
       scanCaptions();
       new MutationObserver(scheduleScan).observe(document.documentElement, {
         childList: true,
         subtree: true,
         characterData: true,
+        attributes: true,
+        attributeFilter: ["class", "video-id"],
       });
     },
   );
 
-  document.addEventListener("fullscreenchange", mountHost);
+  document.addEventListener("yt-navigate-start", () => {
+    navigationPending = true;
+    detachActivePlayer();
+  });
+  document.addEventListener("yt-navigate-finish", () => {
+    navigationPending = false;
+    scheduleScan();
+  });
+  document.addEventListener("yt-page-data-updated", scheduleScan);
+  document.addEventListener("yt-player-updated", scheduleScan);
+  window.addEventListener("popstate", () => {
+    navigationPending = false;
+    detachActivePlayer();
+    scheduleScan();
+  });
+  document.addEventListener("pageshow", scheduleScan);
+  document.addEventListener("visibilitychange", scheduleScan);
+  document.addEventListener("fullscreenchange", scheduleScan);
+  document.addEventListener("enterpictureinpicture", scheduleScan, true);
+  document.addEventListener("leavepictureinpicture", scheduleScan, true);
+  window.addEventListener?.("resize", scheduleLayout, { passive: true });
+  window.addEventListener?.("scroll", scheduleLayout, { passive: true, capture: true });
+  window.addEventListener?.("orientationchange", scheduleLayout, { passive: true });
+  window.addEventListener?.("hashchange", scheduleScan);
+
   document.addEventListener("keydown", event => {
-    if (!enabled || box.classList.contains("off")) return;
+    if (!enabled || box.classList.contains("off") || !activePlayer || host.style.display === "none") return;
     const targets = [...(typeof event.composedPath === "function" ? event.composedPath() : [event.target]), document.activeElement];
     if (targets.some(target => {
       if (!target || typeof target !== "object") return false;
@@ -545,10 +741,6 @@ export function startYoutubeContent() {
       void writeSync({ subtitleMode }).catch(() => {});
     }
   });
-
-  function mountHost() {
-    (document.fullscreenElement || document.documentElement).append(host);
-  }
 
   onStorageChanged((changes, area) => {
     if (area !== "sync") return;
@@ -583,10 +775,7 @@ export function startYoutubeContent() {
       refreshHudState();
     }
     if (changes.subtitleFontSize) applyFontSize(changes.subtitleFontSize.newValue);
-    if (
-      changes.autoPauseSubtitle &&
-      typeof changes.autoPauseSubtitle.newValue === "boolean"
-    ) {
+    if (changes.autoPauseSubtitle && typeof changes.autoPauseSubtitle.newValue === "boolean") {
       autoPauseSubtitle = changes.autoPauseSubtitle.newValue;
       refreshHudState();
     }
@@ -595,16 +784,19 @@ export function startYoutubeContent() {
       lastSource = "";
     }
     if (mustRescan) scanCaptions();
+    else scheduleLayout();
   });
 
-  function requestSecondaryTranslation(currentRequest: any, source: any) {
-    if (!secondaryLanguage || secondaryLanguage === targetLanguage ||
+  function requestSecondaryTranslation(currentRequest: number, source: string) {
+    if (!activePlayer || !activeVideo || !secondaryLanguage || secondaryLanguage === targetLanguage ||
         secondaryLanguage === sourceLanguage || lastSecondaryTranslation) return;
     const language = secondaryLanguage;
+    const videoId = activeVideoId;
     chrome.runtime.sendMessage({
       type: "translate-caption", source, sourceLanguage, language, engine: captionEngine,
     }, (response: any) => {
-      if (currentRequest !== requestId || source !== lastSource || language !== secondaryLanguage) return;
+      if (currentRequest !== requestId || source !== lastSource || language !== secondaryLanguage ||
+          videoId !== currentVideoId() || videoId !== activeVideoId) return;
       if (!chrome.runtime.lastError && response?.translation) {
         lastSecondaryTranslation = response.translation;
         updateTranslatedDisplay();
@@ -621,54 +813,89 @@ export function startYoutubeContent() {
     });
   }
 
+  function showStudioOnly() {
+    box.classList.add("off");
+    drawer.classList.add("off");
+    activeDrawerTab = "none";
+    applySubtitleMode();
+    captionControls.forEach(button => { button.hidden = true; });
+    btnStudio.hidden = false;
+    hud.classList.remove("off");
+    host.style.display = "flex";
+    updateOverlayLayout();
+  }
+
+  function hideLingora() {
+    box.classList.add("off");
+    hud.classList.add("off");
+    drawer.classList.add("off");
+    setHostVisible(false);
+  }
+
   function scanCaptions() {
+    const videoId = currentVideoId();
+    const player = enabled ? getMainPlayer() : null;
+    const video = player?.querySelector("video") as HTMLVideoElement | null;
+    if (!enabled || !videoId || !player || !video || navigationPending) {
+      if (activePlayer) detachActivePlayer();
+      else {
+        requestId++;
+        lastSource = "";
+      }
+      hideLingora();
+      return;
+    }
+
+    attachToPlayer(player, video, videoId);
     resetCaptureIfNeeded();
-    const source = [...document.querySelectorAll(".ytp-caption-segment")]
+    if (video.playbackRate !== subtitleSpeed) applyPlaybackSpeed(subtitleSpeed);
+
+    const source = [...player.querySelectorAll(".ytp-caption-segment")]
       .map(node => node.textContent?.trim())
       .filter(Boolean)
       .join(" ")
       .replace(/\s+/g, " ")
       .trim();
 
-    if (!enabled || !source) {
-      requestId++;
+    if (!source) {
+      if (lastSource) requestId++;
       lastSource = "";
-      box.classList.add("off");
-      const canOpenStudio = enabled && /^[A-Za-z0-9_-]{11}$/.test(currentVideoId());
-      setClassFlag(hud, "off", !canOpenStudio);
-      captionControls.forEach(button => { button.hidden = canOpenStudio; });
-      drawer.classList.add("off");
-      document.documentElement.classList.remove("lingora-captions-active");
+      lastTranslation = "";
+      lastTranslationError = false;
+      lastSecondaryTranslation = "";
+      showStudioOnly();
+      setNativeCaptionsHidden(false);
       return;
     }
-    if (source === lastSource) return;
+    if (source === lastSource) {
+      updateOverlayLayout();
+      return;
+    }
 
-    const video = getVideoElement();
-    if (video && video.playbackRate !== subtitleSpeed) applyPlaybackSpeed(subtitleSpeed);
     if (lastSource && video) {
       if (loopSubtitle && currentCueStart > 0) {
         video.currentTime = currentCueStart;
         return;
       }
-      if (autoPauseSubtitle && typeof video.pause === "function") {
-        video.pause();
-      }
+      if (autoPauseSubtitle && typeof video.pause === "function") video.pause();
     }
-    if (video && typeof video.currentTime === "number") {
-      currentCueStart = video.currentTime;
-    }
+    if (typeof video.currentTime === "number") currentCueStart = video.currentTime;
 
     lastSource = source;
     captionControls.forEach(button => { button.hidden = false; });
+    btnStudio.hidden = false;
     lastTranslation = "";
     lastTranslationError = false;
     lastSecondaryTranslation = "";
     const currentRequest = ++requestId;
+    const requestVideoId = activeVideoId;
+    const requestPlayer = activePlayer;
     renderWords(source);
     translated.textContent = "…";
     box.classList.remove("off");
     hud.classList.remove("off");
-    document.documentElement.classList.add("lingora-captions-active");
+    drawer.classList.toggle("off", activeDrawerTab === "none");
+    updateOverlayLayout();
 
     const historyEntry = { source, translation: "…", time: currentCueStart };
     cueHistory.push(historyEntry);
@@ -698,7 +925,8 @@ export function startYoutubeContent() {
         engine: captionEngine,
       },
       (response: any) => {
-        if (currentRequest !== requestId) return;
+        if (currentRequest !== requestId || requestVideoId !== currentVideoId() ||
+            requestVideoId !== activeVideoId || requestPlayer !== activePlayer) return;
         const text = chrome.runtime.lastError
           ? "Translation unavailable"
           : response?.translation || response?.error || "Translation unavailable";
@@ -708,6 +936,7 @@ export function startYoutubeContent() {
         (historyEntry as { translationError?: boolean }).translationError = lastTranslationError;
         updateTranslatedDisplay();
         if (activeDrawerTab === "transcript") renderDrawer();
+        updateOverlayLayout();
       },
     );
 

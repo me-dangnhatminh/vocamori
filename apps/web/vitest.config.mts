@@ -15,6 +15,8 @@ export default defineConfig({
         "src/features/learning-center/RecallDeckWorkspace.tsx",
         "src/features/learning-center/SavedSentencesLibrary.tsx",
         "src/features/learning-center/YouTubePlayer.tsx",
+        "src/features/learning-center/reviews-server.ts",
+        "src/features/vocabulary/server.ts",
       ],
     },
   },
