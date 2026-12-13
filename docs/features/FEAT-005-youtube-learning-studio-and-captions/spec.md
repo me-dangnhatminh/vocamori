@@ -4,8 +4,8 @@ title: YouTube Learning Studio, Curated/Imported Captions & Extension HUD
 type: feature-spec
 status: draft
 owner: product
-version: 1.0.0
-last_reviewed: 2026-10-28
+version: 1.0.1
+last_reviewed: 2026-12-13
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -67,15 +67,15 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 ## 8. Functional Requirements
 
 - **`REQ-016`**: Provide `/learning/youtube` catalog (5 videos, 2 NASA ready-to-practice VTTs), URL/ID validation (`youtubeWatchUrl`), and client-side SRT/VTT/timestamped transcript preview, editing, validation, and `localStorage` persistence (`MAX_SAVED_TRANSCRIPTS = 8`).
-- **`REQ-017`**: Synchronize active cues (`cueIndexForStudyTime`), prefetch nearby translations, support 5 subtitle display modes (`original`, `target`, `bilingual`, `multilingual`, `blur`), playback speed, auto-pause, loop, clickable word lookup/save into the selected Deck, sentence saving, and Watch/Shadowing/Dictation modes in Web Studio.
+- **`REQ-017`** applies the [Studio playback and practice requirements](../../product/requirements.md#watching-and-practicing-with-captions). Use `cueIndexForStudyTime` to synchronize the selected cue and prepare nearby translations. The [practice evaluation](../../../packages/shared/src/practice/index.ts) aligns words and gives the attempt an accuracy score from 0 to 100. Similarities of at least 0.88 count as correct and those from 0.72 to below 0.88 as close. Shadowing suggests up to five words to practice.
 - **`REQ-018`**: Render Shadow DOM captions, HUD, and Drawer only on a valid YouTube watch page with the detected main player, supporting CJK/Latin word segmentation (`segmentCaptionTokens`), keyboard shortcuts (`A`/`S`/`D`/`Q`/`R`/`B`), and `open-caption-word` lookup. All playback, caption, and capture operations use that same player.
 - **`REQ-025`**: Transfer a partial, bounded snapshot of captions already observed in a YouTube tab to the assigned Web Studio tab on explicit user action. The source remains the rendered DOM; caption endpoints are never requested.
 
 ## 9. Business Rules
 
-- **`BR-YT-001`**: Web YouTube Studio never contacts YouTube caption endpoints. Imported transcripts must be `<= 200,000` chars, contain `1..500` cues with strictly increasing `startMs` (`endMs > startMs`), and `1..1,000` chars per cue (`captions.ts:41-54`).
+- **`BR-YT-001`** applies the [caption source and import limits](../../product/requirements.md#captions-and-site-access) to both import and draft validation. Check cue order and duration before applying the edited track.
 - **Timestamped Text Inference (`captions.ts:60-87`)**: When pasting plain lines starting with timestamps (e.g., `0:04 A sentence`), `parseTimestampedText` infers `end` time as `min(startMs + 4000, nextStartMs)` (at least `startMs + 1`) and marks `inferredEnd: true` for user review before applying.
-- **Browser Transcript Quota (`transcript-storage.ts:13`)**: `saveTranscript` stores up to `MAX_SAVED_TRANSCRIPTS = 8` tracks under `lingora-youtube-transcripts-v1:{userId}`, evicting the oldest track when a 9th distinct track is saved.
+- **Browser transcript quota.** Apply the [browser track limit](../../product/requirements.md#captions-and-site-access) separately for each user. A replacement of the same track does not consume an additional slot.
 - **Extension Shadow DOM Invariant (`youtube.ts`)**: In `#lingora-extension-root`, `box` (`.caption`) MUST remain `shadow.children[1]` with exactly two children (`.original`, `.translation`).
 - **`BR-YT-002` — Main Watch Player Ownership**: The Extension may read `.ytp-caption-segment`, hide native CC, control playback, capture history, and transfer cues only from the valid watch page's main `ytd-watch-flexy #movie_player`. Preview/adjacent players, miniplayer, and Picture-in-Picture are never sources. Native CC is hidden only while the Lingora caption or deliberate dictation mask is visible, and is restored whenever Lingora is hidden, disabled, navigating, or cannot fit.
 - **`BR-YT-003` — Player-Anchored Overlay & Video Isolation**: The existing Shadow DOM host is attached inside the main player and positioned within its video frame, above visible YouTube controls. Geometry is recalculated for resize, scroll, theater/fullscreen changes, and player replacement. A navigation/player/video change invalidates outstanding translation callbacks and resets per-video cue history/capture before accepting the next video's cues.

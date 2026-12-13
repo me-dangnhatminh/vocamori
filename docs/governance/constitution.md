@@ -16,6 +16,8 @@ related_docs:
   - DOC-STD-001
   - DOC-STD-002
   - DOC-STD-003
+  - DOC-STD-004
+  - DOC-STD-005
 ---
 
 # Engineering & AI Development Constitution
@@ -94,7 +96,7 @@ The following governance rules are established by this documentation bootstrap (
 | How are schema, RLS and RPCs defined?      | [Migrations](../../supabase/migrations/) define the repository schema. [SQL tests](../../supabase/tests/learning_center.sql) exercise it. Use the [data model](../architecture/data-model.md) for context and verify migration history in the target environment before reporting deployment. |
 | How are changes made and released?         | [Agent instructions](../../AGENTS.md), [workflow](ai-workflow.md), [coding](../standards/coding.md), [testing](../standards/testing.md), [security](../standards/security.md) and [runbook](../operations/runbook.md)                                                                         |
 
-Use direct implementation and test evidence for current behavior. Check [lifecycle and evidence metadata](../standards/coding.md#documentation-metadata) before interpreting a claim as policy. If evidence conflicts with product intent, follow the [conflict register](conflicts.md) and the escalation rule below.
+Use the [engineering standards](../standards/README.md) for review guidance and direct implementation and test evidence for current behavior. Check [lifecycle and evidence metadata](../standards/documentation.md#documentation-metadata) before interpreting a claim as policy. If evidence conflicts with product intent, follow the [conflict register](conflicts.md) and the escalation rule below.
 
 ### 6. Change Management & Documentation Synchronization
 

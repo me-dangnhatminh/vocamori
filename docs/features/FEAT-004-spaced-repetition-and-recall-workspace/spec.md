@@ -4,8 +4,8 @@ title: SM-2 Spaced Repetition, Active Recall & Study Workspace
 type: feature-spec
 status: draft
 owner: shared-domain
-version: 1.0.0
-last_reviewed: 2026-10-28
+version: 1.0.1
+last_reviewed: 2026-12-13
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -73,7 +73,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`BR-SRS-001`**: `isWordDue(word, now)` is `true` only when `word.srs` exists, `word.srs.stage !== "new"`, and `word.srs.dueAt <= now`.
 - **`BR-SRS-002`**: `review_vocab` is idempotent for `(user_id, client_mutation_id)` when `(vocab_id, grade)` match (`replayed: true`), and raises `23505` (`409 Conflict`) if the same `client_mutation_id` is reused for a different word or grade.
 - **`BR-SRS-004`**: Shared previews follow PostgreSQL numeric arithmetic, including the Easy minimum and ease cap; Web shows predicted intervals.
-- **`BR-SRS-003`**: A word is eligible for a session when at least one selected mode applies. Recall requires a matchable context; quiz requires another saved word with a different surface form in the same Deck and target language. Quiz also needs distinct meanings, which may be fetched during study. Eligible modes rotate across the queue; custom session limits are integers from 1 to 500, or all words.
+- **`BR-SRS-003`** governs [eligibility, masking and session size](../../product/requirements.md#scheduling-and-study-eligibility). Apply eligibility before assigning modes. During Quick Quiz, missing meanings can be fetched before presenting distinct answers.
 - **SM-2 Grade Progression Rules (`Observed`)**:
   - `again`: `stage = 'learning'`, `intervalDays = 0`, `easeFactor = max(1.30, ease - 0.20)`, `reps = 0`, `lapses = lapses + 1`, `dueAt = now + 10 minutes`.
   - `hard`: `intervalDays = reps === 0 ? 1 : max(1, round(prevInterval * 1.2))`, `easeFactor = max(1.30, ease - 0.15)`, `reps = reps + 1`, `stage = intervalDays >= 14 ? 'mastered' : 'review'`.

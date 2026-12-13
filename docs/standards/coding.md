@@ -1,123 +1,86 @@
 ---
 id: DOC-STD-001
-title: Lingora Coding & Design System Standards
+title: Coding and design principles
 type: standard
 status: draft
 owner: architecture-governance
-version: 1.0.0
-last_reviewed: 2026-10-27
-implementation_state: existing
-evidence_level: observed
+version: 2.0.0
+last_reviewed: 2026-12-13
+implementation_state: partial
+evidence_level: proposed
 depends_on:
   - DOC-INDEX-001
   - DOC-CONST-001
 related_docs:
+  - DOC-STD-002
+  - DOC-STD-003
+  - DOC-STD-004
   - ADR-001
   - ADR-007
-  - DOC-STD-002
 ---
 
-# `docs/standards/coding.md` — Coding & Design System Standards
+# Coding and design principles
 
-This document captures the coding conventions, TypeScript compiler rules, module boundaries, and design system practices observed in the Lingora repository.
+Use these [review guidelines](README.md#reading-a-standard) when designing a change or simplifying existing code.
 
----
+## SOLID
 
-## 1. TypeScript & Compiler Configuration (`Observed`)
+A change to one responsibility should have a predictable impact. Apply these principles to functions, modules and components as well as classes.
 
-Defined in `tsconfig.base.json`, `apps/web/tsconfig.json`, and `apps/ext/tsconfig.json`:
+- **Single Responsibility.** Group code that changes for the same reason. A transport adapter can decode a request and delegate the business decision so a protocol change stays local.
+- **Open/Closed.** When several implementations share a stable policy, support another implementation through that contract. Keep the policy in one place.
+- **Liskov Substitution.** A replacement MUST accept every supported input and honor promised results, errors and side effects. A storage adapter that reports success before a promised durable write breaks that contract.
+- **Interface Segregation.** Give each caller the smallest coherent set of operations it needs. A read-only view can depend on a query without gaining access to deletion.
+- **Dependency Inversion.** Domain rules SHOULD depend on capabilities expressed in domain terms. Let platform adapters supply them. A function that returns the current time may be enough.
 
-Use `.ts` for modules and tooling scripts without JSX. Files with JSX use `.tsx`, and TypeScript declaration files use `.d.ts`.
+**Trade-off.** Splitting every operation into a separate interface scatters related logic. Introduce a boundary where responsibilities, dependencies or contracts actually differ.
 
-1. **Strict Mode**: `"strict": true` is enabled across the entire monorepo (`tsconfig.base.json`).
-2. **Module Resolution**: `"module": "ESNext"`, `"moduleResolution": "Bundler"`, `"target": "ES2017"`, `"allowImportingTsExtensions": true`.
-3. **Pure TypeScript in Extension**: `apps/ext/tsconfig.json` does **not** set `allowJs`. All files under `apps/ext/src/**` MUST use `.ts` or `.tsx` extensions; `.js` files in `apps/ext/src/` are rejected by `apps/ext/tests/src-architecture.test.ts:69`.
-4. **Workspace Path Aliases (`tsconfig.base.json`)**:
-   - `@lingora/shared` → `./packages/shared/src/index.ts`
-   - `@lingora/shared/*` → `./packages/shared/src/*` (`./types`, `./constants`, `./utils`, `./vocabulary`, `./srs`, `./linguistics`, `./practice`, `./preferences`)
-   - `@lingora/ui` → `./packages/ui/src/index.ts`
-   - `@lingora/ui/tokens` → `./packages/ui/src/tokens/index.ts`
-   - `@lingora/ui/tokens.css` → `./packages/ui/src/styles/tokens.css`
-   - `@lingora/ui/styles.css` → `./packages/ui/src/styles/index.css`
-   - `@lingora/ui/assets/*` → `./packages/ui/src/assets/*`
+## KISS, DRY and YAGNI
 
----
+Indirection costs readers time. Duplicating a rule costs maintainers time whenever it changes.
 
-## 2. Package & Application Boundary Rules (`Observed`)
+- **KISS (Keep It Simple).** Prefer the simplest design that handles the required success and failure paths. Use direct control flow and names that describe the decision.
+- **DRY (Don't Repeat Yourself).** Give each rule one owner. Share a calculation when its callers must agree. When separate runtimes must implement the rule independently, use common examples to check parity.
+- **YAGNI (You Aren't Gonna Need It).** Defer unused configuration, extension points and speculative abstractions until a concrete requirement justifies them.
 
-Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/src-architecture.test.ts`:
+**Trade-off.** Similar expressions can represent independent rules. Two fields with the same length limit today may evolve separately. A shared constant is appropriate only when changing the limit for one must change it for both.
 
-1. **`@lingora/shared` Isomorphism**:
-   - Must contain **zero** references to `chrome`, `next`, `react`, `react-dom`, `window`, `document`, `localStorage`, or `@lingora/*`.
-   - Use pure functions with injectable defaults (e.g., `now = Date.now()`, `random = Math.random` in `packages/shared/src/srs/index.ts`) for deterministic unit testing.
-2. **Next.js Route Handler Delegation**:
-   - Every `apps/web/src/app/api/**/route.ts` file must remain a thin adapter that:
-     - Declares `export const runtime = "nodejs";`
-     - Applies `rateLimitResponse(...)` when applicable (`auth/session`, `translate`, `dictionary`)
-     - Delegates to `handle*Request` in `apps/web/src/features/**/server.ts`.
-   - Dynamic route parameters in Next.js 15 (`[id]/route.ts`) are asynchronous (`context: { params: Promise<{ id: string }> }`) and must be awaited (`src-architecture.test.ts:43`).
-3. **Extension Entrypoint & UI Conventions**:
-   - `apps/ext/entrypoints/**` contains only WXT entrypoint wiring (`defineBackground`, `defineContentScript`, `createRoot`).
-   - All Lucide SVG icons used in the extension must live in `apps/ext/src/ui/icons.ts` (never as a separate `public/icons.js` script tag; verified by `src-architecture.test.ts:69`).
-   - Do **not** alter the child index of `.caption` (`box`) inside the YouTube content script Shadow DOM (`apps/ext/src/content/youtube/index.ts:48`): `box` MUST remain `shadow.children[1]` with two children (`.original`, `.translation`).
-   - Do **not** move `.rail-close` outside `<aside class="side-rail top-nav">` in `apps/ext/src/ui/sidepanel/VocabularyMarkup.tsx` (`sidepanel-layout.test.ts`).
+## Cohesion, coupling and composition
 
----
+A caller should be able to use a module without understanding its internal dependencies.
 
-## 3. Text Normalization & Input Hygiene (`Observed`)
+- Keep related data and behavior together. Separate I/O, presentation and domain decisions when they change independently.
+- Dependencies MUST follow the project's allowed direction. Expose a small public API and avoid cycles or imports into private internals.
+- Prefer composition over inheritance for independently varying behavior. Introduce a dependency only after checking existing capabilities, maintenance cost and runtime constraints.
 
-1. **Unicode NFC Normalization**:
-   - Always normalize user-facing strings (`word`, `lemma`, `deck`, `sourceText`, `translatedText`, preference strings) using `.trim().normalize("NFC")` (or `normalizeText()` from `@lingora/shared/utils`).
-   - SQL functions mirror this with `btrim(normalize(..., NFC))`.
-2. **Safe Error Extraction**:
-   - Use `errorMessage(error, fallback)` from `@lingora/shared/utils` (`packages/shared/src/utils/index.ts:13`) rather than unsafe `error.message` casts on `unknown` catch variables.
-3. **Type Guards**:
-   - Validate untrusted JSON payloads with `isRecord(value)` (`packages/shared/src/utils/index.ts:8`) before property access.
+**Trade-off.** A pure calculation often needs only an input and a result. Adding layers that merely forward arguments can obscure who owns the decision.
 
----
+## Readability, types and errors
 
-## 4. Design System & Styling Standards (`@lingora/ui`) (`Observed`)
+Make the contract visible at the call site so readers can tell which states are valid and how failures propagate.
 
-Documented in `packages/ui/README.md` and tested in `packages/ui/tests/ui.test.ts`:
+- Name actions with verbs and values in domain terms. Include units when ambiguous. Keep each function focused on a coherent operation.
+- Treat external data as unknown. Validate its shape and bounds before use, apply the required normalization consistently and represent valid states explicitly. An unchecked cast can hide a malformed value.
+- Handle errors where recovery is possible. Distinguish absence, rejection and temporary failure. Preserve diagnostic context internally and follow the [security standard](security.md) for user-facing errors.
 
-1. **Design Tokens Single Source of Truth**:
-   - Both `apps/web/src/app/layout.tsx` and `apps/ext/entrypoints/*/main.tsx` (plus `web.content.ts`) import `@lingora/ui/tokens.css`.
-   - Never hardcode raw hex values in component stylesheets when a semantic CSS variable (`var(--color-bg-surface)`, `var(--color-text-primary)`, `var(--color-action-primary)`, `var(--space-4)`, `var(--radius-lg)`) exists in `packages/ui/src/styles/tokens.css`.
-2. **`.lg-` Class Prefix in `@lingora/ui`**:
-   - All shared UI component classes in `packages/ui/src/styles/components.css` use the `.lg-` prefix (`.lg-btn`, `.lg-card`, `.lg-dialog`, etc.) to prevent class name collisions.
-3. **Accessibility (A11y) Defaults**:
-   - Shared UI components use `React.forwardRef`, semantic ARIA attributes (`role="dialog"`, `aria-modal`, `aria-expanded`, `aria-selected`, `aria-current="page"`, `role="status"`, `role="alert"`), Escape key dismissal (`useEscapeKey`), and visible focus rings (`--color-focus-ring`).
+**Trade-off.** Extract a helper when its name explains a decision or it isolates a responsibility. Keep a short, single-use expression local when extracting it would force readers to chase implementation details.
 
-## Documentation metadata
+## Compatibility and refactoring
 
-Use the [feature templates](../features/_templates/) or the [ADR template](../architecture/decisions/ADR-000-template.md) as examples. Every Markdown document under `docs/` and the root [agent instructions](../../AGENTS.md) carries YAML frontmatter.
+Existing consumers and persisted records can outlive a release. Refactoring MUST preserve public behavior unless the change explicitly revises the contract.
 
-- Supply a stable, unique `id`, a descriptive `title`, `type`, accountable `owner`, `version` and `last_reviewed` date (`YYYY-MM-DD`).
-- Record document approval in `status`, delivery in `implementation_state` and the basis for claims in `evidence_level`. Keep gaps and open questions in the owning feature spec.
-- Use document IDs in the `depends_on` and `related_docs` lists. Use `[]` for an empty list. The [validator](../../scripts/docs/validate-docs.ts) builds the ID registry directly from these fields.
-- Make each document reachable from the [documentation hub](../README.md) through relative links. Directory links cover their contents, including new [features](../features/) and [decisions](../architecture/decisions/). Link to the [canonical owner](../governance/constitution.md#canonical-sources) for information that changes independently.
-- Run `bun run check:docs` from the repository root to check metadata, references, links and Markdown heading anchors.
+- Check existing callers, older data, retries and partial failures before modifying a shared operation. Preserve ordering and side effects that callers rely on.
+- Use [regression tests](testing.md#regression-and-coverage) to capture behavior before simplifying duplicated branches, long parameter lists or hidden state.
+- For an intentional breaking change, agree on a migration path and update the affected contracts and callers together.
 
-Use `DOC-*` for governance and reference material, `FEAT-*`, `PLAN-*` and `TASKS-*` for feature work and `ADR-*` for decisions. [Requirements](../product/requirements.md) own `REQ-*` and `BR-*`, feature specs own `AC-*`, and the [conflict register](../governance/conflicts.md) owns `CONFLICT-*`.
+**Trade-off.** Compatibility layers add maintenance cost. Document which consumers require them and when removal becomes safe.
 
-### Lifecycle status
+## Code review checklist
 
-- **`draft`**: Initial or bootstrap documentation awaiting formal human sign-off. All retrospective specs and governance docs generated during bootstrap default to `draft` unless backed by executable test/migration verification (`verified`).
-- **`in-review`**: Under active review by human maintainers.
-- **`approved`**: Explicitly approved by project maintainers as binding product/engineering policy.
-- **`implemented`**: Code implementation for a planned spec is complete, awaiting final verification.
-- **`verified`**: Backed by both implementation and automated test assertions in the repository.
-- **`superseded`**: Replaced by a newer document or ADR (must note superseding ID).
+- Can a transport or storage change leave domain decisions intact?
+- Which rules must evolve together? Would the proposed abstraction also couple independent rules?
+- Can a caller distinguish an empty result from a failure and recover safely?
+- What happens to older records and in-flight operations during rollout?
+- Which test would catch an accidental change to the contract?
 
-### Implementation state
-
-- **`existing`**: Fully implemented in current repository code.
-- **`partial`**: Core functionality exists, but specific sub-features or edge cases remain incomplete (see **Known Gaps** in the owning spec).
-- **`planned`**: Specified for future development; not yet implemented.
-- **`unknown`**: Insufficient repository evidence to confirm implementation status.
-
-### Evidence level
-
-- **`observed`**: Directly verified from source code, SQL migrations, configuration, or automated tests.
-- **`inferred`**: Reasonably derived from code structure or naming, but not explicitly stated in existing docs or tests.
-- **`proposed`**: Recommended governance rule, workflow, or future improvement introduced during documentation bootstrap.
+See [project architecture](../architecture/overview.md#implementation-conventions) for language conventions and [UI standards](ui.md) for component design.

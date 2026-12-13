@@ -26,17 +26,17 @@ Read these instructions before changing code, configuration, schema or documenta
 1. Start at the [documentation hub](docs/README.md). Use the [canonical sources](docs/governance/constitution.md#canonical-sources) and [module boundaries](docs/architecture/overview.md) to locate the owner of the change.
 2. Read the relevant [requirements and business rules](docs/product/requirements.md), [feature specification](docs/features/), [contracts](docs/contracts/README.md) and [conflicts](docs/governance/conflicts.md). Inspect the implementation and tests.
 3. Check the [Definition of Ready](docs/governance/ai-workflow.md#3-definition-of-ready-dor) and [autonomy rules](docs/governance/ai-workflow.md#5-autonomy-matrix-autonomous-vs-approval-required-changes). Confirm the acceptance criteria, affected contracts and applicable [architectural decisions](docs/architecture/decisions/).
-4. Use repository search for discovery. [GitNexus](docs/architecture/decisions/ADR-008-gitnexus-development-tool.md) is optional when a local index exists.
+4. Use repository search for discovery. [GitNexus](docs/architecture/decisions/ADR-008-gitnexus-development-tool.md) is optional when a local index exists. The [Docs CLI](docs/operations/docs-cli.md) can locate requirements, contracts and test evidence from an ID or file path.
 
 ## Evidence and conflicts
 
-- Distinguish observed facts, inferences and proposals using the [documentation standard](docs/standards/coding.md#documentation-metadata). Human sign-off is required to mark a document or proposal as approved.
+- Distinguish observed facts, inferences and proposals using the [documentation standard](docs/standards/documentation.md#evidence-level). Human sign-off is required to mark a document or proposal as approved.
 - When a business rule is unclear, record it under **Open Questions** in the owning spec and escalate. For a discrepancy, check the [conflict register](docs/governance/conflicts.md) first. Add a new `CONFLICT-XXX` with exact paths, line numbers, canonical owner and impact if needed.
 - Pause the disputed behavior until human review. Continue independent work that respects the recorded constraints.
 
 ## Implementation constraints
 
-Follow the [constitution](docs/governance/constitution.md), [coding standards](docs/standards/coding.md) and [security standards](docs/standards/security.md).
+Follow the [constitution](docs/governance/constitution.md) and the applicable [engineering standards](docs/standards/README.md), including [coding](docs/standards/coding.md), [security](docs/standards/security.md) and [UI](docs/standards/ui.md).
 
 - Keep [shared](packages/shared/) pure TypeScript. Exclude browser globals, Chrome, Next.js, React and other workspace imports. Keep shared and [UI](packages/ui/) free of external runtime dependencies.
 - [Learning UI](packages/learning-ui/) may import shared and UI. Packages must never import application code. [Web](apps/web/) and [Extension](apps/ext/) may use all three packages and must never import each other.
@@ -58,7 +58,7 @@ Update the owning documents in the same change. Link to the source wherever a va
 | Database table, column, trigger or RPC | New timestamped [migration](supabase/migrations/), [database types](apps/web/src/types/database.ts) and [data model](docs/architecture/data-model.md). Never edit or delete applied migrations without explicit instructions.               |
 | Requirement or test                    | [Requirements](docs/product/requirements.md), owning [spec](docs/features/) and [traceability](docs/operations/traceability.md)                                                                                                             |
 
-Record implementation status, known gaps and open questions in the owning spec. Keep verification evidence in the traceability matrix. Add governance documents through [linked Markdown and frontmatter](docs/standards/coding.md#documentation-metadata).
+Record implementation status, known gaps and open questions in the owning spec. Keep verification evidence in the traceability matrix. Add governance documents through [linked Markdown and frontmatter](docs/standards/documentation.md#documentation-metadata).
 
 ## Before completion
 

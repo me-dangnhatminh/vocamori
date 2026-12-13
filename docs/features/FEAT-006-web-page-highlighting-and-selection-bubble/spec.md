@@ -4,8 +4,8 @@ title: Web Page Vocabulary Highlighting, Hover Card & Selection Bubble
 type: feature-spec
 status: draft
 owner: extension
-version: 1.0.0
-last_reviewed: 2026-10-27
+version: 1.0.1
+last_reviewed: 2026-12-13
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -70,7 +70,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 9. Business Rules
 
-- **`BR-SITE-001`**: `siteAllowed(domain, siteMode, siteRules)` matches only exact domains or `.subdomain` suffixes (`packages/shared/src/preferences/index.ts:53`).
+- **`BR-SITE-001`** applies the [domain matching rule](../../product/requirements.md#captions-and-site-access) through `siteAllowed` before running page tools.
 - **Selection Auto-Translate Rule (`web.ts:435`, `PopupMarkup.tsx:86`)**:
   - Single-word selections (`selectedWordToken(text) !== null`) **always** show the small floating Lingora icon trigger button (`showSelectionTrigger`) first rather than opening the popup card immediately.
   - Multi-word phrase/sentence selections open the Long Sentence Card immediately when `autoTranslateSelection === true`, or show the floating trigger button when `autoTranslateSelection === false`.
@@ -78,7 +78,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
   - The word card groups its save control with the destination Deck picker. A saved word's picker displays its saved Deck when all matching entries share one, or indicates multiple Decks otherwise. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner. An open move picker is dismissed before a delete picker opens, and vice versa.
   - The sentence card toolbar provides save and copy controls; copy reports success or failure through a live status message.
 - **Ignored DOM Elements**: Candidate discovery and highlighting skip text inside links (`a`), as well as `script, style, noscript, textarea, input, select, option, button, [contenteditable='true'], mark, [data-lingora-highlight], [data-lingora-new-word]`. Selection lookup retains its existing exclusions for interactive controls; manually selecting link text remains possible.
-- **Candidate New-Word Discovery Rule (`web.ts:313-338`)**: Active only when `newWordsEnabled === true` and `sourceLanguage === "en"`. Scans at most `350` text nodes and collects at most `40` lowercase English words of `>= 8` letters (`/[a-zA-Z]{8,}/g`) that are not in `terms`, `knownWords`, or the built-in common-word stoplist.
+- **Candidate discovery.** Apply the [English suggestion limits and exclusions](../../product/requirements.md#product-constraints) only when `newWordsEnabled` is active and the source language is English. Scan up to 350 eligible text nodes and normalize candidate words to lowercase.
 - **Lookup Counter Cap (`vocabulary/background.ts:346`)**: `wordLookupCounts` stores integer counts per lowercase word, capped at `500` words (evicting the oldest key when exceeding 500) and syncing to `user_preferences.settings.lookupCounts`.
 
 ## 10. Main Flows

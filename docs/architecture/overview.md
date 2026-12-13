@@ -108,6 +108,13 @@ Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/sr
 
 ---
 
+### Implementation conventions
+
+- [TypeScript configuration](../../tsconfig.base.json) defines strict mode, compilation targets, module resolution and workspace aliases. Use `.ts` for modules and tools, `.tsx` for JSX and `.d.ts` for declarations. Await dynamic route parameters in Next.js handlers.
+- Keep shared domain logic pure. For deterministic tests, pass in time or randomness as in the [study queue](../../packages/shared/src/srs/index.ts). Use [shared utilities](../../packages/shared/src/utils/index.ts) to guard unknown records (`isRecord`), extract error messages (`errorMessage`) and trim and normalize input to NFC (`normalizeText`). Enforce the same normalization at the database boundary.
+- Both apps consume [shared tokens and primitives](../../packages/ui/README.md). Use semantic variables wherever available and the `.lg-` prefix for shared component styles. Forward refs where callers manage focus. Preserve semantic roles, state attributes, Escape dismissal and visible focus indicators.
+- Bundle Extension Lucide icons through the [UI icon module](../../apps/ext/src/ui/icons.ts). Preserve the [overlay and Side Panel DOM constraints](../../AGENTS.md#implementation-constraints) when changing markup. The [architecture tests](../../apps/ext/tests/src-architecture.test.ts) and [layout tests](../../apps/ext/tests/sidepanel-layout.test.ts) cover source structure and panel markup.
+
 ## 3. Component & Layer Breakdown
 
 ### 3.1 `apps/web` (Next.js 15 Application)
@@ -120,7 +127,7 @@ Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/sr
   - `learning/vocab/page.tsx`: Renders `<RecallDeckWorkspace />` (Deck Library, Deck Detail, Study Session, and Saved Sentences tab).
   - `learning/youtube/page.tsx` & `learning/youtube/[id]/page.ts`: Video catalog and interactive YouTube Studio with `<YouTubePlayer />`, transcript editor/importer, word lookup portal, and Watch/Shadowing/Dictation controls.
 - **API Route Layer (`apps/web/src/app/api/**/route.ts`)**:
-  - All route files export `const runtime = "nodejs"`, invoke `rateLimitResponse` where configured (`auth`: 30/min, `translate`: 120/min, `dictionary`: 120/min), and delegate directly to `apps/web/src/features/**/server.ts`.
+  - All route files export `const runtime = "nodejs"`, invoke `rateLimitResponse` where configured by the [HTTP contract](../contracts/README.md), and delegate directly to `apps/web/src/features/**/server.ts`.
 - **Feature Server Modules (`apps/web/src/features/**/server.ts`)**:
   - `auth/server.ts`: `handleSessionRequest` (`sign-in`, `sign-up`, `refresh`, `sign-out`).
   - `vocabulary/server.ts`: `handleListWordsRequest` (`?view=terms`, `?offset=`, `?cursor=`), `handleSaveWordsRequest` (batches `ensure_lexemes` in chunks of 250, then calls `upsert_user_vocabs`), `handleMoveWordRequest`, `handleDeleteWordRequest`, `handleDeleteWordByNameRequest`.
@@ -147,6 +154,14 @@ Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/sr
   - Both `content/web/index.ts` (`#lingora-web-tools-root`) and `content/youtube/index.ts` (`#lingora-extension-root`) attach an open Shadow DOM (`attachShadow({ mode: "open" })`) with `:host { all: initial }` so page styles never leak into extension UI and extension styles (other than `<mark data-lingora-*>` and `.ytp-caption-window-container` opacity) never break host pages.
 
 ---
+
+### Security boundaries
+
+- **Accounts and storage.** [ADR-006](decisions/ADR-006-rls-and-security-definer-rpcs.md) defines JWT verification, publishable-key access, owner-scoped RLS and restricted routines. Check actual grants, search paths, review writes and lexical read access in the [data model](data-model.md) and [migrations](../../supabase/migrations/).
+- **Extension messages.** The [worker](../../apps/ext/src/background/index.ts) restricts local storage to `TRUSTED_CONTEXTS` and checks the sender for each operation. Use the [message catalog](../contracts/README.md) for panel, content script, YouTube and bridge permissions. The account bridge requires the configured top-level origin and checks the source window. Status and sign-out notifications carry no tokens.
+- **External content.** Render untrusted text with text nodes or `textContent`. The [caption parser](../../apps/web/src/features/learning-center/captions.ts) strips markup during import. The [video parser](../../apps/web/src/features/learning-center/youtube.ts) validates supported hosts and 11-character IDs. [Word](../../apps/web/src/features/vocabulary/server.ts) and [sentence](../../apps/web/src/features/vocabulary/sentences-server.ts) source URLs accept HTTP(S) up to 2,048 characters. [Domain preferences](../../packages/shared/src/preferences/index.ts) reject embedded credentials.
+- **Provider access.** The [translation and dictionary spec](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) covers access to the server translation key and audio proxy restrictions on hosts, redirects, content type and size. The [Extension audio filter](../../apps/ext/src/features/dictionary/background.ts) accepts HTTPS on the configured API host or the approved dictionary audio hosts.
+- **Deployment.** [Non-functional requirements](../product/requirements.md#non-functional-requirements) define request limits, response headers and permitted release contents. See the [runbook](../operations/runbook.md) for proxy trust, environment isolation and report-only controls.
 
 ## 4. Key Data Flows (`Observed`)
 

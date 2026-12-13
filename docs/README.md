@@ -13,6 +13,7 @@ related_docs:
   - DOC-AGENTS-001
   - DOC-CONST-001
   - DOC-TRACE-001
+  - DOC-STD-006
 ---
 
 # Tài liệu Lingora
@@ -26,13 +27,13 @@ related_docs:
 - [Đặc tả theo tính năng](features/) · [Mẫu đặc tả, kế hoạch và nhiệm vụ](features/_templates/)
 - [Đối chiếu yêu cầu với mã nguồn và kiểm thử](operations/traceability.md)
 
-Trong mỗi `spec.md`, xem [`implementation_state`](standards/coding.md#implementation-state) để biết mức độ triển khai và **Known Gaps** để biết phần còn thiếu.
+Trong mỗi `spec.md`, xem [`implementation_state`](standards/documentation.md#implementation-state) để biết mức độ triển khai và **Known Gaps** để biết phần còn thiếu.
 
 ## Kiến trúc và tiêu chuẩn
 
 - [Tổng quan hệ thống](architecture/overview.md) · [Quyết định kiến trúc](architecture/decisions/)
 - [Mô hình dữ liệu](architecture/data-model.md) · [Migrations](../supabase/migrations/) · [Kiểm thử SQL](../supabase/tests/)
-- [Lập trình](standards/coding.md) · [Kiểm thử](standards/testing.md) · [Bảo mật](standards/security.md)
+- [Tiêu chuẩn kỹ thuật](standards/README.md) · [Lập trình](standards/coding.md) · [Kiểm thử](standards/testing.md) · [Bảo mật](standards/security.md) · [Giao diện](standards/ui.md) · [Tài liệu](standards/documentation.md)
 
 ## Hợp đồng giao tiếp
 
@@ -52,4 +53,5 @@ Trong mỗi `spec.md`, xem [`implementation_state`](standards/coding.md#implemen
 ## Vận hành
 
 - [Phát triển, đóng gói và triển khai](operations/runbook.md)
+- [Docs CLI cho AI Agent](operations/docs-cli.md)
 - [Các lệnh của workspace](../package.json) · [Kiểm tra tài liệu](../scripts/docs/validate-docs.ts)

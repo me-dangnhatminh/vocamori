@@ -26,12 +26,35 @@ Start with the [local quickstart](../../README.md). See the [workspace scripts](
 
 - **Node.js**: `^22.18.0 || >=24.11.0` for the [Web test suite](../../apps/web/package.json) and Node tooling. See the [CI runtime](../../.github/workflows/ci.yml).
 - Use the Bun version in the [workspace manifest](../../package.json) under `packageManager`.
+- Install `unzip` with support for `-p` and `-Z1` for the [Extension archive tests](../../apps/ext/tests/extension.test.ts).
 - **Docker**: Required for running the local Supabase stack (`scripts/supabase/start-local-supabase.ts`)
 - Check `minimum_chrome_version` in the [extension manifest configuration](../../apps/ext/wxt.config.ts) before loading the extension.
 
 The root [`gulpfile.ts`](../../gulpfile.ts) defines the `check`, `test` and `test:browser:phase2a` workflows. Run `bun run gulp --tasks` to see their steps.
 
 ---
+
+## Workspace verification
+
+Run these commands at the workspace root. See the [testing standard](../standards/testing.md) for selecting cases and the [test suite guide](traceability.md#test-suite-guide) for implementation evidence.
+
+| Command                                       | Scope                                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `bun run check:docs`                          | Documentation structure, metadata, references, links and anchors                      |
+| `bun run typecheck`                           | Test and browser script types, then workspace source types                            |
+| `bun run check`                               | Documentation, Vercel configuration and type checks                                   |
+| `bun run test`                                | Documentation tooling tests, Extension build and workspace suites including packaging |
+| `bun run --filter @lingora/web test:coverage` | Coverage for the configured Web components                                            |
+
+For a focused run, use `bun run --filter @lingora/shared test`, `bun run --filter @lingora/ui test`, `bun run --filter @lingora/web test` or `bun run --filter @lingora/extension test`. Build the Extension first with `bun run build:ext` for tests that inspect its output.
+
+For schema or RPC changes, run the transactional PostgreSQL suite separately after starting the local stack and applying the migrations. It rolls back its fixtures.
+
+```sh
+psql postgresql://postgres@127.0.0.1:55322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/learning_center.sql
+```
+
+Use the local database credentials when prompted. For browser integration, follow the [cross-surface smoke test](#24-cross-surface-browser-smoke-test).
 
 ## 2. Local Development Setup
 
@@ -122,7 +145,9 @@ Use the Marketplace connection for the Supabase variables in this table and Verc
 | `SILICONFLOW_API_KEY`                                | Optional                                                         | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users.                                                                                                                                       |
 | `SILICONFLOW_MODEL`                                  | Optional                                                         | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`).                                                                                                                                                                                                             |
 
-Without a complete Redis configuration, rate limits use bounded in-memory counters in each Web server instance. Counters are not shared between instances and reset on restart or eviction; scaling out can increase the total requests accepted for one IP.
+Without a complete Redis configuration, the [rate limiter](../../apps/web/src/lib/rate-limit.ts) uses a fixed window with up to 5,000 IP-and-endpoint buckets per instance. Counters reset on restart or eviction. Scaling out can increase the total requests accepted for one IP. Preserve the [configured-store outage policy](../governance/conflicts.md#conflict-018-rate-limit-store-outage-policy) pending review.
+
+On Vercel, use the trusted forwarding header. On other deployments, the nearest trusted proxy must sanitize the rightmost `X-Forwarded-For` value. Prevent direct requests from supplying their own client identity.
 
 ### 4.2 One-Time Connections
 

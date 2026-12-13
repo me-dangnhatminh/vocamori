@@ -4,8 +4,8 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.0
-last_reviewed: 2026-10-27
+version: 1.0.1
+last_reviewed: 2026-12-13
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -62,7 +62,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 ## 8. Functional Requirements
 
-- **`REQ-004`**: Translate text across 11 supported languages (`vi`, `en`, `ja`, `ko`, `fr`, `es`, `de`, `zh`, `it`, `pt`, `ru`) using 5 engines (`google`, `siliconflow`, `mymemory`, `libretranslate`, `microsoft`), with fallback chain and optional `compare: true`.
+- **`REQ-004`** uses the [supported languages and engines](../../product/requirements.md#product-constraints). The translation request selects an engine for fallback or enables `compare: true` for comparison.
 - **`REQ-005`**: Fall back to direct provider requests in the Extension (`directFallbackTranslate`, `fetchDirectDictionaryApi`) when the Next.js API is unreachable (`TypeError`).
 - **`REQ-006`**: Look up single English words (`POST /api/dictionary`) across candidate lemmas (`deriveLemmaCandidates`) and proxy pronunciation audio (`GET /api/dictionary/audio`).
 - **`REQ-007`**: Attach `analyzeSourceText(text)` summary (`wordCount`, `sentenceCount`, `estimatedLevel`, `keyTerms`, `grammarPatterns`) to translation responses.

@@ -14,6 +14,7 @@
     "package:ext": "bun run --filter @lingora/extension package",
     "gulp": "bun ./node_modules/gulp-cli/bin/gulp.js",
     "check": "bun run gulp check",
+    "docs": "bun scripts/docs/cli.ts",
     "check:docs": "bun scripts/docs/validate-docs.ts",
     "check:vercel": "bun infra/vercel/sync.ts --validate",
     "typecheck": "bun run typecheck:tests && bun run --filter '@lingora/*' typecheck",

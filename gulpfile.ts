@@ -19,10 +19,11 @@ const checkDocs = bunTask('checkDocs', 'run', 'check:docs');
 const checkVercel = bunTask('checkVercel', 'run', 'check:vercel');
 const typecheck = bunTask('typecheck', 'run', 'typecheck');
 const buildExtension = bunTask('buildExtension', 'run', 'build:ext');
+const testDocs = bunTask('testDocs', 'test', 'scripts/docs/tests');
 const testWorkspace = bunTask('testWorkspace', 'run', '--filter', '@lingora/*', 'test');
 const runBrowserPhase2a = bunTask('runBrowserPhase2a', 'scripts/testing/browser/test-phase-2a-browser.ts');
 
 export const check = gulp.series(checkDocs, checkVercel, typecheck);
-export const test = gulp.series(buildExtension, testWorkspace);
+export const test = gulp.series(testDocs, buildExtension, testWorkspace);
 const testBrowserPhase2a = gulp.series(buildExtension, runBrowserPhase2a);
 export { testBrowserPhase2a as 'test:browser:phase2a' };

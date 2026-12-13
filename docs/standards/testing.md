@@ -1,85 +1,77 @@
 ---
 id: DOC-STD-002
-title: Lingora Automated Testing & Verification Standards
+title: Testing and verification
 type: standard
 status: draft
 owner: architecture-governance
-version: 1.0.0
-last_reviewed: 2026-10-27
-implementation_state: existing
-evidence_level: observed
+version: 2.0.0
+last_reviewed: 2026-12-13
+implementation_state: partial
+evidence_level: proposed
 depends_on:
   - DOC-INDEX-001
   - DOC-CONST-001
 related_docs:
   - DOC-STD-001
+  - DOC-STD-003
   - DOC-TRACE-001
+  - DOC-OPS-001
 ---
 
-# `docs/standards/testing.md` — Testing & Verification Standards
+# Testing and verification
 
-This document describes the testing architecture, test suites, and execution patterns observed across `packages/shared/tests/`, `packages/ui/tests/`, `apps/ext/tests/`, and `supabase/tests/`.
+Use the [review guidelines](README.md#reading-a-standard) to choose evidence for a change. Start by naming the behavior at risk and the failure a test should detect.
 
----
+## Test strategy and the test pyramid
 
-## 1. Test Runner & Compilation Architecture (`Observed`)
+Fast, focused tests help locate defects. Tests that cross real boundaries reveal integration failures that isolated examples can miss.
 
-1. **Bun Test Runner and Web Vitest Suites**:
-   - Shared, UI and Extension use `bun test` with `.test.ts` files and `node:assert/strict`. The tests import `node:test` through Bun's compatibility layer.
-   - Web tests use Vitest, jsdom and React Testing Library via `bun run --filter @lingora/web test`. Vitest 2 runs on Node.js to preserve the module mocks used by the current suites. Bun runs the repository's browser scripts and Web build tooling.
-   - `bun run typecheck` invokes `bun run typecheck:tests` to check these suites and the browser smoke scripts under `scripts/testing/browser/` through `tsconfig.tests.json`. Its test-specific options allow implicit fixture types and reflect the existing use of nullable mocks. Application and library source checks retain their own configuration.
-2. **On-the-Fly TypeScript Bundling via `esbuild` (`buildSync`)**:
-   - Tests that load isolated modules still bundle the target TypeScript or TSX in memory with esbuild. The tests evaluate those bundles with injected dependencies such as `chrome`, `fetch`, `window`, `document` and `supabase/server`.
-   - React UI markup for the extension (`PopupMarkup.tsx`, `VocabularyMarkup.tsx`) is compiled and rendered to static HTML strings via `react-dom/server` (`renderToStaticMarkup`) in `apps/ext/tests/render-ui-markup.ts`.
-3. **Transactional SQL Verification (`supabase/tests/learning_center.sql`)**:
-   - Database schema constraints, triggers, RLS policies, and `security definer` RPCs are tested directly in PostgreSQL inside a `BEGIN; ... ROLLBACK;` transaction using `psql -v ON_ERROR_STOP=1`.
+| Risk                                                        | Preferred evidence                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| A calculation, state transition or validation rule is wrong | Unit tests with representative inputs and boundary values                      |
+| Consumers disagree on a request, event or error             | Contract tests covering both sides and supported older payloads                |
+| Persistence, permissions or transaction boundaries fail     | Integration tests with the real storage engine and representative identities   |
+| A user cannot complete a critical workflow                  | A small set of end-to-end tests in the target environment                      |
+| An architectural or release constraint regresses            | Automated checks on the dependency graph, source boundary or packaged artifact |
 
----
+Choose the narrowest test that can observe the failure. Add broader tests where the interaction itself creates risk. The pyramid guides cost and feedback time. A fixed ratio can leave high-risk boundaries uncovered.
 
-## 2. Inventory of Existing Test Suites (`Observed`)
+## Behavior and test structure
 
-| Suite Path                                     | Target Scope                                                                                     | Key Verified Behaviors                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| :--------------------------------------------- | :----------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared/tests/shared.test.ts`        | `@lingora/shared` (all 8 submodules)                                                             | Zero external/framework deps, zero circular imports, language/engine catalogs, speech locales, `wordKey`/`deckOf`/`libraryDecks`/legacy deck migration, `deriveLemmaCandidates`, `lemmatizeEnglishWord`, `wordsOnPage` (Latin + CJK + `C++`), `segmentCaptionTokens`, `analyzeSourceText`, `tokenSimilarity`, `alignPracticeTokens`, `evaluateShadowingAttempt`, `evaluateDictationAttempt`, `maskWordInContext`, `maskDictationPrompt`, `computeSm2Review`, `isWordDue`, `wordCounts`, `recallQueue`, `sanitizePreferenceSettings`, `normalizeDomain`, `siteAllowed`. |
-| `packages/ui/tests/ui.test.ts`                | `@lingora/ui`                                                                                    | Package boundary & zero circular deps, CSS & TS design token parity, `cn` & `composeRefs`, `<Logo />` variants/themes, Layout/Typography/Form/Display/Navigation/Feedback SSR rendering & ARIA attributes.                                                                                                                                                                                                                                                                                                                                                             |
-| `apps/web/src/**/__tests__/*.test.tsx`         | Web client components and shared UI interaction                                                  | Settings preferences and errors; saved-sentence search, navigation, links and speech; Recall Deck library and Activity; YouTube player lifecycle; shared UI hooks, dialog focus and toast timing. These tests use mocked network and browser APIs; they do not replace browser integration or establish a coverage percentage.                                                                                                                                                                                                                                         |
-| `apps/ext/tests/workspace-boundaries.test.ts` | Monorepo import graph                                                                            | `@lingora/shared` imports no framework/browser/app modules; `packages/*` never import `apps/*`; `apps/web` and `apps/ext` never import each other.                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `apps/ext/tests/src-architecture.test.ts`     | Next.js routes & Extension structure                                                             | All 13 `/api/**` routes keep their HTTP methods, `runtime = "nodejs"`, and feature delegation; Learning Center pages exist; `SUPABASE_SERVICE_ROLE_KEY` is absent; shared tokens are imported; no `.js` files in `apps/ext/src/`.                                                                                                                                                                                                                                                                                                                                      |
-| `apps/ext/tests/extension.test.ts`            | End-to-end Extension flows (1,059 lines)                                                         | Brand assets, independent web/caption translation engines, Vercel packaging checks, YouTube caption translation/saving/removal, invalidated extension context resilience, word card heart/known toggles, manual selection trigger button, timeouts, US/UK pronunciation variants, provider fallback, lookup counts, offline sync isolation across accounts, deck persistence, and `?view=terms` highlighting.                                                                                                                                                          |
-| `apps/ext/tests/extension-modules.test.ts`    | Shared rules & `package-extension.ts`                                                            | Site whitelist/blacklist matching, Unicode/CJK `wordsOnPage`, case-insensitive `libraryDecks`, and `package-extension.ts` credential/origin rejection.                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `apps/ext/tests/learning-center.test.ts`      | Web Learning Center & YouTube HUD (479 lines)                                                    | Session parsing/expiry refresh, 401 vs 503 refresh handling, `youtubeWatchUrl` validation, `maskWordInContext`, `recallQueue`, SRT/VTT/timestamped caption parsing, `cueIndexAtTime` / `cueIndexForStudyTime`, curated NASA VTT validation, `transcript-storage` isolation & 9th-track eviction, `rate-limit.ts`, dictation masking, caption/selection sentence saving, offline sentence poison-item isolation, Shadowing/Dictation token alignment, and YouTube HUD CJK/multilingual/speed/dictation controls.                                                        |
-| `apps/ext/tests/learning-center-api.test.ts`  | Next.js Server Handlers (`auth`, `translate`, `sentences`, `preferences`, `reviews`, `overview`) | Anonymous vs authenticated `SILICONFLOW_API_KEY` gating, sentence cursor/offset pagination, preference sanitization & merge, `review_vocab` & `learning_overview` RPC error mapping, auth validation, and idempotent sentence `clientMutationId` replay.                                                                                                                                                                                                                                                                                                               |
-| `apps/ext/tests/vocabulary-api.test.ts`       | `apps/web/src/features/vocabulary/server.ts`                                                     | `?view=terms` pagination & inflected forms, word list offset & microsecond cursor pagination, owner-scoped deletion, partial word PATCH preserving SRS, batch save chunking `ensure_lexemes` at 250 items before `upsert_user_vocabs`, and atomic failure handling.                                                                                                                                                                                                                                                                                                    |
-| `apps/ext/tests/vocabulary-sync.test.ts`      | `apps/ext/src/features/vocabulary/background.ts`                                                 | Poison word isolation (`rejectedSyncItems`), owner-scoped preference retry, offline word edit retry, `> 500` word pagination in Side Panel, offline deletion tombstones across accounts and target languages, and idempotent review retry.                                                                                                                                                                                                                                                                                                                             |
-| `apps/ext/tests/decks-api.test.ts`            | `apps/web/src/features/vocabulary/decks-server.ts`                                               | `rename_deck` and `delete_deck` validation, `"My words"` protection, and `P0002` / `23505` error mapping.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `apps/ext/tests/drag-card.test.ts`            | `apps/ext/src/content/web/drag-card.ts`                                                          | Header pointer-drag clamping within viewport bounds and ignoring button/input clicks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `apps/ext/tests/highlight-style.test.ts`      | Highlight styles & CSS                                                                           | Normalization of all 6 highlight styles and hex colors across `highlight.css` and `vocabulary.css`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `apps/ext/tests/practice-queue.test.ts`       | `apps/ext/src/features/practice/queue.ts`                                                        | Snapshotting due words at session start so grading does not shrink the active queue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `apps/ext/tests/shared-linguistics.test.ts`   | `@lingora/shared` integration                                                                    | Shared English stemming between dictionary lookup and text analysis, legacy `book`/`desk` migration, speech locale coverage, and identity translation analysis parity.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `apps/ext/tests/sidepanel-layout.test.ts`     | `VocabularyMarkup.tsx`                                                                           | Grid layout invariant keeping `<main class="panel-content">` and `<aside class="side-rail top-nav"><button type="button" class="rail-close">`.                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `supabase/tests/learning_center.sql`           | PostgreSQL schema, RLS & RPCs                                                                    | Canonical/inflected form creation, multi-target-language lexeme sharing, `create_deck` / `delete_deck`, deck casing canonicalization, `review_vocab` idempotency, `learning_overview` `dueCount` vs `newCount` non-overlap, stale `upsert_user_vocabs` protection, stale preference deck protection, and cross-account RLS isolation.                                                                                                                                                                                                                                  |
+A failing test should explain what a caller lost.
 
----
+- **Arrange** the smallest realistic starting state. **Act** through a supported entry point. **Assert** the observable result and any required side effects.
+- Name the condition and expected outcome. Given/When/Then examples can connect acceptance criteria to executable cases.
+- Include ordinary values, the exact limit and values just outside it. For rejected requests, check that protected state was preserved.
+- Where relevant, exercise timeouts, duplicate delivery, interrupted writes, concurrent updates and recovery. Verify the final state after a retry.
 
-## 3. Running Tests & Verification Commands
+**Trade-off.** Assertions about private call order make refactoring costly. A structural assertion is appropriate when the structure itself is a documented constraint, such as a forbidden dependency.
 
-```sh
-# 1. Run all workspace unit, integration, and packaging tests (requires Node 22.18+ and Bun)
-bun run test
+## Isolation and test doubles
 
-# 2. Run individual package test suites
-bun run --filter @lingora/shared test
-bun run --filter @lingora/ui test
-bun run --filter @lingora/extension test
-bun run --filter @lingora/web test
-bun run --filter @lingora/web test:coverage  # Coverage for the selected core Web components
+A test SHOULD produce the same result alone, in another order and alongside other tests.
 
-# 3. Run the CI checks for docs, Vercel configuration, and workspace types
-bun run check
+- Control clocks, randomness and network responses. Isolate data and clean up resources even when assertions fail. Wait for an observable condition with a bounded timeout.
+- Use a stub for controlled responses, a fake for stateful behavior or a mock when an interaction is part of the contract. Keep each double consistent with the real boundary.
+- Verify storage rules, authorization and transaction behavior against their actual enforcement layer. A mocked permission check cannot establish that the data store rejects cross-account access.
 
-# 4. Run PostgreSQL transactional test suite against local Supabase
-psql postgresql://postgres:postgres@127.0.0.1:55322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/learning_center.sql
+**Trade-off.** A real dependency improves fidelity but can add latency and shared state. Use isolated fixtures and reserve expensive environments for risks that require them.
 
-# 5. Run isolated documentation governance & link validator
-bun scripts/docs/validate-docs.ts
-```
+## Regression and coverage
+
+A passing suite is meaningful only within the behaviors it exercises.
+
+- Changed behavior MUST have automated evidence. For a defect, reproduce the failure with a focused case and verify the fix. Check both the happy path and the relevant failure path.
+- Trace important requirements to assertions. Record gaps, skipped checks and environmental limitations alongside the evidence.
+- Treat coverage metrics as a way to locate untested paths. A high line count can coexist with missing assertions about outcomes.
+
+**Trade-off.** Repeating the same scenario at every layer increases maintenance. Add a second test when it detects a distinct failure.
+
+## Test review checklist
+
+- Would the test fail for the defect it claims to catch?
+- Are state, time and external dependencies under control?
+- Which edge case, unauthorized action or retry could corrupt state?
+- Which boundaries were exercised with real dependencies? What remains unverified?
+
+See [verification commands](../operations/runbook.md#workspace-verification) and [test evidence](../operations/traceability.md#test-suite-guide).

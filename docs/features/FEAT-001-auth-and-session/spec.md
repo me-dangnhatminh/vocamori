@@ -4,8 +4,8 @@ title: Authentication & Cross-Context Session Management
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.0
-last_reviewed: 2026-10-28
+version: 1.0.1
+last_reviewed: 2026-12-13
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -66,11 +66,11 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - **`REQ-001`**: Support `sign-in`, `sign-up`, `refresh`, and `sign-out` via `POST /api/auth/session`.
 - **`REQ-002`**: Validate stored sessions, refresh tokens expiring within 60 seconds, and preserve stored sessions on `503` upstream outages while clearing them on `400`/`401`.
 - **`REQ-003`**: Trigger offline queue synchronization (`syncPending`, `syncPendingSentences`, `syncPreferences`, `fetchAllWordsFromApi`, `broadcastHighlights`) immediately after extension sign-in.
-- **`REQ-023`**: Link Web and Extension sessions only on the configured origin; coordinate refresh and linked sign-out, and require a user choice before switching a different account.
+- **`REQ-023`** applies the [linked-session rules](../../product/requirements.md#accounts-and-continuity) only to the configured Lingora origin. See the account-switching and recovery scenarios below.
 
 ## 9. Business Rules
 
-- **`BR-AUTH-001`**: Email must be `1..254` trimmed chars containing `@`; password must be `6..256` chars; `refreshToken` and `accessToken` must be non-empty strings `<= 4096` chars (`apps/web/src/features/auth/server.ts:20-45`).
+- **`BR-AUTH-001`** applies the [email and password limits](../../product/requirements.md#account-access-and-dictionary-audio) before authentication. Access and refresh tokens must each contain 1–4,096 characters when required.
 - **`BR-AUTH-002`**: Server `SILICONFLOW_API_KEY` is only unlocked when `userClient(request)` verifies a valid Bearer token (`apps/web/src/features/translation/server.ts:276`).
 - **Database Trigger Rule (`BR-DECK-001`)**: Inserting a row into `auth.users` fires `auth_user_default_deck` (`ensure_default_deck()`), inserting `('My words')` into `public.decks`.
 

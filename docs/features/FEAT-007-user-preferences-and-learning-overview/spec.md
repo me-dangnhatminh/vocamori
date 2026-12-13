@@ -4,8 +4,8 @@ title: User Preferences Synchronization & Learning Center Dashboard
 type: feature-spec
 status: draft
 owner: shared-domain
-version: 1.0.0
-last_reviewed: 2026-10-28
+version: 1.0.1
+last_reviewed: 2026-12-13
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -67,7 +67,7 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 
 - **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the 26 allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
 - **`REQ-022`**: Compute and display `wordCount`, `sentenceCount`, `deckCount`, `dueCount`, `newCount`, `masteredCount`, `reviewsLast7Days`, and the 12 most recent activities (`word`, `sentence`, `review`) at `/home` via `GET /api/learning/overview`.
-- **`REQ-024`**: Store an interface language independently from the translation target; choose `vi` or `en` and default from the browser language when unset. Localization coverage is partial.
+- **`REQ-024`** applies the [interface language preference](../../product/requirements.md#preferences-and-progress) to localized controls. See Known Gaps for remaining coverage.
 - When no preference is stored, selection auto-translation defaults to `false` and the highlight style defaults to `text-color`. Existing stored choices remain in effect.
 
 ## 9. Business Rules
@@ -90,8 +90,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
     - `recallSettings`: at most 500 Deck-name entries, each a validated Recall setup or `null` to remove that Deck's setup. Web retains owner-scoped pending changes locally and retries after reconnecting; the server atomically merges each Deck entry so different Deck edits do not replace one another. Extension keeps this Web-only setting out of `chrome.storage.sync` to avoid its per-item quota.
 - **All-or-Nothing Validation (`preferences/index.ts:84`)**: Unknown keys are silently stripped, but if any recognized key has an invalid type or violates bounds, `sanitizePreferenceSettings` returns `null` and `PATCH /api/preferences` returns HTTP `400` `{ error: "Invalid preferences" }`.
 - The Web `/settings` page exposes language, text and caption engines, and `siliconflowModel`. The Web and Extension translation services forward that model for SiliconFlow requests; an explicit Extension request model takes precedence. Caption caches are invalidated or keyed when the model changes. The Extension obtains settings through the existing preference sync.
-- **Non-Destructive Deck Sync (`BR-DECK-002`)**: Updating `user_preferences.settings.vocabularyDecks` triggers `sync_preference_decks()`, which inserts any new deck names into `public.decks` and never deletes existing decks.
-- **Mutually Exclusive `dueCount` and `newCount` (`BR-SRS-001`)**: In `learning_overview()`, `dueCount` counts words where `review_stage <> 'new' and due_at <= now()`, while `newCount` counts words where `review_stage = 'new'`.
+- **`BR-DECK-002`** applies the [Deck synchronization rule](../../product/requirements.md#vocabulary-and-decks) when `sync_preference_decks()` processes a preference update.
+- **`BR-SRS-001`** supplies the [due and new word definitions](../../product/requirements.md#scheduling-and-study-eligibility) for `dueCount` and `newCount` in `learning_overview()`.
 
 ## 10. Main Flows
 

@@ -4,8 +4,8 @@ title: Vocabulary Shelf, Deck Management & Offline-First Synchronization
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.0
-last_reviewed: 2026-10-28
+version: 1.0.1
+last_reviewed: 2026-12-13
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -66,7 +66,7 @@ Enable learners to capture words and sentences in context from any video or webp
 ## 8. Functional Requirements
 
 - **`REQ-008`**: Store, list (offset, microsecond cursor, and `?view=terms`), update, and delete saved words normalized via `ensure_lexemes` and `upsert_user_vocabs`. Editing a surface form retains the existing lemma, registers the new form with `ensure_lexemes`, and preserves SRS; changing language or part of speech selects the corresponding lexeme under the same lemma. The existing lexeme and target-language uniqueness rule returns HTTP 409 on collision.
-- **`REQ-009`**: Create, list (with word counts), rename, and delete custom Decks, preserving the immutable `"My words"` default deck.
+- **`REQ-009`** exposes [Deck management](../../product/requirements.md#saving-and-organizing-material) in the library. Show the active destination and distinguish the protected Deck when presenting actions.
 - **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. Checking, revealing, and retrying are temporary. The current interface also offers a separate grade submission, which persists a schedule under the behavior recorded in [CONFLICT-021](../../governance/conflicts.md#conflict-021-saved-sentence-review-specification-drift).
 - **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
@@ -84,8 +84,8 @@ Enable learners to capture words and sentences in context from any video or webp
 
 - **`BR-VOCAB-001`**: Words are deduplicated per user by `(user_id, lexeme_id, target_language_code)` where `lexeme_id` is `(language_code, lemma_key, part_of_speech)`.
 - **`BR-VOCAB-002`**: `upsert_user_vocabs` only overwrites fields when `excluded.saved_at >= vocabs.saved_at` (or when existing optional fields are empty) and never resets SRS columns.
-- **`BR-VOCAB-003`**: Account-owned queues are isolated by `ownerId`; ownerless words are imported only after an explicit user choice, or retained locally. Ownerless sentence behavior remains unchanged.
-- **`BR-DECK-001`**: `"My words"` cannot be renamed or deleted. Deck names are `1..60` NFC chars, case-insensitively unique per user, max 500 decks. Deleting a deck moves its words to `"My words"`.
+- **`BR-VOCAB-003`** applies the [import and ownership rules](../../product/requirements.md#vocabulary-and-decks) when an account signs in. Keep pending changes partitioned by `ownerId`.
+- **`BR-DECK-001`** applies the [Deck naming, quota and deletion rules](../../product/requirements.md#vocabulary-and-decks) to both the Web library and Extension. See `AC-003-03` and `AC-003-09` for protected names and legacy casing.
 - **`BR-DECK-002`**: `sync_preference_decks()` only inserts new decks from `user_preferences.settings.vocabularyDecks` and never deletes existing decks.
 
 ## 10. Main Flows
