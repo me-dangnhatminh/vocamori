@@ -1,12 +1,23 @@
-import { isRecord, vocabularyIdentity, type DataRecord, type PendingUndoDeletion, type SavedWord, type Session } from "@lingora/shared";
-import { readLocal, STORAGE_KEYS, withSavedWordsMutation, writeLocal } from "../../shared/storage";
+import { canUndo, undoDeadline, UNDO_EXPIRED, isRecord, vocabularyIdentity, type DataRecord, type PendingUndoDeletion, type SavedWord, type Session } from "@lingora/shared";
+import { readLocal, STORAGE_KEYS, withSavedWordsMutation, writeLocal } from "../../platform/storage";
 import { broadcastHighlights, handleVocabulary, isWordSaveInFlight } from "./background";
-import { apiRequest } from "../../shared/api";
+import { apiRequest } from "../auth/session";
 
 type Sender = { id?: string; frameId?: number; url?: string; tab?: { id?: number; url?: string } };
-type AuthHandler = { handle(message: DataRecord): Promise<DataRecord | null> };
 type DeletionNotice = { id: string; ownerId: string | null; word: string; message: string };
 let flushing: Promise<void> | null = null;
+let scheduled: { deadline: number; timer: ReturnType<typeof setTimeout> } | undefined;
+
+function scheduleUndoFlush(deadline: number): void {
+  if (scheduled && scheduled.deadline <= deadline) return;
+  if (scheduled) clearTimeout(scheduled.timer);
+  const timer = setTimeout(() => {
+    scheduled = undefined;
+    void flushUndoDeletions().catch(() => {});
+  }, Math.max(0, deadline - Date.now()));
+  scheduled = { deadline, timer };
+}
+
 
 function permitted(sender: Sender): boolean {
   if (sender.id !== chrome.runtime.id) return false;
@@ -17,13 +28,17 @@ function permitted(sender: Sender): boolean {
   } catch { return false; }
 }
 
-export async function flushUndoDeletions(auth: AuthHandler): Promise<void> {
+export async function flushUndoDeletions(): Promise<void> {
   if (flushing) return flushing;
   flushing = (async () => {
     const { session, pendingUndoDeletions = [] } = await readLocal<{ session?: Session; pendingUndoDeletions?: PendingUndoDeletion[] }>(
       [STORAGE_KEYS.session, STORAGE_KEYS.pendingUndoDeletions]);
     for (const item of pendingUndoDeletions) {
-      if (item.deadline > Date.now() || (item.ownerId && item.ownerId !== session?.userId)) continue;
+      if (item.ownerId && item.ownerId !== session?.userId) continue;
+      if (canUndo(item, Date.now())) {
+        scheduleUndoFlush(item.deadline);
+        continue;
+      }
       const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
       if (item.ownerId && current?.userId !== item.ownerId) continue;
       // Old operations without a revision cannot safely delete a remote row.
@@ -49,7 +64,7 @@ export async function flushUndoDeletions(auth: AuthHandler): Promise<void> {
         await handleVocabulary({ type: "delete-word", word: item.word, id: item.wordId, targetLanguage: item.targetLanguage,
           wordIdentity: item.wordIdentity, savedAt: item.savedAt, revision: item.revision,
           queueMutationId: item.queueMutationId, queuedSavedAt: item.queuedSavedAt, operationId: item.id },
-          { url: chrome.runtime.getURL("vocabulary.html") }, auth, item.ownerId);
+          { url: chrome.runtime.getURL("vocabulary.html") }, item.ownerId);
       }
       await withSavedWordsMutation(async () => {
         const latest = await readLocal<{ pendingUndoDeletions?: PendingUndoDeletion[] }>(STORAGE_KEYS.pendingUndoDeletions);
@@ -61,14 +76,14 @@ export async function flushUndoDeletions(auth: AuthHandler): Promise<void> {
   return flushing;
 }
 
-export async function handleUndoDeletion(message: DataRecord, sender: Sender, auth: AuthHandler): Promise<DataRecord> {
+export async function handleUndoDeletion(message: DataRecord, sender: Sender): Promise<DataRecord> {
   if (!permitted(sender)) throw new Error("Unsupported page");
   if (message.type === "list-word-deletion-candidates") {
     const word = typeof message.word === "string" ? message.word.trim().normalize("NFC").toLocaleLowerCase() : "";
     const target = typeof message.targetLanguage === "string" ? message.targetLanguage : undefined;
     if (!word || word.length > 100) throw new Error("Invalid word");
     const owner = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId || null;
-    const result = await handleVocabulary({ type: "list-words" }, { url: chrome.runtime.getURL("vocabulary.html") }, auth);
+    const result = await handleVocabulary({ type: "list-words" }, { url: chrome.runtime.getURL("vocabulary.html") });
     let complete = !owner;
     const matchedIds = new Set<string>();
     if (owner) {
@@ -109,7 +124,7 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender, au
     }
     if (message.type === "cancel-word-deletion") {
       const item = pendingUndoDeletions.find(entry => entry.id === message.operationId && entry.ownerId === ownerId);
-      if (!item || item.deadline <= Date.now()) throw new Error("The Undo period has ended.");
+      if (!item || !canUndo(item, Date.now())) throw new Error(UNDO_EXPIRED);
       await writeLocal({ [STORAGE_KEYS.pendingUndoDeletions]: pendingUndoDeletions.filter(entry => entry.id !== item.id) });
       return { ok: true };
     }
@@ -134,13 +149,13 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender, au
         savedAt !== undefined && !item.queueMutationId && item.savedAt === savedAt));
     if (!wordId && !queued) throw new Error("Refresh this word before deleting it.");
     const operation: PendingUndoDeletion = { id: crypto.randomUUID(), ownerId, word, ...(wordId ? { wordId } : {}), ...(targetLanguage ? { targetLanguage } : {}), ...(identity ? { wordIdentity: identity } : {}), ...(savedAt !== undefined ? { savedAt } : {}), ...(revision ? { revision } : {}),
-      ...(queued?.queueMutationId ? { queueMutationId: queued.queueMutationId } : queued ? { queuedSavedAt: queued.savedAt } : {}), deadline: Date.now() + 5000 };
+      ...(queued?.queueMutationId ? { queueMutationId: queued.queueMutationId } : queued ? { queuedSavedAt: queued.savedAt } : {}), deadline: undoDeadline(Date.now()) };
     await writeLocal({ [STORAGE_KEYS.pendingUndoDeletions]: [...pendingUndoDeletions, operation] });
     created = true;
     return { operation };
   });
   if (isRecord(result.operation)) {
-    const operationId = result.operation.id;
+    const { id: operationId, deadline } = result.operation;
     const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
     if ((current?.userId || null) !== (result.operation.ownerId || null)) {
       if (created) await withSavedWordsMutation(async () => {
@@ -149,8 +164,8 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender, au
       });
       throw new Error("Account changed");
     }
+    if (typeof deadline === "number") scheduleUndoFlush(deadline);
   }
   if (message.type !== "list-pending-undo") await broadcastHighlights();
-  if (message.type === "stage-word-deletion") setTimeout(() => { void flushUndoDeletions(auth).catch(() => {}); }, 5100);
   return result;
 }

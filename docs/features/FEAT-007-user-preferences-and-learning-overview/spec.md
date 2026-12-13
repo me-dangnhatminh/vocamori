@@ -22,6 +22,8 @@ related_docs:
 
 # FEAT-007: User Preferences Synchronization & Learning Center Dashboard
 
+Shared normalizes legacy or malformed stored values for reads and validates whole patches before writes. Web preference loading, optimistic updates and Recall configuration live in `features/preferences/`. Chrome persistence and synchronization live in the Extension preferences feature. During sign-in the worker attempts an owner-checked preference refresh after queue replay, including when sentence replay fails. The worker gates content patches to fields used by their surface and acknowledges them without returning cached account preferences.
+
 ## 1. Metadata
 - **Feature ID**: `FEAT-007`
 - **Status**: `draft` (retrospective specification of verified implementation)
@@ -44,7 +46,7 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 ## 5. Scope
 - Preference schema validation, highlight normalization, domain normalization, and legacy key migration (`packages/shared/src/preferences/index.ts`, `packages/shared/src/vocabulary/index.ts`).
 - Next.js preferences API (`GET/PATCH /api/preferences`, `apps/web/src/features/preferences/server.ts`) and trigger `preference_decks` (`sync_preference_decks()`).
-- Extension preference sync service (`apps/extension/src/features/preferences/background.ts`) and UI settings panels (`popup.ts`, `vocabulary.ts`).
+- Extension preference sync service (`apps/extension/src/features/preferences/background.ts`) and UI settings panels (`apps/extension/src/ui/popup/controller.ts`, `apps/extension/src/ui/sidepanel/controller.ts`).
 - Web Learning Center context (`LearningCenterContext.tsx`) and `/home` dashboard (`apps/web/src/app/home/page.tsx`, `overview-server.ts`, `public.learning_overview()`).
 
 ## 6. Out of Scope
@@ -97,7 +99,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
   - If called while signed in as `ownerId` but offline, changes are merged into `pendingPreferencesByOwner[ownerId]` so each user's unsynced preference changes remain isolated if accounts are switched before connectivity returns.
 
 ## 12. Edge Cases
-- **Serialized Preference Writes in Web Context (`LearningCenterContext.tsx:37, 194`)**: `updatePreferences` chains `PATCH /api/preferences` calls on `preferenceWrites.current` and increments `preferenceVersion.current` so an earlier initial `GET /api/preferences` response cannot overwrite a newer user toggle, and aborts if `ownerRef.current !== owner`.
+- **Serialized Web Preference Writes**: `features/preferences/use-preferences.ts` sequences patches and rejects late reads after an optimistic edit. Account changes abort pending reads and prevent earlier writes from applying their result to the current session.
 
 ## 13. Error Handling
 - `400 Bad Request`: `"Invalid JSON"`, `"Invalid preferences"` (empty or schema-invalid patch).
@@ -133,10 +135,10 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `apps/web/src/features/preferences/server.ts`
 - `apps/web/src/features/learning-center/overview-server.ts`
 - `apps/web/src/features/learning-center/LearningCenterContext.tsx`
-- `apps/web/src/features/learning-center/recall-settings-storage.ts`
+- `apps/web/src/features/preferences/recall-settings-storage.ts`
 - `apps/web/src/app/home/page.tsx`
 - `apps/extension/src/features/preferences/background.ts`
-- `apps/extension/src/shared/storage.ts`
+- `apps/extension/src/platform/storage/index.ts`
 - `supabase/migrations/20261025000000_core_v1.sql`
 - `supabase/migrations/20261026000000_learning_center.sql`
 - `supabase/migrations/20261028000000_vocab_sync_and_crud.sql`
@@ -151,7 +153,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `apps/extension/tests/shared-linguistics.test.cjs` (`"legacy settings migration preserves current Deck values and drops old keys"`)
 - `supabase/tests/learning_center.sql`
 - `apps/extension/tests/recall-settings-sync.test.cjs` (account isolation, retries, local unowned legacy preservation and per-Deck deletion)
-- `apps/extension/tests/preferences-owner-race.test.cjs` (Web-only Recall settings do not consume Chrome sync quota)
+- `apps/extension/tests/preferences-owner-race.test.cjs` (atomic rejection, restricted content patches, offline account projection, and Web-only Recall settings excluded from Chrome sync quota)
+- `apps/web/src/features/preferences/__tests__/use-preferences.test.tsx` (legacy cache, late reads, and optimistic language retry)
 - `supabase/tests/recall_preferences.sql` (atomic per-Deck merge and deletion)
 
 ## 19. Known Gaps
@@ -161,4 +164,3 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - Legacy unscoped `lingora-recall-settings-v1` remains on the device and is not automatically assigned to an account because its owner cannot be verified; new settings use owner-scoped keys.
 
 ## 20. Open Questions
-- Should `UserPreferencesState` in `LearningCenterContext.tsx` be unified with the Extension's full 23-key settings object in `@lingora/shared`?

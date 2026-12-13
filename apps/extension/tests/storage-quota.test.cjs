@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { buildSync } = require("esbuild");
 const { resolve } = require("node:path");
 
-const file = resolve(__dirname, "../src/ui/storage-quota.ts");
+const file = resolve(__dirname, "../src/ui/sidepanel/storage-quota.ts");
 const bundled = buildSync({ entryPoints: [file], bundle: true, platform: "node", format: "cjs", write: false }).outputFiles[0].text;
 const moduleShim = { exports: {} };
 new Function("exports", "require", "module", bundled)(moduleShim.exports, require, moduleShim);

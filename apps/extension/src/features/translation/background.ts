@@ -1,9 +1,10 @@
-import { analyzeSourceText, MAX_SELECTION_TRANSLATION_CHARS, normalizeTranslationEngine, SUPPORTED_LANGUAGES, type DataRecord } from "@lingora/shared";
-import { API_BASE_URL, apiRequest } from "../../shared/api";
-import { readLocal, readSync, STORAGE_KEYS } from "../../shared/storage";
+import { analyzeSourceText, MAX_SELECTION_TRANSLATION_CHARS, normalizeTranslationModel, normalizeTranslationEngine, SUPPORTED_LANGUAGE_CODES, translateWithGoogle, translateWithMyMemory, type DataRecord } from "@lingora/shared";
+import { API_BASE_URL } from "../../platform/api";
+import { apiRequest } from "../auth/session";
+import { readLocal, STORAGE_KEYS } from "../../platform/storage";
+import { readPreferences } from "../preferences/client";
 import { fetchDictionaryEntry } from "../dictionary/background";
 
-const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 type Sender = { url?: string; tab?: { id?: number; url?: string } };
@@ -28,83 +29,10 @@ interface DirectTranslateOutput {
   comparisons?: Array<{ engine: string; translation: string; latencyMs: number }>;
 }
 
-async function googleDirectTranslate(
-  text: string,
-  sourceLanguage: string,
-  targetLanguage: string,
-): Promise<{ translation: string; alternatives?: string[] }> {
-  const url = new URL("https://translate.googleapis.com/translate_a/single");
-  url.searchParams.set("client", "gtx");
-  url.searchParams.set("sl", sourceLanguage);
-  url.searchParams.set("tl", targetLanguage);
-  url.searchParams.append("dt", "t");
-  url.searchParams.append("dt", "bd");
-  url.searchParams.set("q", text);
+async function readDirectProvider(url: URL, errorMessage: string): Promise<unknown> {
   const response = await fetch(url.toString());
-  if (!response.ok) throw new Error("Google Translate request failed");
-  const data: unknown = await response.json();
-  const segments = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : [];
-  const translation = segments.length
-    ? segments.map(part => (Array.isArray(part) ? part[0] || "" : "")).join("").trim()
-    : "";
-  if (!translation) throw new Error("Google Translate returned empty translation");
-  const alternatives: string[] = [];
-  if (Array.isArray(data) && Array.isArray(data[1])) {
-    for (const posBlock of data[1]) {
-      if (Array.isArray(posBlock) && typeof posBlock[0] === "string" && Array.isArray(posBlock[1])) {
-        const terms = posBlock[1].filter((item): item is string => typeof item === "string").slice(0, 4);
-        if (terms.length) alternatives.push(`${posBlock[0]}: ${terms.join(", ")}`);
-      }
-    }
-  }
-  return { translation, ...(alternatives.length ? { alternatives } : {}) };
-}
-
-async function myMemoryDirectTranslate(
-  text: string,
-  sourceLanguage: string,
-  targetLanguage: string,
-): Promise<{ translation: string }> {
-  const encoder = new TextEncoder();
-  const chunks: string[] = [];
-  let chunk = "";
-  let bytes = 0;
-  for (const character of text) {
-    const size = encoder.encode(character).length;
-    if (bytes + size > 460) {
-      const split = chunk.lastIndexOf(" ");
-      if (split > 0) {
-        chunks.push(chunk.slice(0, split + 1));
-        chunk = chunk.slice(split + 1);
-        bytes = encoder.encode(chunk).length;
-      } else {
-        chunks.push(chunk);
-        chunk = "";
-        bytes = 0;
-      }
-    }
-    chunk += character;
-    bytes += size;
-  }
-  if (chunk) chunks.push(chunk);
-  const translated: string[] = [];
-  for (const part of chunks) {
-    const url = new URL("https://api.mymemory.translated.net/get");
-    url.searchParams.set("q", part);
-    url.searchParams.set("langpair", `${sourceLanguage}|${targetLanguage}`);
-    const response = await fetch(url.toString());
-    if (!response.ok) throw new Error("MyMemory request failed");
-    const data = (await response.json()) as {
-      responseStatus?: number;
-      responseData?: { translatedText?: string };
-    };
-    const translation = data.responseData?.translatedText?.trim();
-    if (Number(data.responseStatus) !== 200 || !translation || translation.startsWith("MYMEMORY WARNING")) {
-      throw new Error("MyMemory translation unavailable");
-    }
-    translated.push(translation);
-  }
-  return { translation: translated.join(" ") };
+  if (!response.ok) throw new Error(errorMessage);
+  return response.json();
 }
 
 async function libreDirectTranslate(
@@ -165,11 +93,10 @@ async function directFallbackTranslate(
   model?: string,
 ): Promise<DirectTranslateOutput> {
   const runners: Record<string, () => Promise<{ translation: string; alternatives?: string[] }>> = {
-    google: () => googleDirectTranslate(text, sourceLanguage, targetLanguage),
+    google: () => translateWithGoogle(text, sourceLanguage, targetLanguage, readDirectProvider),
     siliconflow: () => siliconFlowDirectTranslate(text, sourceLanguage, targetLanguage, apiKey, model),
-    mymemory: () => myMemoryDirectTranslate(text, sourceLanguage, targetLanguage),
+    mymemory: () => translateWithMyMemory(text, sourceLanguage, targetLanguage, readDirectProvider),
     libretranslate: () => libreDirectTranslate(text, sourceLanguage, targetLanguage),
-    microsoft: () => googleDirectTranslate(text, sourceLanguage, targetLanguage),
   };
   const order = [
     preferredEngine,
@@ -202,9 +129,8 @@ export function createTranslationService() {
 
   const preferredModel = async (): Promise<string | undefined> => {
     try {
-      const { siliconflowModel } = await readSync({ siliconflowModel: "" });
-      return typeof siliconflowModel === "string" && siliconflowModel.trim().length <= 100
-        ? siliconflowModel.trim() || undefined : undefined;
+      const { siliconflowModel } = await readPreferences();
+      return normalizeTranslationModel(siliconflowModel);
     } catch { return undefined; }
   };
 
@@ -311,9 +237,9 @@ export function createTranslationService() {
       word.length > 100 ||
       (!singleWord && !validPhrase) ||
       typeof sourceLanguage !== "string" ||
-      !LANGUAGES.has(sourceLanguage) ||
+      !SUPPORTED_LANGUAGE_CODES.has(sourceLanguage) ||
       typeof language !== "string" ||
-      !LANGUAGES.has(language)
+      !SUPPORTED_LANGUAGE_CODES.has(language)
     ) {
       throw new Error("Invalid word or language");
     }
@@ -355,9 +281,9 @@ export function createTranslationService() {
       !text ||
       text.length > MAX_SELECTION_TRANSLATION_CHARS ||
       typeof sourceLanguage !== "string" ||
-      !LANGUAGES.has(sourceLanguage) ||
+      !SUPPORTED_LANGUAGE_CODES.has(sourceLanguage) ||
       typeof language !== "string" ||
-      !LANGUAGES.has(language)
+      !SUPPORTED_LANGUAGE_CODES.has(language)
     ) {
       throw new Error("Select up to 2,000 characters and check the language settings.");
     }
@@ -396,11 +322,11 @@ export function createTranslationService() {
     const engine = normalizeTranslationEngine(message.engine);
     if (
       !source ||
-      source.length > 2000 ||
+      source.length > MAX_SELECTION_TRANSLATION_CHARS ||
       typeof language !== "string" ||
-      !LANGUAGES.has(language) ||
+      !SUPPORTED_LANGUAGE_CODES.has(language) ||
       typeof sourceLanguage !== "string" ||
-      !LANGUAGES.has(sourceLanguage)
+      !SUPPORTED_LANGUAGE_CODES.has(sourceLanguage)
     ) {
       throw new Error("Invalid caption or language");
     }

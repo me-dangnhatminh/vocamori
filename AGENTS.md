@@ -25,7 +25,7 @@ This file is the root entry point for all AI coding agents (`CLAUDE.md`, Cursor,
 
 ## 1. Agent Mission
 
-Maintain and evolve **Lingora**—a cross-platform language-learning system consisting of a Next.js 15 web application (`apps/web`), a WXT Manifest V3 Chrome extension (`apps/extension`), a pure TypeScript domain library (`packages/shared`), a zero-dependency React/CSS design system (`packages/ui`), and a Supabase PostgreSQL + OntoLex-Lemon database (`supabase/`).
+Maintain and evolve **Lingora**—a cross-platform language-learning system consisting of a Next.js 15 web application (`apps/web`), a WXT Manifest V3 Chrome extension (`apps/extension`), a pure TypeScript domain library (`packages/shared`), a zero-dependency React/CSS design system (`packages/ui`), shared learning components (`packages/learning-ui`), and a Supabase PostgreSQL + OntoLex-Lemon database (`supabase/`).
 
 Every change you make must preserve:
 1. **Strict monorepo boundaries** (enforced by automated tests in `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/extension/tests/src-architecture.test.cjs`).
@@ -79,14 +79,16 @@ Authority is **domain-based**, not a flat global ranking (see [`docs/INDEX.md`](
 lingora-workspace/
 ├── AGENTS.md                  # Canonical AI agent instructions (referenced by CLAUDE.md)
 ├── CLAUDE.md                  # Pointer to AGENTS.md (preserve compatibility)
+├── .agents/skills/            # Optional GitNexus skills
 ├── README.md                  # Human quickstart & workspace overview (Vietnamese)
 ├── docs/                      # Canonical AI-first documentation system (start at docs/INDEX.md)
 ├── apps/
 │   ├── web/                   # Next.js 15 App Router (UI pages + /api/* route handlers)
-│   └── extension/             # WXT Chrome MV3 extension (entrypoints/, src/background, content, features, shared, ui)
+│   └── extension/             # WXT Chrome MV3 extension (entrypoints/, src/background, platform, features, ui, content)
 ├── packages/
 │   ├── shared/                # @lingora/shared — 100% pure isomorphic TS (zero deps, no DOM/Chrome/React)
-│   └── ui/                    # @lingora/ui — CSS tokens, brand SVGs, React 19 UI components (.lg-* prefix)
+│   ├── ui/                    # @lingora/ui — CSS tokens, brand SVGs, React 19 primitives (.lg-* prefix)
+│   └── learning-ui/           # @lingora/learning-ui — shared product presentation
 ├── supabase/
 │   ├── config.toml            # Local Supabase CLI stack config (Postgres 17, ports 55320-55329)
 │   ├── migrations/            # Ordered SQL schema, RLS policies, triggers, and security-definer RPCs
@@ -94,7 +96,7 @@ lingora-workspace/
 └── scripts/                   # Local Supabase helpers + isolated doc validator (validate-docs.mjs)
 ```
 
-> **Optional GitNexus Support**: `.claude/skills/gitnexus-*` contains optional skills for querying a GitNexus knowledge graph if `.gitnexus/` is initialized in the environment. If `.gitnexus/` is absent, use standard file search and [`docs/INDEX.md`](docs/INDEX.md).
+> **Optional GitNexus Support**: `.agents/skills/gitnexus-*` contains optional skills for querying a GitNexus knowledge graph if `.gitnexus/` is initialized in the environment. If `.gitnexus/` is absent, use standard file search and [`docs/INDEX.md`](docs/INDEX.md).
 
 ---
 
@@ -111,12 +113,13 @@ lingora-workspace/
 1. **Enforce Monorepo Import Boundaries** (`BR-ARCH-001`..`BR-ARCH-004`):
    - `packages/shared` MUST NOT import `chrome`, `next`, `react`, `react-dom`, `window`/`document`, or any `@lingora/*` package.
    - `packages/ui` MUST NOT import from `apps/web` or `apps/extension`.
-   - `apps/web` and `apps/extension` MUST NOT import from each other.
+   - `packages/learning-ui` may import `packages/ui` and `packages/shared`. Packages must not import application code.
+   - `apps/web` and `apps/extension` may import all three packages and MUST NOT import from each other.
    - Next.js API route files (`apps/web/src/app/api/**/route.ts`) MUST declare `export const runtime = "nodejs"` and delegate logic to `apps/web/src/features/**/server.ts`.
    - Extension source files under `apps/extension/src/` MUST remain pure TypeScript (`.ts`/`.tsx` — no `.js` files).
 2. **Preserve DOM & Layout Invariants Tested by Automated Suites**:
-   - In `apps/extension/src/content/youtube.ts`, `.caption` (`box`) MUST remain `shadow.children[1]` with exactly two children (`.original`, `.translation`).
-   - In `apps/extension/src/ui/react/VocabularyMarkup.tsx`, `.rail-close` MUST stay inside `<aside class="side-rail top-nav">` immediately following `</main>`.
+   - In `apps/extension/src/content/youtube/index.ts`, `.caption` (`box`) MUST remain `shadow.children[1]` with exactly two children (`.original`, `.translation`).
+   - In `apps/extension/src/ui/sidepanel/VocabularyMarkup.tsx`, `.rail-close` MUST stay inside `<aside class="side-rail top-nav">` immediately following `</main>`.
 3. **Respect Security Boundaries**:
    - Never introduce `SUPABASE_SERVICE_ROLE_KEY` into `apps/web` or `apps/extension`. All user data access must flow through `userClient(request)` with JWT verification and PostgreSQL RLS (`(select auth.uid()) = user_id`) or `security definer` RPCs that explicitly verify `auth.uid()`.
    - Never weaken `apps/extension/scripts/package_extension.py` security checks.

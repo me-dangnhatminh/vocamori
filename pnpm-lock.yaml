@@ -178,6 +178,9 @@ importers:
 
   apps/extension:
     dependencies:
+      '@lingora/learning-ui':
+        specifier: workspace:*
+        version: link:../../packages/learning-ui
       '@lingora/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -212,6 +215,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@lingora/learning-ui':
+        specifier: workspace:*
+        version: link:../../packages/learning-ui
       '@lingora/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -264,6 +270,25 @@ importers:
       vitest:
         specifier: ^2.1.9
         version: 2.1.9(@types/node@22.20.5)(jsdom@26.1.0(supports-color@7.2.0))(lightningcss@1.33.0)(supports-color@7.2.0)
+
+  packages/learning-ui:
+    dependencies:
+      '@lingora/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@lingora/ui':
+        specifier: workspace:*
+        version: link:../ui
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.0
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
 
   packages/shared:
     devDependencies:

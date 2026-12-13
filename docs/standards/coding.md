@@ -55,8 +55,8 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 3. **Extension Entrypoint & UI Conventions**:
    - `apps/extension/entrypoints/**` contains only WXT entrypoint wiring (`defineBackground`, `defineContentScript`, `createRoot`).
    - All Lucide SVG icons used in the extension must live in `apps/extension/src/ui/icons.ts` (never as a separate `public/icons.js` script tag; verified by `src-architecture.test.cjs:69`).
-   - Do **not** alter the child index of `.caption` (`box`) inside the YouTube content script Shadow DOM (`apps/extension/src/content/youtube.ts:48`): `box` MUST remain `shadow.children[1]` with two children (`.original`, `.translation`).
-   - Do **not** move `.rail-close` outside `<aside class="side-rail top-nav">` in `apps/extension/src/ui/react/VocabularyMarkup.tsx` (`sidepanel-layout.test.cjs`).
+   - Do **not** alter the child index of `.caption` (`box`) inside the YouTube content script Shadow DOM (`apps/extension/src/content/youtube/index.ts:48`): `box` MUST remain `shadow.children[1]` with two children (`.original`, `.translation`).
+   - Do **not** move `.rail-close` outside `<aside class="side-rail top-nav">` in `apps/extension/src/ui/sidepanel/VocabularyMarkup.tsx` (`sidepanel-layout.test.cjs`).
 
 ---
 

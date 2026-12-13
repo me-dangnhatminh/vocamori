@@ -64,6 +64,25 @@ test("session bridge accepts only the configured top-level origin and protects a
   assert.deepEqual([...(await send({ type: "bridge-status" })).signedOutUserIds], ["user-a"], "another account must not erase the sign-out marker");
 });
 
+test("sign-in refreshes the new owner's preferences when sentence replay fails", async () => {
+  const session = { userId: "user-b", email: "b@example.test", accessToken: "access", refreshToken: "refresh" };
+  const state = {};
+  const { createAuthService } = load("src/features/auth/background.ts", {
+    chrome: { storage: { local: storageArea(state) } },
+    fetch: async () => ({ ok: true, json: async () => ({ session }) }),
+  });
+  const steps = [];
+  const auth = createAuthService({
+    syncPending: async () => { steps.push("words"); },
+    syncPendingSentences: async () => { steps.push("sentences"); throw new Error("Offline"); },
+    syncPreferences: async owner => { steps.push(owner); assert.equal(state.session.userId, owner); },
+    fetchAllWordsFromApi: async () => assert.fail("A failed replay should skip cache warmup"),
+    broadcastHighlights: async () => { steps.push("highlights"); },
+  });
+  assert.equal((await auth.handle({ type: "sign-in" })).email, session.email);
+  assert.deepEqual(steps, ["words", "sentences", "user-b", "highlights"]);
+});
+
 test("simultaneous background callers share one refresh token rotation", async () => {
   const state = { session: { userId: "user-a", email: "a@example.test", accessToken: "old", refreshToken: "old-refresh", expiresAt: 1 } };
   let calls = 0;
@@ -73,7 +92,7 @@ test("simultaneous background callers share one refresh token rotation", async (
     await new Promise(resolve => setTimeout(resolve, 10));
     return { ok: true, json: async () => ({ session: { userId: "user-a", email: "a@example.test", accessToken: "new", refreshToken: "new-refresh", expiresAt: Math.floor(Date.now() / 1000) + 3600 } }) };
   };
-  const api = load("src/shared/api.ts", { chrome, fetch, setTimeout, clearTimeout, AbortController, Date });
+  const api = load("src/features/auth/session.ts", { chrome, fetch, setTimeout, clearTimeout, AbortController, Date });
   const [first, second] = await Promise.all([api.getCurrentSession("user-a"), api.getCurrentSession("user-a")]);
   assert.equal(calls, 1);
   assert.equal(first.refreshToken, "new-refresh");
@@ -122,7 +141,7 @@ function memoryStorage() {
 
 test("queued Web sign-out stores only session ID and retries after reconnect", async () => {
   const storage = memoryStorage();
-  const { queueExtensionSignOut, flushExtensionSignOuts } = load("../web/src/features/learning-center/pending-extension-signout.ts", {});
+  const { queueExtensionSignOut, flushExtensionSignOuts } = load("../web/src/features/auth/pending-extension-signout.ts", {});
   const session = { userId: "user-a", accessToken: jwtFor(oldSessionId), refreshToken: "private-refresh" };
   assert.equal(queueExtensionSignOut(storage, session), oldSessionId);
   assert.equal(storage.getItem(storage.key(0)), oldSessionId);
@@ -187,7 +206,7 @@ test("queued sign-out rechecks session after background routing", async () => {
 
 test("queued sign-out survives a failed retry and never signs out a different account", async () => {
   const storage = memoryStorage();
-  const { queueExtensionSignOut, flushExtensionSignOuts } = load("../web/src/features/learning-center/pending-extension-signout.ts", {});
+  const { queueExtensionSignOut, flushExtensionSignOuts } = load("../web/src/features/auth/pending-extension-signout.ts", {});
   queueExtensionSignOut(storage, { userId: "user-a", accessToken: jwtFor(oldSessionId), refreshToken: "private" });
   assert.equal(await flushExtensionSignOuts(storage, { userId: "user-a" }, async () => null), null);
   assert.equal(storage.length, 1, "a transient failure keeps the request for another attempt");
@@ -227,14 +246,14 @@ test("explicit Web recovery replaces an older session of the same account", asyn
 
 test("a sign-out event for an old session is ignored by a new session of the same user", () => {
   const window = { location: { origin: "https://lingora.test" } };
-  const { isExtensionSignOut } = load("../web/src/features/learning-center/extension-session.ts", { window });
+  const { isExtensionSignOut } = load("../web/src/features/auth/extension-session.ts", { window });
   const event = { source: window, origin: "https://lingora.test", data: { channel: "lingora.auth.v1", direction: "extension", event: "signed-out", userId: "user-a", sessionId: oldSessionId } };
   assert.equal(isExtensionSignOut(event, "user-a", jwtFor(oldSessionId)), true);
   assert.equal(isExtensionSignOut(event, "user-a", jwtFor(newSessionId)), false);
 });
 
 test("standalone Web refresh is serialized across tabs and cannot resurrect sign-out", async () => {
-  const { refreshStandaloneSession } = load("../web/src/features/learning-center/standalone-session.ts", {});
+  const { refreshStandaloneSession } = load("../web/src/features/auth/standalone-session.ts", {});
   const storage = memoryStorage();
   const old = { userId: "user-a", email: "a@example.test", accessToken: jwtFor(oldSessionId), refreshToken: "old", expiresAt: 1 };
   const next = { ...old, refreshToken: "new", expiresAt: Math.floor(Date.now() / 1000) + 3600 };

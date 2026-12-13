@@ -17,9 +17,9 @@ test("existing extension and Learning Center API paths keep their methods and de
     ["src/app/api/dictionary/audio/route.ts", ["GET"], "features/dictionary/server", ["handleDictionaryAudioRequest"]],
     ["src/app/api/learning/overview/route.ts", ["GET"], "features/learning-center/overview-server", ["handleLearningOverviewRequest"]],
     ["src/app/api/reviews/route.ts", ["GET", "POST"], "features/learning-center/reviews-server", ["handleListReviewsRequest", "handleReviewRequest"]],
-    ["src/app/api/sentences/route.ts", ["GET", "POST"], "features/learning-center/sentences-server", ["handleListSentencesRequest", "handleSaveSentenceRequest"]],
-    ["src/app/api/sentences/[id]/route.ts", ["DELETE"], "features/learning-center/sentences-server", ["handleDeleteSentenceRequest"]],
-    ["src/app/api/decks/route.ts", ["GET", "POST", "PATCH", "DELETE"], "features/learning-center/decks-server", ["handleListDecksRequest", "handleCreateDeckRequest", "handleRenameDeckRequest", "handleDeleteDeckRequest"]],
+    ["src/app/api/sentences/route.ts", ["GET", "POST"], "features/vocabulary/sentences-server", ["handleListSentencesRequest", "handleSaveSentenceRequest"]],
+    ["src/app/api/sentences/[id]/route.ts", ["DELETE"], "features/vocabulary/sentences-server", ["handleDeleteSentenceRequest"]],
+    ["src/app/api/decks/route.ts", ["GET", "POST", "PATCH", "DELETE"], "features/vocabulary/decks-server", ["handleListDecksRequest", "handleCreateDeckRequest", "handleRenameDeckRequest", "handleDeleteDeckRequest"]],
   ];
 
   for (const [path, methods, featureModule, handlers] of routes) {
@@ -58,7 +58,7 @@ test("web and extension consume the shared design tokens", () => {
   const packageJson = JSON.parse(read("package.json"));
   const tokens = readFileSync(resolve(__dirname, "../../../packages/ui/src/styles/tokens.css"), "utf8");
   const webLayout = read("src/app/layout.tsx");
-  const popup = readFileSync(resolve(__dirname, "../entrypoints/popup/main.tsx"), "utf8");
+  const popup = readFileSync(resolve(__dirname, "../src/ui/popup/Popup.tsx"), "utf8");
 
   assert.equal(packageJson.dependencies["@lingora/ui"], "workspace:*");
   assert.match(tokens, /--color-bg-surface/);

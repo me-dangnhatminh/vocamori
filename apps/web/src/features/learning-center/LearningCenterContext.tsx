@@ -1,25 +1,17 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { resolveUiLanguage, sanitizePreferenceSettings, sessionIdFromAccessToken, t, translateFixedUi, type Session, type UiLanguage } from "@lingora/shared";
-import { parseStoredSession, sessionNeedsRefresh } from "./session";
-import { refreshStandaloneSession } from "./standalone-session";
-import { isExtensionSignOut, requestExtensionSession } from "./extension-session";
-import { clearExtensionSignOut, flushExtensionSignOuts, queueExtensionSignOut } from "./pending-extension-signout";
+import { sessionIdFromAccessToken, sessionNeedsRefresh, t, translateFixedUi, type Session, type UiLanguage, type UserPreferences } from "@lingora/shared";
+import { parseStoredSession } from "../auth/session";
+import { refreshStandaloneSession } from "../auth/standalone-session";
+import { isExtensionSignOut, requestExtensionSession } from "../auth/extension-session";
+import { usePreferences } from "../preferences/use-preferences";
+import { clearExtensionSignOut, flushExtensionSignOuts, queueExtensionSignOut } from "../auth/pending-extension-signout";
 
 interface LearningCenterUser {
   id: string;
   email: string;
 }
-
-export interface UserPreferencesState {
-  sourceLanguage: string; targetLanguage: string; translationEngine: string; captionEngine: string; siliconflowModel: string;
-  pronunciationAccent: "US" | "UK"; subtitleMode: "bilingual" | "multilingual" | "original" | "target" | "blur";
-  subtitleSpeed: number; subtitleSecondaryLanguage: string; subtitleFontSize: "sm" | "md" | "lg";
-  autoPauseSubtitle: boolean; activeDeck: string;
-  uiLanguage?: UiLanguage;
-}
-const DEFAULT_PREFERENCES: UserPreferencesState = { sourceLanguage: "en", targetLanguage: "vi", translationEngine: "google", captionEngine: "google", siliconflowModel: "", pronunciationAccent: "US", subtitleMode: "bilingual", subtitleSpeed: 1, subtitleSecondaryLanguage: "ja", subtitleFontSize: "md", autoPauseSubtitle: false, activeDeck: "My words" };
 
 interface LearningCenterContextValue {
   user: LearningCenterUser | null;
@@ -29,8 +21,8 @@ interface LearningCenterContextValue {
   signOut: () => Promise<void>;
   signingOut: boolean;
   getAccessToken: () => Promise<string | null>;
-  preferences: UserPreferencesState;
-  updatePreferences: (patch: Partial<UserPreferencesState>) => Promise<void>;
+  preferences: UserPreferences;
+  updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
   extensionAccount: { userId: string; email: string } | null;
   continueWithExtension: () => Promise<void>;
   uiLanguage: UiLanguage;
@@ -48,8 +40,6 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const [ready, setReady] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
-  const [preferences, setPreferences] = useState<UserPreferencesState>(DEFAULT_PREFERENCES);
-  const [uiLanguage, setUiLanguageState] = useState<UiLanguage>("en");
   const [extensionAccount, setExtensionAccount] = useState<{ userId: string; email: string } | null>(null);
   const [bridgeConflict, setBridgeConflict] = useState<string | null>(null);
   const [localWordCount, setLocalWordCount] = useState(0);
@@ -59,24 +49,10 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const bridgeAvailable = useRef(false);
   const sessionEpoch = useRef(0);
   const standaloneRefresh = useRef<Promise<Session | null> | null>(null);
-  const preferenceWrites = useRef<Promise<void>>(Promise.resolve());
-  const preferenceVersion = useRef(0);
   const ownerRef = useRef<string | undefined>(undefined);
   const sessionRef = useRef<Session | null>(null);
   ownerRef.current = signingOutRef.current ? undefined : user?.id;
   sessionRef.current = session;
-
-  const applyUiLanguage = useCallback((language: UiLanguage) => {
-    setUiLanguageState(language);
-    document.documentElement.lang = language;
-    try { window.localStorage.setItem("lingora-ui-language", language); } catch {}
-  }, []);
-
-  useEffect(() => {
-    let saved: string | null = null;
-    try { saved = window.localStorage.getItem("lingora-ui-language"); } catch {}
-    applyUiLanguage(resolveUiLanguage(saved, navigator.language));
-  }, [applyUiLanguage]);
 
   const storeSession = useCallback((value: Session, persist = true) => {
     sessionRef.current = value;
@@ -202,12 +178,6 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.storageArea !== window.localStorage) return;
-      if (event.key === "lingora-ui-language") {
-        const language = resolveUiLanguage(event.newValue, navigator.language);
-        setUiLanguageState(language);
-        document.documentElement.lang = language;
-        return;
-      }
       if (event.key !== SESSION_STORAGE_KEY || event.newValue !== null) return;
       const previous = parseStoredSession(event.oldValue);
       const current = sessionRef.current;
@@ -398,86 +368,14 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
     linkSession(result.session, status?.localWordCount || 0);
   }
 
-  const tokenRef = useRef(getAccessToken);
-  tokenRef.current = getAccessToken;
-  useEffect(() => {
-    let active = true;
-    const userId = user?.id;
-    setPreferences(DEFAULT_PREFERENCES);
-    if (!userId) return () => { active = false; };
-    const key = `lingora-preferences:${userId}`;
-    const version = preferenceVersion.current;
-    try {
-      const cached = sanitizePreferenceSettings(JSON.parse(window.localStorage.getItem(key) || "{}"));
-      if (cached) {
-        setPreferences({ ...DEFAULT_PREFERENCES, ...cached });
-        if (cached.uiLanguage === "vi" || cached.uiLanguage === "en") applyUiLanguage(cached.uiLanguage);
-      }
-    } catch { /* Fall back to defaults. */ }
-    void (async () => {
-      const token = await tokenRef.current();
-      if (!token) return;
-      const response = await fetch("/api/preferences", { headers: { Authorization: `Bearer ${token}` } });
-      if (!response.ok) return;
-      const result = await response.json() as { settings?: unknown };
-      const settings = sanitizePreferenceSettings(result.settings);
-      if (!active || !settings || version !== preferenceVersion.current) return;
-      setPreferences({ ...DEFAULT_PREFERENCES, ...settings });
-      if (settings.uiLanguage === "vi" || settings.uiLanguage === "en") applyUiLanguage(settings.uiLanguage);
-      try { window.localStorage.setItem(key, JSON.stringify(settings)); } catch {}
-    })().catch(() => {});
-    return () => { active = false; };
-  }, [applyUiLanguage, user?.id]);
-
-  useEffect(() => {
-    const owner = user?.id;
-    if (!owner) return;
-    const refreshLanguage = () => {
-      const version = preferenceVersion.current;
-      void (async () => {
-        const token = await tokenRef.current();
-        if (!token) return;
-        const response = await fetch("/api/preferences", { headers: { Authorization: `Bearer ${token}` } });
-        if (!response.ok) return;
-        const result = await response.json() as { settings?: unknown };
-        const settings = sanitizePreferenceSettings(result.settings);
-        if (ownerRef.current !== owner || version !== preferenceVersion.current || !settings) return;
-        if (typeof settings.activeDeck === "string") setPreferences(previous => ({ ...previous, activeDeck: settings.activeDeck as string }));
-        if (settings.uiLanguage === "en" || settings.uiLanguage === "vi") applyUiLanguage(settings.uiLanguage);
-      })().catch(() => {});
-    };
-    window.addEventListener("focus", refreshLanguage);
-    return () => window.removeEventListener("focus", refreshLanguage);
-  }, [applyUiLanguage, user?.id]);
-
-  const updatePreferences = useCallback(async (patch: Partial<UserPreferencesState>) => {
-    const owner = user?.id;
-    const clean = sanitizePreferenceSettings(patch);
-    if (!owner || !clean || !Object.keys(clean).length) throw new Error("Invalid preferences");
-    preferenceVersion.current++;
-    setPreferences(previous => ({ ...previous, ...clean }));
-    const operation = preferenceWrites.current.catch(() => {}).then(async () => {
-      if (ownerRef.current !== owner) throw new Error("Account changed.");
-      const token = await tokenRef.current();
-      if (!token) throw new Error("Sign in again to save preferences.");
-      if (ownerRef.current !== owner) throw new Error("Account changed.");
-      const response = await fetch("/api/preferences", { method: "PATCH", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(clean) });
-      const result = await response.json() as { settings?: unknown; error?: string };
-      if (!response.ok) throw new Error(result.error || "Unable to save preferences.");
-      const settings = sanitizePreferenceSettings(result.settings);
-      if (settings) try { window.localStorage.setItem(`lingora-preferences:${owner}`, JSON.stringify(settings)); } catch {}
-      if (linkedUser.current === owner) {
-        void requestExtensionSession("bridge-sync-preferences", { userId: owner });
-      }
-    });
-    preferenceWrites.current = operation;
-    return operation;
-  }, [user?.id]);
-
-  const setUiLanguage = useCallback(async (language: UiLanguage) => {
-    applyUiLanguage(language);
-    if (user) await updatePreferences({ uiLanguage: language });
-  }, [applyUiLanguage, updatePreferences, user]);
+  const { preferences, uiLanguage, updatePreferences, setUiLanguage } = usePreferences({
+    ownerId: user?.id,
+    getCurrentOwner: () => ownerRef.current,
+    getAccessToken,
+    onCloudChange(owner) {
+      if (linkedUser.current === owner) void requestExtensionSession("bridge-sync-preferences", { userId: owner });
+    },
+  });
 
   function recoverWebSession(): void {
     const current = sessionRef.current;

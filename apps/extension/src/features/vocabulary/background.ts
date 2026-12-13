@@ -1,6 +1,8 @@
-import { apiRequest } from "../../shared/api";
-import { computeSm2Review, isRecord, libraryDecks, vocabularyIdentity, type DataRecord, type PendingDeletion, type PendingReview, type PendingUndoDeletion, type SavedWord, type Session, type SrsRecord, type WordCache } from "@lingora/shared";
-import { STORAGE_KEYS, readLocal, withSavedWordsMutation, withSessionMutation, withSyncQueueMutation, writeLocal } from "../../shared/storage";
+import { isExtensionPanel, isWebPage } from "../../platform/messaging/sender";
+import { broadcastTabMessage } from "../../platform/messaging";
+import { apiRequest } from "../auth/session";
+import { canUndo, computeSm2Review, isRecord, libraryDecks, vocabularyIdentity, type DataRecord, type PendingDeletion, type PendingReview, type PendingUndoDeletion, type SavedWord, type Session, type SrsRecord, type WordCache } from "@lingora/shared";
+import { STORAGE_KEYS, readLocal, withSavedWordsMutation, withSessionMutation, withSyncQueueMutation, writeLocal } from "../../platform/storage";
 import { syncPreferences, withPreferencesSyncMutation } from "../preferences/background";
 import { quarantineRejected } from "./rejected-sync";
 import { invalidateSaveDeckFetch } from "./save-decks";
@@ -14,7 +16,6 @@ type Message = DataRecord & {
   id?: unknown;
   grade?: unknown;
 };
-type AuthHandler = { handle(message: DataRecord): Promise<DataRecord | null> };
 type PendingWordEdit = { mutationId: string; id: string; word: string; ownerId: string; editedAt: number; context: string; translation: string };
 
 const WORD_ID = /^[0-9a-f-]{36}$/i;
@@ -83,7 +84,7 @@ async function queueWord(item: SavedWord, ownerId?: string, cancelUndo = false, 
     if ((session?.userId || null) !== (ownerId || null)) throw new Error("Account changed");
     const identity = wordIdentity(item);
     const own = pendingUndoDeletions.filter(entry => entry.ownerId === (ownerId || null) && (!entry.wordIdentity || entry.wordIdentity === identity));
-    if (cancelUndo && own.some(entry => !entry.wordIdentity || entry.deadline <= Date.now())) throw new Error("Finish the pending deletion before saving this word.");
+    if (cancelUndo && own.some(entry => !entry.wordIdentity || !canUndo(entry, Date.now()))) throw new Error("Finish the pending deletion before saving this word.");
     const entries = Array.isArray(savedWords) ? savedWords : [];
     const existing = preservePending ? entries.find(entry => (entry.ownerId || null) === (ownerId || null) && wordIdentity(entry) === identity) : undefined;
     if (existing) item = { ...existing, deck: item.deck, savedAt: item.savedAt };
@@ -106,13 +107,14 @@ async function queueWord(item: SavedWord, ownerId?: string, cancelUndo = false, 
   await withSavedWordsMutation(() => preservePending ? withSyncQueueMutation(perform) : perform());
 }
 
-export async function fetchAllWordsFromApi(): Promise<SavedWord[]> {
+export async function fetchAllWordsFromApi(expectedOwner?: string): Promise<SavedWord[]> {
+  const userId = expectedOwner ?? (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId;
   const words: SavedWord[] = [];
   const seenCursors = new Set<string>();
   let offset: number | null = 0;
   let cursor: string | null = null;
   while (offset !== null) {
-    const result: DataRecord = await apiRequest(cursor ? `/api/words?cursor=${encodeURIComponent(cursor)}` : `/api/words?offset=${offset}`, {}, true);
+    const result: DataRecord = await apiRequest(cursor ? `/api/words?cursor=${encodeURIComponent(cursor)}` : `/api/words?offset=${offset}`, {}, true, undefined, userId);
     if (!Array.isArray(result.words)) throw new Error("Invalid vocabulary response");
     words.push(...result.words as SavedWord[]);
     if (typeof result.nextCursor === "string" && result.nextCursor) {
@@ -287,13 +289,22 @@ async function flushPending(): Promise<void> {
       });
       if (!ready.length) continue;
       const complete = async (item: SavedWord) => withSavedWordsMutation(async () => {
-        const { savedWords = [], pendingWordSaveClaims = [] } = await readLocal<{ savedWords?: SavedWord[]; pendingWordSaveClaims?: WordSaveClaim[] }>([STORAGE_KEYS.savedWords, "pendingWordSaveClaims"]);
+        const { savedWords = [], pendingWordSaveClaims = [], wordCache } = await readLocal<{
+          savedWords?: SavedWord[]; pendingWordSaveClaims?: WordSaveClaim[]; wordCache?: WordCache;
+        }>([STORAGE_KEYS.savedWords, "pendingWordSaveClaims", STORAGE_KEYS.wordCache]);
         const identity = wordIdentity(item);
         const remaining = savedWords.filter(entry => !(entry.ownerId === item.ownerId && wordIdentity(entry) === identity &&
           (item.queueMutationId ? entry.queueMutationId === item.queueMutationId : !entry.queueMutationId && entry.savedAt === item.savedAt)));
         const hasNewer = remaining.some(entry => entry.ownerId === session.userId && wordIdentity(entry) === identity);
-        await writeLocal({ [STORAGE_KEYS.savedWords]: remaining,
-          pendingWordSaveClaims: hasNewer ? pendingWordSaveClaims : pendingWordSaveClaims.filter(claim => claim.ownerId !== session.userId || claim.identity !== identity) });
+        const values: DataRecord = {
+          [STORAGE_KEYS.savedWords]: remaining,
+          pendingWordSaveClaims: hasNewer ? pendingWordSaveClaims : pendingWordSaveClaims.filter(claim => claim.ownerId !== session.userId || claim.identity !== identity),
+        };
+        if (wordCache?.userId === session.userId && Array.isArray(wordCache.terms)) {
+          // Keep the confirmed term visible after removing its queued copy.
+          values[STORAGE_KEYS.wordCache] = { ...wordCache, terms: uniqueTerms([wordCache.terms, [item.word]]) };
+        }
+        await writeLocal(values);
       });
       try {
         await apiRequest("/api/words", { method: "POST", body: JSON.stringify({ words: ready }) }, true, undefined, session.userId);
@@ -522,12 +533,7 @@ export async function broadcastHighlights(): Promise<void> {
         : (wordCache.words || []).map(item => item.word)
       : [];
   const words = await visibleTerms(cached, pending, session?.userId || null);
-  chrome.tabs.query({ url: ["http://*/*", "https://*/*"] }, tabs => {
-    for (const tab of tabs || []) {
-      if (typeof tab.id !== "number") continue;
-      chrome.tabs.sendMessage(tab.id, { type: "refresh-highlights", words }, () => void chrome.runtime.lastError);
-    }
-  });
+  broadcastTabMessage({ url: ["http://*/*", "https://*/*"] }, { type: "refresh-highlights", words });
 }
 
 export async function recordWordLookup(message: Message, sender: Sender): Promise<{ count: number }> {
@@ -563,8 +569,8 @@ export async function getWordLookupCount(message: Message, sender: Sender): Prom
   return { count: wordLookupCounts[word.toLocaleLowerCase()] || 0 };
 }
 
-export async function handleVocabulary(message: Message, sender: Sender, auth: AuthHandler, expectedOwner?: string): Promise<DataRecord> {
-  const popup = isPopup(sender.url);
+export async function handleVocabulary(message: Message, sender: Sender, expectedOwner?: string): Promise<DataRecord> {
+  const popup = isExtensionPanel(sender.url);
   if (message.type === "save-word") {
     if (!popup && !isWebPage(sender.tab?.url)) throw new Error("Unsupported page");
     const item = isRecord(message.item) ? message.item : null;
@@ -596,6 +602,7 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       ...(typeof item.targetLanguage === "string" ? { targetLanguage: item.targetLanguage } : {}),
     };
     const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
+    if (message.expectedOwnerId !== undefined && message.expectedOwnerId !== (session?.userId || null)) throw new Error("Account changed");
     await queueWord(word, session?.userId, true);
     if (session) {
       try { await syncPending(); } catch { /* The queued item remains available for retry. */ }
@@ -624,6 +631,7 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
     if (!word || word.length > 100) throw new Error("Invalid word");
     const id = typeof message.id === "string" && WORD_ID.test(message.id) ? message.id : undefined;
     const initialOwner = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId || null;
+    if (Object.hasOwn(message, "expectedOwnerId") && message.expectedOwnerId !== initialOwner) throw new Error("Account changed");
     const { nextRecord, session } = await withSessionMutation(() => withSyncQueueMutation(async () => {
       const { wordSrsMap = {}, session, wordCache, pendingReviews = [] } = await readLocal<{
         wordSrsMap?: Record<string, SrsRecord>; session?: Session; wordCache?: WordCache; pendingReviews?: PendingReview[];
@@ -653,12 +661,6 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
 
   if (!popup && message.type !== "delete-word" && !(message.type === "move-word" && isWebPage(sender.tab?.url))) throw new Error("Popup only");
 
-  const authResult = await auth.handle(message);
-  if (authResult) return authResult;
-  if (message.type === "sync-preferences") {
-    if (!popup && !isWebPage(sender.tab?.url)) throw new Error("Unsupported page");
-    return syncPreferences(isRecord(message.patch) ? message.patch : null);
-  }
   if (message.type === "list-words") {
     const pending = await pendingWords();
     const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
@@ -667,7 +669,7 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
       try { await syncPreferences(); } catch { /* Vocabulary can still load while preferences retry. */ }
       let syncError = "";
       try { await syncPending(); } catch (error) { syncError = error instanceof Error ? error.message : "Sync unavailable"; }
-      const words = await fetchAllWordsFromApi();
+      const words = await fetchAllWordsFromApi(session.userId);
       let decks: string[] | undefined;
       try {
         const result = await apiRequest("/api/decks", {}, true, undefined, session.userId);
@@ -893,12 +895,4 @@ export async function handleVocabulary(message: Message, sender: Sender, auth: A
 
 function normalizeWord(value: unknown): string {
   return typeof value === "string" ? value.trim().normalize("NFC") : "";
-}
-
-function isWebPage(url: string | undefined): boolean {
-  return typeof url === "string" && /^https?:\/\//i.test(url);
-}
-
-function isPopup(url: string | undefined): boolean {
-  return url === chrome.runtime.getURL("popup.html") || url === chrome.runtime.getURL("vocabulary.html");
 }

@@ -5,9 +5,9 @@ const { resolve } = require("node:path");
 
 const root = resolve(__dirname, "..");
 const components = {
-  "popup.html": ["src/ui/react/PopupMarkup.tsx", "PopupMarkup"],
-  "popup-lookup-result": ["src/ui/react/PopupLookupResult.tsx", "PopupLookupResult"],
-  "vocabulary.html": ["src/ui/react/VocabularyMarkup.tsx", "VocabularyMarkup"],
+  "popup.html": ["src/ui/popup/PopupMarkup.tsx", "PopupMarkup"],
+  "popup-lookup-result": ["src/ui/popup/PopupLookupResult.tsx", "PopupLookupResult"],
+  "vocabulary.html": ["src/ui/sidepanel/VocabularyMarkup.tsx", "VocabularyMarkup"],
 };
 const rendered = new Map();
 

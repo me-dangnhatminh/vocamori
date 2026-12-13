@@ -1,7 +1,7 @@
 import {
   handleDeleteSentenceRequest,
   handleReviewSentenceRequest,
-} from "../../../../features/learning-center/sentences-server";
+} from "../../../../features/vocabulary/sentences-server";
 
 export const runtime = "nodejs";
 

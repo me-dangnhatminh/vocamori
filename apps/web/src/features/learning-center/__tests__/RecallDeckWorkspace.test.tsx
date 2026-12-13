@@ -20,7 +20,7 @@ vi.mock("../LearningCenterContext", () => ({
     updatePreferences: dependencies.updatePreferences, uiLanguage: dependencies.uiLanguage,
   }),
 }));
-vi.mock("../UndoDeletionProvider", () => ({
+vi.mock("../../vocabulary/UndoDeletionProvider", () => ({
   useUndoDeletion: () => ({ isPending: () => false, stage: vi.fn(), prepareWordSave: vi.fn() }),
 }));
 

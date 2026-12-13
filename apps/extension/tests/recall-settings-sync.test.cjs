@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { buildSync } = require("esbuild");
 const { resolve } = require("node:path");
 
-const entry = resolve(__dirname, "../../web/src/features/learning-center/recall-settings-storage.ts");
+const entry = resolve(__dirname, "../../web/src/features/preferences/recall-settings-storage.ts");
 const bundled = buildSync({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", write: false }).outputFiles[0].text;
 const mod = { exports: {} };
 new Function("module", "exports", "require", bundled)(mod, mod.exports, require);

@@ -21,6 +21,8 @@ related_docs:
 
 # FEAT-002: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 
+Google and MyMemory request shaping and response parsing are shared. MyMemory chunks preserve Unicode code points and obey the provider byte limit. Web retains its total request budget, chunk cap, server credentials and fallback order. The Extension retains direct fallback and its caption cache. Dictionary payload and pronunciation rules are shared. Web retains the audio proxy, and each runtime owns requests and playback.
+
 ## 1. Metadata
 - **Feature ID**: `FEAT-002`
 - **Status**: `draft` (retrospective specification of verified implementation)
@@ -80,7 +82,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 ## 11. Alternative Flows
 - **MyMemory Byte-Limit Chunking (`translation/server.ts:72-122`)**: When text exceeds 460 UTF-8 bytes, `splitTextByByteLimit` splits by sentence boundaries (or word boundaries for long sentences) into up to 5 chunks and translates each chunk via `api.mymemory.translated.net/get`.
-- **Extension Direct Browser Fallback (`translation/background.ts`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error. Direct MyMemory requests split the complete text into chunks of at most 460 UTF-8 bytes, including long unspaced text, instead of silently dropping the remainder.
+- **Extension Direct Browser Fallback (`translation/background.ts`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error. When Microsoft is selected and the Web API is unreachable, direct fallback reports the actual engine that responds. Direct MyMemory requests split the complete text into chunks of at most 460 UTF-8 bytes, including long unspaced text, instead of silently dropping the remainder.
 
 ## 12. Edge Cases
 - **Dictionary Unavailable During Word Lookup (`translation/background.ts:248-265`)**: `lookupWord` and `translateSelection` run translation and dictionary lookup via `Promise.allSettled`. If the dictionary fails but translation succeeds, the response still succeeds with `dictionaryUnavailable: true`.
@@ -123,7 +125,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - `apps/web/src/app/api/dictionary/audio/route.ts`
 - `apps/web/src/features/translation/server.ts`
 - `apps/web/src/features/dictionary/server.ts`
-- `apps/extension/src/content/web.ts`
+- `apps/extension/src/content/web/index.ts`
 - `apps/extension/src/features/translation/background.ts`
 - `apps/extension/src/features/dictionary/background.ts`
 

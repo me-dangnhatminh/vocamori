@@ -8,7 +8,7 @@ const { runInNewContext } = require("node:vm");
 const root = resolve(__dirname, "../../..");
 const sharedCode = buildSync({ entryPoints: [resolve(root, "packages/shared/src/index.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
 const shared = { exports: {} };
-runInNewContext(sharedCode, { module: shared, exports: shared.exports, Intl });
+runInNewContext(sharedCode, { module: shared, exports: shared.exports, Intl, URL, TextEncoder });
 
 function load(path, account, extra = {}) {
   const source = readFileSync(resolve(root, "apps/web/src/features", path), "utf8");
@@ -206,7 +206,7 @@ test("sentence pagination provides stable offsets and cursors", async () => {
   }));
   const query = { select() { return this; }, eq() { return this; }, order() { return this; },
     async range(start, end) { return { data: rows.slice(start, end + 1), error: null }; } };
-  const server = load("learning-center/sentences-server.ts", { userId: "reader", database: { from: () => query } });
+  const server = load("vocabulary/sentences-server.ts", { userId: "reader", database: { from: () => query } });
   const first = await (await server.handleListSentencesRequest(new Request("http://localhost/api/sentences"))).json();
   assert.equal(first.sentences.length, 500);
   assert.equal(first.nextOffset, 500);
@@ -291,7 +291,7 @@ test("sentence creation replays an existing client mutation", async () => {
   let inserting = false;
   const query = { insert() { inserting = true; return this; }, select() { return this; }, eq() { return this; },
     async single() { if (inserting) { inserting = false; return { data: null, error: { code: "23505" } }; } return { data: existing, error: null }; } };
-  const server = load("learning-center/sentences-server.ts", { userId: "reader", database: { from: () => query } });
+  const server = load("vocabulary/sentences-server.ts", { userId: "reader", database: { from: () => query } });
   const response = await server.handleSaveSentenceRequest(new Request("http://localhost/api/sentences", { method: "POST", body: JSON.stringify({ sourceText: "Hello", translatedText: "Xin chào", sourceLanguage: "en", targetLanguage: "vi", clientMutationId: uuid }) }));
   assert.equal(response.status, 200);
   const result = await response.json();

@@ -1,7 +1,8 @@
-import { isRecord, libraryDecks, type DataRecord, type SavedWord, type Session } from "@lingora/shared";
-import { apiRequest } from "../../shared/api";
-import { readLocal, readSync, STORAGE_KEYS, writeLocal, writeSync } from "../../shared/storage";
+import { DEFAULT_DECK_NAME, isRecord, libraryDecks, readPreferenceSettings, resolveSaveDeck, type DataRecord, type SavedWord, type Session } from "@lingora/shared";
+import { apiRequest } from "../auth/session";
+import { readLocal, STORAGE_KEYS, writeLocal } from "../../platform/storage";
 import { syncPreferences } from "../preferences/background";
+import { readPreferences, writePreferencePatch } from "../preferences/client";
 
 type Sender = { id?: string; frameId?: number; url?: string; tab?: { url?: string } };
 type Cache = { ownerId: string | null; decks: string[]; updatedAt: number };
@@ -27,10 +28,11 @@ async function loadDecks(): Promise<{ decks: string[]; activeDeck: string; owner
   }>([STORAGE_KEYS.session, STORAGE_KEYS.saveDeckCache, STORAGE_KEYS.savedWords, STORAGE_KEYS.preferencesCache, "pendingPreferencesByOwner"]);
   const ownerId = session?.userId || null;
   const ownerWords = savedWords.filter(item => (item.ownerId || null) === ownerId);
-  const sync = await readSync({ activeDeck: "My words", vocabularyDecks: ["My words"] });
-  const pendingDecks = ownerId && Array.isArray(pendingPreferencesByOwner?.[ownerId]?.vocabularyDecks)
-    ? (pendingPreferencesByOwner[ownerId].vocabularyDecks as unknown[]).filter((name): name is string => typeof name === "string") : [];
-  let decks = saveDeckCache?.ownerId === ownerId && Array.isArray(saveDeckCache.decks) ? saveDeckCache.decks : ["My words"];
+  const sync = await readPreferences();
+  const pending = readPreferenceSettings(ownerId ? pendingPreferencesByOwner?.[ownerId] : undefined);
+  const cached = readPreferenceSettings(preferencesCache?.userId === ownerId ? preferencesCache?.settings : undefined);
+  const pendingDecks = pending.vocabularyDecks ?? [];
+  let decks = saveDeckCache?.ownerId === ownerId && Array.isArray(saveDeckCache.decks) ? saveDeckCache.decks : [DEFAULT_DECK_NAME];
   let offline = false;
   if (session) {
     const fetchId = ++latestDeckFetch;
@@ -41,17 +43,14 @@ async function loadDecks(): Promise<{ decks: string[]; activeDeck: string; owner
       if (fetchId === latestDeckFetch) await writeLocal({ [STORAGE_KEYS.saveDeckCache]: { ownerId, decks, updatedAt: Date.now() } });
     } catch {
       offline = true;
-      const preferenceDecks = preferencesCache?.userId === ownerId && Array.isArray(preferencesCache.settings.vocabularyDecks)
-        ? preferencesCache.settings.vocabularyDecks.filter((name): name is string => typeof name === "string") : [];
-      decks = libraryDecks([...decks, ...preferenceDecks, ...pendingDecks], ownerWords);
+      decks = libraryDecks([...decks, ...(cached.vocabularyDecks ?? []), ...pendingDecks], ownerWords);
     }
   }
-  if (!session) decks = libraryDecks(Array.isArray(sync.vocabularyDecks) ? sync.vocabularyDecks : [], ownerWords);
+  if (!session) decks = libraryDecks(sync.vocabularyDecks, ownerWords);
   const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
   if ((current?.userId || null) !== ownerId) throw new Error("Account changed");
-  const ownerPreference = preferencesCache?.userId === ownerId ? preferencesCache.settings.activeDeck : undefined;
-  const active = typeof ownerPreference === "string" ? ownerPreference : !ownerId ? sync.activeDeck : "My words";
-  return { decks, activeDeck: decks.includes(active) ? active : "My words", ownerId, offline };
+  const active = ownerId ? pending.activeDeck ?? cached.activeDeck ?? DEFAULT_DECK_NAME : sync.activeDeck;
+  return { decks, activeDeck: resolveSaveDeck(decks, active), ownerId, offline };
 }
 
 export async function handleSaveDecks(message: DataRecord, sender: Sender): Promise<DataRecord> {
@@ -60,6 +59,7 @@ export async function handleSaveDecks(message: DataRecord, sender: Sender): Prom
   const result = await loadDecks();
   if (message.type === "list-save-decks") return result;
   if (message.type !== "select-save-deck" || typeof message.deck !== "string") throw new Error("Invalid deck");
+  if (message.expectedOwnerId !== undefined && message.expectedOwnerId !== result.ownerId) throw new Error("Account changed");
   if (selection !== latestSelection) return { superseded: true };
   if (!result.decks.includes(message.deck)) throw new Error("Invalid deck");
   const deck = message.deck;
@@ -67,14 +67,14 @@ export async function handleSaveDecks(message: DataRecord, sender: Sender): Prom
     const latest = await readLocal<{ session?: Session; preferencesCache?: { userId: string; settings: DataRecord } }>([STORAGE_KEYS.session, STORAGE_KEYS.preferencesCache]);
     if ((latest.session?.userId || null) === result.ownerId) return;
     const active = latest.preferencesCache?.userId === latest.session?.userId ? latest.preferencesCache?.settings.activeDeck : undefined;
-    if (selection === latestSelection) await writeSync({ activeDeck: typeof active === "string" ? active : "My words" });
+    if (selection === latestSelection) await writePreferencePatch({ activeDeck: readPreferenceSettings({ activeDeck: active }).activeDeck ?? DEFAULT_DECK_NAME });
     throw new Error("Account changed");
   };
   const preparation = selectionPreparations.catch(() => {}).then(async () => {
     if (selection !== latestSelection) return false;
     await ensureOwner();
     if (selection !== latestSelection) return false;
-    await writeSync({ activeDeck: deck });
+    await writePreferencePatch({ activeDeck: deck });
     await ensureOwner();
     return selection === latestSelection;
   });

@@ -27,6 +27,7 @@ export type TranslationEngineId =
 export interface TranslationEngineMeta {
   id: TranslationEngineId;
   name: string;
+  shortName: string;
   badge: "Free" | "AI Free" | "Free Community";
   description: string;
   supportsContext: boolean;

@@ -4,24 +4,24 @@ const { buildSync } = require("esbuild");
 const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
-const output = buildSync({ entryPoints: [resolve(__dirname, "../src/ui/practice-queue.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+const output = buildSync({ entryPoints: [resolve(__dirname, "../src/features/practice/queue.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
 const shim = { exports: {} };
 runInNewContext(output, { module: shim, exports: shim.exports });
-const { createPracticeQueue } = shim.exports;
+const { selectSidePanelPracticeQueue } = shim.exports;
 
-test("practice snapshots all due words in the chosen deck even after grading", () => {
+test("practice snapshots the selected Deck and excludes known words, including the fallback queue", () => {
+  const future = Date.now() + 86400000;
   const words = [
-    { id: "a", deck: "A", due: true }, { id: "b", deck: "A", due: true },
-    { id: "c", deck: "A", due: true }, { id: "d", deck: "B", due: true },
-    { id: "e", deck: "A", due: false },
+    { word: "due", deck: "A", srs: { stage: "review", dueAt: 1 } },
+    { word: "new", deck: "A", srs: { stage: "new" } },
+    { word: "future", deck: "A", srs: { stage: "review", dueAt: future } },
+    { word: "still due", deck: "B", srs: { stage: "review", dueAt: 1 } },
+    { word: "KNOWN", deck: "A", srs: { stage: "review", dueAt: 1 } },
   ];
-  const queue = createPracticeQueue(words, word => word.deck === "A", word => word.due);
-  const visited = [];
-  for (const word of queue) {
-    visited.push(word.id);
-    word.due = false;
-  }
-  assert.deepEqual(visited, ["a", "b", "c"]);
-  assert.deepEqual(Array.from(createPracticeQueue(words, word => word.deck === "A", word => word.due), word => word.id), ["a", "b", "c", "e"]);
-  assert.equal(createPracticeQueue(words, word => word.deck === "missing", word => word.due).length, 0);
+  const queue = selectSidePanelPracticeQueue(words, "A", ["known"]);
+  assert.deepEqual(Array.from(queue, item => item.word), ["due", "new"]);
+  for (const word of queue) word.srs = { stage: "review", dueAt: future };
+  assert.deepEqual(Array.from(queue, item => item.word), ["due", "new"]);
+  assert.deepEqual(Array.from(selectSidePanelPracticeQueue(words, "A", ["known"]), item => item.word), ["due", "new", "future"]);
+  assert.equal(selectSidePanelPracticeQueue(words, "missing", []).length, 0);
 });

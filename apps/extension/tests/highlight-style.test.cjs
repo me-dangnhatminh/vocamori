@@ -27,8 +27,8 @@ const {
   normalizeHighlightStyle,
 } = compiledModule.exports;
 const markup = renderUiMarkup("vocabulary.html");
-const controller = readFileSync(`${root}/src/ui/vocabulary.ts`, "utf8");
-const styles = readFileSync(`${root}/src/shared/highlight.css`, "utf8");
+const controller = readFileSync(`${root}/src/ui/sidepanel/controller.ts`, "utf8");
+const styles = readFileSync(`${root}/src/features/highlighting/highlight.css`, "utf8");
 
 test("highlight style values and colors normalize to the shared contract", () => {
   assert.deepEqual(Object.keys(HIGHLIGHT_STYLE_LABELS), [
@@ -47,7 +47,7 @@ test("all highlight modes share the color picker and matching preview/page style
   }
   assert.match(markup, /id="highlight-color"/);
   assert.match(markup, /type="color"/);
-  assert.match(controller, /normalizeHighlightColor\(settings\.highlightColor\)/);
+  assert.match(controller, /applyHighlightAppearance\(\$\("#style-preview"\), style, color\)/);
   assert.doesNotMatch(controller, /highlight-color-row"\)\.hidden\s*=/);
 
   const softRule = styles.match(/\[data-style="opacity"\]\s*\{([^}]*)\}/)?.[1] || "";

@@ -6,7 +6,7 @@ const { buildSync } = require("esbuild");
 const { renderUiMarkup } = require("./render-ui-markup.cjs");
 
 function mountTabsFixture() {
-  const output = buildSync({ entryPoints: [resolve(__dirname, "../src/ui/popup-tabs.ts")], bundle: true, write: false, platform: "node", format: "cjs" }).outputFiles[0].text;
+  const output = buildSync({ entryPoints: [resolve(__dirname, "../src/ui/popup/tabs.ts")], bundle: true, write: false, platform: "node", format: "cjs" }).outputFiles[0].text;
   const module = { exports: {} };
   runInNewContext(output, { module, exports: module.exports });
   const root = { activeElement: null };
@@ -57,17 +57,22 @@ test("popup tabs support arrow keys, Home and End with roving focus", () => {
 test("popup lookup renders its selected Deck and save state with the shared controls", () => {
   const actions = {
     decks: ["My words", "Deck A"], deck: "Deck A", deckLabel: "Lưu vào Deck", saveLabel: "Lưu",
-    saving: false, saved: false, onDeckChange() {}, onSave() {},
+    state: "idle", onDeckChange() {}, onSave() {},
   };
-  const lookup = { meaning: "nghĩa", language: "vi", engineLabel: "Google", definitions: ["noun: example"] };
+  const lookup = { meaning: "nghĩa", language: "vi", engineLabel: "Google", definitions: [{ partOfSpeech: "noun", definition: "example", example: "" }] };
   const idle = renderUiMarkup("popup-lookup-result", { ...lookup, actions });
   assert.match(idle, /<strong lang="vi">nghĩa<\/strong>/);
   assert.match(idle, /<select[^>]*class="lg-select[^>]*aria-label="Lưu vào Deck"/);
   assert.match(idle, /<option value="Deck A" selected="">Deck A<\/option>/);
   assert.match(idle, /<button type="button" class="lg-btn[^>]*><span>Lưu<\/span><\/button>/);
 
-  const busy = renderUiMarkup("popup-lookup-result", { ...lookup, actions: { ...actions, saving: true, saveLabel: "Đang lưu…" } });
+  const busy = renderUiMarkup("popup-lookup-result", { ...lookup, actions: { ...actions, state: "saving", saveLabel: "Đang lưu…" } });
   assert.match(busy, /<select[^>]*disabled=""/);
   assert.match(busy, /<button type="button" disabled="" aria-busy="true" class="lg-btn/);
   assert.match(busy, /<span>Đang lưu…<\/span>/);
+
+  const pending = renderUiMarkup("popup-lookup-result", { ...lookup, actions: { ...actions, state: "pending", saveLabel: "Đã lưu trên thiết bị" } });
+  assert.match(pending, /<select[^>]*disabled=""/);
+  assert.match(pending, /<button[^>]*disabled=""[^>]*data-saved="true"/);
+  assert.match(pending, /<span>Đã lưu trên thiết bị<\/span>/);
 });

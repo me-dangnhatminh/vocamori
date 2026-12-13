@@ -23,6 +23,8 @@ related_docs:
 
 # FEAT-003: Vocabulary Shelf, Deck Management & Offline-First Synchronization
 
+Web Studio and Extension Popup use `DeckSaveControl`. The injected word card uses the shared Deck choice rules with its native Shadow DOM controls. Queue feedback distinguishes local capture from a confirmed online save. A confirmed queue replay preserves a cached highlight term as it removes the local queue entry. Shared Undo uses the staged epoch deadline and common notices. Web persists operations in IndexedDB and coordinates tabs. Extension stages owner-scoped word deletions in the worker and rearms future deadlines at startup. Bulk API deletion stays immediate. Web Library and Side Panel selections retain per-word staged Undo.
+
 ## 1. Metadata
 - **Feature ID**: `FEAT-003`
 - **Status**: `draft`
@@ -44,11 +46,11 @@ Enable learners to capture words and sentences in context from any video or webp
 - Vocabulary API (`GET/POST/DELETE /api/words`, `PATCH/DELETE /api/words/[id]`).
 - Decks API (`GET/POST/PATCH/DELETE /api/decks`).
 - Sentences API (`GET/POST /api/sentences`, `DELETE /api/sentences/[id]`).
-- Extension background sync engine (`apps/extension/src/features/vocabulary/background.ts`, `learning-center/background.ts`).
-- Extension Side Panel (`apps/extension/src/ui/vocabulary.ts`) and Web Deck/Sentence Library (`RecallDeckWorkspace.tsx`, `SavedSentencesLibrary.tsx`).
+- Extension background sync engine (`apps/extension/src/features/vocabulary/background.ts`, `vocabulary/sentences.ts`).
+- Extension Side Panel (`apps/extension/src/ui/sidepanel/controller.ts`) and Web Deck/Sentence Library (`RecallDeckWorkspace.tsx`, `SavedSentencesLibrary.tsx`).
 
 ## 6. Out of Scope
-- Importing vocabulary from CSV/Anki files (currently only CSV **export** is implemented in `apps/extension/src/ui/vocabulary.ts:219`).
+- Importing vocabulary from CSV/Anki files (currently only CSV **export** is implemented in `apps/extension/src/features/vocabulary/export.ts`).
 - Sharing decks publicly between different user accounts.
 
 ## 7. Preconditions
@@ -61,7 +63,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
-- Web Studio and the Extension Popup render the lookup destination and save action with `@lingora/ui` `Select` and `Button`. Each app supplies localized controls and status, handles Deck preferences and retry, and keeps the lookup result scoped to its current request.
+- Web Studio and the Extension Popup render the lookup destination and save action with `@lingora/learning-ui` `DeckSaveControl`, which composes `Select` and `Button` from the design system. Each app supplies localized controls and status, handles Deck preferences and retry, and keeps the lookup result scoped to its current request.
 - The Side Panel library uses shared `Input`, `Button`, and `Text` for search, scope selection, and the library empty state. The Side Panel controller supplies the counts and applies the existing filters to its cached vocabulary and pagination.
 - **`REQ-028` / `REQ-029`**: Inspect and repair rejected sync items, and provide a durable five-second Undo for individual deletions.
 - The Inspector exposes invalid source URLs, language codes and lexical fields for repair. ID-based Undo preserves lexical identity so saving a different sense does not cancel a pending deletion. Word deletion uses the server revision captured when staged; if the record has changed, the deletion is canceled and its owner is notified. Legacy pending word deletions without a revision are restored rather than sent unconditionally. When a Web tab processes either restoration, other open Web tabs for the same account also receive the restoration notice.
@@ -149,15 +151,15 @@ Enable learners to capture words and sentences in context from any video or webp
 - `packages/shared/src/vocabulary/index.ts`
 - `packages/shared/src/utils/index.ts`
 - `apps/web/src/features/vocabulary/server.ts`
-- `apps/web/src/features/learning-center/decks-server.ts`
-- `apps/web/src/features/learning-center/sentences-server.ts`
-- `apps/web/src/features/learning-center/load-words.ts`
-- `apps/web/src/features/learning-center/load-sentences.ts`
+- `apps/web/src/features/vocabulary/decks-server.ts`
+- `apps/web/src/features/vocabulary/sentences-server.ts`
+- `apps/web/src/features/vocabulary/load-words.ts`
+- `apps/web/src/features/vocabulary/load-sentences.ts`
 - `apps/web/src/features/learning-center/SavedSentencesLibrary.tsx`
 - `apps/extension/src/features/vocabulary/background.ts`
 - `apps/extension/src/features/vocabulary/save-decks.ts`
-- `apps/extension/src/features/learning-center/background.ts`
-- `apps/extension/src/ui/vocabulary.ts`
+- `apps/extension/src/features/vocabulary/sentences.ts`
+- `apps/extension/src/ui/sidepanel/controller.ts`
 - `supabase/migrations/20261026000000_learning_center.sql`
 - `supabase/migrations/20261027000000_deck_management.sql`
 - `supabase/migrations/20261028000000_vocab_sync_and_crud.sql`
@@ -180,7 +182,7 @@ Enable learners to capture words and sentences in context from any video or webp
 
 ## 19. Known Gaps
 - Authenticated local browser regression covers Popup meaning/context, Side Panel speech, the saved-sentence sidebar and pagination, and idle Undo polling; multi-device verification remains open below.
-1. **Client-Side Deck Word Counting (`apps/web/src/features/learning-center/decks-server.ts:11-16`)**: `handleListDecksRequest` pages through all `public.vocabs` rows in chunks of 1,000 in Node.js to count words per deck rather than using a SQL `GROUP BY` or RPC (addressed in [`PLAN-003`](plan.md)).
+1. **Client-Side Deck Word Counting (`apps/web/src/features/vocabulary/decks-server.ts:11-16`)**: `handleListDecksRequest` pages through all `public.vocabs` rows in chunks of 1,000 in Node.js to count words per deck rather than using a SQL `GROUP BY` or RPC (addressed in [`PLAN-003`](plan.md)).
 2. **Offline saves across surfaces**: Revision checks protect changes already committed on the server before a staged deletion. They cannot detect an unsynchronized save on another device or surface; if deletion commits before that save reaches the server, the subsequent save can create a new record without the deleted record's SRS history.
 3. **Deletion while a save is unresolved**: An Extension word with an unconfirmed POST cannot be staged for deletion until sync succeeds. If offline, the learner must reconnect and retry; if the item was rejected after an earlier uncertain POST, it must be repaired and retried using the original identity. Clearing it or changing its identity does not reconcile the earlier request, so the old identity remains blocked. This avoids removing the local queue while an earlier save may already have reached the server. A definitive HTTP 400 on the first attempt clears the marker.
 4. **Multi-device verification pending**: Authenticated Side Panel selection and Popup lookup scenarios pass in the local browser smoke. `vocabulary-sync.test.cjs` covers offline Deck lists, owner-scoped queued Deck changes, ambiguous edits and an in-flight save in an isolated worker harness; neither replaces authenticated multi-device browser verification.

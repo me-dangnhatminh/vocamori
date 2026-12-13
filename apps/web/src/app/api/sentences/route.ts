@@ -1,4 +1,4 @@
-import { handleListSentencesRequest, handleSaveSentenceRequest } from "../../../features/learning-center/sentences-server";
+import { handleListSentencesRequest, handleSaveSentenceRequest } from "../../../features/vocabulary/sentences-server";
 
 export const runtime = "nodejs";
 export async function GET(request: Request) { return handleListSentencesRequest(request); }

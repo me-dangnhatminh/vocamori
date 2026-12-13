@@ -1,6 +1,6 @@
-import { apiRequest } from "../../shared/api";
-import { STORAGE_KEYS, readLocal, withSessionMutation, writeLocal, writeSync } from "../../shared/storage";
-import type { DataRecord, Session } from "@lingora/shared";
+import { apiRequest } from "../auth/session";
+import { STORAGE_KEYS, readLocal, removeSync, withSessionMutation, writeLocal, writeSync } from "../../platform/storage";
+import { DEFAULT_PREFERENCES, isRecord, readPreferenceSettings, sanitizePreferenceSettings, type DataRecord, type Session } from "@lingora/shared";
 
 export interface PreferencesResult extends DataRecord {
   settings?: DataRecord;
@@ -17,26 +17,38 @@ export function withPreferencesSyncMutation<T>(operation: () => Promise<T>): Pro
 }
 
 export async function syncPreferences(patch: DataRecord | null = null, expectedOwner?: string | null, shouldApply?: () => boolean): Promise<PreferencesResult> {
+  const clean = patch === null ? null : sanitizePreferenceSettings(patch);
+  if (patch !== null && (!clean || !Object.keys(clean).length)) throw new Error("Invalid preferences");
   const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
   if (expectedOwner !== undefined && (session?.userId || null) !== expectedOwner) throw new Error("Account changed");
   const ownerId = session?.userId;
-  return withPreferencesSyncMutation(() => syncForOwner(ownerId, patch, shouldApply));
+  return withPreferencesSyncMutation(() => syncForOwner(ownerId, clean, shouldApply));
 }
 
 async function syncForOwner(ownerId: string | undefined, patch: DataRecord | null, shouldApply?: () => boolean): Promise<PreferencesResult> {
   const { changes, byOwner } = await withSessionMutation(async () => {
-    const stored = await readLocal<{ session?: Session; pendingPreferences?: DataRecord; pendingPreferencesByOwner?: Record<string, DataRecord> }>(
-      [STORAGE_KEYS.session, STORAGE_KEYS.pendingPreferences, STORAGE_KEYS.pendingPreferencesByOwner]);
+    const stored = await readLocal<{
+      session?: Session; pendingPreferences?: DataRecord; pendingPreferencesByOwner?: Record<string, DataRecord>;
+      preferencesOwner?: string; preferencesCache?: { userId: string; settings: DataRecord };
+    }>([STORAGE_KEYS.session, STORAGE_KEYS.pendingPreferences, STORAGE_KEYS.pendingPreferencesByOwner,
+      STORAGE_KEYS.preferencesOwner, STORAGE_KEYS.preferencesCache]);
     // This operation may have waited behind another account's network request.
     if ((stored.session?.userId || null) !== (ownerId || null)) throw new Error("Account changed");
-    const legacy = stored.pendingPreferences && typeof stored.pendingPreferences === "object" ? stored.pendingPreferences : {};
+    const legacy = readPreferenceSettings(stored.pendingPreferences);
     if (!ownerId) {
       const changes = { ...legacy, ...(patch || {}) };
       if (Object.keys(changes).length) await writeLocal({ [STORAGE_KEYS.pendingPreferences]: changes });
       throw new Error("Sign in to sync settings");
     }
-    const byOwner = stored.pendingPreferencesByOwner && typeof stored.pendingPreferencesByOwner === "object" ? stored.pendingPreferencesByOwner : {};
-    const changes = { ...legacy, ...(byOwner[ownerId] || {}), ...(patch || {}) };
+    const byOwner = isRecord(stored.pendingPreferencesByOwner) ? stored.pendingPreferencesByOwner : {};
+    const changes = { ...legacy, ...readPreferenceSettings(byOwner[ownerId]), ...(patch || {}) };
+    const projectionOwner = stored.preferencesOwner ?? stored.preferencesCache?.userId;
+    if (projectionOwner && projectionOwner !== ownerId) {
+      const { recallSettings: _recallSettings, uiLanguage, ...settings } = readPreferenceSettings(changes);
+      await writeSync({ ...DEFAULT_PREFERENCES, ...settings, ...(uiLanguage ? { uiLanguage } : {}) });
+      if (!uiLanguage) await removeSync("uiLanguage");
+      await writeLocal({ [STORAGE_KEYS.preferencesOwner]: ownerId, [STORAGE_KEYS.wordLookupCounts]: settings.lookupCounts ?? {} });
+    }
     if (Object.keys(changes).length) {
       await writeLocal({ [STORAGE_KEYS.pendingPreferences]: {}, [STORAGE_KEYS.pendingPreferencesByOwner]: { ...byOwner, [ownerId]: changes } });
     }
@@ -58,14 +70,30 @@ async function syncForOwner(ownerId: string | undefined, patch: DataRecord | nul
     if (result.settings) {
       // Recall settings belong to the Web workspace and can exceed Chrome's
       // per-item sync quota. Keep them on the server, not in chrome.storage.sync.
-      const { recallSettings: _recallSettings, ...extensionSettings } = result.settings;
+      const { recallSettings: _recallSettings, ...extensionSettings } = readPreferenceSettings(result.settings);
       await writeSync(extensionSettings);
     }
     if (result.settings?.lookupCounts) await writeLocal({ [STORAGE_KEYS.wordLookupCounts]: result.settings.lookupCounts });
     await writeLocal({
+      [STORAGE_KEYS.preferencesOwner]: ownerId,
       [STORAGE_KEYS.preferencesCache]: { userId: ownerId, settings: result.settings || {}, updatedAt: result.updatedAt || null },
       [STORAGE_KEYS.pendingPreferencesByOwner]: { ...byOwner, [ownerId]: {} },
     });
   });
   return result;
+}
+
+const WEB_CONTENT_PREFERENCES = new Set(["pronunciationAccent", "knownWords"]);
+const YOUTUBE_CONTENT_PREFERENCES = new Set(["subtitleMode", "subtitleSpeed", "autoPauseSubtitle"]);
+
+export async function handlePreferenceSync(message: DataRecord, surface: "panel" | "web" | "youtube"): Promise<DataRecord> {
+  const patch = message.patch;
+  if (patch !== undefined && !isRecord(patch)) throw new Error("Invalid preferences");
+  if (surface === "panel") return syncPreferences(patch ?? null);
+  if (!patch || Object.keys(patch).some(key => !WEB_CONTENT_PREFERENCES.has(key) &&
+    !(surface === "youtube" && YOUTUBE_CONTENT_PREFERENCES.has(key)))) {
+    throw new Error("Unsupported preferences");
+  }
+  await syncPreferences(patch);
+  return { ok: true };
 }

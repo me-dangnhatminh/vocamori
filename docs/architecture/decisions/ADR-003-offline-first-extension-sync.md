@@ -27,7 +27,7 @@ related_docs:
 Browser extension users frequently translate captions, save words/sentences, edit meanings, delete words, and grade flashcards while unauthenticated, offline, or when the backend API is temporarily unreachable. Blocking UI interactions on network round-trips or losing offline actions when switching accounts would degrade the extension experience.
 
 ## 3. Decision
-Implement an **owner-scoped, offline-first synchronization architecture** in the Chrome Extension background worker (`apps/extension/src/features/vocabulary/background.ts`, `learning-center/background.ts`, `preferences/background.ts`):
+Implement an **owner-scoped, offline-first synchronization architecture** in the Chrome Extension background worker (`apps/extension/src/features/vocabulary/background.ts`, `vocabulary/sentences.ts`, `preferences/background.ts`):
 1. Every local mutation (`savedWords`, `pendingWordEdits`, `pendingDeletions`, `pendingReviews`, `pendingSentences`, `pendingPreferencesByOwner`) is tagged with `ownerId: session?.userId || null` and a timestamp or UUID `clientMutationId`.
 2. Legacy/anonymous ownerless words (`ownerId: null`) are claimed by the first account that signs in; subsequent account switches strictly isolate each owner's pending queues.
 3. `overlayPendingWords()` replays local `save`, `edit`, and `delete` actions in chronological timestamp order (`a.at - b.at`) on top of the cached server word list (`wordCache`).
@@ -42,5 +42,5 @@ Implement an **owner-scoped, offline-first synchronization architecture** in the
 - **Trade-offs**: Higher state management complexity in the Extension background; rejected entries require explicit user repair, retry or dismissal through the Side Panel Inspector (`PLAN-003`).
 
 ## 6. Verification & Implementation References
-- **Source Files**: `apps/extension/src/features/vocabulary/background.ts`, `apps/extension/src/features/learning-center/background.ts`, `apps/extension/src/features/preferences/background.ts`
+- **Source Files**: `apps/extension/src/features/vocabulary/background.ts`, `apps/extension/src/features/vocabulary/sentences.ts`, `apps/extension/src/features/preferences/background.ts`
 - **Automated Tests**: `apps/extension/tests/vocabulary-sync.test.cjs`, `apps/extension/tests/extension.test.cjs`

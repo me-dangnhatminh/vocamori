@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import "@lingora/ui/tokens.css";
+import "@lingora/learning-ui/styles.css";
 import "../styles/fonts.css";
 import "../styles/global.css";
 import "../styles/web-ui-theme.css";
 import { LearningCenterProvider } from "../features/learning-center/LearningCenterContext";
-import { UndoDeletionProvider } from "../features/learning-center/UndoDeletionProvider";
+import { UndoDeletionProvider } from "../features/vocabulary/UndoDeletionProvider";
 
 export const metadata: Metadata = {
   title: "Lingora — Learn from what you watch",

@@ -1,17 +1,11 @@
 import { isRecord, parseStudioCaptionTransfer, type DataRecord, type Session, type StudioCaptionTransfer } from "@lingora/shared";
-import { API_BASE_URL } from "../../shared/api";
-import { readLocal, STORAGE_KEYS, withSyncQueueMutation, writeLocal } from "../../shared/storage";
+import { isTopLevelOrigin } from "../../platform/messaging/sender";
+import { API_BASE_URL } from "../../platform/api";
+import { readLocal, STORAGE_KEYS, withSyncQueueMutation, writeLocal } from "../../platform/storage";
 
 type Sender = { id?: string; frameId?: number; url?: string; tab?: { id?: number; url?: string } };
 type Transfer = { id: string; ownerId: string | null; tabId: number; expiresAt: number; data: StudioCaptionTransfer };
 const TTL = 15 * 60 * 1000;
-
-function trustedStudio(sender: Sender): boolean {
-  try {
-    return sender.id === chrome.runtime.id && sender.frameId === 0 && typeof sender.tab?.id === "number" &&
-      new URL(sender.url || "").origin === API_BASE_URL && new URL(sender.tab.url || "").origin === API_BASE_URL;
-  } catch { return false; }
-}
 
 export async function handleStudioBridge(message: DataRecord, sender: Sender): Promise<DataRecord> {
   if (message.type === "open-caption-studio") {
@@ -34,7 +28,7 @@ export async function handleStudioBridge(message: DataRecord, sender: Sender): P
     await chrome.tabs.update(tab.id, { url });
     return { ok: true };
   }
-  if (!trustedStudio(sender) || typeof message.id !== "string" || !/^[0-9a-f-]{36}$/i.test(message.id) || typeof message.userId !== "string") {
+  if (!isTopLevelOrigin(sender, API_BASE_URL) || typeof message.id !== "string" || !/^[0-9a-f-]{36}$/i.test(message.id) || typeof message.userId !== "string") {
     throw new Error("Invalid caption transfer");
   }
   return withSyncQueueMutation(async () => {

@@ -5,7 +5,7 @@ const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
 const { transformSync } = require("esbuild");
 
-const source = readFileSync(resolve(__dirname, "../src/content/drag-card.ts"), "utf8");
+const source = readFileSync(resolve(__dirname, "../src/content/web/drag-card.ts"), "utf8");
 const { code } = transformSync(source, { loader: "ts", format: "cjs" });
 const loadedModule = { exports: {} };
 runInNewContext(code, { module: loadedModule, exports: loadedModule.exports });

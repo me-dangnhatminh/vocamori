@@ -5,7 +5,7 @@ const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
 const { transformSync } = require("esbuild");
 
-const path = resolve(__dirname, "../../web/src/features/learning-center/stage-undo-deletion.ts");
+const path = resolve(__dirname, "../../web/src/features/vocabulary/stage-undo-deletion.ts");
 const { code } = transformSync(readFileSync(path, "utf8"), { loader: "ts", format: "cjs" });
 const moduleShim = { exports: {} };
 runInNewContext(code, { module: moduleShim, exports: moduleShim.exports, DOMException });

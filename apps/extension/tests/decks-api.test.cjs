@@ -6,7 +6,7 @@ const { runInNewContext } = require("node:vm");
 const { transformSync } = require("esbuild");
 
 function loadServer(account) {
-  const source = readFileSync(resolve(__dirname, "../../web/src/features/learning-center/decks-server.ts"), "utf8")
+  const source = readFileSync(resolve(__dirname, "../../web/src/features/vocabulary/decks-server.ts"), "utf8")
     .replace('import { userClient } from "../../lib/supabase/server";',
       "const userClient = async () => globalThis.account;");
   const { code } = transformSync(source, { loader: "ts", format: "cjs" });

@@ -239,8 +239,14 @@ for (const jsonRel of [
     if (jsonRel.endsWith("preferences.schema.json")) {
       const prefSource = readFileSync(resolve(root, "packages/shared/src/preferences/index.ts"), "utf8");
       const blockMatch = /ALLOWED_PREFERENCE_KEYS\s*=\s*new Set\(\[([\s\S]*?)\]\)/.exec(prefSource);
-      if (blockMatch) {
-        const codeKeys = [...blockMatch[1].matchAll(/"([^"]+)"/g)].map(m => m[1]);
+      const defaultsMatch = /const DEFAULT_PREFERENCES[^=]*=\s*\{([\s\S]*?)^\};/m.exec(prefSource);
+      if (!blockMatch || !defaultsMatch || !blockMatch[1].includes("...Object.keys(DEFAULT_PREFERENCES)")) {
+        errors.push("Could not read shared preference keys from ALLOWED_PREFERENCE_KEYS and DEFAULT_PREFERENCES");
+      } else {
+        const codeKeys = [
+          ...[...defaultsMatch[1].matchAll(/^  (\w+):/gm)].map(m => m[1]),
+          ...[...blockMatch[1].matchAll(/"([^"]+)"/g)].map(m => m[1]),
+        ];
         const schemaKeys = Object.keys(parsed.properties || {});
         for (const k of codeKeys) {
           if (!schemaKeys.includes(k)) {

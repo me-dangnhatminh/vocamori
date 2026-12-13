@@ -52,7 +52,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 | [`CONFLICT-005`](#conflict-005-ontolex-lemon-sense-and-pronunciation-tables-provisioned-in-sql-but-unused-by-dictionary-api) | **Low** | Schema vs Runtime Drift (`SQL` vs `Server`) | Migration V2 creates 6 OntoLex-Lemon sense/pronunciation/example tables, but `dictionary/server.ts` queries `api.dictionaryapi.dev` live without reading or populating them. | `open` | `DOC-ARCH-002` / `FEAT-002` |
 | [`CONFLICT-006`](#conflict-006-lingora-ui-react-component-library-is-tested-but-largely-bypassed-by-web-and-extension-views) | **Low** | Architectural Drift (`@lingora/ui` vs `apps/*`) | Shared primitives now cover the scoped lookup and filtering controls across both apps. Other app-owned views still use custom controls. | `open` | `DOC-ARCH-001` / `DOC-STD-001` |
 | [`CONFLICT-007`](#conflict-007-readme-migration-count-and-missing-docs-targets) | **Resolved** | Stale Documentation (`README.md` vs Repo) | `README.md` previously stated *"Schema mới có hai phiên bản"* (omitting migrations 3 and 4) and linked to non-existent `docs/STATES.md` and `docs/README.md`. | `resolved` | `DOC-INDEX-001` |
-| [`CONFLICT-008`](#conflict-008-gitnexus-skills-reference-gitnexus-runner-not-present-in-repository-archive) | **Info** | Tooling Environment Gap (`.claude/skills/` vs Repo) | `.claude/skills/gitnexus-*/SKILL.md` instruct agents to run `node .gitnexus/run.cjs` or MCP tools, which are gitignored/absent in a clean checkout. | `resolved` | `DOC-AGENTS-001` |
+| [`CONFLICT-008`](#conflict-008-gitnexus-skills-reference-gitnexus-runner-not-present-in-repository-archive) | **Info** | Tooling Environment Gap (`.agents/skills/` vs Repo) | `.agents/skills/gitnexus-*/SKILL.md` instruct agents to run `node .gitnexus/run.cjs` or MCP tools, which are gitignored/absent in a clean checkout. | `resolved` | `DOC-AGENTS-001` |
 
 ---
 
@@ -156,7 +156,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 - **Classification**: Contract Discrepancy (`Observed`)
 - **Conflicting Sources**:
   1. `packages/shared/src/constants/index.ts:21`: `TRANSLATION_ENGINE_CATALOG` specifies `maxChars: 2000` for all 5 engines, and `apps/web/src/features/translation/server.ts:5` sets `MAX_TEXT_LENGTH = 2000` (and `translateCaption` in `apps/extension/src/features/translation/background.ts:323` allows `source.length <= 2000`).
-  2. `apps/extension/src/content/web.ts:407` and `apps/extension/src/features/translation/background.ts:281`: Web text selection (`translateSelection`) enforces `text.length <= 1000` (`"Select up to 1,000 characters and check the language settings."`), while sentence saving (`save-selection-sentence`) allows up to `2,000` characters (`apps/extension/src/features/learning-center/background.ts:12`).
+  2. `apps/extension/src/content/web/index.ts:407` and `apps/extension/src/features/translation/background.ts:281`: Web text selection (`translateSelection`) enforces `text.length <= 1000` (`"Select up to 1,000 characters and check the language settings."`), while sentence saving (`save-selection-sentence`) allows up to `2,000` characters (`apps/extension/src/features/vocabulary/sentences.ts:12`).
 - **Canonical Owner**: `FEAT-002` & `FEAT-006`.
 - **Impact**: Selecting 1,001–2,000 characters on a webpage is ignored/rejected by the extension even though `/api/translate` and `/api/sentences` support up to 2,000 characters.
 - **Resolution**: The user directed the limit be raised to 2,000 characters on 2026-11-03. `MAX_SELECTION_TRANSLATION_CHARS` now governs both the content script and background validation; boundary coverage is in `apps/extension/tests/extension.test.cjs`.
@@ -178,7 +178,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 - **Classification**: Unimplemented Preference (`Observed`)
 - **Conflicting Sources**:
   1. `packages/shared/src/preferences/index.ts:77`: `ALLOWED_PREFERENCE_KEYS` includes `"bilingualParagraphMode"`, tested in `packages/shared/tests/shared.test.cjs:248`.
-  2. `apps/extension/src/content/web.ts` and `apps/web/src/`: No code references `bilingualParagraphMode`.
+  2. `apps/extension/src/content/web/index.ts` and `apps/web/src/`: No code references `bilingualParagraphMode`.
 - **Canonical Owner**: `FEAT-006` / `FEAT-007`.
 - **Impact**: The preference key is accepted by `sanitizePreferenceSettings()` (and required by `shared.test.cjs`), but full-paragraph inline bilingual rendering on web pages is not implemented (`README.md` confirms current scope is *"chỉ gồm YouTube và dịch phần văn bản được chọn trên trang HTTP(S)"*).
 - **Agent Guardrail**: Do not remove `"bilingualParagraphMode"` from `ALLOWED_PREFERENCE_KEYS` (doing so breaks `packages/shared/tests/shared.test.cjs:248`), and do not claim paragraph-level webpage translation is implemented.
@@ -198,7 +198,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 ### `CONFLICT-006`: `@lingora/ui` React Component Library Is Tested in Isolation but Bypassed by App Views
 - **Classification**: Architectural Drift (`Observed`)
-- **Observed adoption**: `apps/web/src/app/learning/youtube/[id]/page.tsx` and `apps/extension/src/ui/react/PopupLookupResult.tsx` use shared `Select` and `Button`. `apps/web/src/features/learning-center/RecallDeckWorkspace.tsx` uses `Input`, `Select`, and `Text` for search, sorting, word status, and empty states. `apps/extension/src/ui/react/VocabularyMarkup.tsx` uses `Input`, `Button`, and `Text` for search, scope, and empty states. The bubble and HUD consume shared CSS tokens inside their shadow roots.
+- **Observed adoption**: Web Studio and Popup share `DeckSaveControl` and lookup presentation in `packages/learning-ui`. Web and Extension use the same Undo notices. Recall and the Side Panel use generic `@lingora/ui` search, filter and empty-state primitives. Shadow roots load the shared tokens and their scoped styles.
 - **Canonical Owner**: `DOC-ARCH-001` / `DOC-STD-001`.
 - **Remaining drift and impact**: Other app-owned controls, such as Recall's Deck rename/delete dialogs and the Popup settings selects, still use local markup. Shared component changes reach the views that import the corresponding component.
 - **Implementation boundary**: React props carry data, presentation state, labels, and callbacks. Each app owns its APIs, preferences, and storage. The content scripts own the site/player integration.
@@ -214,5 +214,5 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 ### `CONFLICT-008`: GitNexus Skills Reference `.gitnexus/` Runner Absent in Clean Checkout (`Resolved`)
 - **Classification**: Tooling Environment Gap (`Observed` → `Resolved`)
-- **Details**: `.claude/skills/gitnexus-*/SKILL.md` instruct agents to run `node .gitnexus/run.cjs` or query `gitnexus://` MCP resources, while `.gitignore` excludes `.gitnexus/`.
+- **Details**: `.agents/skills/gitnexus-*/SKILL.md` instruct agents to run `node .gitnexus/run.cjs` or query `gitnexus://` MCP resources, while `.gitignore` excludes `.gitnexus/`.
 - **Resolution**: Documented in `AGENTS.md` Section 4 that GitNexus is an optional local code-intelligence index; when `.gitnexus/` is absent, agents must use [`docs/INDEX.md`](../INDEX.md) and standard repository search tools.

@@ -34,7 +34,7 @@ To maintain strict intellectual honesty, this document explicitly separates:
 1. **Strict One-Way Dependency Graph (`Observed` — enforced by `apps/extension/tests/workspace-boundaries.test.cjs`)**:
    - `@lingora/shared` (`packages/shared`) MUST remain 100% pure TypeScript with **zero external runtime dependencies** and **zero imports** from `chrome`, `next`, `react`, `react-dom`, DOM globals (`window`, `document`, `localStorage`), or any `@lingora/*` package.
    - `@lingora/ui` (`packages/ui`) MUST NOT import from `apps/web` or `apps/extension` and MUST NOT introduce external runtime dependencies beyond its `react` / `react-dom` peer dependencies (`packages/ui/tests/ui.test.cjs`).
-   - Application packages (`apps/web` and `apps/extension`) MUST NOT import code from each other. All cross-app code sharing must go through `@lingora/shared` or `@lingora/ui`.
+   - Application packages (`apps/web` and `apps/extension`) MUST NOT import code from each other. Cross-app code sharing goes through `@lingora/shared` for domain rules, `@lingora/ui` for generic primitives, and `@lingora/learning-ui` for product presentation.
 2. **Thin Entrypoints & Feature Delegation (`Observed` — enforced by `apps/extension/tests/src-architecture.test.cjs`)**:
    - Next.js App Router API routes (`apps/web/src/app/api/**/route.ts`) MUST declare `export const runtime = "nodejs"` and delegate request handling to server modules under `apps/web/src/features/**/server.ts`.
    - Extension entrypoints (`apps/extension/entrypoints/**`) MUST remain thin wrappers that mount controllers/services from `apps/extension/src/**`.

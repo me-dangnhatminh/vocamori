@@ -1,24 +1,8 @@
-import { analyzeSourceText, SUPPORTED_LANGUAGES, SUPPORTED_TRANSLATION_ENGINES } from "@lingora/shared";
+import { analyzeSourceText, MAX_SELECTION_TRANSLATION_CHARS, normalizeTranslationEngine, SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_CODES, translateWithGoogle, translateWithMyMemory } from "@lingora/shared";
 import { userClient } from "../../lib/supabase/server";
-const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.code));
-const ENGINES = SUPPORTED_TRANSLATION_ENGINES;
-const MAX_TEXT_LENGTH = 2000;
 const PROVIDER_TIMEOUT_MS = 8000;
 const TRANSLATION_BUDGET_MS = 12000;
-
-const LANGUAGE_NAMES: Record<string, string> = {
-  vi: "Vietnamese",
-  en: "English",
-  ja: "Japanese",
-  ko: "Korean",
-  fr: "French",
-  es: "Spanish",
-  de: "German",
-  zh: "Chinese",
-  ru: "Russian",
-  pt: "Portuguese",
-  it: "Italian",
-};
+const LANGUAGE_NAMES = new Map<string, string>(SUPPORTED_LANGUAGES.map(language => [language.code, language.label]));
 
 interface ProviderOptions {
   signal: AbortSignal;
@@ -39,114 +23,19 @@ function fetchWithTimeout(input: URL | string, signal: AbortSignal, init?: Reque
   return fetch(input, { ...init, signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) });
 }
 
-async function googleTranslate(
-  text: string,
-  sourceLanguage: string,
-  targetLanguage: string,
-  { signal }: ProviderOptions,
-): Promise<{ translation: string; alternatives?: string[] }> {
-  const url = new URL("https://translate.googleapis.com/translate_a/single");
-  url.searchParams.set("client", "gtx");
-  url.searchParams.set("sl", sourceLanguage);
-  url.searchParams.set("tl", targetLanguage);
-  url.searchParams.append("dt", "t");
-  url.searchParams.append("dt", "bd");
-  url.searchParams.set("q", text);
-  const response = await fetchWithTimeout(url, signal);
-  if (!response.ok) throw new Error("Google Translate request failed");
-  const data: unknown = await response.json();
-  const segments = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : [];
-  const translation = segments.length
-    ? segments.map(part => (Array.isArray(part) ? part[0] || "" : "")).join("").trim()
-    : "";
-  if (!translation) throw new Error("Google Translate returned an empty translation");
-
-  const alternatives: string[] = [];
-  if (Array.isArray(data) && Array.isArray(data[1])) {
-    for (const posBlock of data[1]) {
-      if (Array.isArray(posBlock) && typeof posBlock[0] === "string" && Array.isArray(posBlock[1])) {
-        const pos = posBlock[0];
-        const terms = posBlock[1].filter((item): item is string => typeof item === "string").slice(0, 4);
-        if (terms.length) alternatives.push(`${pos}: ${terms.join(", ")}`);
-      }
-    }
-  }
-  return { translation, ...(alternatives.length ? { alternatives } : {}) };
-}
-
-function splitTextByByteLimit(text: string, maxBytes = 460): string[] {
-  const encoder = new TextEncoder();
-  if (encoder.encode(text).length <= maxBytes) return [text];
-  const sentences = text.split(/(?<=[.!?。！？\n])\s+/u).filter(Boolean);
-  const chunks: string[] = [];
-  let current = "";
-  for (const sentence of sentences) {
-    const candidate = current ? `${current} ${sentence}` : sentence;
-    if (encoder.encode(candidate).length <= maxBytes) {
-      current = candidate;
-    } else {
-      if (current) chunks.push(current);
-      if (encoder.encode(sentence).length <= maxBytes) {
-        current = sentence;
-      } else {
-        // Hard split by words if a single sentence exceeds 460 bytes
-        const words = sentence.split(/\s+/);
-        let wordChunk = "";
-        for (const word of words) {
-          const nextWordChunk = wordChunk ? `${wordChunk} ${word}` : word;
-          if (encoder.encode(nextWordChunk).length <= maxBytes) {
-            wordChunk = nextWordChunk;
-          } else {
-            if (wordChunk) chunks.push(wordChunk);
-            wordChunk = word;
-          }
-        }
-        current = wordChunk;
-      }
-    }
-  }
-  if (current) chunks.push(current);
-  return chunks.length ? chunks : [text.slice(0, 200)];
-}
-
-async function myMemorySingleChunk(chunk: string, sourceLanguage: string, targetLanguage: string, signal: AbortSignal): Promise<string> {
-  const url = new URL("https://api.mymemory.translated.net/get");
-  url.searchParams.set("q", chunk);
-  url.searchParams.set("langpair", `${sourceLanguage}|${targetLanguage}`);
-  const response = await fetchWithTimeout(url, signal);
-  if (!response.ok) throw new Error("MyMemory request failed");
-  const data = (await response.json()) as {
-    responseStatus?: number;
-    responseData?: { translatedText?: string };
+function readProvider(signal: AbortSignal) {
+  return async (url: URL, errorMessage: string): Promise<unknown> => {
+    const response = await fetchWithTimeout(url, signal);
+    if (!response.ok) throw new Error(errorMessage);
+    return response.json();
   };
-  const translation = data.responseData?.translatedText?.trim();
-  if (
-    Number(data.responseStatus) !== 200 ||
-    !translation ||
-    translation.startsWith("MYMEMORY WARNING") ||
-    translation.startsWith("PLEASE SELECT TWO DISTINCT LANGUAGES")
-  ) {
-    throw new Error("MyMemory translation unavailable");
-  }
-  return translation;
 }
 
-async function myMemoryTranslate(
-  text: string,
-  sourceLanguage: string,
-  targetLanguage: string,
-  { signal }: ProviderOptions,
-): Promise<{ translation: string }> {
-  const chunks = splitTextByByteLimit(text, 460);
-  if (chunks.length > 5) throw new Error("Text too long for MyMemory chunking");
-  const translatedChunks: string[] = [];
-  for (const chunk of chunks) {
-    translatedChunks.push(await myMemorySingleChunk(chunk, sourceLanguage, targetLanguage, signal));
-  }
-  const joined = translatedChunks.join(" ").trim();
-  if (!joined) throw new Error("MyMemory returned empty translation");
-  return { translation: joined };
-}
+const googleTranslate: ProviderFn = (text, sourceLanguage, targetLanguage, { signal }) =>
+  translateWithGoogle(text, sourceLanguage, targetLanguage, readProvider(signal));
+
+const myMemoryTranslate: ProviderFn = (text, sourceLanguage, targetLanguage, { signal }) =>
+  translateWithMyMemory(text, sourceLanguage, targetLanguage, readProvider(signal), 5);
 
 async function siliconFlowTranslate(
   text: string,
@@ -158,8 +47,8 @@ async function siliconFlowTranslate(
   if (!apiKey) {
     throw new Error("SiliconFlow API key not configured; falling back to free engine");
   }
-  const sourceName = LANGUAGE_NAMES[sourceLanguage] || sourceLanguage;
-  const targetName = LANGUAGE_NAMES[targetLanguage] || targetLanguage;
+  const sourceName = LANGUAGE_NAMES.get(sourceLanguage) || sourceLanguage;
+  const targetName = LANGUAGE_NAMES.get(targetLanguage) || targetLanguage;
   const contextLine = context
     ? `\nSurrounding context (for disambiguation only, do not translate): "${context.slice(0, 400)}"`
     : "";
@@ -301,8 +190,7 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
   const text = typeof input.text === "string" ? input.text.trim().normalize("NFC") : "";
   const sourceLanguage = input.sourceLanguage;
   const targetLanguage = input.targetLanguage;
-  const requestedEngine = typeof input.engine === "string" ? input.engine.trim().toLowerCase() : "google";
-  const engine = ENGINES.has(requestedEngine) ? requestedEngine : "google";
+  const engine = normalizeTranslationEngine(input.engine);
   const context = typeof input.context === "string" ? input.context.trim().slice(0, 500) : undefined;
   let apiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : undefined;
   if (!apiKey && process.env.SILICONFLOW_API_KEY && (engine === "siliconflow" || input.compare) && request.headers.has("authorization")) {
@@ -313,11 +201,11 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
 
   if (
     !text ||
-    text.length > MAX_TEXT_LENGTH ||
+    text.length > MAX_SELECTION_TRANSLATION_CHARS ||
     typeof sourceLanguage !== "string" ||
     typeof targetLanguage !== "string" ||
-    !LANGUAGES.has(sourceLanguage) ||
-    !LANGUAGES.has(targetLanguage)
+    !SUPPORTED_LANGUAGE_CODES.has(sourceLanguage) ||
+    !SUPPORTED_LANGUAGE_CODES.has(targetLanguage)
   ) {
     return Response.json({ error: "Invalid text or language" }, { status: 400 });
   }

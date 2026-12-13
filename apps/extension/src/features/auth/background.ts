@@ -1,5 +1,7 @@
-import { API_BASE_URL, apiRequest, getCurrentSession } from "../../shared/api";
-import { STORAGE_KEYS, readLocal, removeLocal, withSavedWordsMutation, withSessionMutation, writeLocal } from "../../shared/storage";
+import { API_BASE_URL, requestApiJson } from "../../platform/api";
+import { broadcastTabMessage } from "../../platform/messaging";
+import { getCurrentSession } from "./session";
+import { STORAGE_KEYS, readLocal, removeLocal, withSavedWordsMutation, withSessionMutation, writeLocal } from "../../platform/storage";
 import { sessionIdFromAccessToken, type DataRecord, type SavedWord, type Session } from "@lingora/shared";
 
 function ownerlessSignature(words: SavedWord[]): string {
@@ -8,9 +10,9 @@ function ownerlessSignature(words: SavedWord[]): string {
 
 interface AuthDependencies {
   syncPending(): Promise<void>;
-  fetchAllWordsFromApi(): Promise<unknown[]>;
+  fetchAllWordsFromApi(expectedOwner: string): Promise<unknown[]>;
   syncPendingSentences(): Promise<number>;
-  syncPreferences(): Promise<unknown>;
+  syncPreferences(expectedOwner: string): Promise<unknown>;
   broadcastHighlights(): Promise<void>;
 }
 
@@ -24,21 +26,20 @@ export function createAuthService(dependencies: AuthDependencies) {
   }
 
   function broadcastSignOut(userId: string, sessionId: string | null) {
-    if (!chrome.tabs?.query) return;
-    chrome.tabs.query({ url: [`${API_BASE_URL}/*`] }, tabs => {
-      for (const tab of tabs || []) if (typeof tab.id === "number") {
-        chrome.tabs.sendMessage(tab.id, { type: "bridge-auth-changed", action: "signed-out", userId, ...(sessionId ? { sessionId } : {}) }, () => void chrome.runtime.lastError);
-      }
+    broadcastTabMessage({ url: [`${API_BASE_URL}/*`] }, {
+      type: "bridge-auth-changed", action: "signed-out", userId, ...(sessionId ? { sessionId } : {}),
     });
   }
 
   async function syncAfterSignIn(session: Session) {
     try {
-      await Promise.all([dependencies.syncPending(), dependencies.syncPendingSentences()]);
-      await dependencies.syncPreferences();
-      const words = await dependencies.fetchAllWordsFromApi();
-      const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
-      if (current?.userId === session.userId) await writeLocal({ [STORAGE_KEYS.wordCache]: { userId: session.userId, words, cachedAt: Date.now() } });
+      const replay = await Promise.allSettled([dependencies.syncPending(), dependencies.syncPendingSentences()]);
+      await dependencies.syncPreferences(session.userId);
+      if (replay.every(result => result.status === "fulfilled")) {
+        const words = await dependencies.fetchAllWordsFromApi(session.userId);
+        const current = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session;
+        if (current?.userId === session.userId) await writeLocal({ [STORAGE_KEYS.wordCache]: { userId: session.userId, words, cachedAt: Date.now() } });
+      }
     } catch { /* Retry when the shelf opens. */ }
     await dependencies.broadcastHighlights();
   }
@@ -77,7 +78,7 @@ export function createAuthService(dependencies: AuthDependencies) {
       return { ok: true, localWordCount: 0 };
     }
     if (message.type === "sign-in" || message.type === "sign-up") {
-      const result = await apiRequest<DataRecord>("/api/auth/session", {
+      const result = await requestApiJson<DataRecord>("/api/auth/session", {
         method: "POST",
         body: JSON.stringify({
           action: message.type,
@@ -107,7 +108,7 @@ export function createAuthService(dependencies: AuthDependencies) {
       }
       if (session) {
         try {
-          await apiRequest("/api/auth/session", {
+          await requestApiJson("/api/auth/session", {
             method: "POST",
             body: JSON.stringify({
               action: "sign-out",
@@ -163,7 +164,7 @@ export function createAuthService(dependencies: AuthDependencies) {
           return { session: await getCurrentSession(session.userId), localWordCount: await localWordCount(session) };
         }
       }
-      const refreshed = await apiRequest<{ session: Session }>("/api/auth/session", {
+      const refreshed = await requestApiJson<{ session: Session }>("/api/auth/session", {
         method: "POST", body: JSON.stringify({ action: "refresh", refreshToken: incoming.refreshToken }),
       });
       if (!refreshed.session || refreshed.session.userId !== incoming.userId) throw new Error("Invalid session");
@@ -196,7 +197,7 @@ export function createAuthService(dependencies: AuthDependencies) {
     }
     if (message.type === "bridge-sync-preferences") {
       if (!session || message.userId !== session.userId) throw new Error("Account changed");
-      await dependencies.syncPreferences();
+      await dependencies.syncPreferences(session.userId);
       return { ok: true };
     }
     throw new Error("Invalid bridge request");
