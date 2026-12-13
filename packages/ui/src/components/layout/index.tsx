@@ -1,9 +1,9 @@
-import * as React from "react";
-import { forwardRef, type CSSProperties, type ElementType, type HTMLAttributes } from "react";
-import { cn } from "../../lib/cn";
-import { radii, spacing, type RadiusToken, type SpacingToken } from "../../tokens";
+import * as React from 'react';
+import { forwardRef, type CSSProperties, type ElementType, type HTMLAttributes } from 'react';
+import { cn } from '../../lib/cn';
+import { radii, spacing, type RadiusToken, type SpacingToken } from '../../tokens';
 
-export type SurfaceVariant = "none" | "page" | "card" | "elevated" | "subtle" | "secondary" | "study";
+export type SurfaceVariant = 'none' | 'page' | 'card' | 'elevated' | 'subtle' | 'secondary' | 'study';
 
 export interface BoxProps extends HTMLAttributes<HTMLElement> {
   as?: ElementType;
@@ -14,16 +14,7 @@ export interface BoxProps extends HTMLAttributes<HTMLElement> {
 }
 
 export const Box = forwardRef<HTMLElement, BoxProps>(function Box(
-  {
-    as: Component = "div",
-    surface = "none",
-    padding,
-    radius,
-    bordered = false,
-    className,
-    style,
-    ...rest
-  },
+  { as: Component = 'div', surface = 'none', padding, radius, bordered = false, className, style, ...rest },
   ref,
 ) {
   const inlineStyle: CSSProperties = {
@@ -34,12 +25,7 @@ export const Box = forwardRef<HTMLElement, BoxProps>(function Box(
   return (
     <Component
       ref={ref}
-      className={cn(
-        "lg-box",
-        surface !== "none" && `lg-surface-${surface}`,
-        bordered && "lg-bordered",
-        className,
-      )}
+      className={cn('lg-box', surface !== 'none' && `lg-surface-${surface}`, bordered && 'lg-bordered', className)}
       style={Object.keys(inlineStyle).length ? inlineStyle : undefined}
       {...rest}
     />
@@ -47,24 +33,24 @@ export const Box = forwardRef<HTMLElement, BoxProps>(function Box(
 });
 
 export interface FlexProps extends BoxProps {
-  direction?: CSSProperties["flexDirection"];
-  align?: CSSProperties["alignItems"];
-  justify?: CSSProperties["justifyContent"];
-  wrap?: CSSProperties["flexWrap"];
+  direction?: CSSProperties['flexDirection'];
+  align?: CSSProperties['alignItems'];
+  justify?: CSSProperties['justifyContent'];
+  wrap?: CSSProperties['flexWrap'];
   gap?: SpacingToken;
   inline?: boolean;
 }
 
 export const Flex = forwardRef<HTMLElement, FlexProps>(function Flex(
   {
-    as: Component = "div",
+    as: Component = 'div',
     direction,
     align,
     justify,
     wrap,
     gap,
     inline = false,
-    surface = "none",
+    surface = 'none',
     padding,
     radius,
     bordered = false,
@@ -88,9 +74,9 @@ export const Flex = forwardRef<HTMLElement, FlexProps>(function Flex(
     <Component
       ref={ref}
       className={cn(
-        inline ? "lg-inline-flex" : "lg-flex",
-        surface !== "none" && `lg-surface-${surface}`,
-        bordered && "lg-bordered",
+        inline ? 'lg-inline-flex' : 'lg-flex',
+        surface !== 'none' && `lg-surface-${surface}`,
+        bordered && 'lg-bordered',
         className,
       )}
       style={Object.keys(inlineStyle).length ? inlineStyle : undefined}
@@ -99,20 +85,20 @@ export const Flex = forwardRef<HTMLElement, FlexProps>(function Flex(
   );
 });
 
-export interface StackProps extends Omit<FlexProps, "direction"> {
-  direction?: "vertical" | "horizontal";
+export interface StackProps extends Omit<FlexProps, 'direction'> {
+  direction?: 'vertical' | 'horizontal';
 }
 
 export const Stack = forwardRef<HTMLElement, StackProps>(function Stack(
-  { direction = "vertical", gap = 3, className, ...rest },
+  { direction = 'vertical', gap = 3, className, ...rest },
   ref,
 ) {
   return (
     <Flex
       ref={ref}
-      direction={direction === "horizontal" ? "row" : "column"}
+      direction={direction === 'horizontal' ? 'row' : 'column'}
       gap={gap}
-      className={cn("lg-stack", direction === "horizontal" && "lg-stack-horizontal", className)}
+      className={cn('lg-stack', direction === 'horizontal' && 'lg-stack-horizontal', className)}
       {...rest}
     />
   );
@@ -122,17 +108,17 @@ export interface GridProps extends BoxProps {
   columns?: number | string;
   minItemWidth?: string;
   gap?: SpacingToken;
-  align?: CSSProperties["alignItems"];
+  align?: CSSProperties['alignItems'];
 }
 
 export const Grid = forwardRef<HTMLElement, GridProps>(function Grid(
   {
-    as: Component = "div",
+    as: Component = 'div',
     columns,
     minItemWidth,
     gap = 4,
     align,
-    surface = "none",
+    surface = 'none',
     padding,
     radius,
     bordered = false,
@@ -143,13 +129,13 @@ export const Grid = forwardRef<HTMLElement, GridProps>(function Grid(
   ref,
 ) {
   const templateColumns =
-    typeof columns === "number"
+    typeof columns === 'number'
       ? `repeat(${columns}, minmax(0, 1fr))`
       : columns
-      ? columns
-      : minItemWidth
-      ? `repeat(auto-fit, minmax(${minItemWidth}, 1fr))`
-      : undefined;
+        ? columns
+        : minItemWidth
+          ? `repeat(auto-fit, minmax(${minItemWidth}, 1fr))`
+          : undefined;
 
   const inlineStyle: CSSProperties = {
     ...(templateColumns ? { gridTemplateColumns: templateColumns } : {}),
@@ -163,12 +149,7 @@ export const Grid = forwardRef<HTMLElement, GridProps>(function Grid(
   return (
     <Component
       ref={ref}
-      className={cn(
-        "lg-grid",
-        surface !== "none" && `lg-surface-${surface}`,
-        bordered && "lg-bordered",
-        className,
-      )}
+      className={cn('lg-grid', surface !== 'none' && `lg-surface-${surface}`, bordered && 'lg-bordered', className)}
       style={Object.keys(inlineStyle).length ? inlineStyle : undefined}
       {...rest}
     />
@@ -176,21 +157,21 @@ export const Grid = forwardRef<HTMLElement, GridProps>(function Grid(
 });
 
 export interface SeparatorProps extends HTMLAttributes<HTMLHRElement> {
-  orientation?: "horizontal" | "vertical";
+  orientation?: 'horizontal' | 'vertical';
   decorative?: boolean;
 }
 
 export const Separator = forwardRef<HTMLHRElement, SeparatorProps>(function Separator(
-  { orientation = "horizontal", decorative = true, className, ...rest },
+  { orientation = 'horizontal', decorative = true, className, ...rest },
   ref,
 ) {
   return (
     <hr
       ref={ref}
-      role={decorative ? "none" : "separator"}
-      aria-orientation={!decorative && orientation === "vertical" ? "vertical" : undefined}
+      role={decorative ? 'none' : 'separator'}
+      aria-orientation={!decorative && orientation === 'vertical' ? 'vertical' : undefined}
       data-orientation={orientation}
-      className={cn("lg-separator", className)}
+      className={cn('lg-separator', className)}
       {...rest}
     />
   );

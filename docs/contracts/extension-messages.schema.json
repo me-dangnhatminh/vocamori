@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lingora.app/schemas/extension-messages.schema.json",
   "title": "Lingora Chrome Extension Runtime Message Contracts",
-  "description": "Machine-readable contract extracted from apps/extension/src/background/index.ts, apps/extension/src/features/*/background.ts, and apps/extension/src/content/web/index.ts.",
+  "description": "Machine-readable contract extracted from apps/ext/src/background/index.ts, apps/ext/src/features/*/background.ts, and apps/ext/src/content/web/index.ts.",
   "oneOf": [
     {
       "title": "OpenCaptionWordMessage",
@@ -153,87 +153,181 @@
     },
     {
       "title": "OpenCaptionStudioMessage",
-      "type": "object", "required": ["type", "transfer"],
-      "properties": { "type": { "const": "open-caption-studio" }, "transfer": {
-        "type": "object", "required": ["videoId", "language", "positionMs", "cues", "truncated"],
-        "properties": { "videoId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$" }, "language": { "type": "string" },
-          "positionMs": { "type": "integer", "minimum": 0, "maximum": 864000000 }, "truncated": { "type": "boolean" },
-          "cues": { "type": "array", "maxItems": 500, "items": { "type": "object", "required": ["startMs", "endMs", "sourceText"],
-            "properties": { "startMs": { "type": "integer", "minimum": 0 }, "endMs": { "type": "integer", "minimum": 1 }, "sourceText": { "type": "string", "minLength": 1, "maxLength": 1000 } } } } }
-      } }
+      "type": "object",
+      "required": ["type", "transfer"],
+      "properties": {
+        "type": { "const": "open-caption-studio" },
+        "transfer": {
+          "type": "object",
+          "required": ["videoId", "language", "positionMs", "cues", "truncated"],
+          "properties": {
+            "videoId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$" },
+            "language": { "type": "string" },
+            "positionMs": { "type": "integer", "minimum": 0, "maximum": 864000000 },
+            "truncated": { "type": "boolean" },
+            "cues": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "required": ["startMs", "endMs", "sourceText"],
+                "properties": {
+                  "startMs": { "type": "integer", "minimum": 0 },
+                  "endMs": { "type": "integer", "minimum": 1 },
+                  "sourceText": { "type": "string", "minLength": 1, "maxLength": 1000 }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     {
       "title": "ReadOrAcknowledgeStudioCaptionTransferMessage",
-      "type": "object", "required": ["type", "id", "userId"],
-      "properties": { "type": { "enum": ["read-studio-caption-transfer", "ack-studio-caption-transfer"] },
-        "id": { "type": "string", "format": "uuid" }, "userId": { "type": "string", "minLength": 1 } }
+      "type": "object",
+      "required": ["type", "id", "userId"],
+      "properties": {
+        "type": { "enum": ["read-studio-caption-transfer", "ack-studio-caption-transfer"] },
+        "id": { "type": "string", "format": "uuid" },
+        "userId": { "type": "string", "minLength": 1 }
+      }
     },
     {
-      "title": "ListSaveDecksMessage", "type": "object", "required": ["type"],
+      "title": "ListSaveDecksMessage",
+      "type": "object",
+      "required": ["type"],
       "properties": { "type": { "const": "list-save-decks" } }
     },
     {
-      "title": "SelectSaveDeckMessage", "type": "object", "required": ["type", "deck"],
-      "properties": { "type": { "const": "select-save-deck" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 }, "expectedOwnerId": { "type": ["string", "null"] } }
+      "title": "SelectSaveDeckMessage",
+      "type": "object",
+      "required": ["type", "deck"],
+      "properties": {
+        "type": { "const": "select-save-deck" },
+        "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "expectedOwnerId": { "type": ["string", "null"] }
+      }
     },
     {
-      "title": "ListRejectedSyncMessage", "type": "object", "required": ["type"],
+      "title": "ListRejectedSyncMessage",
+      "type": "object",
+      "required": ["type"],
       "properties": { "type": { "const": "list-rejected-sync" } }
     },
     {
-      "title": "RetryRejectedSyncMessage", "type": "object", "required": ["type", "id"],
-      "properties": { "type": { "const": "retry-rejected-sync" }, "id": { "type": "string", "format": "uuid" }, "patch": { "type": "object" } }
+      "title": "RetryRejectedSyncMessage",
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "const": "retry-rejected-sync" },
+        "id": { "type": "string", "format": "uuid" },
+        "patch": { "type": "object" }
+      }
     },
     {
-      "title": "ClearRejectedSyncMessage", "type": "object", "required": ["type"],
-      "properties": { "type": { "const": "clear-rejected-sync" }, "id": { "type": "string", "format": "uuid" },
-        "ids": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } } },
+      "title": "ClearRejectedSyncMessage",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "clear-rejected-sync" },
+        "id": { "type": "string", "format": "uuid" },
+        "ids": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } }
+      },
       "anyOf": [{ "required": ["id"] }, { "required": ["ids"] }]
     },
     {
-      "title": "ListWordDeletionCandidatesMessage", "type": "object", "required": ["type", "word"],
-      "properties": { "type": { "const": "list-word-deletion-candidates" }, "word": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "targetLanguage": { "type": "string" } }
+      "title": "ListWordDeletionCandidatesMessage",
+      "type": "object",
+      "required": ["type", "word"],
+      "properties": {
+        "type": { "const": "list-word-deletion-candidates" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "targetLanguage": { "type": "string" }
+      }
     },
     {
-      "title": "StageWordDeletionMessage", "type": "object", "required": ["type", "word"],
-      "properties": { "type": { "const": "stage-word-deletion" }, "word": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "id": { "type": "string", "format": "uuid" }, "targetLanguage": { "type": "string" },
-        "sourceLanguage": { "type": "string" }, "lemma": { "type": "string", "maxLength": 100 }, "partOfSpeech": { "type": "string", "maxLength": 80 },
-        "revision": { "type": "string", "format": "uuid" }, "savedAt": { "type": "number", "minimum": 0 },
-        "queueMutationId": { "type": "string", "format": "uuid" }, "expectedOwnerId": { "type": ["string", "null"] } }
+      "title": "StageWordDeletionMessage",
+      "type": "object",
+      "required": ["type", "word"],
+      "properties": {
+        "type": { "const": "stage-word-deletion" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "id": { "type": "string", "format": "uuid" },
+        "targetLanguage": { "type": "string" },
+        "sourceLanguage": { "type": "string" },
+        "lemma": { "type": "string", "maxLength": 100 },
+        "partOfSpeech": { "type": "string", "maxLength": 80 },
+        "revision": { "type": "string", "format": "uuid" },
+        "savedAt": { "type": "number", "minimum": 0 },
+        "queueMutationId": { "type": "string", "format": "uuid" },
+        "expectedOwnerId": { "type": ["string", "null"] }
+      }
     },
     {
-      "title": "CancelWordDeletionMessage", "type": "object", "required": ["type", "operationId"],
-      "properties": { "type": { "const": "cancel-word-deletion" }, "operationId": { "type": "string", "format": "uuid" } }
+      "title": "CancelWordDeletionMessage",
+      "type": "object",
+      "required": ["type", "operationId"],
+      "properties": {
+        "type": { "const": "cancel-word-deletion" },
+        "operationId": { "type": "string", "format": "uuid" }
+      }
     },
     {
-      "title": "DismissUndoNoticeMessage", "type": "object", "required": ["type", "id"],
+      "title": "DismissUndoNoticeMessage",
+      "type": "object",
+      "required": ["type", "id"],
       "properties": { "type": { "const": "dismiss-undo-notice" }, "id": { "type": "string", "format": "uuid" } }
     },
     {
-      "title": "ListPendingUndoMessage", "type": "object", "required": ["type"],
+      "title": "ListPendingUndoMessage",
+      "type": "object",
+      "required": ["type"],
       "properties": { "type": { "const": "list-pending-undo" } }
     },
     {
-      "title": "MoveWordMessage", "type": "object", "required": ["type", "word", "deck"],
-      "properties": { "type": { "const": "move-word" }, "word": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "id": { "type": "string", "format": "uuid" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "expectedOwnerId": { "type": ["string", "null"] }, "sourceLanguage": { "type": "string" }, "targetLanguage": { "type": "string" },
-        "lemma": { "type": "string", "maxLength": 100 }, "partOfSpeech": { "type": "string", "maxLength": 80 }, "queueMutationId": { "type": "string", "format": "uuid" } }
+      "title": "MoveWordMessage",
+      "type": "object",
+      "required": ["type", "word", "deck"],
+      "properties": {
+        "type": { "const": "move-word" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "id": { "type": "string", "format": "uuid" },
+        "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "expectedOwnerId": { "type": ["string", "null"] },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" },
+        "lemma": { "type": "string", "maxLength": 100 },
+        "partOfSpeech": { "type": "string", "maxLength": 80 },
+        "queueMutationId": { "type": "string", "format": "uuid" }
+      }
     },
     {
-      "title": "CreateDeckMessage", "type": "object", "required": ["type", "deck"],
-      "properties": { "type": { "const": "create-deck" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "expectedOwnerId": { "type": ["string", "null"] } }
+      "title": "CreateDeckMessage",
+      "type": "object",
+      "required": ["type", "deck"],
+      "properties": {
+        "type": { "const": "create-deck" },
+        "deck": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "expectedOwnerId": { "type": ["string", "null"] }
+      }
     },
     {
-      "title": "UpdateWordMessage", "type": "object", "required": ["type", "word", "context", "translation"],
-      "properties": { "type": { "const": "update-word" }, "word": { "type": "string", "minLength": 1 },
-        "id": { "type": "string", "format": "uuid" }, "context": { "type": "string", "maxLength": 2000 },
-        "translation": { "type": "string", "maxLength": 500 }, "expectedOwnerId": { "type": ["string", "null"] },
-        "sourceLanguage": { "type": "string" }, "targetLanguage": { "type": "string" }, "lemma": { "type": "string" },
-        "partOfSpeech": { "type": "string" }, "queueMutationId": { "type": "string", "format": "uuid" } }
+      "title": "UpdateWordMessage",
+      "type": "object",
+      "required": ["type", "word", "context", "translation"],
+      "properties": {
+        "type": { "const": "update-word" },
+        "word": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "format": "uuid" },
+        "context": { "type": "string", "maxLength": 2000 },
+        "translation": { "type": "string", "maxLength": 500 },
+        "expectedOwnerId": { "type": ["string", "null"] },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" },
+        "lemma": { "type": "string" },
+        "partOfSpeech": { "type": "string" },
+        "queueMutationId": { "type": "string", "format": "uuid" }
+      }
     },
     {
       "title": "SyncPreferencesMessage",
@@ -266,42 +360,79 @@
     },
     {
       "title": "BridgeStatusMessage",
-      "type": "object", "required": ["type"],
+      "type": "object",
+      "required": ["type"],
       "properties": { "type": { "const": "bridge-status" } }
     },
     {
       "title": "BridgeSessionActionMessage",
-      "type": "object", "required": ["type", "userId"],
-      "properties": { "type": { "enum": ["bridge-get-session", "bridge-sync-preferences"] }, "userId": { "type": "string", "minLength": 1 } }
+      "type": "object",
+      "required": ["type", "userId"],
+      "properties": {
+        "type": { "enum": ["bridge-get-session", "bridge-sync-preferences"] },
+        "userId": { "type": "string", "minLength": 1 }
+      }
     },
     {
       "title": "BridgeSignOutMessage",
-      "type": "object", "required": ["type", "userId"],
-      "properties": { "type": { "const": "bridge-sign-out" }, "userId": { "type": "string", "minLength": 1 },
-        "sessionId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }
+      "type": "object",
+      "required": ["type", "userId"],
+      "properties": {
+        "type": { "const": "bridge-sign-out" },
+        "userId": { "type": "string", "minLength": 1 },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
+      }
     },
     {
       "title": "BridgeAdoptSessionMessage",
-      "type": "object", "required": ["type", "session"],
-      "properties": { "type": { "const": "bridge-adopt-session" }, "replace": { "type": "boolean" },
-        "session": { "type": "object", "required": ["userId", "accessToken", "refreshToken"],
-          "properties": { "userId": { "type": "string", "minLength": 1 },
+      "type": "object",
+      "required": ["type", "session"],
+      "properties": {
+        "type": { "const": "bridge-adopt-session" },
+        "replace": { "type": "boolean" },
+        "session": {
+          "type": "object",
+          "required": ["userId", "accessToken", "refreshToken"],
+          "properties": {
+            "userId": { "type": "string", "minLength": 1 },
             "accessToken": { "type": "string", "minLength": 1, "maxLength": 4096 },
-            "refreshToken": { "type": "string", "minLength": 1, "maxLength": 4096 } } } }
+            "refreshToken": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          }
+        }
+      }
     },
     {
       "title": "ResolveLocalWordsMessage",
-      "type": "object", "required": ["type", "choice"],
-      "properties": { "type": { "enum": ["resolve-local-words", "bridge-resolve-local-words"] },
-        "userId": { "type": "string", "minLength": 1 }, "choice": { "enum": ["import", "keep"] } },
-      "allOf": [{ "if": { "properties": { "type": { "const": "bridge-resolve-local-words" } } }, "then": { "required": ["userId"] } }]
+      "type": "object",
+      "required": ["type", "choice"],
+      "properties": {
+        "type": { "enum": ["resolve-local-words", "bridge-resolve-local-words"] },
+        "userId": { "type": "string", "minLength": 1 },
+        "choice": { "enum": ["import", "keep"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "bridge-resolve-local-words" } } },
+          "then": { "required": ["userId"] }
+        }
+      ]
     },
     {
       "title": "BridgeAuthChangedMessage",
-      "type": "object", "required": ["type", "action", "userId"],
-      "properties": { "type": { "const": "bridge-auth-changed" }, "action": { "const": "signed-out" },
+      "type": "object",
+      "required": ["type", "action", "userId"],
+      "properties": {
+        "type": { "const": "bridge-auth-changed" },
+        "action": { "const": "signed-out" },
         "userId": { "type": "string", "minLength": 1 },
-        "sessionId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
+      }
     },
     {
       "title": "TabContentScriptInboundMessages",
@@ -309,11 +440,7 @@
       "required": ["type"],
       "properties": {
         "type": {
-          "enum": [
-            "refresh-highlights",
-            "open-word-card",
-            "get-page-vocabulary"
-          ]
+          "enum": ["refresh-highlights", "open-word-card", "get-page-vocabulary"]
         }
       }
     }

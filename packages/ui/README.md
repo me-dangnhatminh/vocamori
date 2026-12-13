@@ -49,14 +49,14 @@ packages/ui/
 │           ├── Spinner.tsx      # Spinner
 │           └── index.tsx        # Alert, Dialog, Popover (+ subcomponents), ToastProvider, useToast
 └── tests/
-    └── ui.test.cjs              # Automated verification suite (Tokens, A11y, SSR/Markup, Architecture)
+    └── ui.test.ts              # Automated verification suite (Tokens, A11y, SSR/Markup, Architecture)
 ```
 
 ---
 
 ## 2. Cài đặt & Import Styles
 
-### 2.1. Khai báo trong `package.json` của ứng dụng (`apps/web` hoặc `apps/extension`)
+### 2.1. Khai báo trong `package.json` của ứng dụng (`apps/web` hoặc `apps/ext`)
 
 ```json
 {
@@ -82,7 +82,9 @@ packages/ui/
 ## 3. Sử dụng Design Tokens & Themes
 
 ### 3.1. Trong CSS / SCSS
+
 Sử dụng trực tiếp các biến CSS ngữ nghĩa (Semantic CSS Custom Properties):
+
 ```css
 .custom-panel {
   background: var(--color-bg-elevated);
@@ -96,6 +98,7 @@ Sử dụng trực tiếp các biến CSS ngữ nghĩa (Semantic CSS Custom Prop
 ```
 
 ### 3.2. Trong TypeScript / React Inline Styles
+
 ```tsx
 import { tokens, useTheme } from "@lingora/ui";
 
@@ -116,6 +119,7 @@ export function HeaderBar() {
 ```
 
 ### 3.3. Chế độ giao diện (Themes)
+
 - **Light Mode (Mặc định):** `:root` hoặc `[data-theme="light"]`
 - **Dark Mode:** `[data-theme="dark"]` hoặc `.dark` (tự động đổi toàn bộ semantic colors & shadows).
 - **Study Surface (Bề mặt học từ vựng / Subtitle Dock):** `[data-surface="study"]` hoặc sử dụng biến `--color-study-*`.
@@ -125,6 +129,7 @@ export function HeaderBar() {
 ## 4. Sử dụng Components
 
 ### 4.1. Brand `<Logo />`
+
 ```tsx
 import { Logo } from "@lingora/ui";
 
@@ -139,6 +144,7 @@ import { Logo } from "@lingora/ui";
 ```
 
 ### 4.2. Layout & Typography
+
 ```tsx
 import { Stack, Flex, Separator, Heading, Text } from "@lingora/ui";
 
@@ -152,6 +158,7 @@ import { Stack, Flex, Separator, Heading, Text } from "@lingora/ui";
 ```
 
 ### 4.3. Forms (`Button`, `Input`, `Select`, `Switch`, `Checkbox`, `RadioGroup`)
+
 ```tsx
 import { Button, Input, Select, Switch, Label, Flex } from "@lingora/ui";
 
@@ -171,6 +178,7 @@ import { Button, Input, Select, Switch, Label, Flex } from "@lingora/ui";
 ```
 
 ### 4.4. Display (`Card`, `Badge`, `Avatar`, `Tooltip`, `Skeleton`)
+
 ```tsx
 import {
   Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter,
@@ -194,6 +202,7 @@ import {
 ```
 
 ### 4.5. Navigation (`Tabs`, `DropdownMenu`)
+
 ```tsx
 import {
   Tabs, TabsList, TabsTrigger, TabsContent,
@@ -211,6 +220,7 @@ import {
 ```
 
 ### 4.6. Feedback & Overlay (`Alert`, `Dialog`, `Popover`, `ToastProvider`, `useToast`, `Spinner`)
+
 ```tsx
 import { Alert, Dialog, Button, useToast } from "@lingora/ui";
 
@@ -237,6 +247,6 @@ function SaveAction() {
 ## 5. Quy tắc mở rộng & Thêm Component mới
 
 1. **Không Hardcode Màu Sắc / Khoảng Cách:** Mọi rule trong `src/styles/components.css` phải tham chiếu biến CSS trong `src/styles/tokens.css`.
-2. **Đặt tên Class có Prefix `.lg-`:** Tránh xung đột CSS tuyệt đối khi nhúng vào trang web bên thứ ba qua Content Script của Browser Extension (`apps/extension`).
+2. **Đặt tên Class có Prefix `.lg-`:** Tránh xung đột CSS tuyệt đối khi nhúng vào trang web bên thứ ba qua Content Script của Browser Extension (`apps/ext`).
 3. **Zero External Runtime Dependencies:** Không cài thêm thư viện nặng (như Emotion, Styled-Components, hay UI framework cồng kềnh) để giữ bundle size tối ưu cho cả Web và Extension Popup/Content Script.
 4. **Accessibility (A11y) mặc định:** Luôn hỗ trợ `forwardRef`, `aria-*`, keyboard navigation (`Escape`, `ArrowUp/Down`, `Enter`, `Tab`), và `focus-visible` ring.

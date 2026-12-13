@@ -1,6 +1,6 @@
-import { handleDeleteWordRequest, handleMoveWordRequest } from "../../../../features/vocabulary/server";
+import { handleDeleteWordRequest, handleMoveWordRequest } from '../../../../features/vocabulary/server';
 
-export const runtime = "nodejs";
+export const runtime = 'nodejs';
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   return handleMoveWordRequest(request, context.params);

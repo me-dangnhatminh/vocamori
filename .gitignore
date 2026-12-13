@@ -21,7 +21,6 @@
 
 # debug
 npm-debug.log*
-pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
@@ -40,7 +39,7 @@ next-env.d.ts
 
 # generated extension packages
 /*.crx
-/apps/web/public/lingora-extension.zip
+/artifacts/lingora-extension.zip
 
 # Extension build output
 **/.wxt/

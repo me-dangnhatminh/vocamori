@@ -25,10 +25,13 @@ This document captures the coding conventions, TypeScript compiler rules, module
 
 ## 1. TypeScript & Compiler Configuration (`Observed`)
 
-Defined in `tsconfig.base.json`, `apps/web/tsconfig.json`, and `apps/extension/tsconfig.json`:
+Defined in `tsconfig.base.json`, `apps/web/tsconfig.json`, and `apps/ext/tsconfig.json`:
+
+Use `.ts` for modules and tooling scripts without JSX. Files with JSX use `.tsx`, and TypeScript declaration files use `.d.ts`.
+
 1. **Strict Mode**: `"strict": true` is enabled across the entire monorepo (`tsconfig.base.json`).
 2. **Module Resolution**: `"module": "ESNext"`, `"moduleResolution": "Bundler"`, `"target": "ES2017"`, `"allowImportingTsExtensions": true`.
-3. **Pure TypeScript in Extension**: `apps/extension/tsconfig.json` does **not** set `allowJs`. All files under `apps/extension/src/**` MUST use `.ts` or `.tsx` extensions; `.js` files in `apps/extension/src/` are rejected by `apps/extension/tests/src-architecture.test.cjs:69`.
+3. **Pure TypeScript in Extension**: `apps/ext/tsconfig.json` does **not** set `allowJs`. All files under `apps/ext/src/**` MUST use `.ts` or `.tsx` extensions; `.js` files in `apps/ext/src/` are rejected by `apps/ext/tests/src-architecture.test.ts:69`.
 4. **Workspace Path Aliases (`tsconfig.base.json`)**:
    - `@lingora/shared` → `./packages/shared/src/index.ts`
    - `@lingora/shared/*` → `./packages/shared/src/*` (`./types`, `./constants`, `./utils`, `./vocabulary`, `./srs`, `./linguistics`, `./practice`, `./preferences`)
@@ -42,7 +45,8 @@ Defined in `tsconfig.base.json`, `apps/web/tsconfig.json`, and `apps/extension/t
 
 ## 2. Package & Application Boundary Rules (`Observed`)
 
-Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/extension/tests/src-architecture.test.cjs`:
+Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/src-architecture.test.ts`:
+
 1. **`@lingora/shared` Isomorphism**:
    - Must contain **zero** references to `chrome`, `next`, `react`, `react-dom`, `window`, `document`, `localStorage`, or `@lingora/*`.
    - Use pure functions with injectable defaults (e.g., `now = Date.now()`, `random = Math.random` in `packages/shared/src/srs/index.ts`) for deterministic unit testing.
@@ -51,12 +55,12 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
      - Declares `export const runtime = "nodejs";`
      - Applies `rateLimitResponse(...)` when applicable (`auth/session`, `translate`, `dictionary`)
      - Delegates to `handle*Request` in `apps/web/src/features/**/server.ts`.
-   - Dynamic route parameters in Next.js 15 (`[id]/route.ts`) are asynchronous (`context: { params: Promise<{ id: string }> }`) and must be awaited (`src-architecture.test.cjs:43`).
+   - Dynamic route parameters in Next.js 15 (`[id]/route.ts`) are asynchronous (`context: { params: Promise<{ id: string }> }`) and must be awaited (`src-architecture.test.ts:43`).
 3. **Extension Entrypoint & UI Conventions**:
-   - `apps/extension/entrypoints/**` contains only WXT entrypoint wiring (`defineBackground`, `defineContentScript`, `createRoot`).
-   - All Lucide SVG icons used in the extension must live in `apps/extension/src/ui/icons.ts` (never as a separate `public/icons.js` script tag; verified by `src-architecture.test.cjs:69`).
-   - Do **not** alter the child index of `.caption` (`box`) inside the YouTube content script Shadow DOM (`apps/extension/src/content/youtube/index.ts:48`): `box` MUST remain `shadow.children[1]` with two children (`.original`, `.translation`).
-   - Do **not** move `.rail-close` outside `<aside class="side-rail top-nav">` in `apps/extension/src/ui/sidepanel/VocabularyMarkup.tsx` (`sidepanel-layout.test.cjs`).
+   - `apps/ext/entrypoints/**` contains only WXT entrypoint wiring (`defineBackground`, `defineContentScript`, `createRoot`).
+   - All Lucide SVG icons used in the extension must live in `apps/ext/src/ui/icons.ts` (never as a separate `public/icons.js` script tag; verified by `src-architecture.test.ts:69`).
+   - Do **not** alter the child index of `.caption` (`box`) inside the YouTube content script Shadow DOM (`apps/ext/src/content/youtube/index.ts:48`): `box` MUST remain `shadow.children[1]` with two children (`.original`, `.translation`).
+   - Do **not** move `.rail-close` outside `<aside class="side-rail top-nav">` in `apps/ext/src/ui/sidepanel/VocabularyMarkup.tsx` (`sidepanel-layout.test.ts`).
 
 ---
 
@@ -74,9 +78,10 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 
 ## 4. Design System & Styling Standards (`@lingora/ui`) (`Observed`)
 
-Documented in `packages/ui/README.md` and tested in `packages/ui/tests/ui.test.cjs`:
+Documented in `packages/ui/README.md` and tested in `packages/ui/tests/ui.test.ts`:
+
 1. **Design Tokens Single Source of Truth**:
-   - Both `apps/web/src/app/layout.tsx` and `apps/extension/entrypoints/*/main.tsx` (plus `web.content.ts`) import `@lingora/ui/tokens.css`.
+   - Both `apps/web/src/app/layout.tsx` and `apps/ext/entrypoints/*/main.tsx` (plus `web.content.ts`) import `@lingora/ui/tokens.css`.
    - Never hardcode raw hex values in component stylesheets when a semantic CSS variable (`var(--color-bg-surface)`, `var(--color-text-primary)`, `var(--color-action-primary)`, `var(--space-4)`, `var(--radius-lg)`) exists in `packages/ui/src/styles/tokens.css`.
 2. **`.lg-` Class Prefix in `@lingora/ui`**:
    - All shared UI component classes in `packages/ui/src/styles/components.css` use the `.lg-` prefix (`.lg-btn`, `.lg-card`, `.lg-dialog`, etc.) to prevent class name collisions.

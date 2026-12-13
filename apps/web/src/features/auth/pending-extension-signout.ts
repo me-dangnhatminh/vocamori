@@ -1,7 +1,7 @@
-import { sessionIdFromAccessToken, type Session } from "@lingora/shared";
-import type { ExtensionBridgeResult } from "./extension-session";
+import { sessionIdFromAccessToken, type Session } from '@lingora/shared';
+import type { ExtensionBridgeResult } from './extension-session';
 
-const PREFIX = "lingora-extension-signout:";
+const PREFIX = 'lingora-extension-signout:';
 type Request = (type: string, payload?: Record<string, unknown>) => Promise<ExtensionBridgeResult | null>;
 
 /** Persist only a session identifier, never an access or refresh token. */
@@ -17,7 +17,11 @@ export function clearExtensionSignOut(storage: Storage, userId: string, sessionI
 }
 
 /** Retry a sign-out only against the same account and exact login session. */
-export async function flushExtensionSignOuts(storage: Storage, status: ExtensionBridgeResult, request: Request): Promise<ExtensionBridgeResult | null> {
+export async function flushExtensionSignOuts(
+  storage: Storage,
+  status: ExtensionBridgeResult,
+  request: Request,
+): Promise<ExtensionBridgeResult | null> {
   const entries: Array<[string, string]> = [];
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
@@ -28,13 +32,16 @@ export async function flushExtensionSignOuts(storage: Storage, status: Extension
   }
   let changed = false;
   for (const [userId, sessionId] of entries) {
-    if (status.userId !== userId) { clearExtensionSignOut(storage, userId, sessionId); continue; }
-    const result = await request("bridge-sign-out", { userId, sessionId });
+    if (status.userId !== userId) {
+      clearExtensionSignOut(storage, userId, sessionId);
+      continue;
+    }
+    const result = await request('bridge-sign-out', { userId, sessionId });
     if (!result || result.error) return null;
     clearExtensionSignOut(storage, userId, sessionId);
     changed = true;
   }
   if (!changed) return status;
-  const refreshed = await request("bridge-status");
+  const refreshed = await request('bridge-status');
   return refreshed && !refreshed.error ? refreshed : null;
 }

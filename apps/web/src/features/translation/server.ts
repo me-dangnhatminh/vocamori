@@ -1,8 +1,16 @@
-import { analyzeSourceText, MAX_SELECTION_TRANSLATION_CHARS, normalizeTranslationEngine, SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_CODES, translateWithGoogle, translateWithMyMemory } from "@lingora/shared";
-import { userClient } from "../../lib/supabase/server";
+import {
+  analyzeSourceText,
+  MAX_SELECTION_TRANSLATION_CHARS,
+  normalizeTranslationEngine,
+  SUPPORTED_LANGUAGES,
+  SUPPORTED_LANGUAGE_CODES,
+  translateWithGoogle,
+  translateWithMyMemory,
+} from '@lingora/shared';
+import { userClient } from '../../lib/supabase/server';
 const PROVIDER_TIMEOUT_MS = 8000;
 const TRANSLATION_BUDGET_MS = 12000;
-const LANGUAGE_NAMES = new Map<string, string>(SUPPORTED_LANGUAGES.map(language => [language.code, language.label]));
+const LANGUAGE_NAMES = new Map<string, string>(SUPPORTED_LANGUAGES.map((language) => [language.code, language.label]));
 
 interface ProviderOptions {
   signal: AbortSignal;
@@ -18,7 +26,12 @@ type ProviderFn = (
   options: ProviderOptions,
 ) => Promise<{ translation: string; alternatives?: string[]; model?: string }>;
 
-function fetchWithTimeout(input: URL | string, signal: AbortSignal, init?: RequestInit, timeoutMs = PROVIDER_TIMEOUT_MS) {
+function fetchWithTimeout(
+  input: URL | string,
+  signal: AbortSignal,
+  init?: RequestInit,
+  timeoutMs = PROVIDER_TIMEOUT_MS,
+) {
   signal.throwIfAborted();
   return fetch(input, { ...init, signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) });
 }
@@ -41,21 +54,21 @@ async function siliconFlowTranslate(
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
-  { signal, apiKey = "", model: requestedModel, context }: ProviderOptions,
+  { signal, apiKey = '', model: requestedModel, context }: ProviderOptions,
 ): Promise<{ translation: string; model?: string }> {
-  const model = (requestedModel || process.env.SILICONFLOW_MODEL || "Qwen/Qwen2.5-7B-Instruct").trim();
+  const model = (requestedModel || process.env.SILICONFLOW_MODEL || 'Qwen/Qwen2.5-7B-Instruct').trim();
   if (!apiKey) {
-    throw new Error("SiliconFlow API key not configured; falling back to free engine");
+    throw new Error('SiliconFlow API key not configured; falling back to free engine');
   }
   const sourceName = LANGUAGE_NAMES.get(sourceLanguage) || sourceLanguage;
   const targetName = LANGUAGE_NAMES.get(targetLanguage) || targetLanguage;
   const contextLine = context
     ? `\nSurrounding context (for disambiguation only, do not translate): "${context.slice(0, 400)}"`
-    : "";
+    : '';
 
   const endpoints = [
-    "https://api.siliconflow.cn/v1/chat/completions",
-    "https://api.siliconflow.com/v1/chat/completions",
+    'https://api.siliconflow.cn/v1/chat/completions',
+    'https://api.siliconflow.com/v1/chat/completions',
   ];
 
   for (const endpoint of endpoints) {
@@ -64,9 +77,9 @@ async function siliconFlowTranslate(
         new URL(endpoint),
         signal,
         {
-          method: "POST",
+          method: 'POST',
           headers: {
-            "Content-Type": "application/json",
+            'Content-Type': 'application/json',
             Authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
@@ -75,11 +88,11 @@ async function siliconFlowTranslate(
             max_tokens: 1024,
             messages: [
               {
-                role: "system",
+                role: 'system',
                 content: `You are a precise bilingual translator from ${sourceName} to ${targetName}. Output ONLY the natural, accurate translation in ${targetName} without quotes or explanations.`,
               },
               {
-                role: "user",
+                role: 'user',
                 content: `Translate into ${targetName}:\n${text}${contextLine}`,
               },
             ],
@@ -95,13 +108,13 @@ async function siliconFlowTranslate(
         choices?: Array<{ message?: { content?: string } }>;
       };
       const content = data.choices?.[0]?.message?.content?.trim();
-      if (content) return { translation: content.replace(/^["“]|["”]$/g, "").trim(), model };
+      if (content) return { translation: content.replace(/^["“]|["”]$/g, '').trim(), model };
     } catch {
       signal.throwIfAborted();
       // Try alternate SiliconFlow regional endpoint
     }
   }
-  throw new Error("SiliconFlow translation unavailable");
+  throw new Error('SiliconFlow translation unavailable');
 }
 
 async function libreTranslate(
@@ -129,7 +142,7 @@ async function libreTranslate(
       // Try next public mirror
     }
   }
-  throw new Error("LibreTranslate/Lingva mirrors unavailable");
+  throw new Error('LibreTranslate/Lingva mirrors unavailable');
 }
 
 async function microsoftFreeTranslate(
@@ -139,22 +152,22 @@ async function microsoftFreeTranslate(
   { signal }: ProviderOptions,
 ): Promise<{ translation: string }> {
   // Uses Google clients=dict-chrome-ex neural endpoint as zero-key edge fallback when Bing auth token is absent
-  const url = new URL("https://clients5.google.com/translate_a/t");
-  url.searchParams.set("client", "dict-chrome-ex");
-  url.searchParams.set("sl", sourceLanguage);
-  url.searchParams.set("tl", targetLanguage);
-  url.searchParams.set("q", text);
+  const url = new URL('https://clients5.google.com/translate_a/t');
+  url.searchParams.set('client', 'dict-chrome-ex');
+  url.searchParams.set('sl', sourceLanguage);
+  url.searchParams.set('tl', targetLanguage);
+  url.searchParams.set('q', text);
   const response = await fetchWithTimeout(url, signal, undefined, 6000);
-  if (!response.ok) throw new Error("Microsoft/Edge fallback request failed");
+  if (!response.ok) throw new Error('Microsoft/Edge fallback request failed');
   const data: unknown = await response.json();
   if (Array.isArray(data)) {
     const first = data[0];
-    if (typeof first === "string" && first.trim()) return { translation: first.trim() };
-    if (Array.isArray(first) && typeof first[0] === "string" && first[0].trim()) {
+    if (typeof first === 'string' && first.trim()) return { translation: first.trim() };
+    if (Array.isArray(first) && typeof first[0] === 'string' && first[0].trim()) {
       return { translation: first[0].trim() };
     }
   }
-  throw new Error("Microsoft/Edge translation unavailable");
+  throw new Error('Microsoft/Edge translation unavailable');
 }
 
 const PROVIDER_MAP: Record<string, ProviderFn> = {
@@ -166,48 +179,54 @@ const PROVIDER_MAP: Record<string, ProviderFn> = {
 };
 
 function buildProviderOrder(preferredEngine: string): Array<[string, ProviderFn]> {
-  const baseOrder = ["google", "mymemory", "libretranslate", "microsoft"];
-  const ordered = [
-    preferredEngine,
-    ...baseOrder.filter(item => item !== preferredEngine),
-  ].filter(name => PROVIDER_MAP[name]);
-  return ordered.map(name => [name, PROVIDER_MAP[name]!]);
+  const baseOrder = ['google', 'mymemory', 'libretranslate', 'microsoft'];
+  const ordered = [preferredEngine, ...baseOrder.filter((item) => item !== preferredEngine)].filter(
+    (name) => PROVIDER_MAP[name],
+  );
+  return ordered.map((name) => [name, PROVIDER_MAP[name]!]);
 }
-
-
 
 export async function handleTranslationRequest(request: Request): Promise<Response> {
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return Response.json({ error: "Invalid request" }, { status: 400 });
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return Response.json({ error: 'Invalid request' }, { status: 400 });
   }
   const input = body as Record<string, unknown>;
-  const text = typeof input.text === "string" ? input.text.trim().normalize("NFC") : "";
+  const text = typeof input.text === 'string' ? input.text.trim().normalize('NFC') : '';
   const sourceLanguage = input.sourceLanguage;
   const targetLanguage = input.targetLanguage;
   const engine = normalizeTranslationEngine(input.engine);
-  const context = typeof input.context === "string" ? input.context.trim().slice(0, 500) : undefined;
-  let apiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : undefined;
-  if (!apiKey && process.env.SILICONFLOW_API_KEY && (engine === "siliconflow" || input.compare) && request.headers.has("authorization")) {
-    try { if (await userClient(request)) apiKey = process.env.SILICONFLOW_API_KEY; } catch { /* Free providers remain available. */ }
+  const context = typeof input.context === 'string' ? input.context.trim().slice(0, 500) : undefined;
+  let apiKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : undefined;
+  if (
+    !apiKey &&
+    process.env.SILICONFLOW_API_KEY &&
+    (engine === 'siliconflow' || input.compare) &&
+    request.headers.has('authorization')
+  ) {
+    try {
+      if (await userClient(request)) apiKey = process.env.SILICONFLOW_API_KEY;
+    } catch {
+      /* Free providers remain available. */
+    }
   }
-  const model = typeof input.model === "string" ? input.model.trim() : undefined;
+  const model = typeof input.model === 'string' ? input.model.trim() : undefined;
   const compare = Boolean(input.compare);
 
   if (
     !text ||
     text.length > MAX_SELECTION_TRANSLATION_CHARS ||
-    typeof sourceLanguage !== "string" ||
-    typeof targetLanguage !== "string" ||
+    typeof sourceLanguage !== 'string' ||
+    typeof targetLanguage !== 'string' ||
     !SUPPORTED_LANGUAGE_CODES.has(sourceLanguage) ||
     !SUPPORTED_LANGUAGE_CODES.has(targetLanguage)
   ) {
-    return Response.json({ error: "Invalid text or language" }, { status: 400 });
+    return Response.json({ error: 'Invalid text or language' }, { status: 400 });
   }
 
   const analysis = analyzeSourceText(text);
@@ -215,7 +234,7 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
   if (sourceLanguage === targetLanguage) {
     return Response.json({
       translation: text,
-      engine: "identity",
+      engine: 'identity',
       fallback: false,
       analysis,
     });
@@ -223,10 +242,10 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
 
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(TRANSLATION_BUDGET_MS)]);
   const options = { context, apiKey, model, signal };
-  const compareEngines = compare ? ["google", "mymemory", "libretranslate", ...(apiKey ? ["siliconflow"] : [])] : [];
+  const compareEngines = compare ? ['google', 'mymemory', 'libretranslate', ...(apiKey ? ['siliconflow'] : [])] : [];
   if (compareEngines.length) {
     const settled = await Promise.allSettled(
-      compareEngines.map(async name => {
+      compareEngines.map(async (name) => {
         const started = Date.now();
         const fn = PROVIDER_MAP[name]!;
         const res = await fn(text, sourceLanguage, targetLanguage, options);
@@ -239,10 +258,15 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
       }),
     );
     const comparisons = settled
-      .filter((item): item is PromiseFulfilledResult<{ engine: string; translation: string; latencyMs: number; model?: string }> => item.status === "fulfilled")
-      .map(item => item.value);
+      .filter(
+        (
+          item,
+        ): item is PromiseFulfilledResult<{ engine: string; translation: string; latencyMs: number; model?: string }> =>
+          item.status === 'fulfilled',
+      )
+      .map((item) => item.value);
     if (comparisons.length) {
-      const primary = comparisons.find(c => c.engine === engine) || comparisons[0]!;
+      const primary = comparisons.find((c) => c.engine === engine) || comparisons[0]!;
       return Response.json({
         translation: primary.translation,
         engine: primary.engine,
@@ -271,5 +295,5 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
       // Try next provider in fallback chain
     }
   }
-  return Response.json({ error: "Translation unavailable" }, { status: 503 });
+  return Response.json({ error: 'Translation unavailable' }, { status: 503 });
 }

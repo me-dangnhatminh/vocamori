@@ -18,15 +18,19 @@ related_docs:
 # PLAN-003: FEAT-003 Remediation Plan
 
 ## 1. Objective & Evidence Basis
+
 While `FEAT-003` is functionally implemented and verified, repository analysis identified two concrete follow-up gaps grounded in existing code:
-1. **Rejected Offline Sync Items**: The former banner-only gap is addressed by the Side Panel Inspector and owner-scoped retry, copy and clear actions. See [`FEAT-003`](spec.md) and `apps/extension/tests/cross-surface.test.cjs`.
+
+1. **Rejected Offline Sync Items**: The former banner-only gap is addressed by the Side Panel Inspector and owner-scoped retry, copy and clear actions. See [`FEAT-003`](spec.md) and `apps/ext/tests/cross-surface.test.ts`.
 2. **Deck Word Count Scaling**: `GET /api/decks` now uses the owner-scoped `list_decks_with_counts()` RPC to aggregate counts in PostgreSQL, including empty Decks.
 
 ## 2. Architecture & Boundary Impact
-- **`apps/extension/src/features/vocabulary/background.ts`**: Add `list-rejected-sync` and `clear-rejected-sync` runtime message handlers (popup/sidepanel only, scoped to `session.userId`).
-- **`apps/extension/src/ui/sidepanel/controller.ts` & `VocabularyMarkup.tsx`**: Allow clicking the rejected-sync status banner to view or dismiss rejected items without altering the `.side-rail` grid layout invariant tested by `sidepanel-layout.test.cjs`.
+
+- **`apps/ext/src/features/vocabulary/background.ts`**: Add `list-rejected-sync` and `clear-rejected-sync` runtime message handlers (popup/sidepanel only, scoped to `session.userId`).
+- **`apps/ext/src/ui/sidepanel/controller.ts` & `VocabularyMarkup.tsx`**: Allow clicking the rejected-sync status banner to view or dismiss rejected items without altering the `.side-rail` grid layout invariant tested by `sidepanel-layout.test.ts`.
 - **`supabase/migrations/` & `apps/web/src/features/vocabulary/decks-server.ts`**: `list_decks_with_counts()` replaces the 1,000-row loop while preserving the `{ decks: [{ name, wordCount }] }` response contract.
 
 ## 3. Phased Execution Strategy
+
 1. **Completed**: Add owner-scoped list, retry and clear contracts and an Inspector in the Side Panel. The original payload can be copied as JSON.
 2. **Implemented**: SQL Deck count aggregation. Phase 2A separately added a vocabulary revision migration to protect staged deletions against already-committed updates.

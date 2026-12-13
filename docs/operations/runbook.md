@@ -18,28 +18,33 @@ related_docs:
 
 # `docs/operations/runbook.md` — Operations & Deployment Runbook
 
-This runbook consolidates operational procedures from `README.md`, `package.json`, `scripts/*.mjs`, `apps/extension/scripts/package_extension.py`, `supabase/config.toml`, and `apps/web/vercel.json`.
+This runbook consolidates operational procedures from `README.md`, `package.json`, `scripts/`, `apps/web/scripts/`, `apps/ext/scripts/package-extension.ts`, `supabase/config.toml`, and `apps/web/vercel.json`.
 
 ---
 
 ## 1. Prerequisites (`Observed`)
 
-- **Node.js**: `20.9+` (`README.md`)
-- **Package Manager**: `pnpm@12.5.1` (`package.json` `packageManager` field)
-- **Python**: `python3` (used by `apps/extension/scripts/package_extension.py`)
-- **Docker**: Required for running the local Supabase stack (`scripts/start-local-supabase.mjs`)
-- **Google Chrome**: Version `116+` (`apps/extension/wxt.config.ts` `minimum_chrome_version: "116"`)
+- **Node.js**: `^22.18.0 || >=24.11.0` for the Web Vitest suite and tooling that declares a Node.js runtime (`README.md`).
+- **Package Manager**: `bun@1.4.5` (`package.json` `packageManager` field)
+- **Docker**: Required for running the local Supabase stack (`scripts/supabase/start-local-supabase.ts`)
+- **Google Chrome**: Version `116+` (`apps/ext/wxt.config.ts` `minimum_chrome_version: "116"`)
+
+The root [`gulpfile.ts`](../../gulpfile.ts) defines the `check`, `test` and `test:browser:phase2a` workflows. Run `bun run gulp --tasks` to see their steps.
 
 ---
 
 ## 2. Local Development Setup
 
 ### 2.1 Install Dependencies & Start Local Supabase
+
+When switching an existing checkout from pnpm, clear its generated `node_modules` directories at the root and in each workspace before running the Bun install.
+
 ```sh
-pnpm install --frozen-lockfile
-pnpm supabase:start
+bun install --frozen-lockfile
+bun run supabase:start
 ```
-- `pnpm supabase:start` executes `node scripts/start-local-supabase.mjs`:
+
+- `bun run supabase:start` executes `bun scripts/supabase/start-local-supabase.ts`:
   - Creates or inspects the Docker bridge network `lingora-supabase-local` bound strictly to `127.0.0.1` (`com.docker.network.bridge.host_binding_ipv4=127.0.0.1`).
   - Starts the local Supabase stack (`supabase/config.toml`):
     - API Port: `55321`
@@ -47,47 +52,56 @@ pnpm supabase:start
     - Studio Port: `55323` (disabled by default)
 
 ### 2.2 Start the Next.js Web Application
+
 ```sh
-pnpm dev:web
+bun run dev
 ```
-- Runs `node scripts/write-local-supabase-env.mjs && pnpm --filter @lingora/web dev`.
-- `write-local-supabase-env.mjs` reads `pnpm exec supabase status --output json` and writes `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `apps/web/.env.local` with file mode `0600`.
+
+- `dev` delegates to `dev:web`, which runs `bun run supabase:env` before starting the Web workspace.
+- `write-local-supabase-env.ts` reads `bun run --bun supabase status --output json` and writes `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `apps/web/.env.local` with file mode `0600`.
 - Next.js starts on `http://localhost:3000`.
 
 ### 2.3 Build & Load the Chrome Extension Locally
+
 ```sh
-pnpm build:ext
+bun run build:ext
 ```
-- Runs `wxt build -b chrome --mv3`, producing the unpacked extension in `apps/extension/.output/chrome-mv3/`.
+
+- Runs `wxt build -b chrome --mv3`, producing the unpacked extension in `apps/ext/.output/chrome-mv3/`.
+- Use `bun run dev:ext` for WXT watch mode.
 - In Chrome:
   1. Open `chrome://extensions`.
   2. Enable **Developer mode**.
-  3. Click **Load unpacked** and select `apps/extension/.output/chrome-mv3/`.
+  3. Click **Load unpacked** and select `apps/ext/.output/chrome-mv3/`.
 
 ### 2.4 Cross-Surface Browser Smoke Test
 
 With the local Supabase stack running, `apps/web/.env.local` generated and port 3000 free, run:
 
 ```sh
-pnpm test:phase2a:browser
+bun run test:browser:phase2a
 ```
 
-This opt-in test requires Node.js 22+, Docker and a headless Chrome/Chromium executable. Set `CHROME_BIN` if it is not found automatically. It builds the Extension, starts an isolated Web server and Chrome profile, and creates and removes disposable local accounts. The smoke test covers caption handoff and video switching, scoped Shadow DOM styles, Studio, Popup and Shadow DOM card Deck selection and saves, Recall and Side Panel filters, Inspector retry and keyboard dismissal, worker restart, keyboard Undo in Side Panel and the Shadow DOM word card, Web word and sentence Undo after reload, sentence deletion after expiry, lexical identity during deletion, and Add Vocab auto-fill. It uses controlled provider responses and temporarily fails vocabulary POST requests in the Extension worker to verify that a queued save syncs after reconnect. Deck and vocabulary operations otherwise use the local API. The test rejects non-local Supabase configuration.
+This opt-in test requires Bun, Docker and a headless Chrome/Chromium executable. Set `CHROME_BIN` if it is not found automatically. It builds the Extension, starts an isolated Web server and Chrome profile, and creates and removes disposable local accounts. The smoke test covers caption handoff and video switching, scoped Shadow DOM styles, Studio, Popup and Shadow DOM card Deck selection and saves, Recall and Side Panel filters, Inspector retry and keyboard dismissal, worker restart, keyboard Undo in Side Panel and the Shadow DOM word card, Web word and sentence Undo after reload, sentence deletion after expiry, lexical identity during deletion, and Add Vocab auto-fill. It uses controlled provider responses and temporarily fails vocabulary POST requests in the Extension worker to verify that a queued save syncs after reconnect. Deck and vocabulary operations otherwise use the local API. The test rejects non-local Supabase configuration.
 
 Set `TEST_WEB_MODE=start` to exercise a completed Web production build with the same disposable local accounts. Run the Web build first, then run the browser command, which rebuilds the local Extension for the test origin.
+
+Run `bun scripts/testing/browser/capture-web-baseline.ts` from the workspace root to capture Web screenshots with synthetic API responses. It starts Web on port 3354 and writes screenshots and a JSON report under `.tmp/web-baseline/`.
 
 ---
 
 ## 3. Database Migration & Upgrade Procedures (`Observed`)
 
 ### 3.1 Applying Migrations to a Fresh or Existing Database
+
 The committed files in [`supabase/migrations/`](../../supabase/migrations/) define the schema in timestamp order. Add a new timestamped file for each schema change and keep applied files in Git. CI starts a disposable Supabase database, applies the committed migrations, and runs each SQL file under [`supabase/tests/`](../../supabase/tests/) with `ON_ERROR_STOP=1`.
 
 ### 3.2 Repairing Legacy Migration History (`20261025000001` / `20261025000002`)
+
 - If upgrading a database that previously recorded legacy migration versions `20261025000001` or `20261025000002` in `supabase_migrations.schema_migrations`:
   1. Mark **only the applied legacy versions** as `reverted` using `supabase migration repair --status reverted <version>` before running `supabase db push`.
   2. `20261026000000_learning_center.sql` automatically renames legacy tables (`vocabulary` → `vocabs`, `saved_sentences` → `sentences`, `review_events` → `reviews`) and migrates data in place.
-  3. **Warning**: Never run `pnpm supabase:reset` on a database containing user data you wish to keep (`supabase:reset` wipes all local data).
+  3. **Warning**: Never run `bun run supabase:reset` on a database containing user data you wish to keep (`supabase:reset` wipes all local data).
 
 ---
 
@@ -96,16 +110,17 @@ The committed files in [`supabase/migrations/`](../../supabase/migrations/) defi
 Use the [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) for web deployments and the [Supabase GitHub integration](https://supabase.com/docs/guides/deployment/branching/github-integration) for schema deployment. [`vercel.json`](../../apps/web/vercel.json) owns the build command and HTTP headers. [`ci.yml`](../../.github/workflows/ci.yml) runs the verification commands on pull requests and `main` using local fixtures. The [Vercel Marketplace connection](https://supabase.com/docs/guides/integrations/vercel-marketplace) manages the database resource and supplies the runtime environment variables.
 
 ### 4.1 Environment Variables
+
 Use the Marketplace connection for the Supabase variables in this table and Vercel project settings for any overrides. Give CI a disposable local database. Connect a separate Supabase project or Supabase Branching before using Preview to test changes against live database services. Keep Marketplace credentials out of untrusted preview builds.
 
-| Variable | Required | Scope | Description |
-| :--- | :--- | :--- | :--- |
-| `SUPABASE_URL` | Yes | `apps/web` Server | Supabase project HTTPS URL, supplied by Marketplace. |
-| `SUPABASE_PUBLISHABLE_KEY` | Yes | `apps/web` Server | Supabase anon / publishable key supplied by Marketplace. Application queries use the signed-in user's token and RLS; never use `service_role`. |
-| `EXTENSION_API_ORIGIN` | Override; required for local release builds without `VERCEL_URL` | Web build | An explicit HTTPS origin takes precedence. Production web builds default to `https://${VERCEL_PROJECT_PRODUCTION_URL}` and Preview builds use `https://${VERCEL_URL}`. A local extension build defaults to `http://localhost:3000`, which release packaging rejects. |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional; both required together | `apps/web` Server | Enables a shared Upstash sliding window across instances. If either is absent, limits use per-instance memory. If both are configured but the store is unavailable, production (including Preview with `NODE_ENV=production`) returns HTTP 503; development falls back to memory. |
-| `SILICONFLOW_API_KEY` | Optional | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users. |
-| `SILICONFLOW_MODEL` | Optional | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`). |
+| Variable                                             | Required                                                         | Scope             | Description                                                                                                                                                                                                                                                                       |
+| :--------------------------------------------------- | :--------------------------------------------------------------- | :---------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`                                       | Yes                                                              | `apps/web` Server | Supabase project HTTPS URL, supplied by Marketplace.                                                                                                                                                                                                                              |
+| `SUPABASE_PUBLISHABLE_KEY`                           | Yes                                                              | `apps/web` Server | Supabase anon / publishable key supplied by Marketplace. Application queries use the signed-in user's token and RLS; never use `service_role`.                                                                                                                                    |
+| `EXTENSION_API_ORIGIN`                               | Override; required for local release builds without `VERCEL_URL` | Web build         | An explicit HTTPS origin takes precedence. Production web builds default to `https://${VERCEL_PROJECT_PRODUCTION_URL}` and Preview builds use `https://${VERCEL_URL}`. A local extension build defaults to `http://localhost:3000`, which release packaging rejects.              |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional; both required together                                 | `apps/web` Server | Enables a shared Upstash sliding window across instances. If either is absent, limits use per-instance memory. If both are configured but the store is unavailable, production (including Preview with `NODE_ENV=production`) returns HTTP 503; development falls back to memory. |
+| `SILICONFLOW_API_KEY`                                | Optional                                                         | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users.                                                                                                                                       |
+| `SILICONFLOW_MODEL`                                  | Optional                                                         | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`).                                                                                                                                                                                                             |
 
 Without a complete Redis configuration, rate limits use bounded in-memory counters in each Web server instance. Counters are not shared between instances and reset on restart or eviction; scaling out can increase the total requests accepted for one IP.
 
@@ -118,8 +133,8 @@ Without a complete Redis configuration, rate limits use bounded in-memory counte
 ### 4.3 Vercel Build Configuration
 
 - Set Vercel **Root Directory** to `apps/web` (`README.md`, `infra/vercel/project.json`).
-- Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs), which selects the API origin and invokes `pnpm package:extension` at the workspace root. That builds the WXT extension, then runs `package_extension.py` to validate it and generate `apps/web/public/lingora-extension.zip`.
-- Release packaging rejects a non-HTTPS origin in every environment. For local testing, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`; this writes a separate archive under `apps/extension/.output/`. The public release archive is generated at build time and is not tracked.
+- Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts), which selects the API origin and invokes `bun run package:ext` at the workspace root. That builds the WXT extension, then runs `package-extension.ts` to validate it and generate `artifacts/lingora-extension.zip`. The Next.js download route reads the ZIP at build time and serves it at `/lingora-extension.zip`.
+- Release packaging rejects a non-HTTPS origin in every environment. For local testing, `bun run package:ext --dev` builds the extension and writes a separate archive under `apps/ext/.output/`. The public release archive is generated at build time and is not tracked.
 - Web typography loads the checked-in WOFF2 assets under `apps/web/public/fonts/`. Follow the included SIL Open Font License files when updating them.
 - CSP is report-only. Validate all routes, Next.js hydration and the YouTube player on a Vercel preview before enforcing it; update the bootstrap hash when the inline theme script changes.
 
@@ -128,8 +143,8 @@ Without a complete Redis configuration, rate limits use bounded in-memory counte
 This is an on-demand operation for project setup or configuration drift. Use a [Vercel access token](https://vercel.com/docs/rest-api#authentication) scoped to the intended team in the local `VERCEL_TOKEN` environment variable.
 
 ```sh
-node infra/vercel/sync.mjs
-node infra/vercel/sync.mjs --apply
+bun infra/vercel/sync.ts
+bun infra/vercel/sync.ts --apply
 ```
 
 The first command shows the differences and the second applies the listed project settings. The script checks the project and Git connection before updating, and reads back the result. To adopt a replacement project, link the repository in Vercel and then update the team and project IDs in the manifest. Vercel continues to release from Git without this command. Vercel's Marketplace connection and Supabase's GitHub authorization are configured in their respective dashboards.
@@ -139,17 +154,17 @@ The first command shows the differences and the second applies the listed projec
 - For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
 - Check that Vercel shows the expected commit as `READY`, the production homepage and `/lingora-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
 - To roll back the app, revert the app PR or use Vercel rollback. Correct database changes with a new forward migration. A web rollback leaves applied migrations in place.
-- The web `prebuild` uses [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs) to select the origin before WXT and `package_extension.py` validate and generate `apps/web/public/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production requires either `EXTENSION_API_ORIGIN` or `VERCEL_PROJECT_PRODUCTION_URL`. The Preview archive is for testing with that deployment's access restrictions. For a separate local archive, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`.
+- The web `prebuild` uses [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts) to select the origin before WXT and `package-extension.ts` validate and generate `artifacts/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production requires either `EXTENSION_API_ORIGIN` or `VERCEL_PROJECT_PRODUCTION_URL`. The Preview archive is for testing with that deployment's access restrictions. Use `bun run package:ext --dev` for a separate local archive.
 - CSP is report-only. Validate routes, hydration, and the YouTube player on a Vercel Preview before enforcing it. Update the bootstrap hash when the inline theme script changes.
 
 ---
 
 ## 5. Troubleshooting Common Operational Errors
 
-| Symptom / Error Message | Root Cause | Resolution |
-| :--- | :--- | :--- |
-| `Local Supabase is not running. Start it with pnpm supabase:start` | `scripts/write-local-supabase-env.mjs` could not get JSON output from `supabase status`. | Start Docker and run `pnpm supabase:start`, then retry `pnpm dev:web`. |
-| `Docker network lingora-supabase-local exists without the required localhost-only binding` | Existing Docker network `lingora-supabase-local` was created without `host_binding_ipv4=127.0.0.1`. | Run `pnpm supabase:stop`, remove the network (`docker network rm lingora-supabase-local`), and re-run `pnpm supabase:start`. |
-| `WXT build API origin differs from packaging origin; rebuild the extension` | `package_extension.py` was invoked with a different `EXTENSION_API_ORIGIN` than was present during `pnpm build:ext`. | Run `pnpm package:extension` (which runs `pnpm build:ext` first with the current env). |
-| `Refusing to package possible credentials in <file>` | An environment variable matching `SECRET\|TOKEN\|PASSWORD\|PRIVATE_KEY\|SERVICE_ROLE` (`>= 16` chars) has a value that appears in a build asset. | Inspect environment variables and ensure no secret values are embedded into public assets or Vite `define` strings. |
-| `Cannot reach Lingora API at http://localhost:3000. Start pnpm dev:web or rebuild with EXTENSION_API_ORIGIN.` | Extension could not connect to `/api/translate` AND direct browser fallback also failed. | Ensure `pnpm dev:web` is running locally or rebuild the extension with your deployed `EXTENSION_API_ORIGIN`. |
+| Symptom / Error Message                                                                                          | Root Cause                                                                                                                                       | Resolution                                                                                                                         |
+| :--------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| `Local Supabase is not running. Start it with bun run supabase:start`                                            | `scripts/supabase/write-local-supabase-env.ts` could not get JSON output from `supabase status`.                                                         | Start Docker and run `bun run supabase:start`, then retry `bun run dev:web`.                                                       |
+| `Docker network lingora-supabase-local exists without the required localhost-only binding`                       | Existing Docker network `lingora-supabase-local` was created without `host_binding_ipv4=127.0.0.1`.                                              | Run `bun run supabase:stop`, remove the network (`docker network rm lingora-supabase-local`), and re-run `bun run supabase:start`. |
+| `WXT build API origin differs from packaging origin; rebuild the extension`                                      | `package-extension.ts` was invoked with a different `EXTENSION_API_ORIGIN` than was present during `bun run build:ext`.                    | Run `bun run package:ext` to build and package with the same environment.                                                    |
+| `Refusing to package possible credentials in <file>`                                                             | An environment variable matching `SECRET\|TOKEN\|PASSWORD\|PRIVATE_KEY\|SERVICE_ROLE` (`>= 16` chars) has a value that appears in a build asset. | Inspect environment variables and ensure no secret values are embedded into public assets or Vite `define` strings.                |
+| `Cannot reach Lingora API at http://localhost:3000. Start bun run dev:web or rebuild with EXTENSION_API_ORIGIN.` | Extension could not connect to `/api/translate` AND direct browser fallback also failed.                                                         | Ensure `bun run dev:web` is running locally or rebuild the extension with your deployed `EXTENSION_API_ORIGIN`.                    |

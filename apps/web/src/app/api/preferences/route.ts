@@ -1,6 +1,6 @@
-import { handleGetPreferencesRequest, handlePatchPreferencesRequest } from "../../../features/preferences/server";
+import { handleGetPreferencesRequest, handlePatchPreferencesRequest } from '../../../features/preferences/server';
 
-export const runtime = "nodejs";
+export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
   return handleGetPreferencesRequest(request);

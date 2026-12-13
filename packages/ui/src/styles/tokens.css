@@ -130,7 +130,7 @@
 
   /* 7. Typography Tokens */
   --font-sans: Outfit, Arial, sans-serif;
-  --font-accent: "Reenie Beanie", cursive;
+  --font-accent: 'Reenie Beanie', cursive;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-fallback: Arial, Helvetica, sans-serif;
   --font-size-xs: 0.75rem;
@@ -140,7 +140,7 @@
   --font-size-xl: 1.25rem;
   --font-size-2xl: 1.5rem;
   --font-size-3xl: 2rem;
-  --font-size-body: clamp(1rem, .95rem + .25vw, 1.15rem);
+  --font-size-body: clamp(1rem, 0.95rem + 0.25vw, 1.15rem);
   --font-size-display: clamp(3.75rem, 10vw, 8.5rem);
   --font-size-section-title: clamp(2.75rem, 6vw, 5.75rem);
   --font-weight-regular: 400;
@@ -233,7 +233,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme='light']) {
     --color-bg-page: #292524;
     --color-bg-surface: #3a3532;
     --color-bg-elevated: #443e3a;
@@ -272,7 +272,7 @@
   }
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   --color-bg-page: #292524;
   --color-bg-surface: #3a3532;
   --color-bg-elevated: #443e3a;
@@ -310,9 +310,9 @@
   --color-srs-mastered-text: #86efac;
 }
 
-:root[data-theme="study"],
-[data-ui-theme="study"],
-[data-surface="study"] {
+:root[data-theme='study'],
+[data-ui-theme='study'],
+[data-surface='study'] {
   --color-bg-page: var(--color-study-page);
   --color-bg-surface: var(--color-study-surface);
   --color-bg-elevated: var(--color-study-raised);

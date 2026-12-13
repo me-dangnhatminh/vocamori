@@ -24,6 +24,7 @@ related_docs:
 The Studio route delegates to `features/learning-center/YouTubeStudio.tsx`. The Extension isolates main-player lifecycle, overlay rendering and drawer interactions under `content/youtube/`. The handoff validates the same caption-transfer bounds on both sides and remains partial, owner-scoped, tab-bound and expiring.
 
 ## 1. Metadata
+
 - **Feature ID**: `FEAT-005`
 - **Status**: `draft` (retrospective specification of verified implementation)
 - **Implementation State**: `existing`
@@ -31,39 +32,48 @@ The Studio route delegates to `features/learning-center/YouTubeStudio.tsx`. The 
 - **Owner**: `product` / `extension`
 
 ## 2. Feature Overview
+
 Provides interactive video-based language learning across two complementary surfaces:
+
 1. **Web YouTube Studio (`/learning/youtube` & `/learning/youtube/[id]`)**: Embeds the YouTube IFrame Player alongside a synchronized transcript sidebar, bundled NASA WebVTT tracks, a client-side SRT/VTT/timestamped transcript importer (`localStorage`), clickable word lookup/save, sentence saving, and **Watch**, **Shadowing** (with microphone recording and Web Speech API transcription), and **Dictation** practice modes.
-2. **Chrome Extension YouTube Overlay (`apps/extension/src/content/youtube/index.ts`)**: Activates only on a valid `/watch?v={id}` page after locating the main `ytd-watch-flexy #movie_player`. It reads that player's live `.ytp-caption-segment` nodes and attaches the existing Shadow DOM bilingual/multilingual subtitle box, an 11-button HUD, keyboard shortcuts (`A`, `S`, `D`, `Q`, `R`, `B`), and an interactive Drawer (`Shadowing`, `Dictation`, `30-cue History`) inside the player. Preview cards, adjacent players, miniplayer, and Picture-in-Picture are excluded.
+2. **Chrome Extension YouTube Overlay (`apps/ext/src/content/youtube/index.ts`)**: Activates only on a valid `/watch?v={id}` page after locating the main `ytd-watch-flexy #movie_player`. It reads that player's live `.ytp-caption-segment` nodes and attaches the existing Shadow DOM bilingual/multilingual subtitle box, an 11-button HUD, keyboard shortcuts (`A`, `S`, `D`, `Q`, `R`, `B`), and an interactive Drawer (`Shadowing`, `Dictation`, `30-cue History`) inside the player. Preview cards, adjacent players, miniplayer, and Picture-in-Picture are excluded.
 
 ## 3. Goal
+
 Enable learners to study real YouTube videos with synchronized bilingual/multilingual subtitles, interactive word/sentence capture, and active listening/speaking exercises without scraping private YouTube APIs from the server.
 
 ## 4. Actors and Permissions
+
 - **Anonymous Extension User**: Can use all Extension YouTube HUD, caption translation, word lookup, sentence saving (queued locally), Shadowing, and Dictation features on valid YouTube `/watch?v={id}` pages with a detected main player.
 - **Authenticated User (`authenticated`)**: Can access `/learning/youtube` and `/learning/youtube/[id]` on the Web app, save custom transcripts in `localStorage` isolated by `user.id`, and save words into the selected Deck and timestamped sentences to Supabase.
 
 ## 5. Scope
-- Web YouTube Catalog (`/learning/youtube/page.tsx`, `youtube-recommendations.ts`) and Studio (`/learning/youtube/[id]/page.tsx`, `YouTubePlayer.tsx`, `youtube.ts`).
+
+- Web YouTube Catalog (`/learning/youtube/page.tsx`, `youtube-recommendations.ts`) and Studio (`/learning/youtube/[id]/page.ts`, `YouTubePlayer.tsx`, `youtube.ts`).
 - Caption parsing, validation, binary-search cue selection (`captions.ts`), and per-user `localStorage` persistence (`transcript-storage.ts`).
 - Web Shadowing audio/speech capture hook (`use-shadowing-recorder.ts`) and token alignment/scoring (`packages/shared/src/practice/index.ts`).
-- Extension YouTube content script (`apps/extension/src/content/youtube/index.ts`).
+- Extension YouTube content script (`apps/ext/src/content/youtube/index.ts`).
 
 ## 6. Out of Scope
+
 - Automatic server-side or client-side fetching of YouTube captions for arbitrary video URLs in the Web Studio (`BR-YT-001`, `ADR-005`).
 - Acoustic phoneme/pronunciation scoring in Shadowing mode (only text transcript similarity is evaluated).
 - Syncing user-imported `.srt`/`.vtt` files to Supabase PostgreSQL (stored in browser `localStorage`, max 8 tracks per user).
 
 ## 7. Preconditions
+
 - On Web Studio: User is signed in; video has either a curated catalog VTT (`l_hKP_WhKi4`, `pcOxhdu5gh8`) or user-imported captions.
 - On Extension (`www.youtube.com/watch?v={id}`): The video ID is valid, the main `ytd-watch-flexy #movie_player` and its `<video>` are present, and the user has enabled YouTube's native CC button so `.ytp-caption-segment` DOM nodes are emitted by that player. Lingora remains inactive in preview cards, miniplayer, and Picture-in-Picture.
 
 ## 8. Functional Requirements
+
 - **`REQ-016`**: Provide `/learning/youtube` catalog (5 videos, 2 NASA ready-to-practice VTTs), URL/ID validation (`youtubeWatchUrl`), and client-side SRT/VTT/timestamped transcript preview, editing, validation, and `localStorage` persistence (`MAX_SAVED_TRANSCRIPTS = 8`).
 - **`REQ-017`**: Synchronize active cues (`cueIndexForStudyTime`), prefetch nearby translations, support 5 subtitle display modes (`original`, `target`, `bilingual`, `multilingual`, `blur`), playback speed, auto-pause, loop, clickable word lookup/save into the selected Deck, sentence saving, and Watch/Shadowing/Dictation modes in Web Studio.
 - **`REQ-018`**: Render Shadow DOM captions, HUD, and Drawer only on a valid YouTube watch page with the detected main player, supporting CJK/Latin word segmentation (`segmentCaptionTokens`), keyboard shortcuts (`A`/`S`/`D`/`Q`/`R`/`B`), and `open-caption-word` lookup. All playback, caption, and capture operations use that same player.
 - **`REQ-025`**: Transfer a partial, bounded snapshot of captions already observed in a YouTube tab to the assigned Web Studio tab on explicit user action. The source remains the rendered DOM; caption endpoints are never requested.
 
 ## 9. Business Rules
+
 - **`BR-YT-001`**: Web YouTube Studio never contacts YouTube caption endpoints. Imported transcripts must be `<= 200,000` chars, contain `1..500` cues with strictly increasing `startMs` (`endMs > startMs`), and `1..1,000` chars per cue (`captions.ts:41-54`).
 - **Timestamped Text Inference (`captions.ts:60-87`)**: When pasting plain lines starting with timestamps (e.g., `0:04 A sentence`), `parseTimestampedText` infers `end` time as `min(startMs + 4000, nextStartMs)` (at least `startMs + 1`) and marks `inferredEnd: true` for user review before applying.
 - **Browser Transcript Quota (`transcript-storage.ts:13`)**: `saveTranscript` stores up to `MAX_SAVED_TRANSCRIPTS = 8` tracks under `lingora-youtube-transcripts-v1:{userId}`, evicting the oldest track when a 9th distinct track is saved.
@@ -72,6 +82,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`BR-YT-003` — Player-Anchored Overlay & Video Isolation**: The existing Shadow DOM host is attached inside the main player and positioned within its video frame, above visible YouTube controls. Geometry is recalculated for resize, scroll, theater/fullscreen changes, and player replacement. A navigation/player/video change invalidates outstanding translation callbacks and resets per-video cue history/capture before accepting the next video's cues.
 
 ## 10. Main Flows
+
 1. **Web Studio Watch & Lookup Flow (`/learning/youtube/[id]`)**:
    - Loads saved user transcript from `localStorage` if present; otherwise loads curated NASA VTT if `recommendation.transcriptPath` exists.
    - Every `500ms`, polls `player.getCurrentTime()`, handles cue boundary auto-pause / loop, and updates `activeIndex` via `cueIndexForStudyTime(cues, currentTimeMs)`.
@@ -92,18 +103,22 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
    - Saving a caption retries a missing or failed translation before sending the captured text and timestamp; a failed retry reports the error without saving an empty translation.
 
 ## 11. Alternative Flows
+
 - **Graceful Degradation When Microphone / Speech Recognition Is Unavailable (`use-shadowing-recorder.ts`, `page.tsx:504`)**: If `getUserMedia` or `SpeechRecognition` is unsupported or denied, Shadowing mode falls back to allowing the learner to type their spoken transcript into the input field to compare against the cue.
 
 ## 12. Edge Cases
+
 - **Overlapping or Gapped Cue Timestamps (`captions.ts:132-160`)**: `cueIndexAtTime` uses binary search and picks the latest-starting active cue when timestamps overlap; `cueIndexForStudyTime` keeps the previous cue selected during silent gaps between captions (and selects cue `0` during the lead-in before the first caption).
 - **Seeking via `?t=` Query Parameter (`page.tsx:207`)**: Opening `/learning/youtube/{id}?t=42` (e.g., from `SavedSentencesLibrary`) automatically seeks the embedded YouTube player to `42s` once ready.
 
 ## 13. Error Handling
+
 - Invalid YouTube URL/ID: `"Enter a valid YouTube video URL or ID."`
 - Invalid SRT/VTT/Timestamp input: `"Transcript is too large (200,000 characters maximum)."`, `"Transcript has more than 500 captions."`, `"Invalid caption near line X: timestamps must increase."`, `"No valid SRT or VTT captions found."`
 - YouTube IFrame Player error: `"YouTube player did not load."` (15s timeout) or `"YouTube cannot play this video (code X)."`
 
 ## 14. Acceptance Criteria
+
 - **`AC-005-01` (`observed`)**: **Given** an arbitrary input string to `youtubeWatchUrl(input)`, **When** the input is a valid 11-char ID or an allowlisted YouTube URL (`watch`, `shorts`, `live`, `embed`, `v`, or `youtu.be`), **Then** it returns `https://www.youtube.com/watch?v={id}`, and returns `null` for any other host or malformed ID.
 - **`AC-005-02` (`observed`)**: **Given** a user saving a 9th transcript track in `saveTranscript(localStorage, userId, track)`, **When** the 8-slot quota (`MAX_SAVED_TRANSCRIPTS = 8`) is exceeded, **Then** the oldest track for that `userId` is evicted and `{ evictedCount: 1, totalSaved: 8 }` is returned without affecting any other user's saved transcripts.
 - **`AC-005-03` (`observed`)**: **Given** a Japanese or Chinese caption without spaces on YouTube, **When** `segmentCaptionTokens(text, language)` runs, **Then** it uses `Intl.Segmenter` (`granularity: "word"`) to split word tokens into clickable lookup buttons while preserving non-word punctuation as text nodes.
@@ -130,14 +145,17 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-19` (`observed`)**: **Given** active Dictation or Shadowing in the Extension, **When** playback reaches a caption gap or another cue, **Then** the input, focus, selection and score stay with the original cue. Replay seeks to that cue's observed time, including timestamp zero. The learner can explicitly choose the current caption to start a fresh attempt. Closing, switching practice modes, or navigating away ends the active exercise.
 
 ## 15. Related API/Data Contracts
+
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `POST /api/words`, `POST /api/sentences` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `translate-caption`, `open-caption-word`, `save-caption-sentence` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
 
 ## 16. Dependencies
+
 - `@lingora/shared` (`linguistics`, `practice`, `constants`)
 - YouTube IFrame Player API (`https://www.youtube.com/iframe_api`)
 
 ## 17. Implementation References
+
 - `apps/web/src/app/learning/youtube/page.tsx`
 - `apps/web/src/features/learning-center/YouTubeStudio.tsx`
 - `apps/web/src/features/learning-center/YouTubePlayer.tsx`
@@ -149,23 +167,26 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - `apps/web/src/features/learning-center/use-shadowing-recorder.ts`
 - `apps/web/public/lessons/nasa-creating-a-black-hole.vtt`
 - `apps/web/public/lessons/nasa-how-light-carries-information.vtt`
-- `apps/extension/entrypoints/youtube.content.ts`
-- `apps/extension/src/content/youtube/index.ts`
-- `apps/extension/src/content/youtube/overlay-styles.ts`
+- `apps/ext/entrypoints/youtube.content.ts`
+- `apps/ext/src/content/youtube/index.ts`
+- `apps/ext/src/content/youtube/overlay-styles.ts`
 
 ## 18. Test References
-- `scripts/test-audit-layout-browser.cjs` (Chromium mode-menu layout at 320, 768, and 1,280 px; style fixture)
-- `apps/extension/tests/learning-center.test.cjs` (including YouTube shortcuts in editable Shadow DOM paths)
-- `apps/extension/tests/cross-surface.test.cjs` (handoff validation and isolation)
-- `apps/extension/tests/extension.test.cjs` (`"caption translation, saving with context, and caption removal"`, `"YouTube preview cards are ignored and watch captions are scoped to the main player"`, `"late translations cannot cross YouTube video changes, Back navigation, or Studio transfers"`, `"Lingora restores native CC when the main player is too small, minimized, or in Picture-in-Picture"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
-- `scripts/test-phase-2a-browser.cjs` (shared Studio Deck controls and packaged Extension preview-card isolation, primary-player anchoring, scoped HUD styles, caption structure, responsive geometry, and video-change isolation)
-- `packages/shared/tests/shared.test.cjs` (Tests 5 & 6)
+
+- `scripts/testing/browser/test-audit-layout-browser.ts` (Chromium mode-menu layout at 320, 768, and 1,280 px; style fixture)
+- `apps/ext/tests/learning-center.test.ts` (including YouTube shortcuts in editable Shadow DOM paths)
+- `apps/ext/tests/cross-surface.test.ts` (handoff validation and isolation)
+- `apps/ext/tests/extension.test.ts` (`"caption translation, saving with context, and caption removal"`, `"YouTube preview cards are ignored and watch captions are scoped to the main player"`, `"late translations cannot cross YouTube video changes, Back navigation, or Studio transfers"`, `"Lingora restores native CC when the main player is too small, minimized, or in Picture-in-Picture"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
+- `scripts/testing/browser/test-phase-2a-browser.ts` (shared Studio Deck controls and packaged Extension preview-card isolation, primary-player anchoring, scoped HUD styles, caption structure, responsive geometry, and video-change isolation)
+- `packages/shared/tests/shared.test.ts` (Tests 5 & 6)
 - `supabase/tests/cloud_transcripts_and_sentence_srs.sql` (eight-track quota, account isolation and sentence-review replay with disposable SQL fixtures)
 
 ## 19. Known Gaps
-- The catalog URL form and Studio speech fallback are exercised in `scripts/test-phase-2a-browser.cjs` against a local Supabase stack; URL parsing also has Node coverage. The Extension player-scope and geometry checks use controlled Chromium fixtures; a final manual comparison against live YouTube remains an installation/acceptance step.
+
+- The catalog URL form and Studio speech fallback are exercised in `scripts/testing/browser/test-phase-2a-browser.ts` against a local Supabase stack; URL parsing also has Node coverage. The Extension player-scope and geometry checks use controlled Chromium fixtures; a final manual comparison against live YouTube remains an installation/acceptance step.
 - Imported transcripts are stored in browser `localStorage` and synced through the authenticated transcript API when available. The API and browser each cap storage at eight tracks. See [CONFLICT-020](../../operations/conflicts.md#conflict-020-transcript-sync-specification-drift) for the lifecycle discrepancy.
 - Importing more than 500 cues or duplicate start times remains subject to [`CONFLICT-011`](../../operations/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan).
 
 ## 20. Open Questions
+
 - Should user-imported transcripts eventually be stored in a Supabase table or storage bucket so learners can access their custom video lessons across multiple browsers?

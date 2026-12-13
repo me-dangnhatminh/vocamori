@@ -1,6 +1,6 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { YouTubePlayer, type YouTubePlayerApi } from "../YouTubePlayer";
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { YouTubePlayer, type YouTubePlayerApi } from '../YouTubePlayer';
 
 type Events = {
   onReady: (event: { target: YouTubePlayerApi }) => void;
@@ -14,62 +14,72 @@ let calls: { videoId: string; origin: string }[];
 
 beforeEach(() => {
   calls = [];
-  iframe = document.createElement("iframe");
-  window.YT = { Player: class implements YouTubePlayerApi {
-    getIframe = () => iframe;
-    getCurrentTime = () => 0;
-    getDuration = () => 0;
-    getPlayerState = () => 0;
-    getPlaybackRate = () => 1;
-    getAvailablePlaybackRates = () => [1];
-    setPlaybackRate = vi.fn();
-    seekTo = vi.fn();
-    pauseVideo = vi.fn();
-    playVideo = vi.fn();
-    destroy = vi.fn();
-    constructor(_container: HTMLElement, options: { videoId: string; playerVars: { origin: string }; events: Events }) {
-      calls.push({ videoId: options.videoId, origin: options.playerVars.origin });
-      events = options.events;
-      player = this;
-    }
-  } };
+  iframe = document.createElement('iframe');
+  window.YT = {
+    Player: class implements YouTubePlayerApi {
+      getIframe = () => iframe;
+      getCurrentTime = () => 0;
+      getDuration = () => 0;
+      getPlayerState = () => 0;
+      getPlaybackRate = () => 1;
+      getAvailablePlaybackRates = () => [1];
+      setPlaybackRate = vi.fn();
+      seekTo = vi.fn();
+      pauseVideo = vi.fn();
+      playVideo = vi.fn();
+      destroy = vi.fn();
+      constructor(
+        _container: HTMLElement,
+        options: { videoId: string; playerVars: { origin: string }; events: Events },
+      ) {
+        calls.push({ videoId: options.videoId, origin: options.playerVars.origin });
+        events = options.events;
+        player = this;
+      }
+    },
+  };
 });
-afterEach(() => { delete window.YT; });
+afterEach(() => {
+  delete window.YT;
+});
 
-describe("YouTube player", () => {
+describe('YouTube player', () => {
   const callbacks = () => ({ onPlayer: vi.fn(), onError: vi.fn(), onRateChange: vi.fn() });
 
-  it("initializes the requested video and announces the ready player", async () => {
+  it('initializes the requested video and announces the ready player', async () => {
     const props = callbacks();
     render(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="en" {...props} />);
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({ videoId: "dQw4w9WgXcQ", origin: window.location.origin });
+    expect(calls[0]).toEqual({ videoId: 'dQw4w9WgXcQ', origin: window.location.origin });
     act(() => events.onReady({ target: player }));
     expect(props.onPlayer).toHaveBeenCalledWith(player);
-    expect(iframe).toHaveAttribute("title", "YouTube video player");
+    expect(iframe).toHaveAttribute('title', 'YouTube video player');
   });
 
-  it("reports player errors and playback-rate changes", async () => {
+  it('reports player errors and playback-rate changes', async () => {
     const props = callbacks();
     render(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="en" {...props} />);
     await waitFor(() => expect(calls).toHaveLength(1));
-    act(() => { events.onError({ data: 101 }); events.onPlaybackRateChange({ data: 1.5 }); });
-    expect(props.onError).toHaveBeenCalledWith(expect.stringContaining("101"));
+    act(() => {
+      events.onError({ data: 101 });
+      events.onPlaybackRateChange({ data: 1.5 });
+    });
+    expect(props.onError).toHaveBeenCalledWith(expect.stringContaining('101'));
     expect(props.onRateChange).toHaveBeenCalledWith(1.5);
   });
 
-  it("updates accessible player labels when the interface language changes", async () => {
+  it('updates accessible player labels when the interface language changes', async () => {
     const props = callbacks();
     const view = render(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="en" {...props} />);
     await waitFor(() => expect(calls).toHaveLength(1));
     act(() => events.onReady({ target: player }));
     view.rerender(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="vi" {...props} />);
-    expect(iframe.title).not.toBe("YouTube video player");
+    expect(iframe.title).not.toBe('YouTube video player');
     expect(screen.getByLabelText(iframe.title)).toBeInTheDocument();
     expect(calls).toHaveLength(1);
   });
 
-  it("destroys the old instance on video change and ignores late callbacks", async () => {
+  it('destroys the old instance on video change and ignores late callbacks', async () => {
     const props = callbacks();
     const view = render(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="en" {...props} />);
     await waitFor(() => expect(calls).toHaveLength(1));
@@ -82,7 +92,7 @@ describe("YouTube player", () => {
     expect(props.onError).not.toHaveBeenCalled();
   });
 
-  it("destroys the player and clears it on unmount", async () => {
+  it('destroys the player and clears it on unmount', async () => {
     const props = callbacks();
     const view = render(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="en" {...props} />);
     await waitFor(() => expect(calls).toHaveLength(1));

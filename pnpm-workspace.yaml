@@ -1,9 +1,0 @@
-packages:
-  - apps/*
-  - packages/*
-
-allowBuilds:
-  '@ladybugdb/core': true
-  '@scarf/scarf': false
-  esbuild: true
-  gitnexus: true

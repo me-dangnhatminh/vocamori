@@ -1,4 +1,4 @@
-import type { DictionaryDefinition } from "@lingora/shared/linguistics";
+import type { DictionaryDefinition } from '@lingora/shared/linguistics';
 
 interface LookupMeaningProps {
   meaning: string;
@@ -9,17 +9,19 @@ interface LookupMeaningProps {
 }
 
 export function LookupMeaning({ meaning, language, badge, className, badgeClassName }: LookupMeaningProps) {
-  return <div className={className}>
-    <strong lang={language}>{meaning}</strong>
-    <span className={badgeClassName}>{badge}</span>
-  </div>;
+  return (
+    <div className={className}>
+      <strong lang={language}>{meaning}</strong>
+      <span className={badgeClassName}>{badge}</span>
+    </div>
+  );
 }
 
-export function LookupDefinition({
-  definition, className,
-}: { definition: DictionaryDefinition; className?: string }) {
-  return <div className={className}>
-    {definition.partOfSpeech && <span>{definition.partOfSpeech}</span>}
-    <p>{definition.definition}</p>
-  </div>;
+export function LookupDefinition({ definition, className }: { definition: DictionaryDefinition; className?: string }) {
+  return (
+    <div className={className}>
+      {definition.partOfSpeech && <span>{definition.partOfSpeech}</span>}
+      <p>{definition.definition}</p>
+    </div>
+  );
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID } from 'node:crypto';
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
 const MAX_BUCKETS = 5000;
@@ -23,11 +23,20 @@ return {1, 0}
 export function extractClientIp(request: Request): string {
   // On Vercel this header is overwritten by the platform. Elsewhere the last
   // forwarded address is the peer seen by the nearest configured proxy.
-  const forwarded = (process.env.VERCEL ? request.headers.get("x-vercel-forwarded-for") : null) || request.headers.get("x-forwarded-for");
-  return (forwarded?.split(",").at(-1) || request.headers.get("x-real-ip") || "unknown").trim().slice(0, 128) || "unknown";
+  const forwarded =
+    (process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for') : null) ||
+    request.headers.get('x-forwarded-for');
+  return (
+    (forwarded?.split(',').at(-1) || request.headers.get('x-real-ip') || 'unknown').trim().slice(0, 128) || 'unknown'
+  );
 }
 
-export function checkRateLimit(request: Request, scope: string, limit: number, windowMs = 60_000): { allowed: boolean; retryAfterSeconds: number } {
+export function checkRateLimit(
+  request: Request,
+  scope: string,
+  limit: number,
+  windowMs = 60_000,
+): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now();
   const address = extractClientIp(request);
   const key = `${scope}:${address}`;
@@ -50,7 +59,8 @@ export function checkRateLimit(request: Request, scope: string, limit: number, w
     buckets.delete(key);
     buckets.set(key, bucket);
   }
-  if (bucket.count >= limit) return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
+  if (bucket.count >= limit)
+    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
   bucket.count++;
   return { allowed: true, retryAfterSeconds: 0 };
 }
@@ -58,32 +68,58 @@ export function checkRateLimit(request: Request, scope: string, limit: number, w
 export async function rateLimitResponse(request: Request, scope: string, limit: number): Promise<Response | null> {
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
-  const production = process.env.NODE_ENV === "production";
+  const production = process.env.NODE_ENV === 'production';
   let result: { allowed: boolean; retryAfterSeconds: number } | undefined;
   if (redisUrl && redisToken) {
     try {
       const url = new URL(redisUrl);
-      if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid Redis URL");
+      if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid Redis URL');
       const response = await fetch(url, {
-        method: "POST", headers: { Authorization: `Bearer ${redisToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify(["EVAL", SLIDING_WINDOW_SCRIPT, "1", `lingora:rate:${scope}:${extractClientIp(request)}`, String(limit), "60000", randomUUID()]),
+        method: 'POST',
+        headers: { Authorization: `Bearer ${redisToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify([
+          'EVAL',
+          SLIDING_WINDOW_SCRIPT,
+          '1',
+          `lingora:rate:${scope}:${extractClientIp(request)}`,
+          String(limit),
+          '60000',
+          randomUUID(),
+        ]),
         signal: AbortSignal.timeout(1500),
       });
-      if (!response.ok) throw new Error("Redis request failed");
+      if (!response.ok) throw new Error('Redis request failed');
       const body: unknown = await response.json();
-      const value = body && typeof body === "object" && "result" in body ? body.result : null;
-      if (!Array.isArray(value) || value.length !== 2 || ![0, 1].includes(value[0]) || !Number.isFinite(value[1])) throw new Error("Invalid Redis response");
+      const value = body && typeof body === 'object' && 'result' in body ? body.result : null;
+      if (!Array.isArray(value) || value.length !== 2 || ![0, 1].includes(value[0]) || !Number.isFinite(value[1]))
+        throw new Error('Invalid Redis response');
       result = { allowed: value[0] === 1, retryAfterSeconds: Math.max(0, Math.ceil(value[1])) };
       warnedRedisFailure = false;
     } catch {
-      if (!warnedRedisFailure) console.warn(production ? "Rate limit store unavailable; rejecting requests." : "Rate limit store unavailable; using per-instance limits.");
+      if (!warnedRedisFailure)
+        console.warn(
+          production
+            ? 'Rate limit store unavailable; rejecting requests.'
+            : 'Rate limit store unavailable; using per-instance limits.',
+        );
       warnedRedisFailure = true;
-      if (production) return Response.json({ error: "Rate limit service unavailable" }, { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } });
+      if (production)
+        return Response.json(
+          { error: 'Rate limit service unavailable' },
+          { status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } },
+        );
     }
   }
   result ??= checkRateLimit(request, scope, limit);
-  return result.allowed ? null : Response.json({ error: "Too many requests. Please wait a moment and try again." },
-    { status: 429, headers: { "Retry-After": String(result.retryAfterSeconds) } });
+  return result.allowed
+    ? null
+    : Response.json(
+        { error: 'Too many requests. Please wait a moment and try again.' },
+        { status: 429, headers: { 'Retry-After': String(result.retryAfterSeconds) } },
+      );
 }
 
-export function resetRateLimits(): void { buckets.clear(); warnedRedisFailure = false; }
+export function resetRateLimits(): void {
+  buckets.clear();
+  warnedRedisFailure = false;
+}

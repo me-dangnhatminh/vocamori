@@ -2,9 +2,9 @@ import {
   handleDeleteTranscriptRequest,
   handleListTranscriptsRequest,
   handleSaveTranscriptRequest,
-} from "../../../features/learning-center/transcripts-server";
+} from '../../../features/learning-center/transcripts-server';
 
-export const runtime = "nodejs";
+export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
   return handleListTranscriptsRequest(request);

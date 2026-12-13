@@ -1,9 +1,9 @@
 import {
   handleDeleteSentenceRequest,
   handleReviewSentenceRequest,
-} from "../../../../features/vocabulary/sentences-server";
+} from '../../../../features/vocabulary/sentences-server';
 
-export const runtime = "nodejs";
+export const runtime = 'nodejs';
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   return handleReviewSentenceRequest(request, context.params);

@@ -1,12 +1,24 @@
-"use client";
+'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { sessionIdFromAccessToken, sessionNeedsRefresh, t, translateFixedUi, type Session, type UiLanguage, type UserPreferences } from "@lingora/shared";
-import { parseStoredSession } from "../auth/session";
-import { refreshStandaloneSession } from "../auth/standalone-session";
-import { isExtensionSignOut, requestExtensionSession } from "../auth/extension-session";
-import { usePreferences } from "../preferences/use-preferences";
-import { clearExtensionSignOut, flushExtensionSignOuts, queueExtensionSignOut } from "../auth/pending-extension-signout";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  sessionIdFromAccessToken,
+  sessionNeedsRefresh,
+  t,
+  translateFixedUi,
+  type Session,
+  type UiLanguage,
+  type UserPreferences,
+} from '@lingora/shared';
+import { parseStoredSession } from '../auth/session';
+import { refreshStandaloneSession } from '../auth/standalone-session';
+import { isExtensionSignOut, requestExtensionSession } from '../auth/extension-session';
+import { usePreferences } from '../preferences/use-preferences';
+import {
+  clearExtensionSignOut,
+  flushExtensionSignOuts,
+  queueExtensionSignOut,
+} from '../auth/pending-extension-signout';
 
 interface LearningCenterUser {
   id: string;
@@ -30,9 +42,9 @@ interface LearningCenterContextValue {
 }
 
 const LearningCenterContext = createContext<LearningCenterContextValue | null>(null);
-const SESSION_STORAGE_KEY = "lingora-session";
-const LINKED_USER_KEY = "lingora-extension-linked-user";
-const WEB_RECOVERY_USER_KEY = "lingora-web-recovery-user";
+const SESSION_STORAGE_KEY = 'lingora-session';
+const LINKED_USER_KEY = 'lingora-extension-linked-user';
+const WEB_RECOVERY_USER_KEY = 'lingora-web-recovery-user';
 
 export function LearningCenterProvider({ children }: Readonly<{ children: React.ReactNode }>) {
   const [user, setUser] = useState<LearningCenterUser | null>(null);
@@ -43,7 +55,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const [extensionAccount, setExtensionAccount] = useState<{ userId: string; email: string } | null>(null);
   const [bridgeConflict, setBridgeConflict] = useState<string | null>(null);
   const [localWordCount, setLocalWordCount] = useState(0);
-  const [bridgeError, setBridgeError] = useState("");
+  const [bridgeError, setBridgeError] = useState('');
   const [webRecoveryAvailable, setWebRecoveryAvailable] = useState(false);
   const linkedUser = useRef<string | null>(null);
   const bridgeAvailable = useRef(false);
@@ -57,32 +69,50 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   const storeSession = useCallback((value: Session, persist = true) => {
     sessionRef.current = value;
     setSession(value);
-    setUser({ id: value.userId, email: value.email || "" });
-    if (persist) try { window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(value)); } catch {}
+    setUser({ id: value.userId, email: value.email || '' });
+    if (persist)
+      try {
+        window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
+      } catch {}
   }, []);
 
-  const linkSession = useCallback((value: Session, count = 0) => {
-    linkedUser.current = value.userId;
-    try { window.localStorage.setItem(LINKED_USER_KEY, value.userId); } catch {}
-    setExtensionAccount({ userId: value.userId, email: value.email || "" });
-    setBridgeConflict(null);
-    setLocalWordCount(count);
-    storeSession(value);
-  }, [storeSession]);
+  const linkSession = useCallback(
+    (value: Session, count = 0) => {
+      linkedUser.current = value.userId;
+      try {
+        window.localStorage.setItem(LINKED_USER_KEY, value.userId);
+      } catch {}
+      setExtensionAccount({ userId: value.userId, email: value.email || '' });
+      setBridgeConflict(null);
+      setLocalWordCount(count);
+      storeSession(value);
+    },
+    [storeSession],
+  );
 
-  const adoptWebSession = useCallback(async (value: Session, replace = false): Promise<Session> => {
-    const epoch = sessionEpoch.current;
-    const result = await requestExtensionSession("bridge-adopt-session", { session: value, replace });
-    if (epoch !== sessionEpoch.current) return value;
-    if (result?.conflict) { setBridgeConflict(result.email || "another account"); return value; }
-    if (result?.session) {
-      if (replace) try { if (window.localStorage.getItem(WEB_RECOVERY_USER_KEY) === value.userId) window.localStorage.removeItem(WEB_RECOVERY_USER_KEY); } catch {}
-      setWebRecoveryAvailable(false);
-      linkSession(result.session, result.localWordCount || 0);
-      return result.session;
-    }
-    return value;
-  }, [linkSession]);
+  const adoptWebSession = useCallback(
+    async (value: Session, replace = false): Promise<Session> => {
+      const epoch = sessionEpoch.current;
+      const result = await requestExtensionSession('bridge-adopt-session', { session: value, replace });
+      if (epoch !== sessionEpoch.current) return value;
+      if (result?.conflict) {
+        setBridgeConflict(result.email || 'another account');
+        return value;
+      }
+      if (result?.session) {
+        if (replace)
+          try {
+            if (window.localStorage.getItem(WEB_RECOVERY_USER_KEY) === value.userId)
+              window.localStorage.removeItem(WEB_RECOVERY_USER_KEY);
+          } catch {}
+        setWebRecoveryAvailable(false);
+        linkSession(result.session, result.localWordCount || 0);
+        return result.session;
+      }
+      return value;
+    },
+    [linkSession],
+  );
 
   useEffect(() => {
     let active = true;
@@ -97,13 +127,14 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
           storeSession(restored, false);
           setReady(true);
         }
-        let status = await requestExtensionSession("bridge-status");
+        let status = await requestExtensionSession('bridge-status');
         if (!active || epoch !== sessionEpoch.current) return;
-        if (status && !status.error) status = await flushExtensionSignOuts(window.localStorage, status, requestExtensionSession);
+        if (status && !status.error)
+          status = await flushExtensionSignOuts(window.localStorage, status, requestExtensionSession);
         if (!active || epoch !== sessionEpoch.current) return;
         bridgeAvailable.current = Boolean(status && !status.error);
         const previouslyLinked = window.localStorage.getItem(LINKED_USER_KEY);
-        if (status?.userId) setExtensionAccount({ userId: status.userId, email: status.email || "" });
+        if (status?.userId) setExtensionAccount({ userId: status.userId, email: status.email || '' });
         if (restored && previouslyLinked === restored.userId && status?.signedOutUserIds?.includes(restored.userId)) {
           restored = null;
           linkedUser.current = null;
@@ -121,20 +152,26 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
             restored = await adoptWebSession(restored, true);
           } else {
             linkedUser.current = restored.userId;
-            const result = await requestExtensionSession("bridge-get-session", { userId: restored.userId });
+            const result = await requestExtensionSession('bridge-get-session', { userId: restored.userId });
             if (!active || epoch !== sessionEpoch.current) return;
-            if (result?.session) { restored = result.session; linkSession(restored, status.localWordCount || 0); }
+            if (result?.session) {
+              restored = result.session;
+              linkSession(restored, status.localWordCount || 0);
+            }
           }
           if (!active) return;
         } else if (restored && status && !status.error && !status.userId) {
           restored = await adoptWebSession(restored);
           if (!active) return;
         } else if (restored && status?.userId && status.userId !== restored.userId) {
-          setBridgeConflict(status.email || "another account");
+          setBridgeConflict(status.email || 'another account');
         }
         if (restored && !linkedUser.current && sessionNeedsRefresh(restored)) {
-          try { restored = await refreshStandaloneSession(window.localStorage, restored, fetch, navigator.locks); }
-          catch { /* Preserve the stored session for a later retry. */ }
+          try {
+            restored = await refreshStandaloneSession(window.localStorage, restored, fetch, navigator.locks);
+          } catch {
+            /* Preserve the stored session for a later retry. */
+          }
         }
         if (epoch !== sessionEpoch.current) return;
         if (active && restored) {
@@ -148,7 +185,9 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
         if (active) setReady(true);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [adoptWebSession, linkSession, storeSession]);
 
   useEffect(() => {
@@ -160,7 +199,10 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       ownerRef.current = undefined;
       linkedUser.current = null;
       sessionRef.current = null;
-      setSession(null); setUser(null); setExtensionAccount(null); setLocalWordCount(0);
+      setSession(null);
+      setUser(null);
+      setExtensionAccount(null);
+      setLocalWordCount(0);
       try {
         const stored = parseStoredSession(window.localStorage.getItem(SESSION_STORAGE_KEY));
         const currentId = sessionIdFromAccessToken(current?.accessToken);
@@ -171,8 +213,8 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
         }
       } catch {}
     };
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
   }, []);
 
   useEffect(() => {
@@ -189,10 +231,13 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       ownerRef.current = undefined;
       linkedUser.current = null;
       sessionRef.current = null;
-      setSession(null); setUser(null); setExtensionAccount(null); setLocalWordCount(0);
+      setSession(null);
+      setUser(null);
+      setExtensionAccount(null);
+      setLocalWordCount(0);
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   useEffect(() => {
@@ -204,55 +249,68 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       checking = true;
       const epoch = sessionEpoch.current;
       void (async () => {
-        let status = await requestExtensionSession("bridge-status");
+        let status = await requestExtensionSession('bridge-status');
         if (!active || epoch !== sessionEpoch.current) return;
         if (status && !status.error) {
-          try { status = await flushExtensionSignOuts(window.localStorage, status, requestExtensionSession); } catch { status = null; }
+          try {
+            status = await flushExtensionSignOuts(window.localStorage, status, requestExtensionSession);
+          } catch {
+            status = null;
+          }
         }
         if (!active || epoch !== sessionEpoch.current) return;
         bridgeAvailable.current = Boolean(status && !status.error);
         if (!status || status.error) return;
         const current = sessionRef.current;
-        if (status.userId) setExtensionAccount({ userId: status.userId, email: status.email || "" });
+        if (status.userId) setExtensionAccount({ userId: status.userId, email: status.email || '' });
         else setExtensionAccount(null);
         if (!current) return;
         if (linkedUser.current === current.userId && status.signedOutUserIds?.includes(current.userId)) {
           sessionEpoch.current++;
           ownerRef.current = undefined;
           linkedUser.current = null;
-          setSession(null); setUser(null); setLocalWordCount(0);
-          try { window.localStorage.removeItem(SESSION_STORAGE_KEY); window.localStorage.removeItem(LINKED_USER_KEY); } catch {}
+          setSession(null);
+          setUser(null);
+          setLocalWordCount(0);
+          try {
+            window.localStorage.removeItem(SESSION_STORAGE_KEY);
+            window.localStorage.removeItem(LINKED_USER_KEY);
+          } catch {}
           return;
         }
         if (status.userId && status.userId !== current.userId) {
-          setBridgeConflict(status.email || "another account");
+          setBridgeConflict(status.email || 'another account');
           return;
         }
         if (status.userId === current.userId) {
           if (window.localStorage.getItem(WEB_RECOVERY_USER_KEY) === current.userId) {
             await adoptWebSession(current, true);
           } else {
-            const result = await requestExtensionSession("bridge-get-session", { userId: current.userId });
-            if (active && epoch === sessionEpoch.current && result?.session) linkSession(result.session, status.localWordCount || 0);
+            const result = await requestExtensionSession('bridge-get-session', { userId: current.userId });
+            if (active && epoch === sessionEpoch.current && result?.session)
+              linkSession(result.session, status.localWordCount || 0);
           }
         } else {
           await adoptWebSession(current);
         }
-      })().catch(() => {}).finally(() => { checking = false; });
+      })()
+        .catch(() => {})
+        .finally(() => {
+          checking = false;
+        });
     };
-    window.addEventListener("focus", reconnect);
-    return () => { active = false; window.removeEventListener("focus", reconnect); };
+    window.addEventListener('focus', reconnect);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', reconnect);
+    };
   }, [ready, adoptWebSession, linkSession]);
 
-  async function authenticate(
-    action: "sign-in" | "sign-up",
-    email: string,
-    password: string,
-  ): Promise<boolean> {
+  async function authenticate(action: 'sign-in' | 'sign-up', email: string, password: string): Promise<boolean> {
     const epoch = ++sessionEpoch.current;
-    const response = await fetch("/api/auth/session", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+    const response = await fetch('/api/auth/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action, email, password }),
     });
     const result = (await response.json()) as {
@@ -262,11 +320,13 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
     };
     if (!response.ok || !result.session) {
       if (result.confirmationRequired) return false;
-      throw new Error(result.error ?? `Unable to ${action === "sign-up" ? "create account" : "sign in"}`);
+      throw new Error(result.error ?? `Unable to ${action === 'sign-up' ? 'create account' : 'sign in'}`);
     }
-    if (epoch !== sessionEpoch.current) throw new Error("Account changed.");
+    if (epoch !== sessionEpoch.current) throw new Error('Account changed.');
     linkedUser.current = null;
-    try { window.localStorage.removeItem(LINKED_USER_KEY); } catch {}
+    try {
+      window.localStorage.removeItem(LINKED_USER_KEY);
+    } catch {}
     storeSession(result.session);
     let recovering = false;
     try {
@@ -279,11 +339,11 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   }
 
   async function signIn(email: string, password: string): Promise<void> {
-    await authenticate("sign-in", email, password);
+    await authenticate('sign-in', email, password);
   }
 
   async function signUp(email: string, password: string): Promise<boolean> {
-    return authenticate("sign-up", email, password);
+    return authenticate('sign-up', email, password);
   }
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
@@ -293,20 +353,21 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       // An unexpired access token remains usable while the bridge is unavailable.
       if (!bridgeAvailable.current && !sessionNeedsRefresh(session)) return session.accessToken;
       if (sessionNeedsRefresh(session)) {
-        const status = await requestExtensionSession("bridge-status");
-        if (epoch !== sessionEpoch.current) throw new Error("Account changed.");
+        const status = await requestExtensionSession('bridge-status');
+        if (epoch !== sessionEpoch.current) throw new Error('Account changed.');
         if (!status || status.error) {
           bridgeAvailable.current = false;
           setWebRecoveryAvailable(true);
-          setBridgeError("Extension unavailable. Reconnect or sign in again on Web.");
-          throw new Error("Extension unavailable. Reconnect or sign in again on Web.");
+          setBridgeError('Extension unavailable. Reconnect or sign in again on Web.');
+          throw new Error('Extension unavailable. Reconnect or sign in again on Web.');
         }
         if (status.signedOutUserIds?.includes(session.userId)) {
           sessionEpoch.current++;
           linkedUser.current = null;
           sessionRef.current = null;
           ownerRef.current = undefined;
-          setSession(null); setUser(null);
+          setSession(null);
+          setUser(null);
           try {
             const stored = parseStoredSession(window.localStorage.getItem(SESSION_STORAGE_KEY));
             if (stored?.refreshToken === session.refreshToken) {
@@ -318,35 +379,43 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
         }
         if (!status.userId) {
           setWebRecoveryAvailable(true);
-          setBridgeError("Extension unavailable. Reconnect or sign in again on Web.");
-          throw new Error("Extension unavailable. Reconnect or sign in again on Web.");
+          setBridgeError('Extension unavailable. Reconnect or sign in again on Web.');
+          throw new Error('Extension unavailable. Reconnect or sign in again on Web.');
         }
         if (status.userId !== session.userId) {
-          setBridgeConflict(status.email || "another account");
-          throw new Error("Account changed.");
+          setBridgeConflict(status.email || 'another account');
+          throw new Error('Account changed.');
         }
         bridgeAvailable.current = true;
       }
-      const result = await requestExtensionSession("bridge-get-session", { userId: session.userId });
-      if (epoch !== sessionEpoch.current) throw new Error("Account changed.");
+      const result = await requestExtensionSession('bridge-get-session', { userId: session.userId });
+      if (epoch !== sessionEpoch.current) throw new Error('Account changed.');
       if (result?.session) {
-        if (result.session.accessToken !== session.accessToken || result.session.refreshToken !== session.refreshToken) storeSession(result.session);
+        if (result.session.accessToken !== session.accessToken || result.session.refreshToken !== session.refreshToken)
+          storeSession(result.session);
         return result.session.accessToken;
       }
-      const expiredExtensionSession = result?.error === "Session expired" || result?.error === "Sign in required";
-      if (result?.error && result.error !== "Extension unavailable" && !expiredExtensionSession) throw new Error(result.error);
+      const expiredExtensionSession = result?.error === 'Session expired' || result?.error === 'Sign in required';
+      if (result?.error && result.error !== 'Extension unavailable' && !expiredExtensionSession)
+        throw new Error(result.error);
       if (!expiredExtensionSession && !sessionNeedsRefresh(session)) return session.accessToken;
       setWebRecoveryAvailable(true);
-      setBridgeError("Extension unavailable. Reconnect or sign in again on Web.");
-      throw new Error("Extension unavailable. Reconnect or sign in again on Web.");
+      setBridgeError('Extension unavailable. Reconnect or sign in again on Web.');
+      throw new Error('Extension unavailable. Reconnect or sign in again on Web.');
     }
     if (!sessionNeedsRefresh(session)) return session.accessToken;
     if (!standaloneRefresh.current) {
-      standaloneRefresh.current = refreshStandaloneSession(window.localStorage, session, fetch, navigator.locks)
-        .finally(() => { standaloneRefresh.current = null; });
+      standaloneRefresh.current = refreshStandaloneSession(
+        window.localStorage,
+        session,
+        fetch,
+        navigator.locks,
+      ).finally(() => {
+        standaloneRefresh.current = null;
+      });
     }
     const refreshed = await standaloneRefresh.current;
-    if (epoch !== sessionEpoch.current) throw new Error("Account changed.");
+    if (epoch !== sessionEpoch.current) throw new Error('Account changed.');
     if (!refreshed) {
       sessionRef.current = null;
       setSession(null);
@@ -358,13 +427,13 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
   }, [session, storeSession]);
 
   async function continueWithExtension(): Promise<void> {
-    if (!extensionAccount) throw new Error("Extension account unavailable.");
+    if (!extensionAccount) throw new Error('Extension account unavailable.');
     const epoch = ++sessionEpoch.current;
-    const result = await requestExtensionSession("bridge-get-session", { userId: extensionAccount.userId });
-    if (epoch !== sessionEpoch.current) throw new Error("Account changed.");
-    if (!result?.session) throw new Error(result?.error || "Extension unavailable.");
-    const status = await requestExtensionSession("bridge-status");
-    if (epoch !== sessionEpoch.current) throw new Error("Account changed.");
+    const result = await requestExtensionSession('bridge-get-session', { userId: extensionAccount.userId });
+    if (epoch !== sessionEpoch.current) throw new Error('Account changed.');
+    if (!result?.session) throw new Error(result?.error || 'Extension unavailable.');
+    const status = await requestExtensionSession('bridge-status');
+    if (epoch !== sessionEpoch.current) throw new Error('Account changed.');
     linkSession(result.session, status?.localWordCount || 0);
   }
 
@@ -373,7 +442,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
     getCurrentOwner: () => ownerRef.current,
     getAccessToken,
     onCloudChange(owner) {
-      if (linkedUser.current === owner) void requestExtensionSession("bridge-sync-preferences", { userId: owner });
+      if (linkedUser.current === owner) void requestExtensionSession('bridge-sync-preferences', { userId: owner });
     },
   });
 
@@ -388,9 +457,14 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       window.localStorage.setItem(WEB_RECOVERY_USER_KEY, current.userId);
       window.localStorage.removeItem(SESSION_STORAGE_KEY);
       window.localStorage.removeItem(LINKED_USER_KEY);
-    } catch { /* Sign-in still works without persisted recovery. */ }
-    setSession(null); setUser(null); setWebRecoveryAvailable(false); setBridgeError("");
-    window.location.assign("/");
+    } catch {
+      /* Sign-in still works without persisted recovery. */
+    }
+    setSession(null);
+    setUser(null);
+    setWebRecoveryAvailable(false);
+    setBridgeError('');
+    window.location.assign('/');
   }
 
   async function signOut(): Promise<void> {
@@ -406,27 +480,53 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
     sessionRef.current = null;
     setSession(null);
     setWebRecoveryAvailable(false);
-    try { window.localStorage.removeItem(SESSION_STORAGE_KEY); window.localStorage.removeItem(LINKED_USER_KEY); window.localStorage.removeItem(WEB_RECOVERY_USER_KEY); } catch {}
+    try {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      window.localStorage.removeItem(LINKED_USER_KEY);
+      window.localStorage.removeItem(WEB_RECOVERY_USER_KEY);
+    } catch {}
     try {
       if (wasLinked && previousSession) {
         let sessionId: string | null = null;
-        try { sessionId = queueExtensionSignOut(window.localStorage, previousSession); } catch { /* Storage may be unavailable. */ }
-        const result = await requestExtensionSession("bridge-sign-out", { userId: previousSession.userId, ...(sessionId ? { sessionId } : {}) });
-        if (result && !result.error) {
-          if (sessionId) try { clearExtensionSignOut(window.localStorage, previousSession.userId, sessionId); } catch {}
-          setExtensionAccount(null); setLocalWordCount(0); return;
+        try {
+          sessionId = queueExtensionSignOut(window.localStorage, previousSession);
+        } catch {
+          /* Storage may be unavailable. */
         }
-        setBridgeError(sessionId ? "Extension sign-out will complete when it reconnects." : "Extension unavailable. Sign out from the extension when it is available.");
+        const result = await requestExtensionSession('bridge-sign-out', {
+          userId: previousSession.userId,
+          ...(sessionId ? { sessionId } : {}),
+        });
+        if (result && !result.error) {
+          if (sessionId)
+            try {
+              clearExtensionSignOut(window.localStorage, previousSession.userId, sessionId);
+            } catch {}
+          setExtensionAccount(null);
+          setLocalWordCount(0);
+          return;
+        }
+        setBridgeError(
+          sessionId
+            ? 'Extension sign-out will complete when it reconnects.'
+            : 'Extension unavailable. Sign out from the extension when it is available.',
+        );
       }
       if (previousSession) {
         try {
-          await fetch("/api/auth/session", {
-            method: "POST", headers: { "content-type": "application/json" },
+          await fetch('/api/auth/session', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
             signal: AbortSignal.timeout(6000),
-            body: JSON.stringify({ action: "sign-out", accessToken: previousSession.accessToken,
-              refreshToken: previousSession.refreshToken }),
+            body: JSON.stringify({
+              action: 'sign-out',
+              accessToken: previousSession.accessToken,
+              refreshToken: previousSession.refreshToken,
+            }),
           });
-        } catch { /* Local sign-out is complete even if the remote session expired. */ }
+        } catch {
+          /* Local sign-out is complete even if the remote session expired. */
+        }
       }
     } finally {
       if (sessionEpoch.current === signOutEpoch) setUser(null);
@@ -451,30 +551,82 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
       uiLanguage,
       setUiLanguage,
     }),
-    [extensionAccount, getAccessToken, preferences, ready, session, setUiLanguage, signingOut, uiLanguage, updatePreferences, user],
+    [
+      extensionAccount,
+      getAccessToken,
+      preferences,
+      ready,
+      session,
+      setUiLanguage,
+      signingOut,
+      uiLanguage,
+      updatePreferences,
+      user,
+    ],
   );
 
-  return <LearningCenterContext.Provider value={value}>{children}
-    {bridgeConflict && session && <div role="alert" className="lingora-session-notice">
-      {t(uiLanguage, "extensionConflict", { email: bridgeConflict })} <button type="button" onClick={() => void adoptWebSession(session, true)}>{t(uiLanguage, "switchExtension", { email: user?.email || "" })}</button>
-      <button type="button" onClick={() => setBridgeConflict(null)}>{t(uiLanguage, "keepSeparate")}</button>
-    </div>}
-    {localWordCount > 0 && user && linkedUser.current === user.id && <div role="status" className="lingora-session-notice">
-      {t(uiLanguage, "localWordsPrompt", { count: localWordCount, email: user.email })}
-      {([ ["import", "importing"], ["keep", "keepLocal"] ] as const).map(([choice, label]) => <button key={choice} type="button" onClick={() => {
-        void requestExtensionSession("bridge-resolve-local-words", { userId: user.id, choice }).then(result => {
-          if (result && !result.error) setLocalWordCount(0); else setBridgeError(result?.error || "Extension unavailable.");
-        });
-      }}>{t(uiLanguage, label)}</button>)}{bridgeError && !webRecoveryAvailable && <span>{translateFixedUi(bridgeError, uiLanguage)}</span>}
-    </div>}
-    {bridgeError && (!localWordCount || webRecoveryAvailable) && <div role="alert" className="lingora-session-notice">{translateFixedUi(bridgeError, uiLanguage)}{webRecoveryAvailable && <button type="button" onClick={recoverWebSession}>{t(uiLanguage, "signInAgainOnWeb")}</button>}<button type="button" onClick={() => setBridgeError("")}>{t(uiLanguage, "dismiss")}</button></div>}
-  </LearningCenterContext.Provider>;
+  return (
+    <LearningCenterContext.Provider value={value}>
+      {children}
+      {bridgeConflict && session && (
+        <div role="alert" className="lingora-session-notice">
+          {t(uiLanguage, 'extensionConflict', { email: bridgeConflict })}{' '}
+          <button type="button" onClick={() => void adoptWebSession(session, true)}>
+            {t(uiLanguage, 'switchExtension', { email: user?.email || '' })}
+          </button>
+          <button type="button" onClick={() => setBridgeConflict(null)}>
+            {t(uiLanguage, 'keepSeparate')}
+          </button>
+        </div>
+      )}
+      {localWordCount > 0 && user && linkedUser.current === user.id && (
+        <div role="status" className="lingora-session-notice">
+          {t(uiLanguage, 'localWordsPrompt', { count: localWordCount, email: user.email })}
+          {(
+            [
+              ['import', 'importing'],
+              ['keep', 'keepLocal'],
+            ] as const
+          ).map(([choice, label]) => (
+            <button
+              key={choice}
+              type="button"
+              onClick={() => {
+                void requestExtensionSession('bridge-resolve-local-words', { userId: user.id, choice }).then(
+                  (result) => {
+                    if (result && !result.error) setLocalWordCount(0);
+                    else setBridgeError(result?.error || 'Extension unavailable.');
+                  },
+                );
+              }}
+            >
+              {t(uiLanguage, label)}
+            </button>
+          ))}
+          {bridgeError && !webRecoveryAvailable && <span>{translateFixedUi(bridgeError, uiLanguage)}</span>}
+        </div>
+      )}
+      {bridgeError && (!localWordCount || webRecoveryAvailable) && (
+        <div role="alert" className="lingora-session-notice">
+          {translateFixedUi(bridgeError, uiLanguage)}
+          {webRecoveryAvailable && (
+            <button type="button" onClick={recoverWebSession}>
+              {t(uiLanguage, 'signInAgainOnWeb')}
+            </button>
+          )}
+          <button type="button" onClick={() => setBridgeError('')}>
+            {t(uiLanguage, 'dismiss')}
+          </button>
+        </div>
+      )}
+    </LearningCenterContext.Provider>
+  );
 }
 
 export function useLearningCenter(): LearningCenterContextValue {
   const context = useContext(LearningCenterContext);
   if (!context) {
-    throw new Error("useLearningCenter must be used within LearningCenterProvider");
+    throw new Error('useLearningCenter must be used within LearningCenterProvider');
   }
   return context;
 }

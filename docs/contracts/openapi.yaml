@@ -55,7 +55,7 @@ components:
       type: object
       properties:
         stage:
-          $ref: "#/components/schemas/ReviewStage"
+          $ref: '#/components/schemas/ReviewStage'
         intervalDays:
           type: integer
           minimum: 0
@@ -113,14 +113,14 @@ components:
           minLength: 1
           maxLength: 100
         sourceLanguage:
-          $ref: "#/components/schemas/LanguageCode"
+          $ref: '#/components/schemas/LanguageCode'
         targetLanguage:
-          $ref: "#/components/schemas/LanguageCode"
+          $ref: '#/components/schemas/LanguageCode'
         partOfSpeech:
           type: string
           maxLength: 80
         srs:
-          $ref: "#/components/schemas/WordReviewStats"
+          $ref: '#/components/schemas/WordReviewStats'
     SavedSentence:
       type: object
       required: [id, sourceText, translatedText, sourceLanguage, targetLanguage, sourceUrl, timestampMs, savedAt]
@@ -136,14 +136,14 @@ components:
           type: string
           maxLength: 2000
         sourceLanguage:
-          $ref: "#/components/schemas/LanguageCode"
+          $ref: '#/components/schemas/LanguageCode'
         targetLanguage:
-          $ref: "#/components/schemas/LanguageCode"
+          $ref: '#/components/schemas/LanguageCode'
         sourceUrl:
           type: string
           maxLength: 2048
         timestampMs:
-          type: [integer, "null"]
+          type: [integer, 'null']
           minimum: 0
           maximum: 864000000
         savedAt:
@@ -183,7 +183,7 @@ paths:
       summary: Sign in, sign up, refresh session, or sign out
       operationId: handleSessionRequest
       responses:
-        "200":
+        '200':
           description: Session result
           content:
             application/json:
@@ -193,7 +193,7 @@ paths:
                     required: [session]
                     properties:
                       session:
-                        $ref: "#/components/schemas/Session"
+                        $ref: '#/components/schemas/Session'
                   - type: object
                     required: [confirmationRequired]
                     properties:
@@ -204,19 +204,19 @@ paths:
                     properties:
                       ok:
                         type: boolean
-        "400":
+        '400':
           description: Invalid credentials or request payload
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
           description: Session expired
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "429":
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
           description: Rate limit exceeded (30 req/min per IP; per instance without Redis)
           headers:
             Retry-After:
@@ -225,19 +225,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "503":
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
           description: Authentication or configured rate-limit service unavailable
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: '#/components/schemas/ErrorResponse'
   /api/translate:
     post:
       summary: Translate text with automatic provider fallback and CEFR analysis
       operationId: handleTranslationRequest
       responses:
-        "200":
+        '200':
           description: Translation and text analysis
           content:
             application/json:
@@ -263,33 +263,33 @@ paths:
                         latencyMs: { type: integer }
                         model: { type: string }
                   analysis:
-                    $ref: "#/components/schemas/TextAnalysisSummary"
-        "400":
+                    $ref: '#/components/schemas/TextAnalysisSummary'
+        '400':
           description: Invalid text or language
-        "429":
+        '429':
           description: Rate limit exceeded (120 req/min per IP; per instance without Redis)
           headers:
             Retry-After:
               description: Seconds until the next attempt
               schema: { type: integer, minimum: 1 }
-        "503":
+        '503':
           description: No provider returned a translation within the 12-second provider budget, or the configured rate-limit service was unavailable
   /api/dictionary:
     post:
       summary: Look up English word definitions and phonetics with lemma fallback
       operationId: handleDictionaryLookupRequest
       responses:
-        "200":
+        '200':
           description: Dictionary entry or null after a completed search with no match
-        "400":
+        '400':
           description: Invalid word
-        "429":
+        '429':
           description: Rate limit exceeded (120 req/min per IP; per instance without Redis)
           headers:
             Retry-After:
               description: Seconds until the next attempt
               schema: { type: integer, minimum: 1 }
-        "503":
+        '503':
           description: Dictionary lookup could not complete or the configured rate-limit service was unavailable
   /api/dictionary/audio:
     get:
@@ -303,19 +303,19 @@ paths:
             type: string
             format: uri
       responses:
-        "200":
+        '200':
           description: Audio response (audio MIME type, maximum 5 MiB; attachment and nosniff headers)
-        "400":
+        '400':
           description: Invalid audio URL
-        "429":
+        '429':
           description: Rate limit exceeded (120 req/min per IP; per instance without Redis)
           headers:
             Retry-After:
               description: Seconds until the next attempt
               schema: { type: integer, minimum: 1 }
-        "502":
+        '502':
           description: Invalid or oversized audio response
-        "503":
+        '503':
           description: Audio or configured rate-limit service unavailable
   /api/words:
     get:
@@ -369,13 +369,13 @@ paths:
             type: string
             enum: [all, new, learning, due, review, mastered]
       responses:
-        "200":
+        '200':
           description: Paginated words or term array
-        "400":
+        '400':
           description: Invalid offset, cursor or vocabulary filter
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Vocabulary service unavailable
     post:
       summary: Save or upsert one or up to 500 vocabulary words
@@ -383,13 +383,13 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Words saved count
-        "400":
+        '400':
           description: Invalid word or batch
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Vocabulary service unavailable
     patch:
       summary: Move up to 500 saved words to a deck
@@ -411,13 +411,13 @@ paths:
                   items: { type: string, format: uuid }
                 deck: { type: string, minLength: 1, maxLength: 60 }
       responses:
-        "200":
+        '200':
           description: Updated IDs belonging to the authenticated user
-        "400":
+        '400':
           description: Invalid IDs or deck
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Vocabulary service unavailable
     delete:
       summary: Delete by surface word and optional targetLanguage, or immediately delete up to 500 IDs
@@ -445,13 +445,13 @@ paths:
                       maxItems: 500
                       items: { type: string, format: uuid }
       responses:
-        "200":
+        '200':
           description: Deleted; batch requests return the IDs deleted for the authenticated user
-        "400":
+        '400':
           description: Invalid word, target language, or IDs
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Vocabulary service unavailable
   /api/words/{id}:
     patch:
@@ -484,17 +484,17 @@ paths:
                 lemma: { type: string, minLength: 1, maxLength: 100 }
                 partOfSpeech: { type: string, minLength: 1, maxLength: 40 }
       responses:
-        "200":
+        '200':
           description: Updated word
-        "400":
+        '400':
           description: Invalid word ID or update payload
-        "401":
+        '401':
           description: Sign in required
-        "404":
+        '404':
           description: Word not found
-        "409":
+        '409':
           description: Word already exists
-        "503":
+        '503':
           description: Vocabulary service unavailable
     delete:
       summary: Delete a saved word by UUID
@@ -516,15 +516,15 @@ paths:
             type: string
             format: uuid
       responses:
-        "200":
+        '200':
           description: Deleted or already absent for the authenticated account
-        "400":
+        '400':
           description: Invalid word ID or revision
-        "401":
+        '401':
           description: Sign in required
-        "409":
+        '409':
           description: The authenticated account's word exists but its revision no longer matches
-        "503":
+        '503':
           description: Vocabulary service unavailable
   /api/decks:
     get:
@@ -533,11 +533,11 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Deck list with word counts
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Decks unavailable
     post:
       summary: Create a new custom vocabulary deck
@@ -545,15 +545,15 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "201":
+        '201':
           description: Created deck
-        "400":
+        '400':
           description: Invalid deck name or too many decks (>= 500)
-        "401":
+        '401':
           description: Sign in required
-        "409":
+        '409':
           description: Deck already exists
-        "503":
+        '503':
           description: Decks unavailable
     patch:
       summary: Rename an existing custom deck
@@ -561,17 +561,17 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Renamed deck
-        "400":
+        '400':
           description: Invalid deck name (or attempted to rename 'My words')
-        "401":
+        '401':
           description: Sign in required
-        "404":
+        '404':
           description: Deck not found
-        "409":
+        '409':
           description: Deck already exists
-        "503":
+        '503':
           description: Decks unavailable
     delete:
       summary: Delete a custom deck and move its words to 'My words'
@@ -579,15 +579,15 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Deleted deck and moved word count
-        "400":
+        '400':
           description: Invalid deck name (or attempted to delete 'My words')
-        "401":
+        '401':
           description: Sign in required
-        "404":
+        '404':
           description: Deck not found
-        "503":
+        '503':
           description: Decks unavailable
   /api/sentences:
     get:
@@ -608,13 +608,13 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        '200':
           description: Paginated sentences
-        "400":
+        '400':
           description: Invalid pagination
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Sentences unavailable
     post:
       summary: Save a context sentence idempotently via clientMutationId
@@ -622,13 +622,13 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Saved or replayed sentence
-        "400":
+        '400':
           description: Invalid sentence
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Sentences unavailable
   /api/sentences/{id}:
     patch:
@@ -644,17 +644,17 @@ paths:
             type: string
             format: uuid
       responses:
-        "200":
+        '200':
           description: Updated sentence SRS state and replayed flag
-        "400":
+        '400':
           description: Invalid sentence ID or review payload
-        "401":
+        '401':
           description: Sign in required
-        "404":
+        '404':
           description: Sentence not found
-        "409":
+        '409':
           description: Mutation ID already used for a different sentence or grade
-        "503":
+        '503':
           description: Sentences unavailable
     delete:
       summary: Delete a saved sentence by UUID
@@ -669,15 +669,15 @@ paths:
             type: string
             format: uuid
       responses:
-        "200":
+        '200':
           description: Deleted
-        "400":
+        '400':
           description: Invalid sentence ID
-        "401":
+        '401':
           description: Sign in required
-        "404":
+        '404':
           description: Sentence not found
-        "503":
+        '503':
           description: Sentences unavailable
   /api/reviews:
     get:
@@ -700,13 +700,13 @@ paths:
             minLength: 1
             maxLength: 60
       responses:
-        "200":
+        '200':
           description: Recent reviews with id, wordId, word, deck, grade, and reviewedAt; no-store
-        "400":
+        '400':
           description: Invalid review query
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Review unavailable
     post:
       summary: Record an idempotent SM-2 vocabulary review grade
@@ -714,17 +714,17 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Updated SRS state
-        "400":
+        '400':
           description: Invalid review
-        "401":
+        '401':
           description: Sign in required
-        "404":
+        '404':
           description: Word not found
-        "409":
+        '409':
           description: Mutation ID already used for different parameters
-        "503":
+        '503':
           description: Review unavailable
   /api/learning/overview:
     get:
@@ -733,11 +733,11 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Learning overview metrics
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Learning Center unavailable
   /api/preferences:
     get:
@@ -746,11 +746,11 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: User preferences settings and updatedAt
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Preferences service unavailable
     patch:
       summary: Validate and merge a partial user preferences update
@@ -759,13 +759,13 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Merged preferences settings and updatedAt
-        "400":
+        '400':
           description: Invalid JSON or invalid preferences
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Preferences service unavailable
   /api/transcripts:
     get:
@@ -780,13 +780,13 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        '200':
           description: Saved transcripts and maxTracks quota (8)
-        "400":
+        '400':
           description: Invalid video ID
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Transcripts unavailable
     post:
       summary: Upsert a user-supplied YouTube transcript and enforce the 8-track quota
@@ -794,13 +794,13 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: Saved timestamp, totalSaved, evictedCount, and maxTracks (8)
-        "400":
+        '400':
           description: Invalid JSON or invalid transcript (max 500 cues, 200KB, strictly increasing starts)
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Transcripts unavailable
     delete:
       summary: Delete every cloud-synced track owned by the caller for a video ID
@@ -814,11 +814,11 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        '200':
           description: All matching cloud-synced tracks removed. A video with no matching track also succeeds.
-        "400":
+        '400':
           description: Invalid video ID
-        "401":
+        '401':
           description: Sign in required
-        "503":
+        '503':
           description: Transcripts unavailable

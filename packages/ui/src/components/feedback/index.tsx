@@ -1,4 +1,4 @@
-import * as React from "react";
+import * as React from 'react';
 import {
   createContext,
   forwardRef,
@@ -10,21 +10,21 @@ import {
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type ReactNode,
-} from "react";
-import { useControllableState } from "../../hooks/use-controllable-state";
-import { useEscapeKey } from "../../hooks/use-escape-key";
-import { useOutsideClick } from "../../hooks/use-outside-click";
-import { cn } from "../../lib/cn";
-import { assignRef } from "../../lib/compose-refs";
-export { Spinner, type SpinnerProps } from "./Spinner";
+} from 'react';
+import { useControllableState } from '../../hooks/use-controllable-state';
+import { useEscapeKey } from '../../hooks/use-escape-key';
+import { useOutsideClick } from '../../hooks/use-outside-click';
+import { cn } from '../../lib/cn';
+import { assignRef } from '../../lib/compose-refs';
+export { Spinner, type SpinnerProps } from './Spinner';
 
 /* ==========================================================================
    Alert (Inline Feedback Banner)
    ========================================================================== */
 
-export type AlertVariant = "info" | "success" | "warning" | "danger";
+export type AlertVariant = 'info' | 'success' | 'warning' | 'danger';
 
-export interface AlertProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
+export interface AlertProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   variant?: AlertVariant;
   title?: ReactNode;
   icon?: ReactNode;
@@ -33,39 +33,19 @@ export interface AlertProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"
 }
 
 export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
-  {
-    variant = "info",
-    title,
-    icon,
-    onDismiss,
-    dismissLabel = "Dismiss alert",
-    role,
-    className,
-    children,
-    ...rest
-  },
+  { variant = 'info', title, icon, onDismiss, dismissLabel = 'Dismiss alert', role, className, children, ...rest },
   ref,
 ) {
-  const resolvedRole = role ?? (variant === "danger" || variant === "warning" ? "alert" : "status");
+  const resolvedRole = role ?? (variant === 'danger' || variant === 'warning' ? 'alert' : 'status');
   return (
-    <div
-      ref={ref}
-      role={resolvedRole}
-      className={cn("lg-alert", `lg-alert-${variant}`, className)}
-      {...rest}
-    >
+    <div ref={ref} role={resolvedRole} className={cn('lg-alert', `lg-alert-${variant}`, className)} {...rest}>
       {icon && <span aria-hidden="true">{icon}</span>}
       <div style={{ flex: 1 }}>
-        {title && <strong style={{ display: "block", marginBottom: children ? "0.2rem" : 0 }}>{title}</strong>}
+        {title && <strong style={{ display: 'block', marginBottom: children ? '0.2rem' : 0 }}>{title}</strong>}
         {children && <div>{children}</div>}
       </div>
       {onDismiss && (
-        <button
-          type="button"
-          aria-label={dismissLabel}
-          className="lg-btn lg-btn-ghost lg-btn-sm"
-          onClick={onDismiss}
-        >
+        <button type="button" aria-label={dismissLabel} className="lg-btn lg-btn-ghost lg-btn-sm" onClick={onDismiss}>
           ×
         </button>
       )}
@@ -77,7 +57,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
    Dialog (Accessible Modal Dialog)
    ========================================================================== */
 
-export interface DialogProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
+export interface DialogProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   open: boolean;
   onOpenChange?: (open: boolean) => void;
   title?: ReactNode;
@@ -96,7 +76,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
     description,
     closeOnBackdropClick = true,
     closeOnEscape = true,
-    closeLabel = "Close dialog",
+    closeLabel = 'Close dialog',
     footer,
     className,
     children,
@@ -110,10 +90,13 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const escapeOptions = useRef({ closeOnEscape, onOpenChange });
   escapeOptions.current = { closeOnEscape, onOpenChange };
-  const setDialogRef = useCallback((node: HTMLDivElement | null) => {
-    dialogRef.current = node;
-    assignRef(ref, node);
-  }, [ref]);
+  const setDialogRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      dialogRef.current = node;
+      assignRef(ref, node);
+    },
+    [ref],
+  );
 
   React.useEffect(() => {
     if (!open || !dialogRef.current) return;
@@ -123,17 +106,21 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
       if (element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
       for (let current: HTMLElement | null = element; current && current !== dialog; current = current.parentElement) {
         const style = window.getComputedStyle(current);
-        if (style.visibility === "hidden" || style.display === "none") return false;
+        if (style.visibility === 'hidden' || style.display === 'none') return false;
       }
       return true;
     };
-    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
-      'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]',
-    )).filter(element => element.tabIndex >= 0 && isVisible(element));
-    const isTopDialog = () => Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"].lg-dialog')).at(-1) === dialog;
+    const focusable = () =>
+      Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]',
+        ),
+      ).filter((element) => element.tabIndex >= 0 && isVisible(element));
+    const isTopDialog = () =>
+      Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"].lg-dialog')).at(-1) === dialog;
     const focusFirst = () => {
-      const initial = dialog.querySelector<HTMLElement>("[data-modal-initial-focus]");
-      if (initial && !initial.matches(":disabled") && isVisible(initial)) {
+      const initial = dialog.querySelector<HTMLElement>('[data-modal-initial-focus]');
+      if (initial && !initial.matches(':disabled') && isVisible(initial)) {
         initial.focus();
         if (document.activeElement === initial) return;
       }
@@ -142,31 +129,37 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
     if (isTopDialog()) focusFirst();
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopDialog() || event.defaultPrevented) return;
-      if (event.key === "Escape" && escapeOptions.current.closeOnEscape && escapeOptions.current.onOpenChange) {
+      if (event.key === 'Escape' && escapeOptions.current.closeOnEscape && escapeOptions.current.onOpenChange) {
         event.preventDefault();
         escapeOptions.current.onOpenChange(false);
         return;
       }
-      if (event.key !== "Tab") return;
+      if (event.key !== 'Tab') return;
       const elements = focusable();
-      if (!elements.length) { event.preventDefault(); dialog.focus(); return; }
+      if (!elements.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
       const first = elements[0]!;
       const last = elements[elements.length - 1]!;
       const active = document.activeElement;
       if (event.shiftKey && (active === first || !elements.includes(active as HTMLElement))) {
-        event.preventDefault(); last.focus();
+        event.preventDefault();
+        last.focus();
       } else if (!event.shiftKey && (active === last || !elements.includes(active as HTMLElement))) {
-        event.preventDefault(); first.focus();
+        event.preventDefault();
+        first.focus();
       }
     };
     const onFocusIn = (event: FocusEvent) => {
       if (isTopDialog() && event.target instanceof Node && !dialog.contains(event.target)) focusFirst();
     };
-    window.addEventListener("keydown", onKeyDown);
-    document.addEventListener("focusin", onFocusIn);
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('focusin', onFocusIn);
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('focusin', onFocusIn);
       if (previous?.isConnected) previous.focus();
     };
   }, [open]);
@@ -176,7 +169,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
   return (
     <div
       className="lg-dialog-backdrop"
-      onMouseDown={event => {
+      onMouseDown={(event) => {
         if (closeOnBackdropClick && event.target === event.currentTarget) {
           onOpenChange?.(false);
         }
@@ -187,9 +180,9 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
         role="dialog"
         tabIndex={-1}
         aria-modal="true"
-        aria-labelledby={title ? titleId : rest["aria-labelledby"]}
-        aria-describedby={description ? descId : rest["aria-describedby"]}
-        className={cn("lg-dialog", className)}
+        aria-labelledby={title ? titleId : rest['aria-labelledby']}
+        aria-describedby={description ? descId : rest['aria-describedby']}
+        className={cn('lg-dialog', className)}
         {...rest}
       >
         {(title || onOpenChange) && (
@@ -239,7 +232,7 @@ const PopoverContext = createContext<PopoverContextValue | null>(null);
 
 function usePopoverContext(): PopoverContextValue {
   const ctx = useContext(PopoverContext);
-  if (!ctx) throw new Error("Popover components must be used within <Popover>");
+  if (!ctx) throw new Error('Popover components must be used within <Popover>');
   return ctx;
 }
 
@@ -251,13 +244,7 @@ export interface PopoverProps {
   children: ReactNode;
 }
 
-export function Popover({
-  open,
-  defaultOpen = false,
-  onOpenChange,
-  className,
-  children,
-}: PopoverProps) {
+export function Popover({ open, defaultOpen = false, onOpenChange, className, children }: PopoverProps) {
   const popoverId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useControllableState({
@@ -271,7 +258,7 @@ export function Popover({
 
   return (
     <PopoverContext.Provider value={{ open: isOpen, setOpen: setIsOpen, popoverId }}>
-      <div ref={containerRef} className={cn("lg-popover", className)}>
+      <div ref={containerRef} className={cn('lg-popover', className)}>
         {children}
       </div>
     </PopoverContext.Provider>
@@ -288,8 +275,8 @@ export const PopoverTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
-        className={cn("lg-btn lg-btn-outline lg-btn-md", className)}
-        onClick={event => {
+        className={cn('lg-btn lg-btn-outline lg-btn-md', className)}
+        onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) setOpen(!open);
         }}
@@ -302,42 +289,43 @@ export const PopoverTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes
 );
 
 export interface PopoverContentProps extends HTMLAttributes<HTMLDivElement> {
-  side?: "top" | "bottom";
-  align?: "start" | "end";
+  side?: 'top' | 'bottom';
+  align?: 'start' | 'end';
 }
 
-export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
-  function PopoverContent({ side = "bottom", align = "start", className, style, children, ...rest }, ref) {
-    const { open, popoverId } = usePopoverContext();
-    if (!open) return null;
+export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
+  { side = 'bottom', align = 'start', className, style, children, ...rest },
+  ref,
+) {
+  const { open, popoverId } = usePopoverContext();
+  if (!open) return null;
 
-    return (
-      <div
-        ref={ref}
-        id={popoverId}
-        role="dialog"
-        data-side={side}
-        data-align={align}
-        className={cn("lg-popover-content", className)}
-        style={{ [align === "end" ? "right" : "left"]: 0, ...style }}
-        {...rest}
-      >
-        {children}
-      </div>
-    );
-  },
-);
+  return (
+    <div
+      ref={ref}
+      id={popoverId}
+      role="dialog"
+      data-side={side}
+      data-align={align}
+      className={cn('lg-popover-content', className)}
+      style={{ [align === 'end' ? 'right' : 'left']: 0, ...style }}
+      {...rest}
+    >
+      {children}
+    </div>
+  );
+});
 
 export const PopoverClose = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
-  function PopoverClose({ className, onClick, children = "×", ...rest }, ref) {
+  function PopoverClose({ className, onClick, children = '×', ...rest }, ref) {
     const { setOpen } = usePopoverContext();
     return (
       <button
         ref={ref}
         type="button"
         aria-label="Close popover"
-        className={cn("lg-btn lg-btn-ghost lg-btn-sm", className)}
-        onClick={event => {
+        className={cn('lg-btn lg-btn-ghost lg-btn-sm', className)}
+        onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) setOpen(false);
         }}
@@ -353,7 +341,7 @@ export const PopoverClose = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<H
    Toast (Lightweight Toast Notification System + Provider/Hook)
    ========================================================================== */
 
-export type ToastVariant = "default" | "info" | "success" | "warning" | "danger";
+export type ToastVariant = 'default' | 'info' | 'success' | 'warning' | 'danger';
 
 export interface ToastItem {
   id: string;
@@ -363,7 +351,7 @@ export interface ToastItem {
   durationMs?: number;
 }
 
-export interface ToastProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
+export interface ToastProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   title?: ReactNode;
   description?: ReactNode;
   variant?: ToastVariant;
@@ -371,19 +359,19 @@ export interface ToastProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"
 }
 
 export const Toast = forwardRef<HTMLDivElement, ToastProps>(function Toast(
-  { title, description, variant = "default", onDismiss, className, children, ...rest },
+  { title, description, variant = 'default', onDismiss, className, children, ...rest },
   ref,
 ) {
   return (
     <div
       ref={ref}
-      role={variant === "danger" ? "alert" : "status"}
+      role={variant === 'danger' ? 'alert' : 'status'}
       data-variant={variant}
-      className={cn("lg-toast", variant !== "default" && `lg-alert-${variant}`, className)}
+      className={cn('lg-toast', variant !== 'default' && `lg-alert-${variant}`, className)}
       {...rest}
     >
       <div style={{ flex: 1 }}>
-        {title && <strong style={{ display: "block" }}>{title}</strong>}
+        {title && <strong style={{ display: 'block' }}>{title}</strong>}
         {description && <div>{description}</div>}
         {children}
       </div>
@@ -403,7 +391,7 @@ export const Toast = forwardRef<HTMLDivElement, ToastProps>(function Toast(
 
 interface ToastContextValue {
   toasts: readonly ToastItem[];
-  toast: (item: Omit<ToastItem, "id"> & { id?: string }) => string;
+  toast: (item: Omit<ToastItem, 'id'> & { id?: string }) => string;
   dismiss: (id: string) => void;
 }
 
@@ -414,28 +402,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const counterRef = useRef(0);
   const timers = useRef(new Map<string, number>());
 
-  React.useEffect(() => () => {
-    for (const timer of timers.current.values()) window.clearTimeout(timer);
-    timers.current.clear();
-  }, []);
+  React.useEffect(
+    () => () => {
+      for (const timer of timers.current.values()) window.clearTimeout(timer);
+      timers.current.clear();
+    },
+    [],
+  );
 
   const dismiss = useCallback((id: string) => {
     const timer = timers.current.get(id);
     if (timer !== undefined) window.clearTimeout(timer);
     timers.current.delete(id);
-    setToasts(current => current.filter(item => item.id !== id));
+    setToasts((current) => current.filter((item) => item.id !== id));
   }, []);
 
   const toast = useCallback(
-    (item: Omit<ToastItem, "id"> & { id?: string }) => {
+    (item: Omit<ToastItem, 'id'> & { id?: string }) => {
       const id = item.id || `lg-toast-${++counterRef.current}`;
       const durationMs = item.durationMs ?? 3000;
       const previousTimer = timers.current.get(id);
       if (previousTimer !== undefined) window.clearTimeout(previousTimer);
       timers.current.delete(id);
-      setToasts(current => [...current.filter(existing => existing.id !== id), { ...item, id }]);
-      if (durationMs > 0 && typeof window !== "undefined") {
-        timers.current.set(id, window.setTimeout(() => dismiss(id), durationMs));
+      setToasts((current) => [...current.filter((existing) => existing.id !== id), { ...item, id }]);
+      if (durationMs > 0 && typeof window !== 'undefined') {
+        timers.current.set(
+          id,
+          window.setTimeout(() => dismiss(id), durationMs),
+        );
       }
       return id;
     },
@@ -447,7 +441,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toasts.length > 0 && (
         <div className="lg-toast-viewport" role="region" aria-label="Notifications">
-          {toasts.map(item => (
+          {toasts.map((item) => (
             <Toast
               key={item.id}
               title={item.title}
@@ -465,7 +459,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
   if (!context) {
-    throw new Error("useToast must be used within <ToastProvider>");
+    throw new Error('useToast must be used within <ToastProvider>');
   }
   return context;
 }

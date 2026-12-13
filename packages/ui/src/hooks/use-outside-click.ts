@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, type RefObject } from 'react';
 
 export function useOutsideClick(
   enabled: boolean,
@@ -6,7 +6,7 @@ export function useOutsideClick(
   onOutsideClick: (event: PointerEvent) => void,
 ): void {
   useEffect(() => {
-    if (!enabled || typeof document === "undefined") return;
+    if (!enabled || typeof document === 'undefined') return;
     const handler = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
@@ -15,7 +15,7 @@ export function useOutsideClick(
       }
       onOutsideClick(event);
     };
-    document.addEventListener("pointerdown", handler);
-    return () => document.removeEventListener("pointerdown", handler);
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
   }, [enabled, refs, onOutsideClick]);
 }

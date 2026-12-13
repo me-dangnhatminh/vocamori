@@ -23,13 +23,13 @@ Lingora documents GitNexus as an optional tool for exploring a local code graph.
 
 ## Decision
 
-Pin `gitnexus` to `1.6.13-rc.260` in the root `devDependencies` and resolve it through the workspace lockfile. Run the local CLI from the workspace root with `pnpm exec gitnexus`.
+Pin `gitnexus` to `1.6.13-rc.260` in the root `devDependencies` and resolve it through the workspace lockfile. Run the local CLI from the workspace root with `bun run gitnexus`.
 
 ## Consequences
 
 - The CLI declares Node.js `^22.18.0 || >=24.11.0` and brings native database and parser dependencies into the development install.
-- `pnpm-workspace.yaml` enables install scripts for GitNexus and `@ladybugdb/core` and disables the `@scarf/scarf` reporting script.
+- The root `trustedDependencies` allows install scripts for GitNexus, `@ladybugdb/core`, and esbuild. Bun skips the `@scarf/scarf` reporting script.
 
 ## Verification
 
-Check the pinned dependency with `pnpm install --frozen-lockfile` and `pnpm exec gitnexus --version`.
+Check the pinned dependency with `bun install --frozen-lockfile` and `bun run gitnexus --version`.

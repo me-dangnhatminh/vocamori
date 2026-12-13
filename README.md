@@ -4,52 +4,53 @@ Lingora là nguyên mẫu học ngoại ngữ gồm trang Next.js và tiện íc
 
 Learning Center có `/home` với số liệu thật, `/learning` để chọn hình thức học, `/learning/vocab` để quản lý Deck và phiên ôn cách quãng, `/learning/youtube` để chọn video, và `/learning/youtube/{id}` để luyện từ transcript. API `/api/words`, `/api/sentences` và `/api/decks` vẫn phục vụ dữ liệu; các page cũ `/vocabs`, `/sentences` và `/decks` đã bị gỡ. Trang YouTube mở sẵn hai video NASA có transcript VTT được biên tập kèm theo; các video khác cần người học nhập SRT/VTT hoặc văn bản có mốc thời gian. Có thể xem, sửa và lưu transcript trong trình duyệt theo tài khoản trước khi luyện. Ứng dụng không tự tải phụ đề từ YouTube cho URL bất kỳ. Phạm vi nguồn học hiện tại chỉ gồm YouTube và dịch phần văn bản được chọn trên trang HTTP(S). Trang giới thiệu dùng dữ liệu mẫu riêng trong trình duyệt. Xem [trạng thái và giới hạn](docs/STATES.md) để biết việc chưa hoàn tất.
 
-Workspace gồm `apps/web` (Next.js), `apps/extension` (WXT), `packages/shared` (hợp đồng dữ liệu và logic thuần túy dùng chung) `packages/ui` (token CSS, asset và component React cơ bản) và `packages/learning-ui` (giao diện học tập dùng chung). Extension khai báo các entrypoint mỏng trong `entrypoints/`; logic nằm trong `src/features/`, adapter Chrome/API trong `src/platform/`, controller và stylesheet giao diện trong `src/ui/`. Package không import từ app, app không import trực tiếp từ app khác.
+Workspace gồm `apps/web` (Next.js), `apps/ext` (WXT), `packages/shared` (hợp đồng dữ liệu và logic thuần túy dùng chung) `packages/ui` (token CSS, asset và component React cơ bản) và `packages/learning-ui` (giao diện học tập dùng chung). Extension khai báo các entrypoint mỏng trong `entrypoints/`; logic nằm trong `src/features/`, adapter Chrome/API trong `src/platform/`, controller và stylesheet giao diện trong `src/ui/`. Package không import từ app, app không import trực tiếp từ app khác.
 
 ## Chạy tại máy
 
-Cần Node.js 20.9+, phiên bản pnpm khai báo trong [`package.json`](package.json), Docker và Chrome.
+Cần phiên bản Bun khai báo trong [`package.json`](package.json), Docker và Chrome. Bộ test Web dùng Vitest trên Node.js 22.18 trở lên trong dòng 22 hoặc Node.js 24.11 trở lên.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm supabase:start
-pnpm dev:web
+bun install --frozen-lockfile
+bun run supabase:start
+bun run dev
 ```
 
-`pnpm dev:web` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local`. Để thử tiện ích:
+`bun run dev` ghi URL và khóa publishable của Supabase cục bộ vào `apps/web/.env.local` rồi khởi động Web. Để thử tiện ích:
 
-1. Chạy `pnpm build:ext` để WXT tạo bản Extension tại `.output/chrome-mv3/`.
-2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới `apps/extension/.output/chrome-mv3/`.
+1. Chạy `bun run build:ext` để WXT tạo bản Extension, hoặc `bun run dev:ext` để WXT theo dõi thay đổi.
+2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới `apps/ext/.output/chrome-mv3/`.
 3. Bật phụ đề của YouTube để xem bản dịch; dùng popup hoặc Side Panel để tra cứu và quản lý từ.
 
 ## Kiểm tra và đóng gói
 
 ```sh
-pnpm typecheck                       # Kiểm tra kiểu toàn workspace
-pnpm test                            # Build extension và chạy test Web, Extension và các package
-pnpm build:web                       # Build cục bộ cần origin HTTPS để đóng gói extension
-pnpm build:ext                       # Chỉ build extension
-pnpm package:extension               # Chỉ tạo gói extension
-pnpm --filter @lingora/ui typecheck  # Kiểm tra kiểu package UI
-pnpm --filter @lingora/ui test       # Chạy test package UI
-pnpm --filter @lingora/shared typecheck  # Kiểm tra kiểu shared
-pnpm --filter @lingora/shared test   # Chạy test shared
-node scripts/validate-docs.mjs       # Kiểm tra tính nhất quán của hệ thống tài liệu AI-First
+bun run check                     # Kiểm tra tài liệu, cấu hình Vercel và kiểu toàn workspace
+bun run test                      # Build Extension và chạy test toàn workspace
+bun run build                     # Build Web và đóng gói Extension với API origin HTTPS
+bun run build:ext                 # Build Extension để nạp vào Chrome
+bun run package:ext --dev         # Tạo ZIP thử nghiệm dùng API cục bộ
+bun run format:check package.json # Kiểm tra định dạng file được chỉ định
+bun run format package.json       # Định dạng file được chỉ định
 ```
 
-Các lệnh Supabase khác nằm trong [`package.json`](package.json). `pnpm supabase:reset` xóa dữ liệu cục bộ.
+Để chạy riêng một workspace, dùng `bun run --filter @lingora/ui test` hoặc thay `test` bằng `typecheck`.
+
+Dùng `bun run typecheck:tests` để kiểm tra kiểu cho test và script trình duyệt. Chạy `bun run test:browser:layout` để kiểm tra layout Chromium hoặc `bun run test:browser:phase2a` để chạy smoke test với Supabase cục bộ.
+
+Gulp điều phối `check`, `test` và `test:browser:phase2a`. Dùng `bun run gulp --tasks` để xem các bước của từng lệnh.
+
+Các lệnh Supabase khác nằm trong [`package.json`](package.json). `bun run supabase:reset` xóa dữ liệu cục bộ.
 
 ## Triển khai
 
 Vercel build Preview từ nhánh PR và deploy Production từ `main`. GitHub Actions kiểm tra tài liệu, kiểu dữ liệu, test, gói Chrome extension và schema trên Supabase cục bộ. Tích hợp Supabase Marketplace cấp biến kết nối cho web. Sau khi bật tích hợp GitHub ở Supabase, `main` cũng là nguồn cho các migration production.
 
-Cấu hình project Vercel nằm trong [`infra/vercel/project.json`](infra/vercel/project.json), cấu hình build trong [`apps/web/vercel.json`](apps/web/vercel.json). Đặt **Root Directory** là `apps/web`; bản build web tạo `apps/web/public/lingora-extension.zip` trước khi chạy Next.js. Chạy `node infra/vercel/sync.mjs` để xem chênh lệch cấu hình khi cần. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
+Cấu hình project Vercel nằm trong [`infra/vercel/project.json`](infra/vercel/project.json), cấu hình build trong [`apps/web/vercel.json`](apps/web/vercel.json). Đặt **Root Directory** là `apps/web`; bản build Web tạo `artifacts/lingora-extension.zip` trước khi chạy Next.js. Đường dẫn tải trên Web vẫn là `/lingora-extension.zip`. Chạy `bun infra/vercel/sync.ts` để xem chênh lệch cấu hình khi cần. Xem [runbook triển khai](docs/operations/runbook.md#4-packaging--production-deployment-vercel--supabase) để thiết lập kết nối lần đầu và kiểm tra sau deploy.
 
-Lệnh đóng gói phát hành yêu cầu API HTTPS trong mọi môi trường. Khi build cục bộ, đặt `EXTENSION_API_ORIGIN` thành origin HTTPS của API. Để tạo gói thử cục bộ sau `pnpm build:ext`, chạy `python3 apps/extension/scripts/package_extension.py --dev`; gói thử nằm trong `apps/extension/.output/`. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
+Lệnh đóng gói phát hành yêu cầu API HTTPS trong mọi môi trường. Khi build cục bộ, đặt `EXTENSION_API_ORIGIN` thành origin HTTPS của API. ZIP thử nghiệm từ `bun run package:ext --dev` nằm trong `apps/ext/.output/`. Mã extension không chứa khóa service role. Dịch thuật dùng Google Translate hoặc MyMemory qua API Next.js; tra nghĩa tiếng Anh dùng Free Dictionary API. Chất lượng và khả dụng phụ thuộc các dịch vụ này.
 
 Schema được quản lý bằng các migration theo thứ tự trong [`supabase/migrations/`](supabase/migrations/). Với tính năng cần schema mới, merge migration tương thích trước, đợi Supabase báo đã áp dụng rồi mới merge mã ứng dụng. Khi nâng cấp database đã ghi lịch sử các migration cũ `20261025000001` hoặc `20261025000002`, đánh dấu **chỉ những phiên bản đã áp dụng** là `reverted` trong bảng lịch sử bằng `supabase migration repair` trước `db push`; thao tác này chỉ sửa lịch sử migration. V2 đổi tên bảng và chuyển dữ liệu tại chỗ. Không chạy `supabase:reset` để nâng cấp database có dữ liệu.
-
-Để tạo gói extension thử cục bộ, chạy `pnpm build:ext` rồi `python3 apps/extension/scripts/package_extension.py --dev`. Gói thử nằm trong `apps/extension/.output/`.
 
 ## Tài liệu & Quản trị AI-First
 

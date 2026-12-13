@@ -1,17 +1,27 @@
-import type { Session } from "@lingora/shared";
+import type { Session } from '@lingora/shared';
 
 export function parseStoredSession(raw: string | null): Session | null {
   if (!raw) return null;
   try {
     const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const session = value as Record<string, unknown>;
-    if (typeof session.accessToken !== "string" || !session.accessToken ||
-        typeof session.refreshToken !== "string" || !session.refreshToken ||
-        typeof session.userId !== "string" || !session.userId ||
-        typeof session.email !== "string" || !session.email) return null;
-    if (session.expiresAt !== undefined &&
-        (typeof session.expiresAt !== "number" || !Number.isFinite(session.expiresAt))) return null;
+    if (
+      typeof session.accessToken !== 'string' ||
+      !session.accessToken ||
+      typeof session.refreshToken !== 'string' ||
+      !session.refreshToken ||
+      typeof session.userId !== 'string' ||
+      !session.userId ||
+      typeof session.email !== 'string' ||
+      !session.email
+    )
+      return null;
+    if (
+      session.expiresAt !== undefined &&
+      (typeof session.expiresAt !== 'number' || !Number.isFinite(session.expiresAt))
+    )
+      return null;
     return session as unknown as Session;
   } catch {
     return null;

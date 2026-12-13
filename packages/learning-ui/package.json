@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "sideEffects": ["**/*.css"],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./vocabulary": "./src/vocabulary/index.ts",
@@ -13,7 +15,7 @@
     "./undo.css": "./src/vocabulary/undo-notice.css"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun run --bun tsc --noEmit"
   },
   "dependencies": {
     "@lingora/shared": "workspace:*",

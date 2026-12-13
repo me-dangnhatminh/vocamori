@@ -1,10 +1,4 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   public: {
@@ -16,33 +10,144 @@ export type Database = {
         Relationships: [];
       };
       lexemes: {
-        Row: { id: number; language_code: string; lemma: string; lemma_key: string; part_of_speech: string; source_id: number | null; created_at: string };
-        Insert: { id?: number; language_code: string; lemma: string; lemma_key: string; part_of_speech?: string; source_id?: number | null; created_at?: string };
-        Update: { id?: number; language_code?: string; lemma?: string; lemma_key?: string; part_of_speech?: string; source_id?: number | null; created_at?: string };
+        Row: {
+          id: number;
+          language_code: string;
+          lemma: string;
+          lemma_key: string;
+          part_of_speech: string;
+          source_id: number | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: number;
+          language_code: string;
+          lemma: string;
+          lemma_key: string;
+          part_of_speech?: string;
+          source_id?: number | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: number;
+          language_code?: string;
+          lemma?: string;
+          lemma_key?: string;
+          part_of_speech?: string;
+          source_id?: number | null;
+          created_at?: string;
+        };
         Relationships: [];
       };
       forms: {
-        Row: { id: number; lexeme_id: number; form: string; form_key: string; form_kind: "canonical" | "other"; locale_tag: string | null; features: Json };
-        Insert: { id?: number; lexeme_id: number; form: string; form_key: string; form_kind?: "canonical" | "other"; locale_tag?: string | null; features?: Json };
-        Update: { id?: number; lexeme_id?: number; form?: string; form_key?: string; form_kind?: "canonical" | "other"; locale_tag?: string | null; features?: Json };
+        Row: {
+          id: number;
+          lexeme_id: number;
+          form: string;
+          form_key: string;
+          form_kind: 'canonical' | 'other';
+          locale_tag: string | null;
+          features: Json;
+        };
+        Insert: {
+          id?: number;
+          lexeme_id: number;
+          form: string;
+          form_key: string;
+          form_kind?: 'canonical' | 'other';
+          locale_tag?: string | null;
+          features?: Json;
+        };
+        Update: {
+          id?: number;
+          lexeme_id?: number;
+          form?: string;
+          form_key?: string;
+          form_kind?: 'canonical' | 'other';
+          locale_tag?: string | null;
+          features?: Json;
+        };
         Relationships: [];
       };
       lexical_sources: {
-        Row: { id: number; name: string; homepage_url: string | null; license: string | null; attribution: string | null; created_at: string };
-        Insert: { id?: number; name: string; homepage_url?: string | null; license?: string | null; attribution?: string | null; created_at?: string };
-        Update: { id?: number; name?: string; homepage_url?: string | null; license?: string | null; attribution?: string | null; created_at?: string };
+        Row: {
+          id: number;
+          name: string;
+          homepage_url: string | null;
+          license: string | null;
+          attribution: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: number;
+          name: string;
+          homepage_url?: string | null;
+          license?: string | null;
+          attribution?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: number;
+          name?: string;
+          homepage_url?: string | null;
+          license?: string | null;
+          attribution?: string | null;
+          created_at?: string;
+        };
         Relationships: [];
       };
       pronunciations: {
-        Row: { id: number; lexeme_id: number; locale_tag: string; ipa: string | null; audio_url: string | null; source_id: number | null };
-        Insert: { id?: number; lexeme_id: number; locale_tag: string; ipa?: string | null; audio_url?: string | null; source_id?: number | null };
-        Update: { id?: number; lexeme_id?: number; locale_tag?: string; ipa?: string | null; audio_url?: string | null; source_id?: number | null };
+        Row: {
+          id: number;
+          lexeme_id: number;
+          locale_tag: string;
+          ipa: string | null;
+          audio_url: string | null;
+          source_id: number | null;
+        };
+        Insert: {
+          id?: number;
+          lexeme_id: number;
+          locale_tag: string;
+          ipa?: string | null;
+          audio_url?: string | null;
+          source_id?: number | null;
+        };
+        Update: {
+          id?: number;
+          lexeme_id?: number;
+          locale_tag?: string;
+          ipa?: string | null;
+          audio_url?: string | null;
+          source_id?: number | null;
+        };
         Relationships: [];
       };
       senses: {
-        Row: { id: number; lexeme_id: number; sense_no: number; domain: string | null; usage_locales: string[]; source_id: number | null };
-        Insert: { id?: number; lexeme_id: number; sense_no: number; domain?: string | null; usage_locales?: string[]; source_id?: number | null };
-        Update: { id?: number; lexeme_id?: number; sense_no?: number; domain?: string | null; usage_locales?: string[]; source_id?: number | null };
+        Row: {
+          id: number;
+          lexeme_id: number;
+          sense_no: number;
+          domain: string | null;
+          usage_locales: string[];
+          source_id: number | null;
+        };
+        Insert: {
+          id?: number;
+          lexeme_id: number;
+          sense_no: number;
+          domain?: string | null;
+          usage_locales?: string[];
+          source_id?: number | null;
+        };
+        Update: {
+          id?: number;
+          lexeme_id?: number;
+          sense_no?: number;
+          domain?: string | null;
+          usage_locales?: string[];
+          source_id?: number | null;
+        };
         Relationships: [];
       };
       sense_glosses: {
@@ -52,15 +157,54 @@ export type Database = {
         Relationships: [];
       };
       sense_translations: {
-        Row: { id: number; source_sense_id: number; target_language_code: string; translation: string; translation_key: string; target_sense_id: number | null; locale_tag: string | null; rank: number; source_id: number | null; created_at: string };
-        Insert: { id?: number; source_sense_id: number; target_language_code: string; translation: string; translation_key: string; target_sense_id?: number | null; locale_tag?: string | null; rank?: number; source_id?: number | null; created_at?: string };
-        Update: { id?: number; source_sense_id?: number; target_language_code?: string; translation?: string; translation_key?: string; target_sense_id?: number | null; locale_tag?: string | null; rank?: number; source_id?: number | null; created_at?: string };
+        Row: {
+          id: number;
+          source_sense_id: number;
+          target_language_code: string;
+          translation: string;
+          translation_key: string;
+          target_sense_id: number | null;
+          locale_tag: string | null;
+          rank: number;
+          source_id: number | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: number;
+          source_sense_id: number;
+          target_language_code: string;
+          translation: string;
+          translation_key: string;
+          target_sense_id?: number | null;
+          locale_tag?: string | null;
+          rank?: number;
+          source_id?: number | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: number;
+          source_sense_id?: number;
+          target_language_code?: string;
+          translation?: string;
+          translation_key?: string;
+          target_sense_id?: number | null;
+          locale_tag?: string | null;
+          rank?: number;
+          source_id?: number | null;
+          created_at?: string;
+        };
         Relationships: [];
       };
       sense_examples: {
         Row: { id: number; sense_id: number; language_code: string; sentence: string; source_id: number | null };
         Insert: { id?: number; sense_id: number; language_code: string; sentence: string; source_id?: number | null };
-        Update: { id?: number; sense_id?: number; language_code?: string; sentence?: string; source_id?: number | null };
+        Update: {
+          id?: number;
+          sense_id?: number;
+          language_code?: string;
+          sentence?: string;
+          source_id?: number | null;
+        };
         Relationships: [];
       };
       example_translations: {
@@ -89,13 +233,25 @@ export type Database = {
       };
       decks: {
         Row: {
-          id: string; user_id: string; name: string; name_key: string; created_at: string;
+          id: string;
+          user_id: string;
+          name: string;
+          name_key: string;
+          created_at: string;
         };
         Insert: {
-          id?: string; user_id: string; name: string; name_key?: never; created_at?: string;
+          id?: string;
+          user_id: string;
+          name: string;
+          name_key?: never;
+          created_at?: string;
         };
         Update: {
-          id?: string; user_id?: string; name?: string; name_key?: never; created_at?: string;
+          id?: string;
+          user_id?: string;
+          name?: string;
+          name_key?: never;
+          created_at?: string;
         };
         Relationships: [];
       };
@@ -114,7 +270,7 @@ export type Database = {
           deck: string;
           lexeme_id: number;
           target_language_code: string;
-          review_stage: "new" | "learning" | "review" | "mastered";
+          review_stage: 'new' | 'learning' | 'review' | 'mastered';
           interval_days: number;
           ease_factor: number;
           reps: number;
@@ -136,7 +292,7 @@ export type Database = {
           deck?: string;
           lexeme_id?: number;
           target_language_code?: string;
-          review_stage?: "new" | "learning" | "review" | "mastered";
+          review_stage?: 'new' | 'learning' | 'review' | 'mastered';
           interval_days?: number;
           ease_factor?: number;
           reps?: number;
@@ -158,7 +314,7 @@ export type Database = {
           deck?: string;
           lexeme_id?: number;
           target_language_code?: string;
-          review_stage?: "new" | "learning" | "review" | "mastered";
+          review_stage?: 'new' | 'learning' | 'review' | 'mastered';
           interval_days?: number;
           ease_factor?: number;
           reps?: number;
@@ -170,91 +326,177 @@ export type Database = {
       };
       sentences: {
         Row: {
-          id: string; user_id: string; source_text: string; translated_text: string;
-          source_language: string; target_language: string; source_url: string;
-          timestamp_ms: number | null; saved_at: string;
+          id: string;
+          user_id: string;
+          source_text: string;
+          translated_text: string;
+          source_language: string;
+          target_language: string;
+          source_url: string;
+          timestamp_ms: number | null;
+          saved_at: string;
           client_mutation_id: string | null;
-          review_stage: "new" | "learning" | "review" | "mastered";
-          interval_days: number; ease_factor: number; reps: number; lapses: number;
-          due_at: string; last_reviewed_at: string | null;
+          review_stage: 'new' | 'learning' | 'review' | 'mastered';
+          interval_days: number;
+          ease_factor: number;
+          reps: number;
+          lapses: number;
+          due_at: string;
+          last_reviewed_at: string | null;
         };
         Insert: {
-          id?: string; user_id: string; source_text: string; translated_text?: string;
-          source_language?: string; target_language?: string; source_url?: string;
-          timestamp_ms?: number | null; saved_at?: string;
+          id?: string;
+          user_id: string;
+          source_text: string;
+          translated_text?: string;
+          source_language?: string;
+          target_language?: string;
+          source_url?: string;
+          timestamp_ms?: number | null;
+          saved_at?: string;
           client_mutation_id?: string | null;
-          review_stage?: "new" | "learning" | "review" | "mastered";
-          interval_days?: number; ease_factor?: number; reps?: number; lapses?: number;
-          due_at?: string; last_reviewed_at?: string | null;
+          review_stage?: 'new' | 'learning' | 'review' | 'mastered';
+          interval_days?: number;
+          ease_factor?: number;
+          reps?: number;
+          lapses?: number;
+          due_at?: string;
+          last_reviewed_at?: string | null;
         };
         Update: {
-          id?: string; user_id: string; source_text?: string; translated_text?: string;
-          source_language?: string; target_language?: string; source_url?: string;
-          timestamp_ms?: number | null; saved_at?: string;
+          id?: string;
+          user_id: string;
+          source_text?: string;
+          translated_text?: string;
+          source_language?: string;
+          target_language?: string;
+          source_url?: string;
+          timestamp_ms?: number | null;
+          saved_at?: string;
           client_mutation_id?: string | null;
-          review_stage?: "new" | "learning" | "review" | "mastered";
-          interval_days?: number; ease_factor?: number; reps?: number; lapses?: number;
-          due_at?: string; last_reviewed_at?: string | null;
+          review_stage?: 'new' | 'learning' | 'review' | 'mastered';
+          interval_days?: number;
+          ease_factor?: number;
+          reps?: number;
+          lapses?: number;
+          due_at?: string;
+          last_reviewed_at?: string | null;
         };
         Relationships: [];
       };
       sentence_reviews: {
         Row: {
-          id: string; user_id: string; sentence_id: string; client_mutation_id: string;
-          grade: "again" | "hard" | "good" | "easy"; reviewed_at: string;
+          id: string;
+          user_id: string;
+          sentence_id: string;
+          client_mutation_id: string;
+          grade: 'again' | 'hard' | 'good' | 'easy';
+          reviewed_at: string;
         };
         Insert: {
-          id?: string; user_id: string; sentence_id: string; client_mutation_id: string;
-          grade: "again" | "hard" | "good" | "easy"; reviewed_at?: string;
+          id?: string;
+          user_id: string;
+          sentence_id: string;
+          client_mutation_id: string;
+          grade: 'again' | 'hard' | 'good' | 'easy';
+          reviewed_at?: string;
         };
         Update: {
-          id?: string; user_id?: string; sentence_id?: string; client_mutation_id?: string;
-          grade?: "again" | "hard" | "good" | "easy"; reviewed_at?: string;
+          id?: string;
+          user_id?: string;
+          sentence_id?: string;
+          client_mutation_id?: string;
+          grade?: 'again' | 'hard' | 'good' | 'easy';
+          reviewed_at?: string;
         };
         Relationships: [];
       };
       user_transcripts: {
         Row: {
-          id: string; user_id: string; video_id: string; language: string;
-          source_kind: "paste" | "file" | "extension"; cues: Json;
-          saved_at: string; updated_at: string;
+          id: string;
+          user_id: string;
+          video_id: string;
+          language: string;
+          source_kind: 'paste' | 'file' | 'extension';
+          cues: Json;
+          saved_at: string;
+          updated_at: string;
         };
         Insert: {
-          id?: string; user_id: string; video_id: string; language: string;
-          source_kind: "paste" | "file" | "extension"; cues: Json;
-          saved_at?: string; updated_at?: string;
+          id?: string;
+          user_id: string;
+          video_id: string;
+          language: string;
+          source_kind: 'paste' | 'file' | 'extension';
+          cues: Json;
+          saved_at?: string;
+          updated_at?: string;
         };
         Update: {
-          id?: string; user_id?: string; video_id?: string; language?: string;
-          source_kind?: "paste" | "file" | "extension"; cues?: Json;
-          saved_at?: string; updated_at?: string;
+          id?: string;
+          user_id?: string;
+          video_id?: string;
+          language?: string;
+          source_kind?: 'paste' | 'file' | 'extension';
+          cues?: Json;
+          saved_at?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
       reviews: {
         Row: {
-          id: string; user_id: string; vocab_id: string; client_mutation_id: string;
-          grade: "again" | "hard" | "good" | "easy"; reviewed_at: string;
+          id: string;
+          user_id: string;
+          vocab_id: string;
+          client_mutation_id: string;
+          grade: 'again' | 'hard' | 'good' | 'easy';
+          reviewed_at: string;
         };
         Insert: {
-          id?: string; user_id: string; vocab_id: string; client_mutation_id: string;
-          grade: "again" | "hard" | "good" | "easy"; reviewed_at?: string;
+          id?: string;
+          user_id: string;
+          vocab_id: string;
+          client_mutation_id: string;
+          grade: 'again' | 'hard' | 'good' | 'easy';
+          reviewed_at?: string;
         };
         Update: {
-          id?: string; user_id?: string; vocab_id?: string; client_mutation_id?: string;
-          grade?: "again" | "hard" | "good" | "easy"; reviewed_at?: string;
+          id?: string;
+          user_id?: string;
+          vocab_id?: string;
+          client_mutation_id?: string;
+          grade?: 'again' | 'hard' | 'good' | 'easy';
+          reviewed_at?: string;
         };
-        Relationships: [{ foreignKeyName: "reviews_vocab_id_fkey"; columns: ["vocab_id"]; isOneToOne: false; referencedRelation: "vocabs"; referencedColumns: ["id"] }];
+        Relationships: [
+          {
+            foreignKeyName: 'reviews_vocab_id_fkey';
+            columns: ['vocab_id'];
+            isOneToOne: false;
+            referencedRelation: 'vocabs';
+            referencedColumns: ['id'];
+          },
+        ];
       };
     };
     Views: { [_ in never]: never };
     Functions: {
       merge_user_preferences: { Args: { p_patch: Json }; Returns: { settings: Json; updated_at: string }[] };
       list_decks_with_counts: { Args: Record<PropertyKey, never>; Returns: { name: string; word_count: number }[] };
-      filter_user_vocabs: { Args: { p_deck?: string; p_search?: string; p_status?: string }; Returns: Database["public"]["Tables"]["vocabs"]["Row"][] };
-      edit_user_vocab: { Args: { p_id: string; p_updates: Json }; Returns: Database["public"]["Tables"]["vocabs"]["Row"][] };
+      filter_user_vocabs: {
+        Args: { p_deck?: string; p_search?: string; p_status?: string };
+        Returns: Database['public']['Tables']['vocabs']['Row'][];
+      };
+      edit_user_vocab: {
+        Args: { p_id: string; p_updates: Json };
+        Returns: Database['public']['Tables']['vocabs']['Row'][];
+      };
       move_user_vocabs: { Args: { p_ids: string[]; p_deck: string }; Returns: Array<{ id: string }> };
-      delete_user_vocabs: { Args: { p_ids?: string[]; p_word?: string; p_target_language?: string }; Returns: Array<{ id: string }> };
+      delete_user_vocabs: {
+        Args: { p_ids?: string[]; p_word?: string; p_target_language?: string };
+        Returns: Array<{ id: string }>;
+      };
       delete_user_vocab: { Args: { p_id: string; p_revision?: string }; Returns: string };
       upsert_user_vocabs: { Args: { p_rows: Json }; Returns: number };
       ensure_lexemes: {

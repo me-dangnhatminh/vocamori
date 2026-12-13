@@ -1,4 +1,4 @@
-import * as React from "react";
+import * as React from 'react';
 import {
   forwardRef,
   useId,
@@ -7,13 +7,13 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
-} from "react";
-import { useControllableState } from "../../hooks/use-controllable-state";
-import { cn } from "../../lib/cn";
-import { Spinner } from "../feedback/Spinner";
+} from 'react';
+import { useControllableState } from '../../hooks/use-controllable-state';
+import { cn } from '../../lib/cn';
+import { Spinner } from '../feedback/Spinner';
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "link";
-export type ButtonSize = "sm" | "md" | "lg" | "icon";
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'link';
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -26,14 +26,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
-    variant = "primary",
-    size = "md",
+    variant = 'primary',
+    size = 'md',
     loading = false,
     leftIcon,
     rightIcon,
     fullWidth = false,
     disabled,
-    type = "button",
+    type = 'button',
     className,
     children,
     ...rest
@@ -47,13 +47,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      className={cn(
-        "lg-btn",
-        `lg-btn-${variant}`,
-        `lg-btn-${size}`,
-        fullWidth && "lg-btn-full",
-        className,
-      )}
+      className={cn('lg-btn', `lg-btn-${variant}`, `lg-btn-${size}`, fullWidth && 'lg-btn-full', className)}
       {...rest}
     >
       {loading ? <Spinner size="xs" label="" /> : leftIcon}
@@ -63,9 +57,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-export type ControlSize = "sm" | "md" | "lg";
+export type ControlSize = 'sm' | 'md' | 'lg';
 
-export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   size?: ControlSize;
   invalid?: boolean;
   leftAddon?: ReactNode;
@@ -74,26 +68,18 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  {
-    size = "md",
-    invalid = false,
-    leftAddon,
-    rightAddon,
-    className,
-    wrapperClassName,
-    ...rest
-  },
+  { size = 'md', invalid = false, leftAddon, rightAddon, className, wrapperClassName, ...rest },
   ref,
 ) {
   const inputElement = (
     <input
       ref={ref}
-      aria-invalid={invalid || rest["aria-invalid"] || undefined}
+      aria-invalid={invalid || rest['aria-invalid'] || undefined}
       className={cn(
-        "lg-input",
+        'lg-input',
         `lg-input-${size}`,
-        Boolean(leftAddon) && "lg-input-has-left",
-        Boolean(rightAddon) && "lg-input-has-right",
+        Boolean(leftAddon) && 'lg-input-has-left',
+        Boolean(rightAddon) && 'lg-input-has-right',
         className,
       )}
       {...rest}
@@ -105,7 +91,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   }
 
   return (
-    <span className={cn("lg-input-wrap", wrapperClassName)}>
+    <span className={cn('lg-input-wrap', wrapperClassName)}>
       {leftAddon && <span className="lg-input-addon-left">{leftAddon}</span>}
       {inputElement}
       {rightAddon && <span className="lg-input-addon-right">{rightAddon}</span>}
@@ -115,25 +101,25 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   invalid?: boolean;
-  resize?: "none" | "vertical" | "horizontal" | "both";
+  resize?: 'none' | 'vertical' | 'horizontal' | 'both';
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
-  { invalid = false, resize = "vertical", className, style, ...rest },
+  { invalid = false, resize = 'vertical', className, style, ...rest },
   ref,
 ) {
   return (
     <textarea
       ref={ref}
-      aria-invalid={invalid || rest["aria-invalid"] || undefined}
-      className={cn("lg-textarea", className)}
+      aria-invalid={invalid || rest['aria-invalid'] || undefined}
+      className={cn('lg-textarea', className)}
       style={{ resize, ...style }}
       {...rest}
     />
   );
 });
 
-export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: ReactNode;
   description?: ReactNode;
   invalid?: boolean;
@@ -153,9 +139,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
       id={inputId}
       type="checkbox"
       disabled={disabled}
-      aria-invalid={invalid || rest["aria-invalid"] || undefined}
-      aria-describedby={descId || rest["aria-describedby"]}
-      className={cn("lg-checkbox-input", !label && !description && className)}
+      aria-invalid={invalid || rest['aria-invalid'] || undefined}
+      aria-describedby={descId || rest['aria-describedby']}
+      className={cn('lg-checkbox-input', !label && !description && className)}
       {...rest}
     />
   );
@@ -163,16 +149,12 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
   if (!label && !description) return inputNode;
 
   return (
-    <label
-      htmlFor={inputId}
-      data-disabled={disabled ? "true" : undefined}
-      className={cn("lg-check-field", className)}
-    >
+    <label htmlFor={inputId} data-disabled={disabled ? 'true' : undefined} className={cn('lg-check-field', className)}>
       {inputNode}
       <span>
         {label && <strong>{label}</strong>}
         {description && (
-          <small id={descId} style={{ display: "block", color: "var(--color-text-muted)" }}>
+          <small id={descId} style={{ display: 'block', color: 'var(--color-text-muted)' }}>
             {description}
           </small>
         )}
@@ -181,7 +163,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
   );
 });
 
-export interface RadioProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+export interface RadioProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: ReactNode;
   description?: ReactNode;
 }
@@ -200,8 +182,8 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(function Radio(
       id={inputId}
       type="radio"
       disabled={disabled}
-      aria-describedby={descId || rest["aria-describedby"]}
-      className={cn("lg-radio-input", !label && !description && className)}
+      aria-describedby={descId || rest['aria-describedby']}
+      className={cn('lg-radio-input', !label && !description && className)}
       {...rest}
     />
   );
@@ -209,16 +191,12 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(function Radio(
   if (!label && !description) return inputNode;
 
   return (
-    <label
-      htmlFor={inputId}
-      data-disabled={disabled ? "true" : undefined}
-      className={cn("lg-radio-field", className)}
-    >
+    <label htmlFor={inputId} data-disabled={disabled ? 'true' : undefined} className={cn('lg-radio-field', className)}>
       {inputNode}
       <span>
         {label && <strong>{label}</strong>}
         {description && (
-          <small id={descId} style={{ display: "block", color: "var(--color-text-muted)" }}>
+          <small id={descId} style={{ display: 'block', color: 'var(--color-text-muted)' }}>
             {description}
           </small>
         )}
@@ -240,22 +218,22 @@ export interface RadioGroupProps {
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   options: readonly RadioOption[];
-  orientation?: "vertical" | "horizontal";
+  orientation?: 'vertical' | 'horizontal';
   disabled?: boolean;
   className?: string;
-  "aria-label"?: string;
+  'aria-label'?: string;
 }
 
 export function RadioGroup({
   name,
   value,
-  defaultValue = "",
+  defaultValue = '',
   onValueChange,
   options,
-  orientation = "vertical",
+  orientation = 'vertical',
   disabled = false,
   className,
-  "aria-label": ariaLabel,
+  'aria-label': ariaLabel,
 }: RadioGroupProps) {
   const [selected, setSelected] = useControllableState({
     value,
@@ -267,10 +245,10 @@ export function RadioGroup({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn("lg-stack", orientation === "horizontal" && "lg-stack-horizontal", className)}
-      style={{ gap: "var(--space-2)" }}
+      className={cn('lg-stack', orientation === 'horizontal' && 'lg-stack-horizontal', className)}
+      style={{ gap: 'var(--space-2)' }}
     >
-      {options.map(option => (
+      {options.map((option) => (
         <Radio
           key={option.value}
           name={name}
@@ -286,12 +264,11 @@ export function RadioGroup({
   );
 }
 
-export interface SwitchProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange" | "role"> {
+export interface SwitchProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
-  size?: "sm" | "md";
+  size?: 'sm' | 'md';
   label?: ReactNode;
   description?: ReactNode;
 }
@@ -301,7 +278,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
     checked,
     defaultChecked = false,
     onCheckedChange,
-    size = "md",
+    size = 'md',
     label,
     description,
     disabled,
@@ -328,14 +305,14 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
       type="button"
       role="switch"
       aria-checked={isChecked}
-      aria-labelledby={labelId || rest["aria-labelledby"]}
+      aria-labelledby={labelId || rest['aria-labelledby']}
       disabled={disabled}
       data-size={size}
-      className={cn("lg-switch-btn", !label && !description && className)}
-      onClick={event => {
+      className={cn('lg-switch-btn', !label && !description && className)}
+      onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented && !disabled) {
-          setIsChecked(prev => !prev);
+          setIsChecked((prev) => !prev);
         }
       }}
       {...rest}
@@ -347,18 +324,11 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   if (!label && !description) return buttonNode;
 
   return (
-    <div
-      data-disabled={disabled ? "true" : undefined}
-      className={cn("lg-switch-field", className)}
-    >
+    <div data-disabled={disabled ? 'true' : undefined} className={cn('lg-switch-field', className)}>
       {buttonNode}
-      <label htmlFor={switchId} id={labelId} style={{ cursor: disabled ? "not-allowed" : "pointer" }}>
+      <label htmlFor={switchId} id={labelId} style={{ cursor: disabled ? 'not-allowed' : 'pointer' }}>
         {label && <strong>{label}</strong>}
-        {description && (
-          <small style={{ display: "block", color: "var(--color-text-muted)" }}>
-            {description}
-          </small>
-        )}
+        {description && <small style={{ display: 'block', color: 'var(--color-text-muted)' }}>{description}</small>}
       </label>
     </div>
   );
@@ -370,7 +340,7 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
   size?: ControlSize;
   invalid?: boolean;
   options?: readonly SelectOption[];
@@ -378,14 +348,14 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { size = "md", invalid = false, options, placeholder, className, children, ...rest },
+  { size = 'md', invalid = false, options, placeholder, className, children, ...rest },
   ref,
 ) {
   return (
     <select
       ref={ref}
-      aria-invalid={invalid || rest["aria-invalid"] || undefined}
-      className={cn("lg-select", `lg-select-${size}`, className)}
+      aria-invalid={invalid || rest['aria-invalid'] || undefined}
+      className={cn('lg-select', `lg-select-${size}`, className)}
       {...rest}
     >
       {placeholder && (
@@ -394,7 +364,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         </option>
       )}
       {options
-        ? options.map(opt => (
+        ? options.map((opt) => (
             <option key={opt.value} value={opt.value} disabled={opt.disabled}>
               {opt.label}
             </option>

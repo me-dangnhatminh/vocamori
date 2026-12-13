@@ -15,8 +15,8 @@
     "./assets/*": "./src/assets/*"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.cjs"
+    "typecheck": "bun run --bun tsc --noEmit",
+    "test": "bun test tests/*.test.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0",

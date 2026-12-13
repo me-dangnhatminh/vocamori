@@ -1,4 +1,4 @@
-import type { UndoDeletionKind, UndoOperation } from "@lingora/shared";
+import type { UndoDeletionKind, UndoOperation } from '@lingora/shared';
 
 export interface PendingUndoDeletion extends UndoOperation {
   owner: string;
@@ -22,15 +22,21 @@ export async function stageUndoDeletion(
   currentOwner: () => string | undefined,
   store: Store,
 ): Promise<void> {
-  if (currentOwner() !== item.owner) throw new Error("Account changed");
-  const existing = (await store.list()).some(entry => entry.owner === item.owner && entry.kind === item.kind && entry.itemId === item.itemId);
-  if (currentOwner() !== item.owner) throw new Error("Account changed");
+  if (currentOwner() !== item.owner) throw new Error('Account changed');
+  const existing = (await store.list()).some(
+    (entry) => entry.owner === item.owner && entry.kind === item.kind && entry.itemId === item.itemId,
+  );
+  if (currentOwner() !== item.owner) throw new Error('Account changed');
   if (existing) return;
   let created = false;
-  try { await store.put(item); created = true; }
-  catch (error) { if (!(error instanceof DOMException) || error.name !== "ConstraintError") throw error; }
+  try {
+    await store.put(item);
+    created = true;
+  } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== 'ConstraintError') throw error;
+  }
   if (currentOwner() !== item.owner) {
     if (created) await store.remove(item.id, item.owner);
-    throw new Error("Account changed");
+    throw new Error('Account changed');
   }
 }

@@ -6,16 +6,46 @@
   align-items: center;
   gap: 8px 16px;
 }
-.lc-primary-nav .lc-nav-brand { display: inline-flex; min-height: 44px; align-items: center; }
-.lc-primary-nav .lc-nav-links { order: 0; width: auto; gap: 4px; justify-content: flex-start; }
-.lc-primary-nav .lc-nav-link { min-height: 44px; padding-inline: 10px; }
-.lc-primary-nav .lc-nav-link svg { flex: none; }
-.lc-primary-nav-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.lc-primary-nav-actions :is(.lc-language-select, button) { min-height: 44px; }
-.lc-primary-nav-actions .lc-nav-theme { width: 44px; }
-.lc-primary-nav-actions .lc-language-picker { flex-wrap: wrap; }
-.lc-primary-nav-actions .lc-language-select { padding-inline-end: 5px; }
-.lc-primary-nav :is(a, button, select):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.lc-primary-nav .lc-nav-brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.lc-primary-nav .lc-nav-links {
+  order: 0;
+  width: auto;
+  gap: 4px;
+  justify-content: flex-start;
+}
+.lc-primary-nav .lc-nav-link {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.lc-primary-nav .lc-nav-link svg {
+  flex: none;
+}
+.lc-primary-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.lc-primary-nav-actions :is(.lc-language-select, button) {
+  min-height: 44px;
+}
+.lc-primary-nav-actions .lc-nav-theme {
+  width: 44px;
+}
+.lc-primary-nav-actions .lc-language-picker {
+  flex-wrap: wrap;
+}
+.lc-primary-nav-actions .lc-language-select {
+  padding-inline-end: 5px;
+}
+.lc-primary-nav :is(a, button, select):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
 .lc-primary-nav .lc-skip-link {
   position: absolute;
   z-index: 2;
@@ -25,11 +55,20 @@
   background: var(--color-bg-surface);
   clip-path: inset(50%);
 }
-.lc-primary-nav .lc-skip-link:focus { clip-path: none; }
+.lc-primary-nav .lc-skip-link:focus {
+  clip-path: none;
+}
 @media (max-width: 960px) {
-  .lc-primary-nav .lc-nav-link { padding-inline: 8px; }
+  .lc-primary-nav .lc-nav-link {
+    padding-inline: 8px;
+  }
 }
 @media (max-width: 735px) {
-  .lc-nav.lc-primary-nav { display: grid; gap: 7px; }
-  .lc-primary-nav .lc-nav-links { width: 100%; }
+  .lc-nav.lc-primary-nav {
+    display: grid;
+    gap: 7px;
+  }
+  .lc-primary-nav .lc-nav-links {
+    width: 100%;
+  }
 }

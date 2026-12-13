@@ -27,14 +27,14 @@ This document records all security controls observed in the repository and manda
 
 1. **Publishable Key Only (`apps/web/src/lib/supabase/server.ts`, `.env.example`)**:
    - The application uses only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
-   - `SUPABASE_SERVICE_ROLE_KEY` is strictly forbidden in both `apps/web` and `apps/extension` (verified by `apps/extension/tests/src-architecture.test.cjs:53` and `apps/extension/scripts/package_extension.py:57`).
+   - `SUPABASE_SERVICE_ROLE_KEY` is strictly forbidden in both `apps/web` and `apps/ext` (verified by `apps/ext/tests/src-architecture.test.ts:53` and `apps/ext/scripts/package-extension.ts:57`).
 2. **Server-Side JWT Verification (`userClient`)**:
    - `userClient(request)` extracts `Authorization: Bearer ([A-Za-z0-9._-]+)`, calls `verifier.auth.getUser(token)` against Supabase Auth, and returns `null` (triggering HTTP `401`) if the token is missing, malformed, or expired.
 3. **Server LLM API Key Protection (`apps/web/src/features/translation/server.ts:276`)**:
    - If `process.env.SILICONFLOW_API_KEY` is configured on the server, it is only used when `request.headers.has("authorization")` AND `await userClient(request)` succeeds (`BR-AUTH-002`). Anonymous callers cannot consume the server's SiliconFlow key.
-4. **Local `.env.local` File Permissions (`scripts/write-local-supabase-env.mjs:46`)**:
+4. **Local `.env.local` File Permissions (`scripts/supabase/write-local-supabase-env.ts:51`)**:
    - When writing `apps/web/.env.local`, the script enforces `mode: 0o600` (`chmodSync(envPath, 0o600)`) and never prints key values to stdout.
-5. **Local Docker Network Isolation (`scripts/start-local-supabase.mjs:14`)**:
+5. **Local Docker Network Isolation (`scripts/supabase/start-local-supabase.ts:13`)**:
    - Local Supabase containers run on a dedicated Docker bridge network (`lingora-supabase-local`) explicitly bound to `127.0.0.1` (`com.docker.network.bridge.host_binding_ipv4=127.0.0.1`).
 
 ---
@@ -55,7 +55,7 @@ This document records all security controls observed in the repository and manda
 
 1. **SSRF & Audio Host Allowlisting**:
    - `GET /api/dictionary/audio` only proxies HTTPS URLs on `api.dictionaryapi.dev` or `ssl.gstatic.com`, with no credentials or custom port. One redirect is allowed only after the same validation; bodies must be audio and at most 5 MiB, with attachment and nosniff headers.
-   - In the extension (`apps/extension/src/features/dictionary/background.ts:119`), `safePronunciationAudio()` similarly restricts audio URLs to `https:` on `[new URL(API_BASE_URL).hostname, "api.dictionaryapi.dev", "ssl.gstatic.com"]`.
+   - In the extension (`apps/ext/src/features/dictionary/background.ts:119`), `safePronunciationAudio()` similarly restricts audio URLs to `https:` on `[new URL(API_BASE_URL).hostname, "api.dictionaryapi.dev", "ssl.gstatic.com"]`.
 2. **URL Protocol & Credential Validation**:
    - Saved word URLs (`vocabulary/server.ts:31`) and saved sentence URLs (`sentences-server.ts:24`) must parse as valid `http:` or `https:` URLs (`<= 2048` chars).
    - `normalizeDomain` (`packages/shared/src/preferences/index.ts:43`) rejects URLs containing `username` or `password` credentials.
@@ -78,13 +78,13 @@ This document records all security controls observed in the repository and manda
 
 ## 4. Chrome Extension Security Controls (`Observed`)
 
-1. **Storage Isolation (`apps/extension/src/background/index.ts:34`)**:
+1. **Storage Isolation (`apps/ext/src/background/index.ts:34`)**:
    - Calls `chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })` so untrusted content script contexts cannot read raw `session` tokens directly from `chrome.storage.local`.
-2. **Sender Context Validation (`apps/extension/src/background/index.ts`)**:
+2. **Sender Context Validation (`apps/ext/src/background/index.ts`)**:
    - Account-mutating and management messages (`auth-state`, `sign-in`, `sign-up`, `sign-out`, `list-words`, `create-deck`, `update-word`, `move-word`, `rename-deck`, `delete-deck`) are restricted to extension popup/sidepanel senders (`isPopup(sender.url)`), rejecting calls from web content scripts (`"Popup only"`).
    - The separate `bridge-*` messages are accepted only from this extension's top-level content script on the exact configured API origin. The page bridge checks origin and `event.source`; status and sign-out notifications never carry tokens.
    - `open-caption-word`, `translate-caption`, and `save-caption-sentence` verify `sender.tab.url` starts with `https://www.youtube.com/`.
-3. **Build-Time & Packaging Verification (`apps/extension/scripts/package_extension.py`)**:
+3. **Build-Time & Packaging Verification (`apps/ext/scripts/package-extension.ts`)**:
    - Enforces exact MV3 permissions `["storage", "tabs", "sidePanel"]`.
    - Release packaging requires an HTTPS `EXTENSION_API_ORIGIN`; `--dev` permits `localhost:3000` only for a separate development archive. Vercel rejects localhost even in development mode.
    - Scans every packaged file and aborts if `.map`, `.ts`, `.tsx`, `.env`, `process.env`, `import.meta.env`, private keys, or any environment secret value (`>= 16` chars matching `SECRET|TOKEN|PASSWORD|PRIVATE_KEY|SERVICE_ROLE`) is present.

@@ -2,12 +2,13 @@
   "name": "@lingora/web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "prebuild": "node ../../scripts/package-web-extension.mjs",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "dev": "bun run --bun next dev",
+    "prebuild": "bun scripts/package-web-extension.ts",
+    "build": "bun run --bun next build",
+    "start": "bun run --bun next start",
+    "typecheck": "bun run --bun tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

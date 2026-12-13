@@ -17,6 +17,7 @@ related_docs:
 # TASKS-XXX: [Feature Title] — Actionable Task Breakdown
 
 ## Task Status Legend
+
 - `- [ ]` Pending
 - `- [/]` In Progress
 - `- [x]` Completed & Verified
@@ -24,16 +25,19 @@ related_docs:
 ## Milestones & Tasks
 
 ### Milestone 1: Shared Contracts & Database Layer
+
 - [ ] **TASK-XXX-01**: [Description]
   - **Requirements / ACs**: `REQ-XXX`, `AC-XXX-01`
   - **Target Files**: `packages/shared/src/...`
-  - **Verification**: `pnpm --filter @lingora/shared test`
+  - **Verification**: `bun run --filter @lingora/shared test`
 
 ### Milestone 2: Application & Extension Layer
+
 - [ ] **TASK-XXX-02**: [Description]
   - **Requirements / ACs**: `REQ-XXX`, `AC-XXX-02`
-  - **Target Files**: `apps/web/src/...`, `apps/extension/src/...`
-  - **Verification**: `pnpm test`
+  - **Target Files**: `apps/web/src/...`, `apps/ext/src/...`
+  - **Verification**: `bun run test`
 
 ### Milestone 3: Documentation Synchronization
-- [ ] **TASK-XXX-03**: Update `spec.md`, `openapi.yaml`, `traceability.md`, and run `node scripts/validate-docs.mjs`.
+
+- [ ] **TASK-XXX-03**: Update `spec.md`, `openapi.yaml`, `traceability.md`, and run `bun scripts/docs/validate-docs.ts`.

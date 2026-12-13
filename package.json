@@ -2,26 +2,51 @@
   "name": "lingora-workspace",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@12.5.1",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
-    "dev:web": "node scripts/write-local-supabase-env.mjs && pnpm --filter @lingora/web dev",
-    "build:web": "pnpm --filter @lingora/web build",
-    "build:ext": "pnpm --filter @lingora/extension build",
-    "build": "pnpm build:web",
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm build:ext && pnpm -r test",
-    "test:phase2a:browser": "pnpm build:ext && node scripts/test-phase-2a-browser.cjs",
-    "test:audit-layout:browser": "node scripts/test-audit-layout-browser.cjs",
-    "package:extension": "pnpm build:ext && python3 apps/extension/scripts/package_extension.py",
-    "supabase:start": "node scripts/start-local-supabase.mjs",
-    "supabase:stop": "supabase stop",
-    "supabase:status": "supabase status",
-    "supabase:reset": "supabase db reset",
-    "supabase:env": "node scripts/write-local-supabase-env.mjs"
+    "dev": "bun run dev:web",
+    "dev:web": "bun run supabase:env && bun run --filter @lingora/web dev",
+    "dev:ext": "bun run --filter @lingora/extension dev",
+    "build": "bun run build:web",
+    "build:web": "bun run --filter @lingora/web build",
+    "build:ext": "bun run --filter @lingora/extension build",
+    "package:ext": "bun run --filter @lingora/extension package",
+    "gulp": "bun ./node_modules/gulp-cli/bin/gulp.js",
+    "check": "bun run gulp check",
+    "check:docs": "bun scripts/docs/validate-docs.ts",
+    "check:vercel": "bun infra/vercel/sync.ts --validate",
+    "typecheck": "bun run typecheck:tests && bun run --filter '@lingora/*' typecheck",
+    "typecheck:tests": "bun run --bun tsc -p tsconfig.tests.json",
+    "test": "bun run gulp test",
+    "test:browser:layout": "bun scripts/testing/browser/test-audit-layout-browser.ts",
+    "test:browser:phase2a": "bun run gulp test:browser:phase2a",
+    "format": "bun run --bun prettier --write",
+    "format:check": "bun run --bun prettier --check",
+    "supabase:start": "bun scripts/supabase/start-local-supabase.ts",
+    "supabase:stop": "bun run --bun supabase stop",
+    "supabase:status": "bun run --bun supabase status",
+    "supabase:reset": "bun run --bun supabase db reset",
+    "supabase:env": "bun scripts/supabase/write-local-supabase-env.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.0.0",
     "gitnexus": "1.6.13-rc.260",
+    "gulp": "^5.0.1",
+    "gulp-cli": "^3.1.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.10.2",
     "supabase": "^2.122.0",
+    "ts-node": "^10.9.2",
     "typescript": "^5.8.0"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "trustedDependencies": [
+    "@ladybugdb/core",
+    "esbuild",
+    "gitnexus"
+  ]
 }

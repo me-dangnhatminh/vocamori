@@ -25,6 +25,7 @@ related_docs:
 Shared normalizes legacy or malformed stored values for reads and validates whole patches before writes. Web preference loading, optimistic updates and Recall configuration live in `features/preferences/`. Chrome persistence and synchronization live in the Extension preferences feature. During sign-in the worker attempts an owner-checked preference refresh after queue replay, including when sentence replay fails. The worker gates content patches to fields used by their surface and acknowledges them without returning cached account preferences.
 
 ## 1. Metadata
+
 - **Feature ID**: `FEAT-007`
 - **Status**: `draft` (retrospective specification of verified implementation)
 - **Implementation State**: `existing`
@@ -32,30 +33,38 @@ Shared normalizes legacy or malformed stored values for reads and validates whol
 - **Owner**: `shared-domain` / `backend`
 
 ## 2. Feature Overview
+
 Provides:
+
 1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes 26 whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`). Per-Deck Recall settings are stored on Web and the server, rather than Chrome sync storage.
 2. **Learning Center Overview Dashboard (`/home`)**: Displays real-time account progress metrics and recent activity (`GET /api/learning/overview` → `public.learning_overview()` RPC).
 
 ## 3. Goal
+
 Ensure user settings (languages, translation engines, subtitle modes, highlight styles, site rules, known words, and deck lists) stay consistent across Web and Extension, and give authenticated learners an immediate overview of their learning momentum at `/home`.
 
 ## 4. Actors and Permissions
+
 - **Anonymous Extension User**: Preferences are stored locally in `chrome.storage.sync` and queued in `chrome.storage.local.pendingPreferences` until sign-in.
 - **Authenticated User (`authenticated`)**: Preferences are persisted in `public.user_preferences` (`user_id = auth.uid()`) and overview metrics are queried via `public.learning_overview()`.
 
 ## 5. Scope
+
 - Preference schema validation, highlight normalization, domain normalization, and legacy key migration (`packages/shared/src/preferences/index.ts`, `packages/shared/src/vocabulary/index.ts`).
 - Next.js preferences API (`GET/PATCH /api/preferences`, `apps/web/src/features/preferences/server.ts`) and trigger `preference_decks` (`sync_preference_decks()`).
-- Extension preference sync service (`apps/extension/src/features/preferences/background.ts`) and UI settings panels (`apps/extension/src/ui/popup/controller.ts`, `apps/extension/src/ui/sidepanel/controller.ts`).
+- Extension preference sync service (`apps/ext/src/features/preferences/background.ts`) and UI settings panels (`apps/ext/src/ui/popup/controller.ts`, `apps/ext/src/ui/sidepanel/controller.ts`).
 - Web Learning Center context (`LearningCenterContext.tsx`) and `/home` dashboard (`apps/web/src/app/home/page.tsx`, `overview-server.ts`, `public.learning_overview()`).
 
 ## 6. Out of Scope
+
 - Syncing custom YouTube transcripts (`lingora-youtube-transcripts-v1:{userId}`) through `/api/preferences`.
 
 ## 7. Preconditions
+
 - For `/api/preferences` and `/api/learning/overview`: Caller provides a valid Bearer access token.
 
 ## 8. Functional Requirements
+
 - **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the 26 allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
 - **`REQ-022`**: Compute and display `wordCount`, `sentenceCount`, `deckCount`, `dueCount`, `newCount`, `masteredCount`, `reviewsLast7Days`, and the 12 most recent activities (`word`, `sentence`, `review`) at `/home` via `GET /api/learning/overview`.
 - **`REQ-024`**: Store an interface language independently from the translation target; choose `vi` or `en` and default from the browser language when unset. Localization coverage is partial.
@@ -64,6 +73,7 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 ## 9. Business Rules
 
 The existing `activeDeck` preference is also changed by lookup Deck pickers. Web refreshes it on focus and asks the linked Extension to sync it after a successful Web update; Extension changes use the existing owner-scoped preference queue.
+
 - **26 Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
   - Booleans: `enabled`, `autoTranslateSelection`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.
@@ -84,6 +94,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **Mutually Exclusive `dueCount` and `newCount` (`BR-SRS-001`)**: In `learning_overview()`, `dueCount` counts words where `review_stage <> 'new' and due_at <= now()`, while `newCount` counts words where `review_stage = 'new'`.
 
 ## 10. Main Flows
+
 1. **Preference Patch & Merge Flow (`PATCH /api/preferences`)**:
    - Client sends a partial preference patch (e.g., `{ targetLanguage: "ja", subtitleSpeed: 1.25 }`).
    - `handlePatchPreferencesRequest` validates the patch via `sanitizePreferenceSettings(body)`.
@@ -94,19 +105,23 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
    - `/home` renders stat cards (`Saved words`, `Due today`, `New words`, `Saved sentences`, `Decks`), a retention progress bar (`round(masteredCount / wordCount * 100)%`), quick navigation cards, and the 12-item recent activity feed.
 
 ## 11. Alternative Flows
-- **Offline Preference Queueing Per Owner (`apps/extension/src/features/preferences/background.ts`)**:
+
+- **Offline Preference Queueing Per Owner (`apps/ext/src/features/preferences/background.ts`)**:
   - If `syncPreferences(patch)` is called while signed out, changes are stored in `chrome.storage.local.pendingPreferences`.
   - If called while signed in as `ownerId` but offline, changes are merged into `pendingPreferencesByOwner[ownerId]` so each user's unsynced preference changes remain isolated if accounts are switched before connectivity returns.
 
 ## 12. Edge Cases
+
 - **Serialized Web Preference Writes**: `features/preferences/use-preferences.ts` sequences patches and rejects late reads after an optimistic edit. Account changes abort pending reads and prevent earlier writes from applying their result to the current session.
 
 ## 13. Error Handling
+
 - `400 Bad Request`: `"Invalid JSON"`, `"Invalid preferences"` (empty or schema-invalid patch).
 - `401 Unauthorized`: `"Sign in required"`.
 - `503 Service Unavailable`: `"Preferences service unavailable"`, `"Learning Center unavailable"`.
 
 ## 14. Acceptance Criteria
+
 - **`AC-007-01` (`observed`)**: **Given** a preference payload containing legacy keys `{ activeDesk: "JLPT", vocabularyBooks: ["My words", "JLPT"], unknownKey: 123 }`, **When** `sanitizePreferenceSettings` runs, **Then** it migrates `activeDesk` → `activeDeck`, `vocabularyBooks` → `vocabularyDecks`, strips `unknownKey`, and returns a valid sanitized object.
 - **`AC-007-02` (`observed`)**: **Given** existing `user_preferences` on the server `{ sourceLanguage: "en", targetLanguage: "vi" }`, **When** `PATCH /api/preferences` is called with `{ targetLanguage: "ja" }`, **Then** `sourceLanguage: "en"` is preserved and `{ settings: { sourceLanguage: "en", targetLanguage: "ja" } }` is saved.
 - **`AC-007-03` (`observed`)**: **Given** an authenticated user with 1 reviewed word that is now due (`review_stage = 'review'`, `due_at <= now()`) and 1 unreviewed word (`review_stage = 'new'`), **When** `learning_overview()` executes, **Then** `dueCount` is `1` and `newCount` is `1` with zero overlap.
@@ -119,15 +134,18 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-08` (`observed`)** Settings groups interface and learning languages, translation providers, and appearance. If an optimistic interface language change fails to sync, the selected language stays on screen and the learner can retry saving it.
 
 ## 15. Related API/Data Contracts
+
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - JSON Schema: [`docs/contracts/preferences.schema.json`](../../contracts/preferences.schema.json).
 - Extension Messages: `sync-preferences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
 
 ## 16. Dependencies
+
 - `@lingora/shared` (`preferences`, `vocabulary`, `constants`)
 - `FEAT-001` (Auth & `userClient`)
 
 ## 17. Implementation References
+
 - `packages/shared/src/preferences/index.ts`
 - `packages/shared/src/vocabulary/index.ts`
 - `apps/web/src/app/api/preferences/route.ts`
@@ -137,27 +155,29 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `apps/web/src/features/learning-center/LearningCenterContext.tsx`
 - `apps/web/src/features/preferences/recall-settings-storage.ts`
 - `apps/web/src/app/home/page.tsx`
-- `apps/extension/src/features/preferences/background.ts`
-- `apps/extension/src/platform/storage/index.ts`
+- `apps/ext/src/features/preferences/background.ts`
+- `apps/ext/src/platform/storage/index.ts`
 - `supabase/migrations/20261025000000_core_v1.sql`
 - `supabase/migrations/20261026000000_learning_center.sql`
 - `supabase/migrations/20261028000000_vocab_sync_and_crud.sql`
 - `supabase/migrations/20261123010000_preferences_atomic_merge.sql`
 
 ## 18. Test References
-- `scripts/test-audit-layout-browser.cjs` (Chromium popup layout using production markup)
-- `packages/shared/tests/shared.test.cjs` (Tests 4 & 8)
-- `apps/extension/tests/localize-ui.test.cjs` (catalog coverage for fixed UI strings and preservation of learner content)
-- `apps/extension/tests/learning-center-api.test.cjs` (`"preferences merge preserves existing values and rejects unsupported settings"`, `"review and overview handlers expose account and RPC failures"`)
-- `apps/extension/tests/vocabulary-sync.test.cjs` (`"failed preference updates remain queued for their owner only"`)
-- `apps/extension/tests/shared-linguistics.test.cjs` (`"legacy settings migration preserves current Deck values and drops old keys"`)
+
+- `scripts/testing/browser/test-audit-layout-browser.ts` (Chromium popup layout using production markup)
+- `packages/shared/tests/shared.test.ts` (Tests 4 & 8)
+- `apps/ext/tests/localize-ui.test.ts` (catalog coverage for fixed UI strings and preservation of learner content)
+- `apps/ext/tests/learning-center-api.test.ts` (`"preferences merge preserves existing values and rejects unsupported settings"`, `"review and overview handlers expose account and RPC failures"`)
+- `apps/ext/tests/vocabulary-sync.test.ts` (`"failed preference updates remain queued for their owner only"`)
+- `apps/ext/tests/shared-linguistics.test.ts` (`"legacy settings migration preserves current Deck values and drops old keys"`)
 - `supabase/tests/learning_center.sql`
-- `apps/extension/tests/recall-settings-sync.test.cjs` (account isolation, retries, local unowned legacy preservation and per-Deck deletion)
-- `apps/extension/tests/preferences-owner-race.test.cjs` (atomic rejection, restricted content patches, offline account projection, and Web-only Recall settings excluded from Chrome sync quota)
-- `apps/web/src/features/preferences/__tests__/use-preferences.test.tsx` (legacy cache, late reads, and optimistic language retry)
+- `apps/ext/tests/recall-settings-sync.test.ts` (account isolation, retries, local unowned legacy preservation and per-Deck deletion)
+- `apps/ext/tests/preferences-owner-race.test.ts` (atomic rejection, restricted content patches, offline account projection, and Web-only Recall settings excluded from Chrome sync quota)
+- `apps/web/src/features/preferences/__tests__/use-preferences.test.ts` (legacy cache, late reads, and optimistic language retry)
 - `supabase/tests/recall_preferences.sql` (atomic per-Deck merge and deletion)
 
 ## 19. Known Gaps
+
 - Phase 1 was closed with [`P1-DEBT-02`](../../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) still open: a full two-language audit of all Web and Extension states remains required. Chrome checks covered dynamic Popup, Side Panel practice, word-card, and YouTube controls; language changes preserve learner text and answers. Remaining application-generated errors, empty states, tooltips, accessible names and locale formatting must be inventoried and verified before claiming full coverage.
 - `CONFLICT-003`: the model setting is exposed on Web and synchronized for Extension translation; the Extension does not yet offer its own model control.
 - `CONFLICT-004`: `bilingualParagraphMode` is validated by `sanitizePreferenceSettings` but not wired to webpage rendering.

@@ -17,8 +17,8 @@
     "./i18n": "./src/i18n/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test tests/shared.test.cjs"
+    "typecheck": "bun run --bun tsc --noEmit",
+    "test": "bun test tests/shared.test.ts"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

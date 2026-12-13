@@ -1,1 +1,1 @@
-export * from "./LookupDetails";
+export * from './LookupDetails';

@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "ES2022.Intl", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "erasableSyntaxOnly": true,
+    "noImplicitAny": false,
+    "strictNullChecks": false
+  },
+  "include": [
+    "gulpfile.ts",
+    "apps/ext/tests/**/*.ts",
+    "packages/*/tests/**/*.ts",
+    "apps/ext/scripts/**/*.ts",
+    "infra/**/*.ts",
+    "scripts/**/*.ts"
+  ]
+}

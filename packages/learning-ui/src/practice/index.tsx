@@ -1,4 +1,4 @@
-import { REVIEW_GRADES, type ReviewGrade } from "@lingora/shared";
+import { REVIEW_GRADES, type ReviewGrade } from '@lingora/shared';
 
 export interface ReviewGradeControlsProps {
   ariaLabel: string;
@@ -13,7 +13,15 @@ export interface ReviewGradeControlsProps {
 }
 
 export function ReviewGradeControls({
-  ariaLabel, className, buttonClassName, labelClassName, intervalClassName, getLabel, getInterval, isDisabled, onGrade,
+  ariaLabel,
+  className,
+  buttonClassName,
+  labelClassName,
+  intervalClassName,
+  getLabel,
+  getInterval,
+  isDisabled,
+  onGrade,
 }: ReviewGradeControlsProps) {
   return (
     <div className={className} role="group" aria-label={ariaLabel}>
@@ -23,7 +31,7 @@ export function ReviewGradeControls({
           key={grade}
           className={buttonClassName?.(grade)}
           disabled={isDisabled?.(grade)}
-          onClick={event => onGrade(grade, event.currentTarget)}
+          onClick={(event) => onGrade(grade, event.currentTarget)}
         >
           <strong className={labelClassName}>{getLabel(grade, index + 1)}</strong>
           <small className={intervalClassName}>{getInterval(grade)}</small>

@@ -1,6 +1,6 @@
 # `@lingora/shared` — Cross-Platform Domain Library & Data Contracts
 
-Package này gom kiểu dữ liệu, hằng số, hàm tiện ích thuần túy và logic nghiệp vụ độc lập nền tảng dùng chung giữa `apps/web` và `apps/extension`.
+Package này gom kiểu dữ liệu, hằng số, hàm tiện ích thuần túy và logic nghiệp vụ độc lập nền tảng dùng chung giữa `apps/web` và `apps/ext`.
 
 ---
 
@@ -13,7 +13,7 @@ Package này gom kiểu dữ liệu, hằng số, hàm tiện ích thuần túy 
 2. **Phân định ranh giới rõ ràng trong Monorepo:**
    - **`packages/shared` (`@lingora/shared`):** Domain models, data contracts, constants, SRS/SM-2 scheduling, Active Recall queue, CJK/English linguistics, Shadowing/Dictation evaluation, Preferences validation, và pure utilities.
    - **`packages/ui` (`@lingora/ui`):** Design tokens, CSS custom properties, brand SVG assets, và React UI components.
-   - **`apps/extension/src/platform/` (Chrome Platform Adapters):** Chỉ giữ lại các adapter gọi trực tiếp Chrome Extension APIs (`chrome.storage`, `chrome.runtime.sendMessage`, `chrome.d.ts`, HTTP transport).
+   - **`apps/ext/src/platform/` (Chrome Platform Adapters):** Chỉ giữ lại các adapter gọi trực tiếp Chrome Extension APIs (`chrome.storage`, `chrome.runtime.sendMessage`, `chrome.d.ts`, HTTP transport).
    - **`apps/web/src/features/`:** Next.js route handlers, Supabase server queries (`userClient`), và các màn hình React đặc thù của Web.
 
 ---
@@ -57,7 +57,7 @@ packages/shared/
 │                                 # normalizeHighlightColor(), normalizeDomain(), siteAllowed(),
 │                                 # ALLOWED_PREFERENCE_KEYS, sanitizePreferenceSettings()
 └── tests/
-    └── shared.test.cjs           # Bộ unit tests toàn diện cho tất cả 8 domain modules
+    └── shared.test.ts           # Bộ unit tests toàn diện cho tất cả 8 domain modules
 ```
 
 ---
@@ -99,8 +99,8 @@ import { isRecord, errorMessage } from "@lingora/shared/utils";
 
 ```bash
 # Chạy unit tests của package
-pnpm --filter @lingora/shared test
+bun run --filter @lingora/shared test
 
 # Chạy kiểm tra kiểu TypeScript
-pnpm --filter @lingora/shared typecheck
+bun run --filter @lingora/shared typecheck
 ```

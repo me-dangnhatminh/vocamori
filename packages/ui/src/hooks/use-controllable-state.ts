@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from 'react';
 
 export interface UseControllableStateOptions<T> {
   value?: T;
@@ -21,10 +21,7 @@ export function useControllableState<T>({
 
   const setValue = useCallback(
     (next: T | ((prev: T) => T)) => {
-      const resolved =
-        typeof next === "function"
-          ? (next as (prev: T) => T)(currentRef.current)
-          : next;
+      const resolved = typeof next === 'function' ? (next as (prev: T) => T)(currentRef.current) : next;
       if (!isControlled) {
         setUncontrolled(resolved);
       }

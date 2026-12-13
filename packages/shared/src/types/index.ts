@@ -16,33 +16,23 @@ export interface Session {
 }
 
 /** Supported translation engine identifiers across web and extension. */
-export type TranslationEngineId =
-  | "google"
-  | "siliconflow"
-  | "mymemory"
-  | "libretranslate"
-  | "microsoft";
+export type TranslationEngineId = 'google' | 'siliconflow' | 'mymemory' | 'libretranslate' | 'microsoft';
 
 /** Metadata describing a translation engine for UI selection and diagnostics. */
 export interface TranslationEngineMeta {
   id: TranslationEngineId;
   name: string;
   shortName: string;
-  badge: "Free" | "AI Free" | "Free Community";
+  badge: 'Free' | 'AI Free' | 'Free Community';
   description: string;
   supportsContext: boolean;
   maxChars: number;
 }
 
 /** Subtitle language display modes: 1 language (original or target), bilingual (2 lines), multilingual (3+ lines), or blurred target. */
-export type SubtitleLanguageMode =
-  | "original"
-  | "target"
-  | "bilingual"
-  | "multilingual"
-  | "blur";
+export type SubtitleLanguageMode = 'original' | 'target' | 'bilingual' | 'multilingual' | 'blur';
 
-export type SubtitleFontSize = "sm" | "md" | "lg";
+export type SubtitleFontSize = 'sm' | 'md' | 'lg';
 
 /** Canonical subtitle cue model for Learning Center YouTube videos. */
 export interface LearningSubtitleCue {
@@ -58,10 +48,10 @@ export interface LearningSubtitleCue {
 }
 
 /** Spaced Repetition (SRS) learning stage. */
-export type ReviewStage = "new" | "learning" | "review" | "mastered";
+export type ReviewStage = 'new' | 'learning' | 'review' | 'mastered';
 
 /** Spaced Repetition (SM-2) review grade. */
-export type ReviewGrade = "again" | "hard" | "good" | "easy";
+export type ReviewGrade = 'again' | 'hard' | 'good' | 'easy';
 
 /** Spaced Repetition (SRS) review state attached to saved words (API contract). */
 export interface WordReviewStats {
@@ -120,7 +110,7 @@ export interface SavedSentence {
 }
 
 /** Offline queue item for a sentence waiting to be synced to the server. */
-export interface PendingSentence extends Omit<SavedSentence, "id"> {
+export interface PendingSentence extends Omit<SavedSentence, 'id'> {
   clientMutationId: string;
   ownerId?: string | null;
 }
@@ -157,7 +147,7 @@ export interface WordCache {
   termsCachedAt?: number;
 }
 
-export type PracticeTokenStatus = "correct" | "close" | "wrong" | "missing" | "extra";
+export type PracticeTokenStatus = 'correct' | 'close' | 'wrong' | 'missing' | 'extra';
 
 /** Token diff item used by both Shadowing and Dictation evaluation engines. */
 export interface PracticeTokenDiff {
@@ -202,7 +192,7 @@ export interface TextAnalysisGrammarPattern {
 export interface TextAnalysisSummary {
   wordCount: number;
   sentenceCount: number;
-  estimatedLevel: "A1-A2" | "B1-B2" | "C1-C2";
+  estimatedLevel: 'A1-A2' | 'B1-B2' | 'C1-C2';
   keyTerms: TextAnalysisKeyTerm[];
   grammarPatterns: TextAnalysisGrammarPattern[];
 }

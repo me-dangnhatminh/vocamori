@@ -1,5 +1,9 @@
-import { handleListSentencesRequest, handleSaveSentenceRequest } from "../../../features/vocabulary/sentences-server";
+import { handleListSentencesRequest, handleSaveSentenceRequest } from '../../../features/vocabulary/sentences-server';
 
-export const runtime = "nodejs";
-export async function GET(request: Request) { return handleListSentencesRequest(request); }
-export async function POST(request: Request) { return handleSaveSentenceRequest(request); }
+export const runtime = 'nodejs';
+export async function GET(request: Request) {
+  return handleListSentencesRequest(request);
+}
+export async function POST(request: Request) {
+  return handleSaveSentenceRequest(request);
+}

@@ -1,4 +1,4 @@
--- Paired with the first-review TypeScript cases in packages/shared/tests/shared.test.cjs.
+-- Paired with the first-review TypeScript cases in packages/shared/tests/shared.test.ts.
 -- Run after migrations against a disposable database. All fixtures roll back.
 begin;
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)

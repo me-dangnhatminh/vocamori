@@ -1,0 +1,29 @@
+# Dependencies and lockfiles
+node_modules/
+bun.lock
+bun.lockb
+
+# Build output and generated files
+.next/
+.wxt/
+.output/
+dist/
+build/
+out/
+next-env.d.ts
+*.tsbuildinfo
+/artifacts/lingora-extension.zip
+
+# Coverage and local tool state
+coverage/
+.vercel/
+/.gitnexus/
+/.husky/_/
+/.tmp/
+/supabase/.branches/
+/supabase/.temp/
+.env
+.env.*
+
+# Preserve migration history
+/supabase/migrations/

@@ -1,25 +1,27 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { useControllableState, useEscapeKey, useOutsideClick, useTheme } from "@lingora/ui";
-import { useRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { useControllableState, useEscapeKey, useOutsideClick, useTheme } from '@lingora/ui';
+import { useRef } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
   delete document.documentElement.dataset.theme;
   window.localStorage.clear();
 });
 
-describe("shared UI hooks", () => {
-  it("updates uncontrolled state and reports functional updates", () => {
+describe('shared UI hooks', () => {
+  it('updates uncontrolled state and reports functional updates', () => {
     const onChange = vi.fn();
     const { result } = renderHook(() => useControllableState({ defaultValue: 1, onChange }));
-    act(() => result.current[1](previous => previous + 2));
+    act(() => result.current[1]((previous) => previous + 2));
     expect(result.current[0]).toBe(3);
     expect(onChange).toHaveBeenCalledWith(3);
   });
 
-  it("keeps controlled state with its owner while emitting changes", () => {
+  it('keeps controlled state with its owner while emitting changes', () => {
     const onChange = vi.fn();
-    const { result, rerender } = renderHook(({ value }) => useControllableState({ value, defaultValue: 0, onChange }), { initialProps: { value: 2 } });
+    const { result, rerender } = renderHook(({ value }) => useControllableState({ value, defaultValue: 0, onChange }), {
+      initialProps: { value: 2 },
+    });
     act(() => result.current[1](5));
     expect(result.current[0]).toBe(2);
     expect(onChange).toHaveBeenCalledWith(5);
@@ -27,46 +29,55 @@ describe("shared UI hooks", () => {
     expect(result.current[0]).toBe(5);
   });
 
-  it("handles Escape only while enabled and removes the listener on unmount", () => {
+  it('handles Escape only while enabled and removes the listener on unmount', () => {
     const onEscape = vi.fn();
-    const { rerender, unmount } = renderHook(({ enabled }) => useEscapeKey(enabled, onEscape), { initialProps: { enabled: true } });
-    fireEvent.keyDown(window, { key: "Enter" });
-    fireEvent.keyDown(window, { key: "Escape" });
+    const { rerender, unmount } = renderHook(({ enabled }) => useEscapeKey(enabled, onEscape), {
+      initialProps: { enabled: true },
+    });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(onEscape).toHaveBeenCalledOnce();
     rerender({ enabled: false });
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: 'Escape' });
     unmount();
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(onEscape).toHaveBeenCalledOnce();
   });
 
-  it("fires only for pointer events outside the protected elements", () => {
+  it('fires only for pointer events outside the protected elements', () => {
     const onOutside = vi.fn();
     function Example() {
       const inside = useRef<HTMLDivElement>(null);
       useOutsideClick(true, [inside], onOutside);
-      return <><div ref={inside}><button>Inside</button></div><button>Outside</button></>;
+      return (
+        <>
+          <div ref={inside}>
+            <button>Inside</button>
+          </div>
+          <button>Outside</button>
+        </>
+      );
     }
     const view = render(<Example />);
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Inside" }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Inside' }));
     expect(onOutside).not.toHaveBeenCalled();
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Outside" }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }));
     expect(onOutside).toHaveBeenCalledOnce();
     view.unmount();
     fireEvent.pointerDown(document.body);
     expect(onOutside).toHaveBeenCalledOnce();
   });
 
-  it("hydrates a saved theme and shares persisted changes between controls", () => {
-    window.localStorage.setItem("lingora-theme", "dark");
+  it('hydrates a saved theme and shares persisted changes between controls', () => {
+    window.localStorage.setItem('lingora-theme', 'dark');
     const { result } = renderHook(() => useTheme());
     const { result: other } = renderHook(() => useTheme());
-    expect(result.current.theme).toBe("dark");
-    expect(other.current.theme).toBe("dark");
+    expect(result.current.theme).toBe('dark');
+    expect(other.current.theme).toBe('dark');
     act(() => result.current.toggleTheme());
-    expect(result.current.theme).toBe("light");
-    expect(other.current.theme).toBe("light");
-    expect(document.documentElement.dataset.theme).toBe("light");
-    expect(window.localStorage.getItem("lingora-theme")).toBe("light");
+    expect(result.current.theme).toBe('light');
+    expect(other.current.theme).toBe('light');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem('lingora-theme')).toBe('light');
   });
 });
