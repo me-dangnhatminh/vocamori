@@ -10,8 +10,8 @@ const { renderUiMarkup } = require("./render-ui-markup.cjs");
 const root = resolve(__dirname, "..");
 const fixtureEntrypoints = {
   "background.js": ["src/background/index.ts", "startBackground"],
-  "content.js": ["src/content/youtube.ts", "startYoutubeContent"],
-  "web-content.js": ["src/content/web.ts", "startWebContent"],
+  "content.js": ["src/content/youtube/index.ts", "startYoutubeContent"],
+  "web-content.js": ["src/content/web/index.ts", "startWebContent"],
 };
 const fixtures = new Map();
 function readExtension(name) {
@@ -38,7 +38,8 @@ function readExtension(name) {
     );
   }
   if (name === "popup.js" || name === "vocabulary.js") {
-    return readFileSync(`${root}/src/ui/${name.replace(/\.js$/, ".ts")}`, "utf8");
+    const surface = name === "popup.js" ? "popup" : "sidepanel";
+    return readFileSync(`${root}/src/ui/${surface}/controller.ts`, "utf8");
   }
   return readFileSync(`${root}/${name}`, "utf8");
 }
@@ -643,6 +644,7 @@ test("selected word card saves with the heart and toggles known status separatel
   let highlightWords = [];
   let deletionCandidates = [];
   let moveFailure = false;
+  let saveFailure = true;
   let onStorageChanged;
   const playedAudio = [];
   const chrome = {
@@ -668,7 +670,13 @@ test("selected word card saves with the heart and toggles known status separatel
         });
         else if (message.type === "record-word-lookup") callback({ count: 1 });
         else if (message.type === "get-word-lookup-count") callback({ count: 1 });
-        else if (message.type === "save-word") { deletionCandidates = [{ word: message.item.word, targetLanguage: message.item.targetLanguage, deck: "Travel" }]; callback({ saved: true }); }
+        else if (message.type === "save-word") {
+          if (saveFailure) callback({ error: "Unable to save word. Please try again." });
+          else {
+            deletionCandidates = [{ word: message.item.word, targetLanguage: message.item.targetLanguage, deck: "Travel" }];
+            callback({ saved: true, pending: true });
+          }
+        }
         else if (message.type === "move-word") callback(moveFailure ? { error: "Move failed" } : { ok: true });
         else if (message.type === "select-save-deck") callback({ ok: true });
         else if (message.type === "list-save-decks") callback({ decks: ["My words", "Travel", "Work"], activeDeck: "My words" });
@@ -746,6 +754,11 @@ test("selected word card saves with the heart and toggles known status separatel
   assert.equal(messages.filter(message => message.type === "select-save-deck").at(-1).deck, "Travel", "an unsaved word changes the default destination");
   assert.equal(messages.some(message => message.type === "move-word"), false, "choosing the destination of an unsaved word must not move an existing word");
   saved.listeners.click();
+  assert.equal(saved.disabled, false, "a failed save remains available for retry");
+  assert.match(bubble.querySelector(".word-save-status").textContent, /Vui lòng thử lại/);
+  saveFailure = false;
+  saved.listeners.click();
+  assert.equal(bubble.querySelector(".word-save-status").textContent, "Đã lưu trên thiết bị");
   assert.equal(messages.filter(message => message.type === "save-word").at(-1).item.context, "Take three minutes.");
   assert.equal(messages.filter(message => message.type === "save-word").at(-1).item.deck, "Travel");
   assert.equal(saved.title, "Xóa từ");
@@ -1266,6 +1279,26 @@ test("background falls back when the primary provider rate limits", async () => 
   assert.equal(response.translation, "Xin chào");
   assert.equal(requests.length, 1);
   assert.match(requests[0], /\/api\/translate$/);
+});
+
+test("direct fallback attributes Google results when the server-only Microsoft engine is selected", async () => {
+  let onMessage;
+  runInNewContext(readExtension("background.js"), {
+    chrome: { runtime: { onMessage: { addListener: callback => { onMessage = callback; } } } },
+    URL, TextEncoder, TypeError,
+    fetch: async url => {
+      if (String(url).includes("/api/translate")) throw new TypeError("Failed to fetch");
+      assert.equal(new URL(url).hostname, "translate.googleapis.com");
+      return { ok: true, json: async () => [[["xin chào"]]] };
+    },
+  });
+  const result = await new Promise(resolve => onMessage(
+    { type: "translate-selection", text: "hello", sourceLanguage: "en", language: "vi", engine: "microsoft" },
+    { tab: { url: "https://example.com/" } }, resolve,
+  ));
+  assert.equal(result.translation, "xin chào");
+  assert.equal(result.engine, "google");
+  assert.equal(result.fallback, true);
 });
 
 test("background tries the selected free engine first", async () => {

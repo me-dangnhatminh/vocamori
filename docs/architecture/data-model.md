@@ -225,7 +225,7 @@ The separate `filter_user_vocabs(p_deck, p_search, p_status)` function is `secur
 Web IndexedDB database `lingora-undo-deletions-v1` stores owner-scoped pending word/sentence deletions with a five-second deadline and a short commit lease. No access or refresh tokens are stored in the outbox.
 
 ### 5.2 Chrome Extension (`chrome.storage.local` & `chrome.storage.sync`)
-Defined in `apps/extension/src/shared/storage.ts`:
+Defined in `apps/extension/src/platform/storage/index.ts`:
 
 | Storage Area | Key (`STORAGE_KEYS`) | Stored Shape & Purpose |
 | :--- | :--- | :--- |
@@ -241,6 +241,7 @@ Defined in `apps/extension/src/shared/storage.ts`:
 | `chrome.storage.local` | `saveDeckCache` | Recently fetched Deck names, isolated by owner for offline lookup. |
 | `chrome.storage.local` | `pendingPreferences` / `pendingPreferencesByOwner` | Queued preference patches waiting to sync to `/api/preferences`. |
 | `chrome.storage.local` | `preferencesCache` | `{ userId, settings, updatedAt }` — Last synced server preferences snapshot. |
+| `chrome.storage.local` | `preferencesOwner` | Account ID for the settings projected into `chrome.storage.sync`. On an account switch the Extension projects defaults and the new owner’s pending settings before fetching cloud values. |
 | `chrome.storage.local` | `wordCache` | `WordCache` (`{ userId, words, cachedAt, terms, termsCachedAt }`) — 24h cache for `words` and 5m/24h cache for highlight `terms`. |
 | `chrome.storage.local` | `wordLookupCounts` | `Record<string, number>` — Per-word lookup frequency map (capped at 500 words). |
 | `chrome.storage.local` | `wordSrsMap` | `Record<string, SrsRecord>` — Local SRS state keyed by `${userId}:${wordId}` or `anonymous:${word}`. |

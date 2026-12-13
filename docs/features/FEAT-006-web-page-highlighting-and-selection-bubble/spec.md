@@ -21,6 +21,8 @@ related_docs:
 
 # FEAT-006: Web Page Vocabulary Highlighting, Hover Card & Selection Bubble
 
+The HTTP(S) entrypoint delegates to `content/web/`. Page scans and the native card remain constrained to the content lifecycle, and highlight rendering and preview styles have an Extension feature owner. The card follows shared Deck and speech rules. It mounts the common Undo presentation into its own Shadow DOM while retaining the page selection and drag behavior.
+
 ## 1. Metadata
 - **Feature ID**: `FEAT-006`
 - **Status**: `draft` (retrospective specification of verified implementation)
@@ -29,7 +31,7 @@ related_docs:
 - **Owner**: `extension`
 
 ## 2. Feature Overview
-Injected into `http://*/*` and `https://*/*` top-level frames (`apps/extension/entrypoints/web.content.ts` → `apps/extension/src/content/web.ts`), this feature scans DOM text nodes to highlight the learner's saved vocabulary (`<mark data-lingora-highlight="true">`) and optional suggested English words (`<mark data-lingora-new-word="true">`), renders an instant hover card over highlighted words, and displays a draggable Shadow DOM lookup card (Word Card or Long Sentence Analysis Card) when the learner selects text on a webpage.
+Injected into `http://*/*` and `https://*/*` top-level frames (`apps/extension/entrypoints/web.content.ts` → `apps/extension/src/content/web/index.ts`), this feature scans DOM text nodes to highlight the learner's saved vocabulary (`<mark data-lingora-highlight="true">`) and optional suggested English words (`<mark data-lingora-new-word="true">`), renders an instant hover card over highlighted words, and displays a draggable Shadow DOM lookup card (Word Card or Long Sentence Analysis Card) when the learner selects text on a webpage.
 
 ## 3. Goal
 Turn normal web reading into an interactive vocabulary-building experience where previously saved words reinforce themselves visually in new contexts and unfamiliar words or sentences can be translated, analyzed, and saved in one click.
@@ -38,8 +40,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **Anonymous or Authenticated Extension User**: Operates on any top-level `http:` or `https:` webpage allowed by the user's `siteMode` (`blacklist` or `whitelist`) and `siteRules`.
 
 ## 5. Scope
-- DOM text-node scanning, `<mark>` injection, and `MutationObserver` incremental highlighting (`apps/extension/src/content/web.ts`).
-- 6 highlight styles (`annotation`, `color`, `opacity`, `underline`, `bold`, `text-color`) and custom hex color in `apps/extension/src/shared/highlight.css`.
+- DOM text-node scanning, `<mark>` injection, and `MutationObserver` incremental highlighting (`apps/extension/src/content/web/index.ts`).
+- 6 highlight styles (`annotation`, `color`, `opacity`, `underline`, `bold`, `text-color`) and custom hex color in `apps/extension/src/features/highlighting/highlight.css`.
 - Shadow DOM selection trigger button, Word Card (compact + expanded Detail view), Hover Tip Card, and Long Sentence Card (`web.ts`, `web-bubble-styles.ts`, `web-bubble-helpers.ts`, `drag-card.ts`).
 - Shared styles in the bubble's Shadow DOM supply the theme colors and control styling while the content script owns the existing DOM and interactions.
 - Per-word lookup frequency counter (`record-word-lookup`, `get-word-lookup-count` in `apps/extension/src/features/vocabulary/background.ts`).
@@ -109,13 +111,13 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 17. Implementation References
 - `apps/extension/entrypoints/web.content.ts`
-- `apps/extension/src/content/web.ts`
-- `apps/extension/src/content/web-bubble-styles.ts`
-- `apps/extension/src/content/web-bubble-helpers.ts`
-- `apps/extension/src/content/web-bubble-styles.ts`
-- `apps/extension/src/content/drag-card.ts`
-- `apps/extension/src/shared/highlight.css`
-- `apps/extension/src/shared/messaging.ts`
+- `apps/extension/src/content/web/index.ts`
+- `apps/extension/src/content/web/bubble-styles.ts`
+- `apps/extension/src/content/web/bubble-helpers.ts`
+- `apps/extension/src/content/web/bubble-styles.ts`
+- `apps/extension/src/content/web/drag-card.ts`
+- `apps/extension/src/features/highlighting/highlight.css`
+- `apps/extension/src/platform/messaging/index.ts`
 
 ## 18. Test References
 - `apps/extension/tests/extension.test.cjs`

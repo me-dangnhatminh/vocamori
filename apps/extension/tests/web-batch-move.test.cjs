@@ -4,7 +4,7 @@ const { buildSync } = require("esbuild");
 const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
-const output = buildSync({ entryPoints: [resolve(__dirname, "../../web/src/features/learning-center/move-batch.ts")],
+const output = buildSync({ entryPoints: [resolve(__dirname, "../../web/src/features/vocabulary/move-batch.ts")],
   bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
 const shim = { exports: {} };
 runInNewContext(output, { module: shim, exports: shim.exports, Set, JSON, Error });

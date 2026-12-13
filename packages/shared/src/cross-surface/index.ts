@@ -14,20 +14,6 @@ export interface StudioCaptionTransfer {
   truncated: boolean;
 }
 
-export interface PendingUndoDeletion {
-  id: string;
-  ownerId: string | null;
-  word: string;
-  wordId?: string;
-  targetLanguage?: string;
-  wordIdentity?: string;
-  savedAt?: number;
-  queueMutationId?: string;
-  queuedSavedAt?: number;
-  revision?: string;
-  deadline: number;
-}
-
 export function vocabularyIdentity(item: { word: string; sourceLanguage?: string; targetLanguage?: string; lemma?: string; partOfSpeech?: string }): string {
   return [item.sourceLanguage || "en", item.lemma || item.word, item.partOfSpeech || "unknown", item.targetLanguage || "vi"]
     .map(value => value.normalize("NFC").trim().toLocaleLowerCase()).join("\u0000");

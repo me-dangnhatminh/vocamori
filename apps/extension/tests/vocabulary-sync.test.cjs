@@ -6,7 +6,7 @@ const { runInNewContext } = require("node:vm");
 
 const root = resolve(__dirname, "..");
 const { outputFiles } = buildSync({
-  stdin: { contents: 'import { startBackground } from "./src/background/index.ts"; import { syncPendingReviews, fetchAllWordsFromApi } from "./src/features/vocabulary/background.ts"; import { withSavedWordsMutation, withSyncQueueMutation } from "./src/shared/storage.ts"; globalThis.testSyncPendingReviews = syncPendingReviews; globalThis.testFetchAllWords = fetchAllWordsFromApi; globalThis.testWithSavedWordsMutation = withSavedWordsMutation; globalThis.testWithSyncQueueMutation = withSyncQueueMutation; startBackground();', resolveDir: root },
+  stdin: { contents: 'import { startBackground } from "./src/background/index.ts"; import { syncPendingReviews, fetchAllWordsFromApi } from "./src/features/vocabulary/background.ts"; import { withSavedWordsMutation, withSyncQueueMutation } from "./src/platform/storage/index.ts"; globalThis.testSyncPendingReviews = syncPendingReviews; globalThis.testFetchAllWords = fetchAllWordsFromApi; globalThis.testWithSavedWordsMutation = withSavedWordsMutation; globalThis.testWithSyncQueueMutation = withSyncQueueMutation; startBackground();', resolveDir: root },
   bundle: true, write: false, format: "iife", platform: "browser", target: "chrome116",
   define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
 });
@@ -53,6 +53,33 @@ test("offline deck selection includes empty local decks and isolates owner queue
   const { send } = harness({ savedWords: [{ word: "mine", deck: "Draft", ownerId: null }, { word: "private", deck: "Private", ownerId: "other" }] }, async () => { throw new Error("Offline"); }, { vocabularyDecks: ["My words", "Empty"] });
   const result = await send({ type: "list-save-decks" });
   assert.deepEqual(Array.from(result.decks), ["My words", "Empty", "Draft"]);
+});
+
+test("a replayed word stays highlighted after its queued copy is cleared", async () => {
+  const queued = { word: "Exemplary", ownerId: userId, sourceLanguage: "en", targetLanguage: "vi", deck: "My words", savedAt: 1, queueMutationId: "queued" };
+  const { send, storage } = harness({
+    session, savedWords: [queued],
+    wordCache: { userId, words: [], terms: ["existing"], cachedAt: Date.now(), termsCachedAt: Date.now() },
+  }, async (path, options) => {
+    if (path === "/api/words" && options.method === "POST") return ok({ saved: 1 });
+    if (path.startsWith("/api/words?")) return ok({ words: [{ ...queued, id: wordId, revision }], nextOffset: null });
+    if (path === "/api/preferences") return ok({ settings: {} });
+    if (path === "/api/decks") return ok({ decks: [] });
+    throw new Error(`Unexpected request ${path}`);
+  });
+  await send({ type: "list-words" });
+  assert.equal(storage.savedWords.length, 0);
+  assert.deepEqual(Array.from(storage.wordCache.terms), ["existing", "Exemplary"]);
+});
+
+test("a review from a previous Side Panel owner cannot enter the current account queue", async () => {
+  const { send, storage } = harness({ session, pendingReviews: [], wordSrsMap: {} }, async () => {
+    assert.fail("A rejected review must not call the API");
+  });
+  const rejected = await send({ type: "review-word", id: wordId, word: "old-account-word", grade: "good", expectedOwnerId: "other" });
+  assert.equal(rejected.error, "Account changed");
+  assert.deepEqual(storage.pendingReviews, []);
+  assert.deepEqual(storage.wordSrsMap, {});
 });
 
 test("editing an offline homograph changes only the specified identity", async () => {

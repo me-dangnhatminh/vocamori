@@ -1,27 +1,5 @@
-import { deriveLemmaCandidates } from "@lingora/shared";
-import { API_BASE_URL, apiRequest } from "../../shared/api";
-import type { DataRecord } from "@lingora/shared";
-
-export interface DictionaryDefinition {
-  partOfSpeech: string;
-  definition: string;
-  example: string;
-}
-
-export interface Pronunciation {
-  phonetic: string;
-  audio: string;
-  accent: "US" | "UK";
-}
-
-export interface DictionaryResult {
-  phonetic: string;
-  pronunciations: Record<string, Pronunciation>;
-  definitions: DictionaryDefinition[];
-  lemma?: string;
-  synonyms?: string[];
-}
-
+import { deriveLemmaCandidates, parseDictionaryEntry, type DataRecord, type DictionaryResult } from "@lingora/shared";
+import { API_BASE_URL, requestApiJson } from "../../platform/api";
 
 async function fetchDirectDictionaryApi(word: string): Promise<DataRecord | null> {
   if (typeof fetch !== "function") return null;
@@ -45,7 +23,7 @@ async function fetchDirectDictionaryApi(word: string): Promise<DataRecord | null
 export async function fetchDictionaryEntry(word: string): Promise<DictionaryResult | null> {
   let entryRecord: DataRecord | null = null;
   try {
-    const result = await apiRequest<DataRecord>("/api/dictionary", {
+    const result = await requestApiJson<DataRecord>("/api/dictionary", {
       method: "POST",
       body: JSON.stringify({ word }),
     });
@@ -57,71 +35,10 @@ export async function fetchDictionaryEntry(word: string): Promise<DictionaryResu
     if (!entryRecord) throw error;
   }
 
-  const data = entryRecord ? [entryRecord] : [];
-  if (!data.length) return null;
-  let phonetic = "";
-  let lemma = "";
-  const pronunciations: Record<string, Pronunciation> = {};
-  const definitions: DictionaryDefinition[] = [];
-  const synonymSet = new Set<string>();
-
-  for (const entry of data) {
-    if (!lemma && typeof entry.lemma === "string") lemma = entry.lemma;
-    if (!lemma && typeof entry.word === "string") lemma = entry.word;
-    if (!phonetic && typeof entry.phonetic === "string") phonetic = normalizePhonetic(entry.phonetic);
-    for (const item of Array.isArray(entry.phonetics) ? entry.phonetics : []) {
-      if (!item || typeof item !== "object") continue;
-      const phoneticItem = item as DataRecord;
-      const text = normalizePhonetic(phoneticItem.text);
-      const audio = safePronunciationAudio(phoneticItem.audio);
-      const accent = pronunciationAccentFromAudio(audio);
-      if (!phonetic && text) phonetic = text;
-      if (accent && !pronunciations[accent] && (text || audio)) {
-        pronunciations[accent] = { phonetic: text, audio, accent };
-      }
-    }
-    for (const meaning of Array.isArray(entry.meanings) ? entry.meanings : []) {
-      if (!meaning || typeof meaning !== "object") continue;
-      const meaningRecord = meaning as DataRecord;
-      if (Array.isArray(meaningRecord.synonyms)) {
-        for (const syn of meaningRecord.synonyms) {
-          if (typeof syn === "string" && syn.trim() && synonymSet.size < 6) {
-            synonymSet.add(syn.trim());
-          }
-        }
-      }
-      for (const item of Array.isArray(meaningRecord.definitions) ? meaningRecord.definitions : []) {
-        if (!item || typeof item !== "object") continue;
-        const definition = item as DataRecord;
-        if (!definition.definition) continue;
-        if (Array.isArray(definition.synonyms)) {
-          for (const syn of definition.synonyms) {
-            if (typeof syn === "string" && syn.trim() && synonymSet.size < 6) {
-              synonymSet.add(syn.trim());
-            }
-          }
-        }
-        if (definitions.length < 3) {
-          definitions.push({
-            partOfSpeech: typeof meaningRecord.partOfSpeech === "string" ? meaningRecord.partOfSpeech : "",
-            definition: String(definition.definition).slice(0, 500),
-            example: typeof definition.example === "string" ? definition.example.slice(0, 300) : "",
-          });
-        }
-      }
-    }
-  }
-  return {
-    phonetic,
-    pronunciations,
-    definitions,
-    ...(lemma ? { lemma } : {}),
-    ...(synonymSet.size ? { synonyms: [...synonymSet] } : {}),
-  };
-}
-
-function normalizePhonetic(value: unknown): string {
-  return typeof value === "string" ? value.trim().replace(/^\/+|\/+$/g, "").slice(0, 80) : "";
+  const parsed = parseDictionaryEntry(entryRecord, safePronunciationAudio);
+  if (!parsed) return null;
+  const { audio: _audio, partOfSpeech: _partOfSpeech, example: _example, ...entry } = parsed;
+  return entry;
 }
 
 function safePronunciationAudio(value: unknown): string {
@@ -134,10 +51,4 @@ function safePronunciationAudio(value: unknown): string {
   } catch {
     return "";
   }
-}
-
-function pronunciationAccentFromAudio(audio: string): "US" | "UK" | "" {
-  if (/(?:^|[-_/])us(?:[-_.?/]|$)/i.test(audio)) return "US";
-  if (/(?:^|[-_/])(?:uk|gb)(?:[-_.?/]|$)/i.test(audio)) return "UK";
-  return "";
 }

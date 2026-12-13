@@ -27,17 +27,18 @@ related_docs:
 Lingora executes code across four distinct runtime environments: Next.js Node.js Server Routes, Next.js Browser Client, Chrome MV3 Service Worker, and Chrome Content Scripts / Extension UI pages. Without strict import boundaries, browser/extension globals (`chrome.*`, `window.*`) or Next.js modules (`next/*`) could leak into shared business logic and break compilation or runtime execution across targets.
 
 ## 3. Decision
-Organize the repository as a 4-package `pnpm` workspace (`apps/web`, `apps/extension`, `packages/shared`, `packages/ui`) with strict one-way import rules:
+Organize the repository as a five-package `pnpm` workspace (`apps/web`, `apps/extension`, `packages/shared`, `packages/ui`, `packages/learning-ui`) with strict one-way import rules:
 1. `packages/shared` (`@lingora/shared`) cannot import from `chrome`, `next`, `react`, `react-dom`, or any `@lingora/*` package.
 2. Workspace packages (`packages/*`) never import from `apps/*`.
-3. Applications (`apps/web` and `apps/extension`) never import from each other.
+3. Applications (`apps/web` and `apps/extension`) may import all three packages and never import from each other.
+4. `@lingora/learning-ui` may import both foundation packages. `@lingora/ui` provides generic primitives and is independent of product components and shared domain code.
 
 ## 4. Rationale
 - **Observed Evidence**: `README.md` states *"Package không import từ app, app không import trực tiếp từ app khác."* `packages/shared/README.md` specifies *"Chạy đồng nhất trên 4 môi trường: Node.js / Edge Runtime, Next.js Browser, Extension Service Worker, và Extension Content Script."*
 
 ## 5. Consequences
 - **Positive**: Domain logic (SM-2, CJK segmentation, preference sanitization, token diffing) is written once in `@lingora/shared` and safely imported everywhere.
-- **Trade-offs**: Platform-specific adapters (`chrome.storage`, `supabase-js`) must live in `apps/extension/src/shared/` and `apps/web/src/lib/`, respectively.
+- **Trade-offs**: Platform-specific adapters (`chrome.storage`, `supabase-js`) must live in `apps/extension/src/platform/` and `apps/web/src/lib/`, respectively. Application features own their session, persistence and lifecycle policies.
 
 ## 6. Verification & Implementation References
 - **Source Files**: `pnpm-workspace.yaml`, `tsconfig.base.json`, `packages/shared/package.json`, `packages/ui/package.json`

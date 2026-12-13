@@ -1,5 +1,5 @@
 import { isRecord, isSupportedLanguageCode, type DataRecord, type RejectedSyncItem, type Session } from "@lingora/shared";
-import { readLocal, STORAGE_KEYS, withSavedWordsMutation, withSyncQueueMutation, writeLocal } from "../../shared/storage";
+import { readLocal, STORAGE_KEYS, withSavedWordsMutation, withSyncQueueMutation, writeLocal } from "../../platform/storage";
 
 type Kind = RejectedSyncItem["kind"];
 type Rejected = RejectedSyncItem;

@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import SettingsPage from "../page";
+import SettingsPage from "../../../features/preferences/SettingsPage";
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(), updatePreferences: vi.fn(), setUiLanguage: vi.fn(), setTheme: vi.fn(),

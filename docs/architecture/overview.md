@@ -29,14 +29,14 @@ This document describes the architecture observed in the `lingora-workspace` rep
 
 ## 1. High-Level System Topology (`Observed`)
 
-Lingora is a **pnpm monorepo** (`pnpm@12.5.1`) comprising two runtime applications (`apps/web`, `apps/extension`), two internal shared packages (`packages/shared`, `packages/ui`), and a Supabase PostgreSQL 17 backend (`supabase/`).
+Lingora is a **pnpm monorepo** (`pnpm@12.5.1`) comprising two runtime applications (`apps/web`, `apps/extension`), three internal shared packages (`packages/shared`, `packages/ui`, `packages/learning-ui`), and a Supabase PostgreSQL 17 backend (`supabase/`).
 
 ```mermaid
 graph TD
   subgraph "Browser Client Surfaces"
     WEB_UI["apps/web (Client)<br/>Landing (/), Dashboard (/home),<br/>Learning (/learning), Vocab (/learning/vocab),<br/>YouTube Studio (/learning/youtube/[id])"]
-    EXT_CS_YT["apps/extension Content Script<br/>youtube.content.ts -> src/content/youtube.ts<br/>(Shadow DOM HUD & Drawer on youtube.com)"]
-    EXT_CS_WEB["apps/extension Content Script<br/>web.content.ts -> src/content/web.ts<br/>(Shadow DOM Bubble, Hover Card & Highlights)"]
+    EXT_CS_YT["apps/extension Content Script<br/>youtube.content.ts -> src/content/youtube/index.ts<br/>(Shadow DOM HUD & Drawer on youtube.com)"]
+    EXT_CS_WEB["apps/extension Content Script<br/>web.content.ts -> src/content/web/index.ts<br/>(Shadow DOM Bubble, Hover Card & Highlights)"]
     EXT_UI["apps/extension UI Surfaces<br/>Popup (popup.html) &<br/>Side Panel (vocabulary.html)"]
   end
 
@@ -53,7 +53,8 @@ graph TD
 
   subgraph "Shared Workspace Packages"
     PKG_SHARED["@lingora/shared<br/>Pure TS Domain Library (Zero Deps)"]
-    PKG_UI["@lingora/ui<br/>CSS Tokens, Brand SVGs & React 19 Components"]
+    PKG_UI["@lingora/ui<br/>CSS Tokens, Brand SVGs & React 19 Primitives"]
+    PKG_LEARNING_UI["@lingora/learning-ui<br/>Deck save, lookup, Undo and review grades"]
   end
 
   subgraph "Data & External Integrations"
@@ -84,6 +85,11 @@ graph TD
   EXT_CS_WEB -.-> PKG_UI
   EXT_UI -.-> PKG_SHARED
   EXT_UI -.-> PKG_UI
+  EXT_UI -.-> PKG_LEARNING_UI
+  EXT_CS_WEB -.-> PKG_LEARNING_UI
+  WEB_UI -.-> PKG_LEARNING_UI
+  PKG_LEARNING_UI -.-> PKG_SHARED
+  PKG_LEARNING_UI -.-> PKG_UI
 ```
 
 ---
@@ -96,8 +102,9 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 | :--- | :--- | :--- | :--- | :--- |
 | `@lingora/shared` | `packages/shared/` | Pure TypeScript domain models, constants, Unicode/cursor utilities, deck migration, English/CJK linguistics, Shadowing/Dictation token alignment, SM-2 SRS calculations, and preference validation. | None (internal relative imports only) | Any external npm runtime dependency, `chrome`, `next`, `react`, `react-dom`, DOM globals, `@lingora/*` |
 | `@lingora/ui` | `packages/ui/` | CSS design tokens (`tokens.css`), component styles (`components.css` with `.lg-*` prefix), SVG brand assets (`Logo`), UI hooks, and React 19 primitives. | `react`, `react-dom` (peer dependencies) | `@lingora/web`, `@lingora/extension`, `@lingora/shared`, external CSS-in-JS |
-| `@lingora/web` | `apps/web/` | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`). | `@lingora/shared`, `@lingora/ui`, `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@lingora/extension` |
-| `@lingora/extension` | `apps/extension/` | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/shared/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@lingora/shared`, `@lingora/ui`, `react`, `react-dom`, `wxt` | `@lingora/web`, raw `.js` files in `src/` |
+| `@lingora/learning-ui` | `packages/learning-ui/` | Product React presentation for lookup, Deck selection, Undo and review grading. | `@lingora/shared`, `@lingora/ui`, `react` (peer) | Application code, browser transport and persistence |
+| `@lingora/web` | `apps/web/` | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`). | `@lingora/shared`, `@lingora/ui`, `@lingora/learning-ui`, `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@lingora/extension` |
+| `@lingora/extension` | `apps/extension/` | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/platform/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@lingora/shared`, `@lingora/ui`, `@lingora/learning-ui`, `react`, `react-dom`, `wxt` | `@lingora/web`, raw `.js` files in `src/` |
 
 ---
 
@@ -112,12 +119,12 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
   - `learning/vocab/page.tsx`: Renders `<RecallDeckWorkspace />` (Deck Library, Deck Detail, Study Session, and Saved Sentences tab).
   - `learning/youtube/page.tsx` & `learning/youtube/[id]/page.tsx`: Video catalog and interactive YouTube Studio with `<YouTubePlayer />`, transcript editor/importer, word lookup portal, and Watch/Shadowing/Dictation controls.
 - **API Route Layer (`apps/web/src/app/api/**/route.ts`)**:
-  - All 12 route files export `const runtime = "nodejs"`, invoke `rateLimitResponse` where configured (`auth`: 30/min, `translate`: 120/min, `dictionary`: 120/min), and delegate directly to `apps/web/src/features/**/server.ts`.
+  - All route files export `const runtime = "nodejs"`, invoke `rateLimitResponse` where configured (`auth`: 30/min, `translate`: 120/min, `dictionary`: 120/min), and delegate directly to `apps/web/src/features/**/server.ts`.
 - **Feature Server Modules (`apps/web/src/features/**/server.ts`)**:
   - `auth/server.ts`: `handleSessionRequest` (`sign-in`, `sign-up`, `refresh`, `sign-out`).
   - `vocabulary/server.ts`: `handleListWordsRequest` (`?view=terms`, `?offset=`, `?cursor=`), `handleSaveWordsRequest` (batches `ensure_lexemes` in chunks of 250, then calls `upsert_user_vocabs`), `handleMoveWordRequest`, `handleDeleteWordRequest`, `handleDeleteWordByNameRequest`.
-  - `learning-center/decks-server.ts`: `handleListDecksRequest`, `handleCreateDeckRequest`, `handleRenameDeckRequest`, `handleDeleteDeckRequest`.
-  - `learning-center/sentences-server.ts`: `handleListSentencesRequest`, `handleSaveSentenceRequest`, `handleDeleteSentenceRequest`.
+  - `vocabulary/decks-server.ts`: `handleListDecksRequest`, `handleCreateDeckRequest`, `handleRenameDeckRequest`, `handleDeleteDeckRequest`.
+  - `vocabulary/sentences-server.ts`: `handleListSentencesRequest`, `handleSaveSentenceRequest`, `handleDeleteSentenceRequest`.
   - `learning-center/reviews-server.ts`: `handleReviewRequest` (`review_vocab` RPC).
   - `learning-center/overview-server.ts`: `handleLearningOverviewRequest` (`learning_overview` RPC).
   - `preferences/server.ts`: `handleGetPreferencesRequest`, `handlePatchPreferencesRequest`.
@@ -127,14 +134,15 @@ Enforced by `apps/extension/tests/workspace-boundaries.test.cjs` and `apps/exten
 ### 3.2 `apps/extension` (Chrome Manifest V3 Extension)
 - **Entrypoints (`apps/extension/entrypoints/`)**:
   - `background.ts` → `startBackground()` (`src/background/index.ts`).
-  - `web.content.ts` (matches `http://*/*`, `https://*/*`, `document_idle`) → `startWebContent()` (`src/content/web.ts`).
-  - `youtube.content.ts` (matches `https://www.youtube.com/*`, `document_idle`) → `startYoutubeContent()` (`src/content/youtube.ts`), which activates the overlay only on valid watch pages with a detected main player.
-  - `popup/main.tsx` → renders `<PopupMarkup />` and runs `mountPopup()` (`src/ui/popup.ts`).
-  - `vocabulary.sidepanel/main.tsx` → renders `<VocabularyMarkup />` and runs `mountVocabulary()` (`src/ui/vocabulary.ts`).
-- **UI Pattern in Popup & Side Panel**:
-  - Uses a **Static React Markup + Imperative DOM Controller** pattern: `<PopupMarkup />` and `<VocabularyMarkup />` render semantic HTML shells once via React 19 (`createRoot`), and `useLayoutEffect` immediately runs `mountPopup()` / `mountVocabulary()` to bind event listeners and mutate DOM state imperatively. This allows `apps/extension/tests/render-ui-markup.cjs` to render the TSX components via `renderToStaticMarkup` into `jsdom` during Node tests.
+  - `web.content.ts` (matches `http://*/*`, `https://*/*`, `document_idle`) → `startWebContent()` (`src/content/web/index.ts`).
+  - `youtube.content.ts` (matches `https://www.youtube.com/*`, `document_idle`) → `startYoutubeContent()` (`src/content/youtube/index.ts`), which activates the overlay only on valid watch pages with a detected main player.
+  - `popup/main.tsx` → renders `<PopupMarkup />` and runs `mountPopup()` (`src/ui/popup/controller.ts`).
+  - `vocabulary.sidepanel/main.tsx` → renders `<VocabularyMarkup />` and runs `mountVocabulary()` (`src/ui/sidepanel/controller.ts`).
+- Popup and Side Panel views, styles and controllers live under `src/ui/popup/` and `src/ui/sidepanel/`. React owns the lookup result and the library filter controls. Controllers supply state and actions and manage the remaining surface DOM. `render-ui-markup.cjs` renders the React shells for fixture tests.
+- `src/platform/{messaging,storage,api}/` contains Chrome transport, storage access and HTTP transport. Auth owns token refresh and the trusted bridge. Vocabulary owns word requests, queues, Decks, sentence capture and deferred deletion. Practice owns the Side Panel queue policy. Highlighting owns the highlight renderer and preview styles.
+- Web Studio and Popup use the same Deck/save and lookup presentation. The injected card uses shared Deck and pronunciation rules in its native Shadow DOM. Web and the Extension mount the same Undo notice in their own lifecycle, with IndexedDB and worker persistence respectively. Recall and Side Panel practice use the same review-grade controls.
 - **Content Script Isolation**:
-  - Both `web.ts` (`#lingora-web-tools-root`) and `youtube.ts` (`#lingora-extension-root`) attach an open Shadow DOM (`attachShadow({ mode: "open" })`) with `:host { all: initial }` so page styles never leak into extension UI and extension styles (other than `<mark data-lingora-*>` and `.ytp-caption-window-container` opacity) never break host pages.
+  - Both `content/web/index.ts` (`#lingora-web-tools-root`) and `content/youtube/index.ts` (`#lingora-extension-root`) attach an open Shadow DOM (`attachShadow({ mode: "open" })`) with `:host { all: initial }` so page styles never leak into extension UI and extension styles (other than `<mark data-lingora-*>` and `.ytp-caption-window-container` opacity) never break host pages.
 
 ---
 
@@ -202,6 +210,6 @@ sequenceDiagram
    - Runs `pnpm build:ext && python3 apps/extension/scripts/package_extension.py`.
    - Validates `apps/extension/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `apps/web/public/lingora-extension.zip`.
 3. **Web Prebuild & Vercel Deployment (`pnpm build:web`)**:
-   - `apps/web/package.json` defines `"prebuild": "pnpm --dir ../.. package:extension"`.
+   - `apps/web/package.json` defines `"prebuild": "node ../../scripts/package-web-extension.mjs"`.
    - Every `next build` automatically packages the extension into `apps/web/public/lingora-extension.zip` so users can download the extension directly from the web landing page (`/lingora-extension.zip`).
    - Release packaging rejects non-HTTPS origins in every environment. A separate `--dev` archive supports localhost; Vercel builds still reject it.

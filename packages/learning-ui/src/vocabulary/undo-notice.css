@@ -1,0 +1,43 @@
+.lingora-undo-notices {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 10000;
+  max-width: min(24rem, 90vw);
+  max-height: 45vh;
+  overflow: auto;
+  font: 400 .875rem/1.4 system-ui, sans-serif;
+  pointer-events: auto;
+}
+
+.lingora-undo-notices:empty { display: none; }
+
+.lingora-undo-toast, .lingora-undo-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: .5rem;
+  padding: .75rem 1rem;
+  color: var(--color-study-text, var(--color-text-primary, #fff));
+  background: var(--color-study-surface, var(--color-bg-surface, #20212a));
+  border: 1px solid var(--color-study-line-strong, var(--color-border-default, currentColor));
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow-wrap: anywhere;
+}
+
+.lingora-undo-btn {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: .3rem .65rem;
+  color: var(--color-study-text, var(--color-text-primary, #fff));
+  background: var(--color-study-raised, var(--color-bg-surface, #20212a));
+  border: 1px solid var(--color-study-accent, var(--color-accent-primary, currentColor));
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.lingora-undo-btn:hover { background: var(--color-study-hover, var(--color-bg-hover, #373841)); }
+.lingora-undo-btn:focus-visible { outline: 2px solid var(--color-study-accent, var(--color-accent-primary, currentColor)); outline-offset: 2px; }

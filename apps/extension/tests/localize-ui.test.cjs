@@ -49,9 +49,9 @@ test("fixed UI text is localized across Web and Extension markup", () => {
     "CC", "文A", "AI", "A", "A–Z", "×", "NASA/Goddard", "chrome://extensions", "/home", "video", "subtle",
     "There is a subtle difference in the way they tell the story.", "Có một khác biệt tinh tế trong cách họ kể câu chuyện.",
     "There is a", "difference in the way they tell the story.", "change in meaning."]);
-  const extensionFiles = ["apps/extension/src/ui/react/PopupMarkup.tsx", "apps/extension/src/ui/react/VocabularyMarkup.tsx"];
+  const extensionFiles = ["apps/extension/src/ui/popup/PopupMarkup.tsx", "apps/extension/src/ui/sidepanel/VocabularyMarkup.tsx"];
   const webFiles = ["apps/web/src/app/page.tsx", "apps/web/src/app/home/page.tsx", "apps/web/src/app/learning/page.tsx",
-    "apps/web/src/app/learning/youtube/page.tsx", "apps/web/src/app/learning/youtube/[id]/page.tsx",
+    "apps/web/src/app/learning/youtube/page.tsx", "apps/web/src/features/learning-center/YouTubeStudio.tsx",
     ...["RecallDeckWorkspace", "LearningCenterContext", "LearningCenterNav", "LearningCenterMenu", "SavedSentencesLibrary", "YouTubePlayer", "LanguagePicker"].map(name => `apps/web/src/features/learning-center/${name}.tsx`)];
   const errors = [];
   for (const file of [...extensionFiles, ...webFiles]) {

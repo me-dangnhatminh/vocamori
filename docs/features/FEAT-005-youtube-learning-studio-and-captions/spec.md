@@ -21,6 +21,8 @@ related_docs:
 
 # FEAT-005: YouTube Learning Studio, Curated/Imported Captions & Extension HUD
 
+The Studio route delegates to `features/learning-center/YouTubeStudio.tsx`. The Extension isolates main-player lifecycle, overlay rendering and drawer interactions under `content/youtube/`. The handoff validates the same caption-transfer bounds on both sides and remains partial, owner-scoped, tab-bound and expiring.
+
 ## 1. Metadata
 - **Feature ID**: `FEAT-005`
 - **Status**: `draft` (retrospective specification of verified implementation)
@@ -31,7 +33,7 @@ related_docs:
 ## 2. Feature Overview
 Provides interactive video-based language learning across two complementary surfaces:
 1. **Web YouTube Studio (`/learning/youtube` & `/learning/youtube/[id]`)**: Embeds the YouTube IFrame Player alongside a synchronized transcript sidebar, bundled NASA WebVTT tracks, a client-side SRT/VTT/timestamped transcript importer (`localStorage`), clickable word lookup/save, sentence saving, and **Watch**, **Shadowing** (with microphone recording and Web Speech API transcription), and **Dictation** practice modes.
-2. **Chrome Extension YouTube Overlay (`apps/extension/src/content/youtube.ts`)**: Activates only on a valid `/watch?v={id}` page after locating the main `ytd-watch-flexy #movie_player`. It reads that player's live `.ytp-caption-segment` nodes and attaches the existing Shadow DOM bilingual/multilingual subtitle box, an 11-button HUD, keyboard shortcuts (`A`, `S`, `D`, `Q`, `R`, `B`), and an interactive Drawer (`Shadowing`, `Dictation`, `30-cue History`) inside the player. Preview cards, adjacent players, miniplayer, and Picture-in-Picture are excluded.
+2. **Chrome Extension YouTube Overlay (`apps/extension/src/content/youtube/index.ts`)**: Activates only on a valid `/watch?v={id}` page after locating the main `ytd-watch-flexy #movie_player`. It reads that player's live `.ytp-caption-segment` nodes and attaches the existing Shadow DOM bilingual/multilingual subtitle box, an 11-button HUD, keyboard shortcuts (`A`, `S`, `D`, `Q`, `R`, `B`), and an interactive Drawer (`Shadowing`, `Dictation`, `30-cue History`) inside the player. Preview cards, adjacent players, miniplayer, and Picture-in-Picture are excluded.
 
 ## 3. Goal
 Enable learners to study real YouTube videos with synchronized bilingual/multilingual subtitles, interactive word/sentence capture, and active listening/speaking exercises without scraping private YouTube APIs from the server.
@@ -44,7 +46,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - Web YouTube Catalog (`/learning/youtube/page.tsx`, `youtube-recommendations.ts`) and Studio (`/learning/youtube/[id]/page.tsx`, `YouTubePlayer.tsx`, `youtube.ts`).
 - Caption parsing, validation, binary-search cue selection (`captions.ts`), and per-user `localStorage` persistence (`transcript-storage.ts`).
 - Web Shadowing audio/speech capture hook (`use-shadowing-recorder.ts`) and token alignment/scoring (`packages/shared/src/practice/index.ts`).
-- Extension YouTube content script (`apps/extension/src/content/youtube.ts`).
+- Extension YouTube content script (`apps/extension/src/content/youtube/index.ts`).
 
 ## 6. Out of Scope
 - Automatic server-side or client-side fetching of YouTube captions for arbitrary video URLs in the Web Studio (`BR-YT-001`, `ADR-005`).
@@ -137,7 +139,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 17. Implementation References
 - `apps/web/src/app/learning/youtube/page.tsx`
-- `apps/web/src/app/learning/youtube/[id]/page.tsx`
+- `apps/web/src/features/learning-center/YouTubeStudio.tsx`
 - `apps/web/src/features/learning-center/YouTubePlayer.tsx`
 - `apps/web/src/features/learning-center/youtube-learning.css`
 - `apps/web/src/features/learning-center/youtube.ts`
@@ -148,8 +150,8 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - `apps/web/public/lessons/nasa-creating-a-black-hole.vtt`
 - `apps/web/public/lessons/nasa-how-light-carries-information.vtt`
 - `apps/extension/entrypoints/youtube.content.ts`
-- `apps/extension/src/content/youtube.ts`
-- `apps/extension/src/content/youtube-overlay-styles.ts`
+- `apps/extension/src/content/youtube/index.ts`
+- `apps/extension/src/content/youtube/overlay-styles.ts`
 
 ## 18. Test References
 - `scripts/test-audit-layout-browser.cjs` (Chromium mode-menu layout at 320, 768, and 1,280 px; style fixture)

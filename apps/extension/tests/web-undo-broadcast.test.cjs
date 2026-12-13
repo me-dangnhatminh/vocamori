@@ -4,7 +4,7 @@ const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
 const { buildSync } = require("esbuild");
 
-const script = buildSync({ entryPoints: [resolve(__dirname, "../../web/src/features/learning-center/undo-broadcast.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
+const script = buildSync({ entryPoints: [resolve(__dirname, "../../web/src/features/vocabulary/undo-broadcast.ts")], bundle: true, format: "cjs", platform: "node", write: false }).outputFiles[0].text;
 const moduleShim = { exports: {} };
 runInNewContext(script, { module: moduleShim, exports: moduleShim.exports });
 const { handleUndoBroadcast } = moduleShim.exports;

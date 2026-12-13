@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lingora.app/schemas/extension-messages.schema.json",
   "title": "Lingora Chrome Extension Runtime Message Contracts",
-  "description": "Machine-readable contract extracted from apps/extension/src/background/index.ts, apps/extension/src/features/*/background.ts, and apps/extension/src/content/web.ts.",
+  "description": "Machine-readable contract extracted from apps/extension/src/background/index.ts, apps/extension/src/features/*/background.ts, and apps/extension/src/content/web/index.ts.",
   "oneOf": [
     {
       "title": "OpenCaptionWordMessage",
@@ -120,6 +120,7 @@
       "required": ["type", "item"],
       "properties": {
         "type": { "const": "save-word" },
+        "expectedOwnerId": { "type": ["string", "null"] },
         "item": {
           "type": "object",
           "required": ["word", "context"],
@@ -146,6 +147,7 @@
         "type": { "const": "review-word" },
         "id": { "type": "string", "format": "uuid" },
         "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "expectedOwnerId": { "type": ["string", "null"] },
         "grade": { "enum": ["again", "hard", "good", "easy"] }
       }
     },
@@ -172,7 +174,7 @@
     },
     {
       "title": "SelectSaveDeckMessage", "type": "object", "required": ["type", "deck"],
-      "properties": { "type": { "const": "select-save-deck" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 } }
+      "properties": { "type": { "const": "select-save-deck" }, "deck": { "type": "string", "minLength": 1, "maxLength": 60 }, "expectedOwnerId": { "type": ["string", "null"] } }
     },
     {
       "title": "ListRejectedSyncMessage", "type": "object", "required": ["type"],
@@ -234,6 +236,16 @@
         "partOfSpeech": { "type": "string" }, "queueMutationId": { "type": "string", "format": "uuid" } }
     },
     {
+      "title": "SyncPreferencesMessage",
+      "description": "Popup and Side Panel may read or patch settings. A top-level HTTP(S) content sender may patch pronunciationAccent and knownWords. The top-level YouTube watch sender can also patch subtitleMode, subtitleSpeed and autoPauseSubtitle. Content responses acknowledge the patch without returning the account settings.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "sync-preferences" },
+        "patch": { "$ref": "preferences.schema.json" }
+      }
+    },
+    {
       "title": "AuthAndShelfPopupMessages",
       "type": "object",
       "required": ["type"],
@@ -244,7 +256,6 @@
             "sign-in",
             "sign-up",
             "sign-out",
-            "sync-preferences",
             "list-words",
             "delete-word",
             "rename-deck",

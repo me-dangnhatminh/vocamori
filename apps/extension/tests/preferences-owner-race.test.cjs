@@ -129,3 +129,78 @@ test("sign-in waits for an in-progress anonymous preference write", async () => 
   assert.equal(local.session.userId, "b");
   assert.ok(writes.findIndex(keys => keys.includes("pendingPreferences")) < writes.findIndex(keys => keys.includes("session")));
 });
+
+test("invalid preference writes leave both the queued patch and Chrome settings unchanged", async () => {
+  const local = {
+    session: { userId: "a", accessToken: "token", refreshToken: "refresh", expiresAt: 9999999999 },
+    pendingPreferencesByOwner: { a: { targetLanguage: "ja" } },
+  };
+  let storageWrites = 0;
+  let requests = 0;
+  const shim = { exports: {} };
+  runInNewContext(source, {
+    module: shim, exports: shim.exports, URL, Date, AbortController, setTimeout, clearTimeout,
+    chrome: { storage: { local: { get: async () => local, set: async () => { storageWrites++; } } } },
+    fetch: async () => { requests++; },
+  });
+  await assert.rejects(shim.exports.syncPreferences({ targetLanguage: "vi", subtitleSpeed: 3 }), /Invalid preferences/);
+  await assert.rejects(shim.exports.handlePreferenceSync({ patch: "invalid" }, "panel"), /Invalid preferences/);
+  await assert.rejects(shim.exports.handlePreferenceSync({ patch: { activeDeck: "Other" } }, "web"), /Unsupported preferences/);
+  assert.equal(local.pendingPreferencesByOwner.a.targetLanguage, "ja");
+  assert.equal(storageWrites, 0);
+  assert.equal(requests, 0);
+});
+
+test("a new account receives default preferences and its own pending patch when offline", async () => {
+  const local = {
+    session: { userId: "b", accessToken: "b", refreshToken: "refresh", expiresAt: 9999999999 },
+    preferencesOwner: "a",
+    preferencesCache: { userId: "a", settings: { activeDeck: "Private Deck", targetLanguage: "fr" } },
+    pendingPreferencesByOwner: { a: { targetLanguage: "fr" }, b: { targetLanguage: "ja" } },
+    wordLookupCounts: { hello: 4 },
+  };
+  const sync = { activeDeck: "Private Deck", targetLanguage: "fr", uiLanguage: "vi", vocabularyDecks: ["Private Deck"] };
+  const area = state => ({
+    get: async query => typeof query === "string" ? { [query]: state[query] } : { ...state },
+    set: async values => { Object.assign(state, values); },
+    remove: async key => { delete state[key]; },
+  });
+  const shim = { exports: {} };
+  runInNewContext(source, {
+    module: shim, exports: shim.exports, URL, Date, AbortController, setTimeout, clearTimeout,
+    chrome: { storage: { local: area(local), sync: area(sync) } },
+    fetch: async () => { throw new TypeError("Offline"); },
+  });
+  await assert.rejects(shim.exports.syncPreferences(), /Offline/);
+  assert.equal(sync.activeDeck, "My words");
+  assert.deepEqual(Array.from(sync.vocabularyDecks), ["My words"]);
+  assert.equal(sync.targetLanguage, "ja");
+  assert.equal(sync.uiLanguage, undefined);
+  assert.equal(local.preferencesOwner, "b");
+  assert.equal(local.pendingPreferencesByOwner.a.targetLanguage, "fr");
+  assert.equal(local.pendingPreferencesByOwner.b.targetLanguage, "ja");
+  assert.equal(Object.keys(local.wordLookupCounts).length, 0);
+});
+
+test("the content preference route syncs only permitted settings and exposes no account settings", async () => {
+  const local = { session: { userId: "a", accessToken: "a", refreshToken: "refresh", expiresAt: 9999999999 } };
+  const writes = [];
+  const shim = { exports: {} };
+  runInNewContext(source, {
+    module: shim, exports: shim.exports, URL, Date, AbortController, setTimeout, clearTimeout,
+    chrome: { storage: {
+      local: { get: async () => ({ ...local }), set: async values => { Object.assign(local, values); } },
+      sync: { set: async () => {} },
+    } },
+    fetch: async (_url, options) => {
+      writes.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ settings: { activeDeck: "Private Deck" } }) };
+    },
+  });
+  await assert.rejects(shim.exports.handlePreferenceSync({ patch: { subtitleSpeed: 0.75 } }, "web"), /Unsupported preferences/);
+  const wordCard = await shim.exports.handlePreferenceSync({ patch: { pronunciationAccent: "UK" } }, "web");
+  const youtube = await shim.exports.handlePreferenceSync({ patch: { subtitleSpeed: 0.75 } }, "youtube");
+  assert.deepEqual(writes, [{ pronunciationAccent: "UK" }, { subtitleSpeed: 0.75 }]);
+  assert.deepEqual(Object.keys(wordCard), ["ok"]);
+  assert.deepEqual(Object.keys(youtube), ["ok"]);
+});

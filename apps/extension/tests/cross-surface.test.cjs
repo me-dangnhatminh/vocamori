@@ -376,6 +376,18 @@ test("Deck selection does not sync to the next account during a switch", async (
   assert.equal(requests.filter(request => request.url.endsWith("/api/preferences")).length, 0);
 });
 
+test("a stale Deck selection and save are rejected for the new account", async () => {
+  const h = setup({ session });
+  const { ownerId } = await h.send({ type: "list-save-decks" });
+  h.state.session = { ...session, userId: "other" };
+  const selected = await h.send({ type: "select-save-deck", deck: "My words", expectedOwnerId: ownerId });
+  const saved = await h.send({ type: "save-word", expectedOwnerId: ownerId, item: { word: "hello", context: "" } }, h.youtube);
+  assert.match(selected.error, /Account changed/);
+  assert.match(saved.error, /Account changed/);
+  assert.equal(h.sync.activeDeck, undefined);
+  assert.equal(h.state.savedWords, undefined);
+});
+
 test("retrying a rejected edit preserves a concurrent new offline edit", async () => {
   const id = "00000000-0000-4000-8000-000000000009";
   const h = setup({ session, rejectedSyncItems: [{ kind: "edit", ownerId: "reader", error: "Invalid word update",

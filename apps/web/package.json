@@ -12,6 +12,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@lingora/learning-ui": "workspace:*",
     "@lingora/shared": "workspace:*",
     "@lingora/ui": "workspace:*",
     "@supabase/supabase-js": "^2.118.0",

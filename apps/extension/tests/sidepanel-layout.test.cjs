@@ -70,11 +70,11 @@ test("sidebar uses consistent, nonempty icons and hides plan badges", () => {
   assert.match(markup, /id="toggle-word-selection"/);
   assert.match(markup, /id="batch-move"/);
   assert.match(markup, /id="batch-delete"/);
-  const controller = require("node:fs").readFileSync(resolve(__dirname, "../src/ui/vocabulary.ts"), "utf8");
+  const controller = require("node:fs").readFileSync(resolve(__dirname, "../src/ui/sidepanel/controller.ts"), "utf8");
   assert.match(controller, /new Option\(deck, `deck:\$\{deck\}`\)/);
   assert.match(controller, /new Option\(ui\("\+ Create new deck…"\), "__new__"\)/);
   assert.doesNotMatch(renderUiMarkup("popup.html"), /id="popup-sync-pill"/);
-  const css = require("node:fs").readFileSync(resolve(__dirname, "../src/ui/vocabulary.css"), "utf8");
+  const css = require("node:fs").readFileSync(resolve(__dirname, "../src/ui/sidepanel/styles.css"), "utf8");
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important\s*;/);
   assert.match(css, /\.text-button:not\(\[hidden\]\)\s*\{\s*display:\s*inline-flex\s*;/);
 });

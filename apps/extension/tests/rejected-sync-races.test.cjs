@@ -6,7 +6,7 @@ const { runInNewContext } = require("node:vm");
 
 const code = buildSync({ entryPoints: [resolve(__dirname, "../src/features/vocabulary/rejected-sync.ts")], bundle: true,
   write: false, format: "cjs", platform: "browser", target: "chrome116" }).outputFiles[0].text;
-const learningCode = buildSync({ entryPoints: [resolve(__dirname, "../src/features/learning-center/background.ts")], bundle: true,
+const learningCode = buildSync({ entryPoints: [resolve(__dirname, "../src/features/vocabulary/sentences.ts")], bundle: true,
   write: false, format: "cjs", platform: "browser", target: "chrome116", define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' } }).outputFiles[0].text;
 
 function harness(item, key) {

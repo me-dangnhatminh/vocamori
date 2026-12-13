@@ -6,7 +6,7 @@ const { runInNewContext } = require("node:vm");
 
 test("CSV export button handles an empty library and downloads the current words with escaped fields", async () => {
   const output = buildSync({
-    entryPoints: [resolve(__dirname, "../src/ui/export-vocabulary.ts")], bundle: true,
+    entryPoints: [resolve(__dirname, "../src/features/vocabulary/export.ts")], bundle: true,
     platform: "node", format: "cjs", write: false,
   }).outputFiles[0].text;
   let blob;

@@ -20,6 +20,8 @@ related_docs:
 
 # FEAT-001: Authentication & Cross-Context Session Management
 
+Web session helpers live in `apps/web/src/features/auth/`. Extension token refresh and authenticated requests live in `apps/extension/src/features/auth/session.ts`, with runtime transport in `src/platform/api/`. Both use the refresh window and terminal-status policy in Shared. The trusted bridge and the locally persisted account sessions and sign-out recovery are owned by each runtime.
+
 ## 1. Metadata
 - **Feature ID**: `FEAT-001`
 - **Status**: `draft` (retrospective specification of verified implementation)
@@ -40,7 +42,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 ## 5. Scope
 - Next.js session endpoint (`POST /api/auth/session`) and Supabase server verifier (`authClient`, `userClient`).
 - Web client session lifecycle (`LearningCenterContext.tsx`, `session.ts`) and landing page auth modal (`apps/web/src/app/page.tsx`).
-- Extension background auth service (`apps/extension/src/features/auth/background.ts`), authenticated API wrapper (`apps/extension/src/shared/api.ts`), and Popup sign-in UI (`apps/extension/src/ui/popup.ts`).
+- Extension background auth service (`apps/extension/src/features/auth/background.ts`), authenticated API wrapper (`apps/extension/src/features/auth/session.ts`), and Popup sign-in UI (`apps/extension/src/ui/popup/controller.ts`).
 - Automatic trigger `auth_user_default_deck` creating the `"My words"` deck upon `auth.users` insertion.
 
 ## 6. Out of Scope
@@ -65,7 +67,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 
 ## 10. Main Flows
 1. **Sign-In / Sign-Up Flow**:
-   - User submits email and password in Web Auth Modal (`apps/web/src/app/page.tsx`) or Extension Popup (`#auth-form` in `apps/extension/src/ui/popup.ts`).
+   - User submits email and password in Web Auth Modal (`apps/web/src/app/page.tsx`) or Extension Popup (`#auth-form` in `apps/extension/src/ui/popup/controller.ts`).
    - Client sends `POST /api/auth/session` with `{ action: "sign-in" | "sign-up", email, password }`.
    - `handleSessionRequest` validates input (`BR-AUTH-001`) and calls `authClient().auth.signInWithPassword` or `auth.signUp`.
    - If email confirmation is required (`!result.data.session` on `sign-up`), returns `200 { confirmationRequired: true }`.
@@ -73,7 +75,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
    - Web stores session in `localStorage["lingora-session"]` and navigates to `/home` (or requested destination). Extension stores session in `chrome.storage.local.session` and runs post-login sync (`REQ-003`).
    - The origin-restricted content bridge links a Web session to the Extension, or offers one-click continuation from Extension to Web. Ownerless words stay local until the user chooses to import them.
 2. **Proactive Token Refresh Flow**:
-   - Before making an authenticated API call, Web `getAccessToken()` (`sessionNeedsRefresh` in `session.ts:20`) or Extension `apiRequest()` (`apps/extension/src/shared/api.ts:20`) checks if `!session.expiresAt || session.expiresAt <= nowSeconds + 60`.
+   - Before making an authenticated API call, Web `getAccessToken()` (`sessionNeedsRefresh` in `session.ts:20`) or Extension `apiRequest()` (`apps/extension/src/features/auth/session.ts:20`) checks if `!session.expiresAt || session.expiresAt <= nowSeconds + 60`.
    - If expiring, posts `{ action: "refresh", refreshToken }` to `/api/auth/session` and persists the rotated `Session`.
 
 ## 11. Alternative Flows
@@ -118,11 +120,11 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - `apps/web/src/app/api/auth/session/route.ts`
 - `apps/web/src/features/auth/server.ts`
 - `apps/web/src/lib/supabase/server.ts`
-- `apps/web/src/features/learning-center/session.ts`
+- `apps/web/src/features/auth/session.ts`
 - `apps/web/src/features/learning-center/LearningCenterContext.tsx`
 - `apps/extension/src/features/auth/background.ts`
-- `apps/extension/src/shared/api.ts`
-- `apps/extension/src/ui/popup.ts`
+- `apps/extension/src/features/auth/session.ts`
+- `apps/extension/src/ui/popup/controller.ts`
 
 ## 18. Test References
 

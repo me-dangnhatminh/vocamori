@@ -26,7 +26,8 @@ function loadWebUtility(path) {
 }
 
 test("stored session validation and expiry refresh are deterministic", () => {
-  const { parseStoredSession, sessionNeedsRefresh, shouldClearStoredSession } = loadWebUtility("session.ts");
+  const { parseStoredSession } = loadWebUtility("../auth/session.ts");
+  const { sessionNeedsRefresh, shouldClearStoredSession } = moduleShim.exports;
   const valid = { accessToken: "access", refreshToken: "refresh", userId: "user", email: "u@example.com", expiresAt: 200 };
   assert.equal(parseStoredSession(JSON.stringify({ ...valid, refreshToken: null })), null);
   assert.equal(parseStoredSession("{"), null);
@@ -384,14 +385,14 @@ test("subtitle preferences accept only modes, languages and speeds the player su
 });
 
 test("caption sentence saving uses the YouTube sender URL and validates the cue", async () => {
-  const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
+  const source = readFileSync(resolve(root, "apps/extension/src/features/vocabulary/sentences.ts"), "utf8");
   const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
   const storage = { session: { userId: "reader" }, pendingSentences: [] };
   const calls = [];
   const shim = { exports: {} };
   runInNewContext(compiled, {
     module: shim, exports: shim.exports,
-    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../../shared/api"
+    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../auth/session"
       ? { apiRequest: async (...args) => { calls.push(args); return { sentence: { id: "saved" } }; } }
       : {
           STORAGE_KEYS: { session: "session", pendingSentences: "pendingSentences" },
@@ -414,7 +415,7 @@ test("caption sentence saving uses the YouTube sender URL and validates the cue"
 });
 
 test("selected sentence saving uses the sending tab URL and requires a real translation", async () => {
-  const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
+  const source = readFileSync(resolve(root, "apps/extension/src/features/vocabulary/sentences.ts"), "utf8");
   const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
   const calls = [];
   const storage = { pendingSentences: [] };
@@ -422,7 +423,7 @@ test("selected sentence saving uses the sending tab URL and requires a real tran
   const shim = { exports: {} };
   runInNewContext(compiled, {
     module: shim, exports: shim.exports,
-    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../../shared/api"
+    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../auth/session"
       ? { apiRequest: async (...args) => {
           calls.push(args);
           if (failUploads) throw new Error("Network unavailable");
@@ -478,7 +479,7 @@ test("selected sentence saving uses the sending tab URL and requires a real tran
 });
 
 test("invalid queued sentences are isolated and later sentences still sync", async () => {
-  const source = readFileSync(resolve(root, "apps/extension/src/features/learning-center/background.ts"), "utf8");
+  const source = readFileSync(resolve(root, "apps/extension/src/features/vocabulary/sentences.ts"), "utf8");
   const compiled = transformSync(source, { loader: "ts", format: "cjs" }).code;
   const storage = { session: { userId: "reader" }, pendingSentences: [
     { ownerId: "reader", sourceText: "invalid", clientMutationId: "bad" },
@@ -488,14 +489,14 @@ test("invalid queued sentences are isolated and later sentences still sync", asy
   const saved = [];
   const shim = { exports: {} };
   runInNewContext(compiled, { module: shim, exports: shim.exports, Date,
-    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../../shared/api" ? {
+    require: name => name === "@lingora/shared" ? moduleShim.exports : name === "../auth/session" ? {
       apiRequest: async (_path, options, _authenticated, _timeout, expectedUser) => {
         assert.equal(expectedUser, "reader");
         const item = JSON.parse(options.body);
         if (item.sourceText === "invalid") throw Object.assign(new Error("Invalid sentence"), { status: 400 });
         saved.push(item.sourceText);
       },
-    } : name === "../vocabulary/rejected-sync" ? {
+    } : name === "./rejected-sync" ? {
       quarantineRejected: async (kind, ownerId, item, error) => {
         storage.rejectedSyncItems = [...(storage.rejectedSyncItems || []), { kind, ownerId, item, error }];
         storage.pendingSentences = storage.pendingSentences.filter(entry => entry.clientMutationId !== item.clientMutationId);
@@ -586,7 +587,7 @@ class Element {
 
 function startCaptionFixture(caption = "We learn together", savedSettings = {}, translationResponses = []) {
   const script = buildSync({
-    stdin: { contents: 'import { startYoutubeContent } from "./src/content/youtube.ts"; startYoutubeContent();', resolveDir: resolve(root, "apps/extension") },
+    stdin: { contents: 'import { startYoutubeContent } from "./src/content/youtube/index.ts"; startYoutubeContent();', resolveDir: resolve(root, "apps/extension") },
     bundle: true, write: false, format: "iife", platform: "browser",
     loader: { ".css": "text" },
   }).outputFiles[0].text;

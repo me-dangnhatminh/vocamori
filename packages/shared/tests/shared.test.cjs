@@ -28,6 +28,27 @@ function loadShared(subpath = "src/index.ts") {
 
 const shared = loadShared("src/index.ts");
 
+test("save destinations include the default and match existing Deck casing and normalization", () => {
+  const decks = shared.libraryDecks(["MY WORDS", "Café", "Empty deck"], []);
+  assert.deepEqual(decks, ["My words", "Café", "Empty deck"]);
+  assert.equal(shared.resolveSaveDeck(decks, " CAFE\u0301 "), "Café");
+  assert.equal(shared.resolveSaveDeck(decks, "removed Deck"), "My words");
+});
+
+test("lookup parsing shares phonetic normalization and accent selection", () => {
+  const entry = shared.parseDictionaryEntry({
+    word: "colour", phonetic: "/kʌlə/", phonetics: [
+      { text: "/kʌlər/", audio: "colour-us.mp3" },
+      { text: "/kʌlə/", audio: "colour-uk.mp3" },
+    ],
+    meanings: [{ partOfSpeech: "noun", definitions: [{ definition: "A hue." }] }],
+  }, audio => `https://dictionary.test/${audio}`);
+  assert.equal(entry.lemma, "colour");
+  assert.deepEqual(entry.definitions, [{ partOfSpeech: "noun", definition: "A hue.", example: "" }]);
+  assert.equal(shared.selectPronunciation(entry.pronunciations, "UK").audio, "https://dictionary.test/colour-uk.mp3");
+  assert.equal(shared.formatPhonetic(entry.phonetic), "/kʌlə/");
+});
+
 test("recall preference patches validate each deck and permit explicit deletion", () => {
   const value = { order: "priority", scope: "dueNew", mode: "flashcard", modes: ["flashcard", "recall"], limit: 10, direction: "envi" };
   assert.deepEqual(shared.sanitizePreferenceSettings({ recallSettings: { "My words": value, Removed: null } }),
@@ -413,6 +434,32 @@ test("8. Preferences Validation, Highlight Style & Site Rules", () => {
   assert.equal(shared.sanitizePreferenceSettings("not-an-object"), null);
 });
 
+test("preference reads retain valid legacy fields and use shared defaults for invalid values", () => {
+  const stored = {
+    activeDesk: "  Travel  ", vocabularyBooks: ["Travel"], translationEngine: " GOOGLE ",
+    captionEngine: "legacy-provider", pronunciationAccent: "UK", targetLanguage: " JA ",
+    subtitleMode: "multilingual", subtitleSpeed: 7, uiLanguage: "vi",
+  };
+  const resolved = shared.resolvePreferences(stored);
+  assert.equal(resolved.activeDeck, "Travel");
+  assert.deepEqual(resolved.vocabularyDecks, ["Travel"]);
+  assert.equal(resolved.translationEngine, "google");
+  assert.equal(resolved.captionEngine, shared.DEFAULT_PREFERENCES.captionEngine);
+  assert.equal(resolved.pronunciationAccent, "UK");
+  assert.equal(resolved.targetLanguage, "ja");
+  assert.equal(resolved.subtitleMode, "multilingual");
+  assert.equal(resolved.subtitleSpeed, shared.DEFAULT_PREFERENCES.subtitleSpeed);
+  assert.equal(resolved.uiLanguage, "vi");
+  assert.equal(shared.sanitizePreferenceSettings(stored), null);
+  assert.equal(shared.resolvePreferences({ activeDeck: " my WORDS ", activeDesk: "Travel" }).activeDeck, "My words");
+});
+
+test("a configured translation model is used only for SiliconFlow", () => {
+  assert.equal(shared.translationModel("siliconflow", "  model/name  ").model, "model/name");
+  assert.equal(shared.translationModel("siliconflow", " ").model, undefined);
+  assert.equal(shared.translationModel("google", "model/name").model, undefined);
+});
+
 test("UUID v4 works without randomUUID and uses proper version and variant bits", () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
   try {
@@ -424,4 +471,13 @@ test("UUID v4 works without randomUUID and uses proper version and variant bits"
     if (descriptor) Object.defineProperty(globalThis, "crypto", descriptor);
     else delete globalThis.crypto;
   }
+});
+
+test("Undo uses the staged deadline across reload and rejects cancellation at expiry", () => {
+  const operation = JSON.parse(JSON.stringify({ id: "delete-1", deadline: shared.undoDeadline(1000) }));
+  assert.equal(shared.undoSecondsRemaining(operation, 1000), 5);
+  assert.equal(shared.undoSecondsRemaining(operation, 5999), 1);
+  assert.equal(shared.canUndo(operation, 5999), true);
+  assert.equal(shared.canUndo(operation, 6000), false);
+  assert.equal(shared.undoSecondsRemaining(operation, 6500), 0);
 });

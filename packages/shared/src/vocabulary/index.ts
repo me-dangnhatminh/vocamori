@@ -7,6 +7,8 @@ import type { SavedWord } from "../types/index.ts";
 
 export { DEFAULT_DECK_NAME };
 
+export type WordSaveState = "idle" | "saving" | "saved" | "pending";
+
 /** Canonical case-insensitive NFC key for comparing vocabulary words. */
 export function wordKey(word: unknown): string {
   return String(word || "").normalize("NFC").toLocaleLowerCase();
@@ -35,6 +37,12 @@ export function libraryDecks(
         }),
     ).values(),
   ];
+}
+
+/** Match the preferred name against available Decks, including legacy casing. */
+export function resolveSaveDeck(decks: readonly string[], preferred: unknown): string {
+  const key = wordKey(deckOf({ deck: typeof preferred === "string" ? preferred : undefined }));
+  return decks.find(deck => wordKey(deck) === key) ?? DEFAULT_DECK_NAME;
 }
 
 /** Normalize legacy `vocabularyBooks` / `vocabularyDesks` and `activeBook` / `activeDesk` keys into `vocabularyDecks` and `activeDeck`. */

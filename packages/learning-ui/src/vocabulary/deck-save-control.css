@@ -1,0 +1,14 @@
+.lg-deck-save .lg-select {
+  min-width: 0;
+}
+
+.lg-deck-save .lg-btn {
+  height: auto;
+  min-height: var(--size-control-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.lg-deck-save .lg-btn[data-saved] {
+  opacity: 1;
+}

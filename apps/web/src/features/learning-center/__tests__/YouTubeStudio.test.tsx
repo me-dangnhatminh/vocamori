@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import YouTubeStudio from "../../../app/learning/youtube/[id]/page";
+import YouTubeStudio from "../YouTubeStudio";
 import { saveTranscript, transcriptStorageKey } from "../transcript-storage";
 
 const fixture = vi.hoisted(() => ({
@@ -27,7 +27,7 @@ vi.mock("../LearningCenterContext", () => ({
 }));
 vi.mock("../LearningCenterMenu", () => ({ LearningCenterMenu: () => null }));
 vi.mock("../YouTubePlayer", () => ({ YouTubePlayer: () => null }));
-vi.mock("../UndoDeletionProvider", () => ({
+vi.mock("../../vocabulary/UndoDeletionProvider", () => ({
   useUndoDeletion: () => ({ isPending: () => false, prepareWordSave: fixture.prepareWordSave }),
 }));
 
@@ -83,14 +83,7 @@ beforeEach(() => {
   if (!HTMLElement.prototype.scrollTo) Object.defineProperty(HTMLElement.prototype, "scrollTo", {
     configurable: true, value() {},
   });
-  // jsdom does not implement native dialog open/close.
-  const definition = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
-  if (!definition) Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
-    configurable: true, value(this: HTMLDialogElement) { this.open = true; },
-  });
-  if (!Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close")) Object.defineProperty(HTMLDialogElement.prototype, "close", {
-    configurable: true, value(this: HTMLDialogElement) { this.open = false; },
-  });
+
 });
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });

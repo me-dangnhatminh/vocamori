@@ -5,6 +5,9 @@
 import { maskWordInContext } from "../practice/index.ts";
 import type { ReviewGrade, SavedWord, SrsRecord, WordReviewStats } from "../types/index.ts";
 
+export const REVIEW_GRADES = ["again", "hard", "good", "easy"] as const;
+export const REVIEW_GRADE_LABELS: Record<ReviewGrade, string> = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
+
 export type RecallMode = "flashcard" | "recall" | "dictation" | "quiz";
 export type RecallScope = "dueOnly" | "dueNew" | "all";
 export type RecallOrder = "priority" | "sequential" | "random";
@@ -90,6 +93,18 @@ export function computeSm2Review(
     dueAt: now + nextInterval * 86400000,
     lastReviewedAt: now,
   };
+}
+
+/** Return the next review delay before applying the surface-specific formatting. */
+export function reviewInterval(
+  word: Pick<SavedWord, "srs">,
+  grade: ReviewGrade,
+  now = Date.now(),
+): { value: number; unit: "day" | "minute" } {
+  const next = computeSm2Review(word.srs, grade, now);
+  return next.intervalDays > 0
+    ? { value: next.intervalDays, unit: "day" }
+    : { value: Math.round((next.dueAt! - now) / 60000), unit: "minute" };
 }
 
 /** Check whether a saved word is currently due for review. */

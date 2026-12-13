@@ -6,7 +6,7 @@ const { resolve, relative, sep } = require("node:path");
 const root = resolve(__dirname, "../../..");
 const apps = ["apps/web", "apps/extension"];
 const sourceRoots = ["apps/web/src", "apps/extension/src", "apps/extension/entrypoints"];
-const packageRoots = ["packages/shared/src", "packages/ui/src"];
+const packageRoots = ["packages/shared/src", "packages/ui/src", "packages/learning-ui/src"];
 
 function* sourceFiles(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -26,7 +26,36 @@ function imports(source) {
 test("shared code has no app or browser and framework dependencies", () => {
   for (const file of sourceFiles(resolve(root, "packages/shared/src"))) {
     for (const specifier of imports(readFileSync(file, "utf8"))) {
-      assert.doesNotMatch(specifier, /^(?:chrome|next|react|react-dom|@lingora\/(?:web|extension|ui))(?:\/|$)/, file);
+      assert.doesNotMatch(specifier, /^(?:chrome|next|react|react-dom|@lingora)(?:\/|$)/, file);
+      if (specifier.startsWith(".")) {
+        assert.ok(resolve(file, "..", specifier).startsWith(resolve(root, "packages/shared/src") + sep), file);
+      }
+    }
+  }
+});
+
+test("generic UI is independent of domain and product UI packages", () => {
+  for (const file of sourceFiles(resolve(root, "packages/ui/src"))) {
+    for (const specifier of imports(readFileSync(file, "utf8"))) {
+      assert.doesNotMatch(specifier, /^@lingora\/(?:shared|learning-ui)(?:\/|$)/, file);
+      if (specifier.startsWith(".")) {
+        assert.ok(resolve(file, "..", specifier).startsWith(resolve(root, "packages/ui/src") + sep), file);
+      }
+    }
+  }
+});
+
+test("product UI has workspace dependencies and React peers without app runtimes", () => {
+  const manifest = JSON.parse(readFileSync(resolve(root, "packages/learning-ui/package.json"), "utf8"));
+  assert.deepEqual(manifest.dependencies, { "@lingora/shared": "workspace:*", "@lingora/ui": "workspace:*" });
+  assert.ok(manifest.peerDependencies.react);
+  for (const app of apps) {
+    const appManifest = JSON.parse(readFileSync(resolve(root, app, "package.json"), "utf8"));
+    assert.equal(appManifest.dependencies["@lingora/learning-ui"], "workspace:*");
+  }
+  for (const file of sourceFiles(resolve(root, "packages/learning-ui/src"))) {
+    for (const specifier of imports(readFileSync(file, "utf8"))) {
+      assert.doesNotMatch(specifier, /^(?:chrome|next|wxt)(?:\/|$)/, file);
     }
   }
 });

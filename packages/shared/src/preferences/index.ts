@@ -3,16 +3,22 @@
  */
 
 import {
+  DEFAULT_DECK_NAME,
+  DEFAULT_TRANSLATION_ENGINE,
+  normalizeTranslationEngine,
   SUBTITLE_FONT_SIZES,
   SUBTITLE_LANGUAGE_MODES,
   SUBTITLE_SPEED_OPTIONS,
   SUPPORTED_LANGUAGES,
+  SUPPORTED_LANGUAGE_CODES,
 } from "../constants/index.ts";
-import { normalizeLegacyDeckSettings } from "../vocabulary/index.ts";
+import { deckOf, normalizeLegacyDeckSettings } from "../vocabulary/index.ts";
 import { ALL_RECALL_MODES, type RecallSettings } from "../srs/index.ts";
+import type { SubtitleFontSize, SubtitleLanguageMode, TranslationEngineId } from "../types/index.ts";
+import type { UiLanguage } from "../i18n/index.ts";
+import type { EnglishAccent } from "../linguistics/dictionary.ts";
 
 export const DEFAULT_HIGHLIGHT_STYLE = "text-color" as const;
-export const DEFAULT_AUTO_TRANSLATE_SELECTION = false;
 export const DEFAULT_HIGHLIGHT_COLOR = "#e7853d";
 
 export const HIGHLIGHT_STYLE_LABELS = {
@@ -63,36 +69,91 @@ export function siteAllowed(domain: string, siteMode: string, siteRules: SiteRul
   return mode === "whitelist" ? listed : !listed;
 }
 
-export const ALLOWED_PREFERENCE_KEYS = new Set([
-  "enabled",
-  "autoTranslateSelection",
-  "savedWordHoverTranslation",
-  "sourceLanguage",
-  "targetLanguage",
-  "uiLanguage",
-  "translationEngine",
-  "captionEngine",
-  "siliconflowModel",
-  "pronunciationAccent",
-  "newWordsEnabled",
-  "siteMode",
-  "siteRules",
-  "highlightStyle",
-  "highlightColor",
-  "knownWords",
-  "activeDeck",
-  "vocabularyDecks",
-  "lookupCounts",
-  "subtitleMode",
-  "subtitleSpeed",
-  "subtitleSecondaryLanguage",
-  "subtitleFontSize",
-  "autoPauseSubtitle",
-  "bilingualParagraphMode",
-  "recallSettings",
-]);
-
 export type RecallSettingsPatch = Record<string, RecallSettings | null>;
+
+export interface UserPreferences {
+  sourceLanguage: string;
+  targetLanguage: string;
+  uiLanguage?: UiLanguage;
+  translationEngine: string;
+  captionEngine: string;
+  siliconflowModel: string;
+  pronunciationAccent: EnglishAccent;
+  subtitleMode: SubtitleLanguageMode;
+  subtitleSpeed: number;
+  subtitleSecondaryLanguage: string;
+  subtitleFontSize: SubtitleFontSize;
+  autoPauseSubtitle: boolean;
+  activeDeck: string;
+}
+
+export interface PreferenceSettings extends UserPreferences {
+  translationEngine: TranslationEngineId;
+  captionEngine: TranslationEngineId;
+  enabled: boolean;
+  autoTranslateSelection: boolean;
+  savedWordHoverTranslation: boolean;
+  newWordsEnabled: boolean;
+  siteMode: SiteMode;
+  siteRules: Required<SiteRules>;
+  highlightStyle: HighlightStyle;
+  highlightColor: string;
+  knownWords: string[];
+  vocabularyDecks: string[];
+  lookupCounts: Record<string, number>;
+  bilingualParagraphMode: boolean;
+  recallSettings?: RecallSettingsPatch;
+}
+
+export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
+  enabled: true,
+  autoTranslateSelection: false,
+  savedWordHoverTranslation: true,
+  sourceLanguage: "en",
+  targetLanguage: "vi",
+  translationEngine: DEFAULT_TRANSLATION_ENGINE,
+  captionEngine: DEFAULT_TRANSLATION_ENGINE,
+  siliconflowModel: "",
+  pronunciationAccent: "US",
+  newWordsEnabled: false,
+  siteMode: "blacklist",
+  siteRules: { blacklist: [], whitelist: [] },
+  highlightStyle: DEFAULT_HIGHLIGHT_STYLE,
+  highlightColor: DEFAULT_HIGHLIGHT_COLOR,
+  knownWords: [],
+  activeDeck: DEFAULT_DECK_NAME,
+  vocabularyDecks: [DEFAULT_DECK_NAME],
+  lookupCounts: {},
+  subtitleMode: "bilingual",
+  subtitleSpeed: 1,
+  subtitleSecondaryLanguage: "ja",
+  subtitleFontSize: "md",
+  autoPauseSubtitle: false,
+  bilingualParagraphMode: false,
+};
+
+export const ALLOWED_PREFERENCE_KEYS = new Set([...Object.keys(DEFAULT_PREFERENCES), "uiLanguage", "recallSettings"]);
+
+export function normalizePronunciationAccent(value: unknown): EnglishAccent {
+  return value === "UK" ? "UK" : DEFAULT_PREFERENCES.pronunciationAccent;
+}
+
+/** An empty model preference delegates model selection to the provider. */
+export function normalizeTranslationModel(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const model = value.normalize("NFC").trim();
+  return model && model.length <= 100 ? model : undefined;
+}
+
+export function translationModel(engine: string, model: unknown): { model?: string } {
+  const normalized = engine === "siliconflow" ? normalizeTranslationModel(model) : undefined;
+  return normalized ? { model: normalized } : {};
+}
+
+function normalizeLearningLanguage(value: unknown, fallback: string): string {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return SUPPORTED_LANGUAGE_CODES.has(normalized) ? normalized : fallback;
+}
 
 /** Validate per-deck settings without silently replacing malformed input with defaults. */
 export function sanitizeRecallSettings(value: unknown): RecallSettingsPatch | null {
@@ -134,130 +195,155 @@ const BOOLEAN_PREFERENCE_KEYS = new Set([
  * Returns `null` if any provided field violates schema constraints.
  */
 export function sanitizePreferenceSettings(value: unknown): Record<string, unknown> | null {
+  return parsePreferenceSettings(value, false);
+}
+
+/** Read persisted settings independently so an old or invalid field cannot hide valid fields. */
+export function readPreferenceSettings(value: unknown): Partial<PreferenceSettings> {
+  const stored = parsePreferenceSettings(value, true) ?? {};
+  if ("sourceLanguage" in stored) stored.sourceLanguage = normalizeLearningLanguage(stored.sourceLanguage, DEFAULT_PREFERENCES.sourceLanguage);
+  if ("targetLanguage" in stored) stored.targetLanguage = normalizeLearningLanguage(stored.targetLanguage, DEFAULT_PREFERENCES.targetLanguage);
+  if ("translationEngine" in stored) stored.translationEngine = normalizeTranslationEngine(stored.translationEngine);
+  if ("captionEngine" in stored) stored.captionEngine = normalizeTranslationEngine(stored.captionEngine);
+  if ("pronunciationAccent" in stored) stored.pronunciationAccent = normalizePronunciationAccent(stored.pronunciationAccent);
+  if ("activeDeck" in stored) stored.activeDeck = deckOf({ deck: stored.activeDeck as string });
+  if ("siteMode" in stored) stored.siteMode = stored.siteMode === "whitelist" ? "whitelist" : DEFAULT_PREFERENCES.siteMode;
+  if ("highlightStyle" in stored) stored.highlightStyle = normalizeHighlightStyle(stored.highlightStyle);
+  if ("highlightColor" in stored) stored.highlightColor = normalizeHighlightColor(stored.highlightColor);
+  return stored as Partial<PreferenceSettings>;
+}
+
+export function resolvePreferences(value: unknown): PreferenceSettings {
+  return { ...DEFAULT_PREFERENCES, ...readPreferenceSettings(value) };
+}
+
+function parsePreferenceSettings(value: unknown, reading: boolean): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = normalizeLegacyDeckSettings(value as Record<string, unknown>);
   const output: Record<string, unknown> = {};
   for (const [key, setting] of Object.entries(input)) {
     if (!ALLOWED_PREFERENCE_KEYS.has(key)) continue;
-    if (key === "recallSettings") {
-      const settings = sanitizeRecallSettings(setting);
-      if (!settings) return null;
-      output[key] = settings;
-      continue;
+    // Older Chrome installs stored only the list for the active site mode.
+    const value = reading && key === "siteRules" && setting && typeof setting === "object" && !Array.isArray(setting)
+      ? { ...DEFAULT_PREFERENCES.siteRules, ...setting } : setting;
+    const result = parsePreferenceValue(key, value);
+    if (result === null) {
+      if (!reading) return null;
+    } else {
+      output[key] = result;
     }
-    if (BOOLEAN_PREFERENCE_KEYS.has(key)) {
-      if (typeof setting !== "boolean") return null;
-      output[key] = setting;
-      continue;
-    }
-    if (key === "knownWords" || key === "vocabularyDecks") {
-      if (
-        !Array.isArray(setting) ||
-        setting.length > 500 ||
-        setting.some(item => typeof item !== "string" || item.length > 60)
-      ) {
-        return null;
-      }
-      output[key] = [
-        ...new Set(setting.map(item => item.normalize("NFC").trim()).filter(Boolean)),
-      ];
-      continue;
-    }
-    if (key === "lookupCounts") {
-      if (!setting || typeof setting !== "object" || Array.isArray(setting)) return null;
-      const entries = Object.entries(setting as Record<string, unknown>);
-      if (
-        entries.length > 500 ||
-        entries.some(
-          ([word, count]) =>
-            !/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word) ||
-            typeof count !== "number" ||
-            !Number.isInteger(count) ||
-            count < 0 ||
-            count > 1000000,
-        )
-      ) {
-        return null;
-      }
-      output[key] = Object.fromEntries(entries);
-      continue;
-    }
-    if (key === "siteRules") {
-      if (!setting || typeof setting !== "object" || Array.isArray(setting)) return null;
-      const rules = setting as Record<string, unknown>;
-      const normalized = { blacklist: rules.blacklist, whitelist: rules.whitelist };
-      if (
-        ![normalized.blacklist, normalized.whitelist].every(
-          items =>
-            Array.isArray(items) &&
-            items.length <= 500 &&
-            items.every(item => typeof item === "string" && item.length <= 253),
-        )
-      ) {
-        return null;
-      }
-      output[key] = {
-        blacklist: [
-          ...new Set(
-            (normalized.blacklist as string[]).map(item => item.toLowerCase().trim()).filter(Boolean),
-          ),
-        ],
-        whitelist: [
-          ...new Set(
-            (normalized.whitelist as string[]).map(item => item.toLowerCase().trim()).filter(Boolean),
-          ),
-        ],
-      };
-      continue;
-    }
-    if (key === "subtitleSpeed") {
-      if (
-        typeof setting !== "number" ||
-        !(SUBTITLE_SPEED_OPTIONS as readonly number[]).includes(setting)
-      ) {
-        return null;
-      }
-      output[key] = setting;
-      continue;
-    }
-    if (key === "uiLanguage") {
-      if (setting !== "vi" && setting !== "en") return null;
-      output[key] = setting;
-      continue;
-    }
-    if (key === "subtitleMode") {
-      if (
-        typeof setting !== "string" ||
-        !(SUBTITLE_LANGUAGE_MODES as readonly string[]).includes(setting)
-      ) {
-        return null;
-      }
-      output[key] = setting;
-      continue;
-    }
-    if (key === "subtitleSecondaryLanguage") {
-      if (
-        typeof setting !== "string" ||
-        !SUPPORTED_LANGUAGES.some(language => language.code === setting)
-      ) {
-        return null;
-      }
-      output[key] = setting;
-      continue;
-    }
-    if (key === "subtitleFontSize") {
-      if (
-        typeof setting !== "string" ||
-        !(SUBTITLE_FONT_SIZES as readonly string[]).includes(setting)
-      ) {
-        return null;
-      }
-      output[key] = setting;
-      continue;
-    }
-    if (typeof setting !== "string" || setting.length > 100) return null;
-    output[key] = setting.normalize("NFC").trim();
   }
   return output;
+}
+
+function parsePreferenceValue(key: string, setting: unknown): unknown {
+  if (key === "recallSettings") {
+    const settings = sanitizeRecallSettings(setting);
+    if (!settings) return null;
+    return settings;
+  }
+  if (BOOLEAN_PREFERENCE_KEYS.has(key)) {
+    if (typeof setting !== "boolean") return null;
+    return setting;
+  }
+  if (key === "knownWords" || key === "vocabularyDecks") {
+    if (
+      !Array.isArray(setting) ||
+      setting.length > 500 ||
+      setting.some(item => typeof item !== "string" || item.length > 60)
+    ) {
+      return null;
+    }
+    return [
+      ...new Set(setting.map(item => item.normalize("NFC").trim()).filter(Boolean)),
+    ];
+  }
+  if (key === "lookupCounts") {
+    if (!setting || typeof setting !== "object" || Array.isArray(setting)) return null;
+    const entries = Object.entries(setting as Record<string, unknown>);
+    if (
+      entries.length > 500 ||
+      entries.some(
+        ([word, count]) =>
+          !/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word) ||
+          typeof count !== "number" ||
+          !Number.isInteger(count) ||
+          count < 0 ||
+          count > 1000000,
+      )
+    ) {
+      return null;
+    }
+    return Object.fromEntries(entries);
+  }
+  if (key === "siteRules") {
+    if (!setting || typeof setting !== "object" || Array.isArray(setting)) return null;
+    const rules = setting as Record<string, unknown>;
+    const normalized = { blacklist: rules.blacklist, whitelist: rules.whitelist };
+    if (
+      ![normalized.blacklist, normalized.whitelist].every(
+        items =>
+          Array.isArray(items) &&
+          items.length <= 500 &&
+          items.every(item => typeof item === "string" && item.length <= 253),
+      )
+    ) {
+      return null;
+    }
+    return {
+      blacklist: [
+        ...new Set(
+          (normalized.blacklist as string[]).map(item => item.toLowerCase().trim()).filter(Boolean),
+        ),
+      ],
+      whitelist: [
+        ...new Set(
+          (normalized.whitelist as string[]).map(item => item.toLowerCase().trim()).filter(Boolean),
+        ),
+      ],
+    };
+  }
+  if (key === "subtitleSpeed") {
+    if (
+      typeof setting !== "number" ||
+      !(SUBTITLE_SPEED_OPTIONS as readonly number[]).includes(setting)
+    ) {
+      return null;
+    }
+    return setting;
+  }
+  if (key === "uiLanguage") {
+    if (setting !== "vi" && setting !== "en") return null;
+    return setting;
+  }
+  if (key === "subtitleMode") {
+    if (
+      typeof setting !== "string" ||
+      !(SUBTITLE_LANGUAGE_MODES as readonly string[]).includes(setting)
+    ) {
+      return null;
+    }
+    return setting;
+  }
+  if (key === "subtitleSecondaryLanguage") {
+    if (
+      typeof setting !== "string" ||
+      !SUPPORTED_LANGUAGES.some(language => language.code === setting)
+    ) {
+      return null;
+    }
+    return setting;
+  }
+  if (key === "subtitleFontSize") {
+    if (
+      typeof setting !== "string" ||
+      !(SUBTITLE_FONT_SIZES as readonly string[]).includes(setting)
+    ) {
+      return null;
+    }
+    return setting;
+  }
+  if (typeof setting !== "string" || setting.length > 100) return null;
+  return setting.normalize("NFC").trim();
 }
 

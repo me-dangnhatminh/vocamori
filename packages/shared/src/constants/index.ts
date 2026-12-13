@@ -11,6 +11,7 @@ import type {
 
 /** Canonical default vocabulary deck name across Web, Extension, and Database. */
 export const DEFAULT_DECK_NAME = "My words" as const;
+export const DEFAULT_TRANSLATION_ENGINE = "google" as const;
 
 /** Maximum length of a normalized web selection sent for translation. */
 export const MAX_SELECTION_TRANSLATION_CHARS = 2000;
@@ -19,44 +20,53 @@ export const TRANSLATION_ENGINE_CATALOG: readonly TranslationEngineMeta[] = [
   {
     id: "google",
     name: "Google Translate",
+    shortName: "Google",
     badge: "Free",
     description: "Fast neural translation with dictionary & POS alternatives (GTX free endpoint).",
     supportsContext: false,
-    maxChars: 2000,
+    maxChars: MAX_SELECTION_TRANSLATION_CHARS,
   },
   {
     id: "siliconflow",
     name: "SiliconFlow AI",
+    shortName: "SiliconFlow",
     badge: "AI Free",
     description: "Context-aware LLM translation via SiliconFlow (Qwen2.5 / GLM-4 / DeepSeek free models).",
     supportsContext: true,
-    maxChars: 2000,
+    maxChars: MAX_SELECTION_TRANSLATION_CHARS,
   },
   {
     id: "mymemory",
     name: "MyMemory",
+    shortName: "MyMemory",
     badge: "Free Community",
     description: "Translated.net human + MT translation memory with smart sentence chunking.",
     supportsContext: false,
-    maxChars: 2000,
+    maxChars: MAX_SELECTION_TRANSLATION_CHARS,
   },
   {
     id: "libretranslate",
     name: "LibreTranslate / Lingva",
+    shortName: "Libre",
     badge: "Free",
     description: "Open-source translation mirrors with zero-key public fallback.",
     supportsContext: false,
-    maxChars: 2000,
+    maxChars: MAX_SELECTION_TRANSLATION_CHARS,
   },
   {
     id: "microsoft",
     name: "Microsoft Edge Translate",
+    shortName: "MS Edge",
     badge: "Free",
     description: "High-fluency neural translation fallback for conversational & technical text.",
     supportsContext: false,
-    maxChars: 2000,
+    maxChars: MAX_SELECTION_TRANSLATION_CHARS,
   },
 ] as const;
+
+export const TRANSLATION_ENGINE_SHORT_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  TRANSLATION_ENGINE_CATALOG.map(engine => [engine.id, engine.shortName]),
+);
 
 export const SUPPORTED_TRANSLATION_ENGINES = new Set<string>(
   TRANSLATION_ENGINE_CATALOG.map(engine => engine.id),
@@ -65,7 +75,7 @@ export const SUPPORTED_TRANSLATION_ENGINES = new Set<string>(
 /** Normalize an untrusted engine identifier to a supported TranslationEngineId (defaults to "google"). */
 export function normalizeTranslationEngine(
   engine: unknown,
-  fallback: TranslationEngineId = "google",
+  fallback: TranslationEngineId = DEFAULT_TRANSLATION_ENGINE,
 ): TranslationEngineId {
   const normalized = typeof engine === "string" ? engine.trim().toLowerCase() : "";
   return SUPPORTED_TRANSLATION_ENGINES.has(normalized)

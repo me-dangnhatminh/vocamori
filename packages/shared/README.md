@@ -13,7 +13,7 @@ Package này gom kiểu dữ liệu, hằng số, hàm tiện ích thuần túy 
 2. **Phân định ranh giới rõ ràng trong Monorepo:**
    - **`packages/shared` (`@lingora/shared`):** Domain models, data contracts, constants, SRS/SM-2 scheduling, Active Recall queue, CJK/English linguistics, Shadowing/Dictation evaluation, Preferences validation, và pure utilities.
    - **`packages/ui` (`@lingora/ui`):** Design tokens, CSS custom properties, brand SVG assets, và React UI components.
-   - **`apps/extension/src/shared/` (Chrome Platform Adapters):** Chỉ giữ lại các adapter gọi trực tiếp Chrome Extension APIs (`chrome.storage`, `chrome.runtime.sendMessage`, `chrome.d.ts`, `api.ts`).
+   - **`apps/extension/src/platform/` (Chrome Platform Adapters):** Chỉ giữ lại các adapter gọi trực tiếp Chrome Extension APIs (`chrome.storage`, `chrome.runtime.sendMessage`, `chrome.d.ts`, HTTP transport).
    - **`apps/web/src/features/`:** Next.js route handlers, Supabase server queries (`userClient`), và các màn hình React đặc thù của Web.
 
 ---
