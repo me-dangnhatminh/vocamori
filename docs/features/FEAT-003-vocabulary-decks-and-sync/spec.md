@@ -61,6 +61,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
+- Web Studio and the Extension Popup render the lookup destination and save action with `@lingora/ui` `Select` and `Button`. Each app supplies localized controls and status, handles Deck preferences and retry, and keeps the lookup result scoped to its current request.
+- The Side Panel library uses shared `Input`, `Button`, and `Text` for search, scope selection, and the library empty state. The Side Panel controller supplies the counts and applies the existing filters to its cached vocabulary and pagination.
 - **`REQ-028` / `REQ-029`**: Inspect and repair rejected sync items, and provide a durable five-second Undo for individual deletions.
 - The Inspector exposes invalid source URLs, language codes and lexical fields for repair. ID-based Undo preserves lexical identity so saving a different sense does not cancel a pending deletion. Word deletion uses the server revision captured when staged; if the record has changed, the deletion is canceled and its owner is notified. Legacy pending word deletions without a revision are restored rather than sent unconditionally. When a Web tab processes either restoration, other open Web tabs for the same account also receive the restoration notice.
 - Extension word saves enter the local queue before POST. `pendingWordSaveClaims` records the owner and lexical identity before sending; after a worker restart or uncertain response, the same identity cannot be staged for deletion until its queued save is confirmed. `undoDeletionNotices` retains owner-scoped restoration notices for conflicting or unverifiable deletions.
@@ -164,7 +166,9 @@ Enable learners to capture words and sentences in context from any video or webp
 ## 18. Test References
 
 - `apps/extension/tests/web-undo-broadcast.test.cjs` verifies restoration reasons and account-scoped delivery between Web tabs.
-- `scripts/test-phase-2a-browser.cjs` (authenticated Web Deck rename/delete and word move/delete against local Supabase; includes Side Panel selection and Popup lookup race scenarios)
+- `scripts/test-phase-2a-browser.cjs` (authenticated Deck/word actions, Studio and Popup save destination, Popup lookup race and save retry, local Extension queue recovery, and Side Panel search/scope)
+- `apps/web/src/features/learning-center/__tests__/YouTubeStudio.test.tsx` (Studio default Deck and preference sync, retry to the chosen Deck, and stale lookup or save responses)
+- `apps/extension/tests/popup-accessibility.test.cjs` and `apps/extension/tests/sidepanel-layout.test.cjs` (shared controls and Side Panel rail structure)
 - `packages/shared/tests/shared.test.cjs` (`"default deck keeps its canonical name when legacy casing varies"`)
 - `apps/extension/tests/vocabulary-api.test.cjs`
 - `apps/extension/tests/vocabulary-sync.test.cjs`

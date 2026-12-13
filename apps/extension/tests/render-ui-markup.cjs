@@ -6,12 +6,13 @@ const { resolve } = require("node:path");
 const root = resolve(__dirname, "..");
 const components = {
   "popup.html": ["src/ui/react/PopupMarkup.tsx", "PopupMarkup"],
+  "popup-lookup-result": ["src/ui/react/PopupLookupResult.tsx", "PopupLookupResult"],
   "vocabulary.html": ["src/ui/react/VocabularyMarkup.tsx", "VocabularyMarkup"],
 };
 const rendered = new Map();
 
-function renderUiMarkup(page) {
-  if (rendered.has(page)) return rendered.get(page);
+function renderUiMarkup(page, props) {
+  if (!props && rendered.has(page)) return rendered.get(page);
   const [entryPoint, exportName] = components[page] || [];
   if (!entryPoint) throw new Error(`Unknown extension UI page: ${page}`);
 
@@ -21,7 +22,7 @@ function renderUiMarkup(page) {
     write: false,
     format: "cjs",
     platform: "node",
-    packages: "external",
+    external: ["react", "react-dom"],
   });
   const compiled = { exports: {} };
   new Function("require", "module", "exports", outputFiles[0].text)(
@@ -29,8 +30,8 @@ function renderUiMarkup(page) {
     compiled,
     compiled.exports,
   );
-  const markup = renderToStaticMarkup(React.createElement(compiled.exports[exportName]));
-  rendered.set(page, markup);
+  const markup = renderToStaticMarkup(React.createElement(compiled.exports[exportName], props));
+  if (!props) rendered.set(page, markup);
   return markup;
 }
 

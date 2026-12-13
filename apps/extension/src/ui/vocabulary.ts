@@ -7,6 +7,7 @@ import { createUiLocalizer } from "./localize";
 import { restoreUndoDeletions, showUndoDeletion } from "./undo-deletion";
 import { bindVocabularyExport } from "./export-vocabulary";
 import { createStorageQuotaWarning } from "./storage-quota";
+import { initialVocabularyFilters, type VocabularyFilters, type VocabularyScope } from "./vocabulary-filters";
 import {
   errorMessage,
   vocabularyIdentity,
@@ -39,8 +40,11 @@ const ENGINE_LABELS = {
 };
 const LIBRARY_INCREMENT = 50;
 
-export function mountVocabulary() {
-  const localize = createUiLocalizer(document.body);
+export function mountVocabulary({ onFilters, requestSearchFocus }: {
+  onFilters: (filters: VocabularyFilters) => void;
+  requestSearchFocus: () => void;
+}) {
+  const localize = createUiLocalizer(document.body, "[data-vocabulary-react]");
   const defaults = {
     vocabularyDecks: ["My words"],
     activeDeck: "My words",
@@ -77,7 +81,8 @@ export function mountVocabulary() {
   let pageState: "loading" | "ready" | "unsupported" | "error" = "loading";
   let activeTab: ChromeTab | null = null;
   let currentDeck = "all";
-  let currentScope = "library"; // "library" | "page" | "due"
+  let filters = initialVocabularyFilters;
+  let disposed = false;
   let visibleWordLimit = LIBRARY_INCREMENT;
   let selectingWords = false;
   const selectedWords = new Set<string>();
@@ -151,27 +156,16 @@ export function mountVocabulary() {
     button?.focus();
   });
 
-  const scopes = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-vocab-scope]"));
-  function selectScope(scope: string) {
-    if (currentScope !== scope) {
+  function selectScope(scope: VocabularyScope) {
+    if (filters.scope !== scope) {
       selectingWords = false;
       selectedWords.clear();
       visibleWordLimit = LIBRARY_INCREMENT;
     }
-    currentScope = scope;
-    scopes.forEach(pill => {
-      const active = pill.dataset.vocabScope === scope;
-      pill.classList.toggle("active", active);
-      pill.setAttribute("aria-pressed", String(active));
-    });
-    $("#scope-view-page").hidden = scope !== "page";
-    $("#library-section").hidden = scope === "page";
+    filters = { ...filters, scope };
     renderWords();
     if (scope === "page") void refreshPageWords();
   }
-  scopes.forEach(btn => {
-    btn.addEventListener("click", () => selectScope(btn.dataset.vocabScope || "library"));
-  });
 
   // Practice Mode Switcher (Flashcard | Cloze | Audio Dictation | Reverse Recall)
   document.querySelectorAll<HTMLElement>("[data-practice-mode]").forEach(btn => {
@@ -231,13 +225,11 @@ export function mountVocabulary() {
   }
 
   const bentoOpenLibrary = $("#bento-open-library");
-  if (bentoOpenLibrary) {
-    bentoOpenLibrary.addEventListener("click", () => {
-      selectScope("library");
-      const search = $("#word-search");
-      if (search) search.focus();
-    });
+  function openLibrary() {
+    requestSearchFocus();
+    selectScope("library");
   }
+  bentoOpenLibrary?.addEventListener("click", openLibrary);
 
   const togglePageWordsBtn = $("#toggle-page-words");
   if (togglePageWordsBtn) {
@@ -756,7 +748,7 @@ export function mountVocabulary() {
       menuContent.append(open);
     }
     menu.append(summary, menuContent);
-    if (selectingWords && allowSelect && currentScope !== "page") {
+    if (selectingWords && allowSelect && filters.scope !== "page") {
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = selectedWords.has(vocabularyIdentity(entry));
@@ -818,68 +810,61 @@ export function mountVocabulary() {
   }
 
   function getVisibleLibraryWords() {
-    const query = key($("#word-search").value.trim());
+    const query = key(filters.search.trim());
     return words.filter(entry =>
       (currentDeck === "all" || deckOf(entry) === currentDeck) &&
-      (currentScope !== "due" || isWordDue(entry)) &&
+      (filters.scope !== "due" || isWordDue(entry)) &&
       key(`${entry.word} ${entry.translation || ""} ${entry.context || ""}`).includes(query),
     );
   }
 
   function renderWords() {
+    if (disposed) return;
     renderDecks();
     renderBatchBar();
     $("#total-count").textContent = String(words.length);
     const inDeck = words.filter(entry => currentDeck === "all" || deckOf(entry) === currentDeck);
     const dueWords = inDeck.filter(isWordDue);
-    const dueCountEl = $("#due-count");
-    if (dueCountEl) dueCountEl.textContent = String(dueWords.length);
     const practiceDuePill = $("#practice-due-pill");
     if (practiceDuePill) practiceDuePill.textContent = t(resolveUiLanguage(settings.uiLanguage), "dueCount", { count: dueWords.length });
     $("#practice-deck").textContent = currentDeck === "all" ? ui("All decks") : currentDeck;
 
-    const query = key($("#word-search").value.trim());
     const visible = getVisibleLibraryWords();
-    $("#library-count").textContent = String(inDeck.length);
     $("#all-words").replaceChildren(...visible.slice(0, visibleWordLimit).map(entry => wordRow(entry)));
     $("#more-words").hidden = visible.length <= visibleWordLimit;
 
-    const libEmpty = $("#library-empty");
-    libEmpty.hidden = visible.length > 0;
-    if (wordLoadState === "loading") {
-      updateEmptyBox(libEmpty, "Loading saved words…", "");
-    } else if (wordLoadState === "error" && words.length === 0) {
-      updateEmptyBox(libEmpty, "Saved words could not load.", "");
-    } else if (words.length === 0) {
-      updateEmptyBox(
-        libEmpty,
-        "No saved words yet.",
-        "Select a word on a webpage, then choose Save.",
-      );
-    } else if (currentScope === "due" && dueWords.length === 0) {
-      updateEmptyBox(
-        libEmpty,
-        "All caught up!",
-        "You have reviewed all due words in this deck.",
-      );
-    } else if (query) {
-      updateEmptyBox(libEmpty, "No matches.", "Try another search keyword.");
-    } else {
-      updateEmptyBox(
-        libEmpty,
-        "No words in this deck.",
-        "Move words here using the ⋮ menu on any word.",
-      );
-    }
-
+    filters = {
+      ...filters,
+      language: resolveUiLanguage(settings.uiLanguage),
+      counts: { ...filters.counts, library: inDeck.length, due: dueWords.length },
+      empty: { ...libraryEmptyMessage(dueWords.length), hidden: visible.length > 0 },
+    };
     renderPageWords();
   }
 
+  function libraryEmptyMessage(dueCount: number) {
+    if (wordLoadState === "loading") {
+      return { title: "Loading saved words…" };
+    }
+    if (words.length === 0) {
+      return wordLoadState === "error"
+        ? { title: "Saved words could not load." }
+        : { title: "No saved words yet.", hint: "Select a word on a webpage, then choose Save." };
+    }
+    if (filters.scope === "due" && dueCount === 0) {
+      return { title: "All caught up!", hint: "You have reviewed all due words in this deck." };
+    }
+    if (key(filters.search.trim())) {
+      return { title: "No matches.", hint: "Try another search keyword." };
+    }
+    return { title: "No words in this deck.", hint: "Move words here using the ⋮ menu on any word." };
+  }
+
   function renderPageWords() {
+    if (disposed) return;
     const inDeck = words.filter(entry => currentDeck === "all" || deckOf(entry) === currentDeck);
     const pageSet = new Set(pageWords.map(key));
     const onPage = inDeck.filter(entry => pageSet.has(key(entry.word)));
-    $("#page-count").textContent = String(onPage.length);
     $("#page-words").replaceChildren(...onPage.map(entry => wordRow(entry, false)));
     const empty = $("#page-empty");
     empty.hidden = onPage.length > 0;
@@ -887,6 +872,8 @@ export function mountVocabulary() {
     else if (pageState === "unsupported") updateEmptyBox(empty, "Open a website in the current tab, then try again.", "");
     else if (pageState === "error") updateEmptyBox(empty, "Page scan unavailable.", "Reload the webpage, then choose Rescan page.");
     else updateEmptyBox(empty, "No saved words on this page", "Select a word on a webpage, then choose Save.");
+    filters = { ...filters, counts: { ...filters.counts, page: onPage.length } };
+    onFilters(filters);
   }
 
   function startPractice() {
@@ -1261,6 +1248,7 @@ export function mountVocabulary() {
   }
 
   async function loadWords() {
+    if (disposed) return;
     const version = ++wordsRequestVersion;
     retryLibrary.hidden = true;
     if (wordLoadState === "error") {
@@ -1307,6 +1295,7 @@ export function mountVocabulary() {
   }
 
   async function refreshPageWords() {
+    if (disposed) return;
     const version = ++pageRequestVersion;
     pageState = "loading";
     pageWords = [];
@@ -1376,10 +1365,11 @@ export function mountVocabulary() {
   }
   $("#batch-move").addEventListener("click", () => { void runBatch("move"); });
   $("#batch-delete").addEventListener("click", () => { void runBatch("delete"); });
-  $("#word-search").addEventListener("input", () => {
+  function setSearch(search: string) {
+    filters = { ...filters, search };
     visibleWordLimit = LIBRARY_INCREMENT;
     renderWords();
-  });
+  }
   $("#more-words").addEventListener("click", () => {
     const visible = getVisibleLibraryWords();
     const appended = visible.slice(visibleWordLimit, visibleWordLimit + LIBRARY_INCREMENT).map(entry => wordRow(entry));
@@ -1555,11 +1545,12 @@ export function mountVocabulary() {
   }
   void updateAccountStatus();
 
-  chrome.tabs.onActivated.addListener(refreshPageWords);
-  chrome.tabs.onUpdated.addListener((tabId, change) => {
+  const onTabUpdated = (tabId: number, change: { status?: string }) => {
     if (tabId === activeTab?.id && change.status === "complete") refreshPageWords();
-  });
-  onStorageChanged((changes, area) => {
+  };
+  chrome.tabs.onActivated.addListener(refreshPageWords);
+  chrome.tabs.onUpdated.addListener(onTabUpdated);
+  const unsubscribeStorage = onStorageChanged((changes, area) => {
     if (area === "sync") {
       for (const [name, change] of Object.entries(changes)) settings[name] = change.newValue;
       if (changes.uiLanguage) {
@@ -1606,10 +1597,28 @@ export function mountVocabulary() {
 
   (async () => {
     settings = await readSync(defaults);
-    localize(resolveUiLanguage(settings.uiLanguage));
+    if (disposed) return;
+    const language = resolveUiLanguage(settings.uiLanguage);
+    localize(language);
+    filters = { ...filters, language };
+    onFilters(filters);
     storageWarning.render();
     renderSettings();
     await loadWords();
     await refreshPageWords();
   })();
+
+  return {
+    selectScope,
+    setSearch,
+    dispose() {
+      disposed = true;
+      wordsRequestVersion++;
+      pageRequestVersion++;
+      bentoOpenLibrary?.removeEventListener("click", openLibrary);
+      chrome.tabs.onActivated.removeListener(refreshPageWords);
+      chrome.tabs.onUpdated.removeListener(onTabUpdated);
+      unsubscribeStorage();
+    },
+  };
 }

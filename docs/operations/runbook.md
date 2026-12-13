@@ -72,7 +72,7 @@ With the local Supabase stack running, `apps/web/.env.local` generated and port 
 pnpm test:phase2a:browser
 ```
 
-This opt-in test requires Node.js 22+, Docker and a headless Chrome/Chromium executable; set `CHROME_BIN` if it is not found automatically. It builds the Extension, starts an isolated Web server and Chrome profile, and creates and removes a disposable local account. It checks caption handoff and video switching, Deck selection in Studio and Popup, Inspector retry and keyboard dismissal, worker restart, Web word and sentence Undo after reload, sentence deletion after expiry, lexical identity during deletion, and Add Vocab auto-fill. External lookup is stubbed where needed; Deck and vocabulary operations use the local API. It rejects non-local Supabase configuration.
+This opt-in test requires Node.js 22+, Docker and a headless Chrome/Chromium executable. Set `CHROME_BIN` if it is not found automatically. It builds the Extension, starts an isolated Web server and Chrome profile, and creates and removes disposable local accounts. The smoke test covers caption handoff and video switching, scoped Shadow DOM styles, Studio and Popup Deck selection and saves, Recall and Side Panel filters, Inspector retry and keyboard dismissal, worker restart, Web word and sentence Undo after reload, sentence deletion after expiry, lexical identity during deletion, and Add Vocab auto-fill. It uses controlled provider responses and temporarily fails vocabulary POST requests in the Extension worker to verify that a queued save syncs after reconnect. Deck and vocabulary operations otherwise use the local API. The test rejects non-local Supabase configuration.
 
 ---
 

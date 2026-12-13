@@ -201,7 +201,6 @@
 .lc-youtube-page .hud-pill { border-color: var(--color-study-line-strong); background: var(--color-study-hover); color: var(--yt-text); }
 .lc-youtube-page .speed-pill.active,
 .lc-youtube-page .hud-pill.active { border-color: var(--yt-accent); background: var(--yt-accent); color: var(--yt-base); }
-.lc-youtube-page .lc-word-save { background: var(--yt-accent); color: var(--yt-base); }
 
 .lc-youtube-page .yt-subtitle-overlay.is-dictation { min-height: 144px; padding: 13px 16px; }
 .lc-youtube-page .lc-dictation-editor { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; max-width: 840px; }
@@ -356,9 +355,8 @@
   .lc-youtube-page :is(button, a, summary) { transition-duration: .01ms; }
 }
 
-.lc-youtube-page .lc-word-popover-actions { display: flex; gap: 8px; align-items: center; }
-.lc-youtube-page .lc-word-popover-actions select, .lc-youtube-page .lc-empty-transcript-link, .lc-youtube-page .lc-study-notice button { min-height: 34px; padding: 6px 10px; color: #f5f2eb; background: #20242d; border: 1px solid #ffffff24; border-radius: 8px; }
-.lc-youtube-page .lc-word-popover-actions select:focus-visible, .lc-youtube-page .lc-empty-transcript-link:focus-visible, .lc-youtube-page .lc-study-notice button:focus-visible { outline: 2px solid #a3b1ff; outline-offset: 2px; }
+.lc-youtube-page .lc-empty-transcript-link, .lc-youtube-page .lc-study-notice button { min-height: 34px; padding: 6px 10px; color: #f5f2eb; background: #20242d; border: 1px solid #ffffff24; border-radius: 8px; }
+.lc-youtube-page .lc-empty-transcript-link:focus-visible, .lc-youtube-page .lc-study-notice button:focus-visible { outline: 2px solid #a3b1ff; outline-offset: 2px; }
 .lc-youtube-page .lc-empty-transcript-link:hover, .lc-youtube-page .lc-study-notice button:hover { background: #343b4c; }
 
 .lc-youtube-page.lc-studio-wait {

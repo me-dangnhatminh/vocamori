@@ -1,4 +1,26 @@
-export function VocabularyMarkup() {
+import { translateFixedUi } from "@lingora/shared";
+import { Button, Input, Text } from "@lingora/ui";
+import type { Ref } from "react";
+import { lucideIcon } from "../icons";
+import { initialVocabularyFilters, type VocabularyFilters, type VocabularyScope } from "../vocabulary-filters";
+
+const scopeLabels = { library: "Library", page: "On page", due: "Due" } as const;
+const vocabularyScopes: VocabularyScope[] = ["library", "page", "due"];
+
+interface VocabularyMarkupProps {
+  filters?: VocabularyFilters;
+  searchRef?: Ref<HTMLInputElement>;
+  onSearch?: (search: string) => void;
+  onScope?: (scope: VocabularyScope) => void;
+}
+
+export function VocabularyMarkup({
+  filters = initialVocabularyFilters,
+  searchRef,
+  onSearch,
+  onScope,
+}: VocabularyMarkupProps = {}) {
+  const ui = (label: string) => translateFixedUi(label, filters.language);
   return (
     <div className="panel-shell">
       <main className="panel-content">
@@ -66,26 +88,23 @@ export function VocabularyMarkup() {
               </div>
             </form>
           </div>
-          <nav className="sub-scope-bar" aria-label="Vocabulary view filter">
-            <button type="button" className="scope-pill active" data-vocab-scope="library" aria-pressed="true">
-              <span>{"Library"}</span>
-              {" "}
-              <span id="library-count" className="scope-count">{"0"}</span>
-            </button>
-            {" "}
-            <button type="button" className="scope-pill" data-vocab-scope="page" aria-pressed="false">
-              <span>{"On page"}</span>
-              {" "}
-              <span id="page-count" className="scope-count accent-count">{"0"}</span>
-            </button>
-            {" "}
-            <button type="button" className="scope-pill" data-vocab-scope="due" aria-pressed="false">
-              <span>{"Due"}</span>
-              {" "}
-              <span id="due-count" className="scope-count">{"0"}</span>
-            </button>
+          <nav className="sub-scope-bar" aria-label={ui("Vocabulary view filter")} data-vocabulary-react>
+            {vocabularyScopes.map(scope => (
+              <Button
+                key={scope}
+                variant="ghost"
+                size="sm"
+                className={filters.scope === scope ? "scope-pill active" : "scope-pill"}
+                data-vocab-scope={scope}
+                aria-pressed={filters.scope === scope}
+                rightIcon={<span id={`${scope}-count`} className={scope === "page" ? "scope-count accent-count" : "scope-count"}>{filters.counts[scope]}</span>}
+                onClick={() => onScope?.(scope)}
+              >
+                {ui(scopeLabels[scope])}
+              </Button>
+            ))}
           </nav>
-          <div id="scope-view-page" hidden={true}>
+          <div id="scope-view-page" hidden={filters.scope !== "page"}>
             <section className="site-access-card" aria-labelledby="site-allow-label">
               <label className="site-allow-top" htmlFor="site-toggle">
                 <strong id="site-allow-label">{"Always allow on"}</strong>
@@ -125,15 +144,21 @@ export function VocabularyMarkup() {
               </div>
             </section>
           </div>
-          <section className="library" id="library-section" aria-labelledby="library-title">
+          <section className="library" id="library-section" aria-labelledby="library-title" hidden={filters.scope === "page"}>
             <div className="list-section-header visually-hidden">
               <h2 id="library-title">{"All saved words"}</h2>
             </div>
-            <div className="search-box">
-              <label className="visually-hidden" htmlFor="word-search">{"Search saved words"}</label>
-              {" "}
-              <span data-lucide="search" className="search-icon" aria-hidden="true"></span>
-              <input id="word-search" type="search" placeholder="Search saved words" />
+            <div className="search-box" data-vocabulary-react>
+              <Input
+                ref={searchRef}
+                id="word-search"
+                type="search"
+                aria-label={ui("Search saved words")}
+                placeholder={ui("Search saved words")}
+                value={filters.search}
+                leftAddon={<span aria-hidden="true" dangerouslySetInnerHTML={{ __html: lucideIcon("search") }} />}
+                onChange={event => onSearch?.(event.currentTarget.value)}
+              />
             </div>
             <button type="button" id="toggle-word-selection" className="text-button" aria-pressed="false">{"Select multiple"}</button>
             <div id="batch-action-bar" className="batch-action-bar" hidden={true}>
@@ -144,9 +169,9 @@ export function VocabularyMarkup() {
             </div>
             <ul id="all-words" className="word-list"></ul>
             <button type="button" id="more-words" className="text-button" hidden={true}>{"Load more words"}</button>
-            <div id="library-empty" className="empty-state">
-              <p className="empty-title">{"Loading saved words…"}</p>
-              <p className="empty-hint"></p>
+            <div id="library-empty" className="empty-state" role="status" hidden={filters.empty.hidden} data-vocabulary-react>
+              <Text size="sm" weight="semibold" className="empty-title">{ui(filters.empty.title)}</Text>
+              {filters.empty.hint && <Text size="xs" tone="muted" className="empty-hint">{ui(filters.empty.hint)}</Text>}
             </div>
           </section>
         </div>

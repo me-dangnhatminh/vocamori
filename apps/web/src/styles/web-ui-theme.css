@@ -124,6 +124,14 @@
 
 /* Word lookup floats beside its clicked token, independent of the transcript scroller. */
 .lc-word-popover {
+  --color-bg-surface: var(--color-study-raised);
+  --color-border-default: var(--color-study-line-strong);
+  --color-text-primary: var(--color-study-text);
+  --color-action-primary: var(--color-study-accent);
+  --color-action-primary-hover: var(--color-study-accent-hover);
+  --color-action-on-primary: var(--color-study-on-accent);
+  --color-focus: var(--color-study-accent);
+  color-scheme: dark;
   position: fixed;
   z-index: 100;
   box-sizing: border-box;
@@ -170,10 +178,27 @@
 .lc-word-details blockquote { margin: 10px 0 0; color: var(--color-study-muted); font-size: 12px; font-style: italic; }
 .lc-word-context { display: grid; gap: 3px; margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--color-study-line); color: var(--color-study-secondary); font-size: 12px; }
 .lc-word-context small { color: var(--color-study-muted); font-size: 10px; font-weight: 750; letter-spacing: .1em; }
-.lc-word-popover-actions { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: flex-end; margin: 12px -20px -15px; padding: 12px 20px 15px; border-top: 1px solid var(--color-study-line); background: var(--color-study-surface); }
-.lc-word-save { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--color-study-accent); color: var(--color-study-on-accent); font-size: 12px; font-weight: 700; }
-.lc-word-save:hover:not(:disabled) { background: var(--color-study-accent-hover); }
-.lc-word-save:disabled { opacity: .7; cursor: default; }
+.lc-word-popover-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin: 12px -20px -15px;
+  padding: 12px 20px 15px;
+  border-top: 1px solid var(--color-study-line);
+  background: var(--color-study-surface);
+}
+.lc-word-popover-actions label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--color-study-secondary);
+  font-size: var(--font-size-xs);
+}
+.lc-word-popover-actions .lg-select { min-width: 0; }
 
 /* A compact menu in the focused YouTube workspace header. */
 .lc-youtube-page .lc-youtube-nav-menu { position: relative; display: block; flex: none; }
@@ -304,7 +329,7 @@
 .lingora-undo-btn:hover { background: var(--color-study-hover); }
 
 /* Explicit light appearance for Learning Center. The player itself stays dark. */
-:root[data-theme="light"] :is(.lc-home-page, .lc-learning-page, .lc-youtube-page) {
+:root[data-theme="light"] :is(.lc-home-page, .lc-learning-page, .lc-youtube-page, .lc-word-popover) {
   --color-study-page: var(--color-study-light-page);
   --color-study-workspace: var(--color-study-light-workspace);
   --color-study-surface: var(--color-study-light-surface);
@@ -328,7 +353,7 @@
   .shadow-evaluation-card, .hud-pill, .lc-dictation-target, .lc-dictation-input, .lc-transcript-import :is(textarea, input, select),
   .lc-rate-select select, .lc-controls-right :is(.lc-cue-settings, .yt-mode-picker)[open] > summary,
   .lc-controls-right .yt-mode-picker > summary, .yt-mode-picker .yt-mode-switcher, .lc-cue-settings .subtitle-config-bar,
-  .lc-back-to-active, .lc-word-popover-actions select, .lc-empty-transcript-link) {
+  .lc-back-to-active, .lc-empty-transcript-link) {
   background: var(--color-study-raised);
   color: var(--color-study-text);
   border-color: var(--color-study-line-strong);

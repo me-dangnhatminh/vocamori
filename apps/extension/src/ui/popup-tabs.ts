@@ -1,4 +1,4 @@
-export function mountPopupTabs(root: Document) {
+export function mountPopupTabs(root: Document, options?: AddEventListenerOptions) {
   root.querySelectorAll<HTMLElement>("[data-popup-tab]").forEach(btn => {
     btn.addEventListener("click", () => {
       const target = btn.dataset.popupTab;
@@ -11,7 +11,7 @@ export function mountPopupTabs(root: Document) {
       root.querySelectorAll<HTMLElement>("[data-popup-view]").forEach(view => {
         view.hidden = view.dataset.popupView !== target;
       });
-    });
+    }, options);
   });
 
   root.querySelector<HTMLElement>(".popup-tabs")?.addEventListener("keydown", event => {
@@ -23,6 +23,6 @@ export function mountPopupTabs(root: Document) {
       : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
     tabs[index]?.click();
     tabs[index]?.focus();
-  });
+  }, options);
 
 }

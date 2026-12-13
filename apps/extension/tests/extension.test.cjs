@@ -21,6 +21,7 @@ function readExtension(name) {
       const { outputFiles } = buildSync({
         stdin: { contents: `import { ${start} } from "./${file}"; ${start}();`, resolveDir: root },
         bundle: true, write: false, format: "iife", platform: "browser", target: "chrome116",
+        loader: { ".css": "text" },
         define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
       });
       fixtures.set(name, outputFiles[0].text);

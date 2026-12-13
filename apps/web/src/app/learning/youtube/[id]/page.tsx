@@ -1,9 +1,11 @@
 "use client";
 
 import { evaluateDictationAttempt, evaluateShadowingAttempt, segmentCaptionTokens, resolveSpeechLocale, vocabularyIdentity,
-  SUPPORTED_LANGUAGES } from "@lingora/shared";
+  DEFAULT_DECK_NAME, SUPPORTED_LANGUAGES } from "@lingora/shared";
 import type { DictationEvaluationResult, LearningSubtitleCue, SavedSentence, SavedWord, ShadowingEvaluationResult,
   SubtitleLanguageMode } from "@lingora/shared";
+import { Button, Select } from "@lingora/ui";
+import "@lingora/ui/styles.css";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -62,8 +64,8 @@ function DictationMask({ source, attempt, hintCount }: { source: string; attempt
 }
 
 type WordLookup = {
-  word: string; context: string; phonetic: string; audioUrl: string; partOfSpeech: string;
-  translation: string; definition: string; example: string; loading: boolean; saved: boolean; error: string;
+  word: string; context: string; timestampMs: number; phonetic: string; audioUrl: string; partOfSpeech: string;
+  translation: string; definition: string; example: string; loading: boolean; saving: boolean; saved: boolean; error: string;
 };
 type LookupPosition = { left: number; top: number; maxHeight: number };
 
@@ -123,7 +125,8 @@ function YouTubeLearningPageContent() {
   const [storedVideoSentences, setSavedVideoSentences] = useState<SavedSentence[]>([]);
   const savedVideoWords = useMemo(() => storedVideoWords.filter(item => !undoDeletion.isPending("words", item.id)), [storedVideoWords, undoDeletion]);
   const savedVideoSentences = useMemo(() => storedVideoSentences.filter(item => !undoDeletion.isPending("sentences", item.id)), [storedVideoSentences, undoDeletion]);
-  const [saveDecks, setSaveDecks] = useState<string[]>(["My words"]);
+  const [saveDecks, setSaveDecks] = useState<string[]>([DEFAULT_DECK_NAME]);
+  const activeDeck = preferences.activeDeck || DEFAULT_DECK_NAME;
   const [sidebarPercent, setSidebarPercent] = useState(36.07);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const resizingSidebar = useRef(false);
@@ -160,6 +163,8 @@ function YouTubeLearningPageContent() {
   const [transcriptDetached, setTranscriptDetached] = useState(false);
   const shadowResultRef = useRef<HTMLDivElement | null>(null);
   const lookupRequest = useRef<AbortController | null>(null);
+  const savingLookups = useRef(new Set<AbortController>());
+  const deckSelectionRevision = useRef(0);
   const lookupTrigger = useRef<HTMLButtonElement | null>(null);
   const lookupPopup = useRef<HTMLElement | null>(null);
   const [lookupPosition, setLookupPosition] = useState<LookupPosition | null>(null);
@@ -408,7 +413,7 @@ function YouTubeLearningPageContent() {
       const result = await response.json() as { decks?: Array<{ name: string }> };
       if (active && response.ok && Array.isArray(result.decks)) setSaveDecks(result.decks.map(deck => deck.name));
     })().catch(() => {});
-    return () => { active = false; setSaveDecks(["My words"]); };
+    return () => { active = false; setSaveDecks([DEFAULT_DECK_NAME]); };
   }, [getAccessToken, user?.id, lookup?.word]);
   useEffect(() => {
     const ids = cues.filter(cue => savedVideoSentences.some(sentence =>
@@ -597,14 +602,14 @@ function YouTubeLearningPageContent() {
   }
   async function lookupWord(raw: string) {
     const word = raw.replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, "");
-    if (!word || word.length > 100) return;
+    if (!word || word.length > 100 || !cue) return;
     player?.pauseVideo();
     lookupRequest.current?.abort();
     const controller = new AbortController();
     lookupRequest.current = controller;
     setLookupPosition(null);
-    const base: WordLookup = { word, context: cue?.sourceText || "", phonetic: "", audioUrl: "", partOfSpeech: "",
-      translation: "", definition: "", example: "", loading: true,
+    const base: WordLookup = { word, context: cue.sourceText, timestampMs: cue.startMs, phonetic: "", audioUrl: "", partOfSpeech: "",
+      translation: "", definition: "", example: "", loading: true, saving: false,
       saved: savedVideoWords.some(item => item.word.toLocaleLowerCase() === word.toLocaleLowerCase()), error: "" };
     setLookup(base);
     try {
@@ -634,25 +639,45 @@ function YouTubeLearningPageContent() {
     }
   }
   async function saveLookupWord() {
-    if (!lookup || !cue) return;
+    const request = lookupRequest.current;
+    if (!lookup || !request || request.signal.aborted || lookup.loading || lookup.saved || savingLookups.current.has(request)) return;
     const generation = viewScope.current.generation;
-    const selectedWord = lookup.word;
+    const isCurrentLookup = () => lookupRequest.current === request && !request.signal.aborted && viewScope.current.generation === generation;
+    savingLookups.current.add(request);
+    setLookup({ ...lookup, saving: true, error: "" });
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Sign in again to save this word.");
+      if (viewScope.current.generation !== generation) return;
       await undoDeletion.prepareWordSave({ word: lookup.word, sourceLanguage, targetLanguage, partOfSpeech: lookup.partOfSpeech || "unknown" });
+      if (viewScope.current.generation !== generation) return;
       const response = await fetch("/api/words", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ word: lookup.word, context: cue.sourceText, translation: lookup.translation, phonetic: lookup.phonetic,
+        body: JSON.stringify({ word: lookup.word, context: lookup.context, translation: lookup.translation, phonetic: lookup.phonetic,
           partOfSpeech: lookup.partOfSpeech || "unknown", sourceLanguage, targetLanguage,
-          url: `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(cue.startMs / 1000)}s`,
-          savedAt: Date.now(), deck: preferences.activeDeck || "My words" }) });
+          url: `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(lookup.timestampMs / 1000)}s`,
+          savedAt: Date.now(), deck: activeDeck }) });
       if (!response.ok) throw new Error("Unable to save word.");
       if (viewScope.current.generation !== generation) return;
-      setLookup(value => value?.word === selectedWord ? { ...value, saved: true, error: "" } : value);
+      setLookup(value => value && isCurrentLookup() ? { ...value, saved: true } : value);
       setWordsRevision(value => value + 1);
     } catch (failure) {
-      if (viewScope.current.generation === generation) setLookup(value => value?.word === selectedWord
+      setLookup(value => value && isCurrentLookup()
         ? { ...value, error: failure instanceof Error ? failure.message : "Unable to save word." } : value);
+    } finally {
+      savingLookups.current.delete(request);
+      setLookup(value => value && isCurrentLookup() ? { ...value, saving: false } : value);
+    }
+  }
+
+  async function selectLookupDeck(deck: string) {
+    const generation = viewScope.current.generation;
+    const revision = ++deckSelectionRevision.current;
+    try {
+      await updatePreferences({ activeDeck: deck });
+    } catch {
+      if (viewScope.current.generation === generation && deckSelectionRevision.current === revision) {
+        setError("Unable to sync the selected Deck.");
+      }
     }
   }
   function wordButtons(text: string) {
@@ -952,6 +977,7 @@ function YouTubeLearningPageContent() {
   const secondaryText = cue ? secondaryLanguage === sourceLanguage ? cue.sourceText
     : translations[`${cue.id}:${secondaryLanguage}`] || "Translating…" : "";
   const hideAnswer = practiceMode === "dictation" && !result;
+  const lookupDeckOptions = [...new Set([...saveDecks, activeDeck])].map(deck => ({ value: deck, label: deck }));
   return <main className={`lc-shell lc-youtube-page${practiceMode === "shadowing" ? " lc-shadowing-page" : ""}`}>
     <header className="lc-topbar lc-youtube-heading">
       <div className="lc-youtube-heading-main"><Link href="/learning/youtube" aria-label={ui("Back to YouTube videos")} className="lc-study-back"><ArrowLeft aria-hidden="true" size={18} /></Link>
@@ -1315,13 +1341,16 @@ function YouTubeLearningPageContent() {
           </div>
         </details>}
         <div className="lc-word-popover-actions">
-          <label>{ui("Save to Deck")} <select value={preferences.activeDeck} onChange={event => { void updatePreferences({ activeDeck: event.target.value }).catch(() => setError("Unable to sync the selected Deck.")); }}>
-            {[...new Set([...saveDecks, preferences.activeDeck])].map(deck => <option key={deck} value={deck}>{deck}</option>)}
-          </select></label>
-          <button type="button" className="lc-word-save" disabled={lookup.saved || lookup.loading} onClick={() => void saveLookupWord()}>
-            {lookup.saved ? <Check aria-hidden="true" size={15} /> : <Bookmark aria-hidden="true" size={15} />}
-            {lookup.saved ? ui("Saved") : ui("Save word")}
-          </button>
+          <label>
+            {ui("Save to Deck")}
+            <Select size="sm" value={activeDeck} options={lookupDeckOptions}
+              onChange={event => void selectLookupDeck(event.target.value)} />
+          </label>
+          <Button size="sm" className="lc-word-save" disabled={lookup.saved} loading={lookup.saving}
+            leftIcon={lookup.saved ? <Check aria-hidden="true" size={15} /> : <Bookmark aria-hidden="true" size={15} />}
+            onClick={() => void saveLookupWord()}>
+            {lookup.saving ? t(uiLanguage, "saving") : lookup.saved ? ui("Saved") : ui("Save word")}
+          </Button>
         </div>
       </>}
     </section>, document.body)}

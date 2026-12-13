@@ -63,7 +63,7 @@ test("web and extension consume the shared design tokens", () => {
   assert.equal(packageJson.dependencies["@lingora/ui"], "workspace:*");
   assert.match(tokens, /--color-bg-surface/);
   assert.match(webLayout, /@lingora\/ui\/tokens\.css/);
-  assert.match(popup, /@lingora\/ui\/tokens\.css/);
+  assert.match(popup, /@lingora\/ui\/styles\.css/);
 });
 
 test("extension runtime source stays in TypeScript and icons stay inside the UI bundle", () => {

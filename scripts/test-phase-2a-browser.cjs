@@ -37,13 +37,13 @@ function stop(processHandle) {
   catch { /* The process already exited. */ }
 }
 
-async function waitFor(check, timeout = 20000) {
+async function waitFor(check, timeout = 20000, description = "a browser condition") {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     try { const value = await check(); if (value) return value; } catch { /* Wait for startup or navigation. */ }
     await delay(100);
   }
-  throw new Error("Timed out waiting for a browser condition");
+  throw new Error(`Timed out waiting for ${description}`);
 }
 
 async function cdp(url) {
@@ -69,6 +69,46 @@ async function cdp(url) {
     return result.result.value;
   };
   return { call, evaluate, on: (method, callback) => events.set(method, callback) };
+}
+
+async function pressKey(tab, key, windowsVirtualKeyCode) {
+  const params = { key, code: key, windowsVirtualKeyCode };
+  await tab.call("Input.dispatchKeyEvent", { type: "keyDown", ...params, ...(key === "Enter" ? { text: "\r" } : {}) });
+  await tab.call("Input.dispatchKeyEvent", { type: "keyUp", ...params });
+}
+
+function setSearch(tab, selector, value) {
+  return tab.evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(selector)});
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+  })()`);
+}
+
+function fitsViewport(tab, selectors) {
+  return tab.evaluate(`${JSON.stringify(selectors)}.every(selector => {
+    const bounds = document.querySelector(selector)?.getBoundingClientRect();
+    return bounds?.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth + 1;
+  })`);
+}
+
+async function assertFieldThemes(tab, selector) {
+  const getTheme = () => tab.evaluate('document.documentElement.getAttribute("data-theme")');
+  const setTheme = value => tab.evaluate(`(() => {
+    const theme = ${JSON.stringify(value)};
+    if (theme === null) document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.dataset.theme = theme;
+  })()`);
+  const background = () => tab.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backgroundColor`);
+  const original = await getTheme();
+  try {
+    await setTheme("light");
+    const light = await background();
+    await setTheme("dark");
+    assert.notEqual(await background(), light, `${selector} resolves each theme's field surface`);
+  } finally {
+    await setTheme(original);
+  }
 }
 
 function localConfig() {
@@ -150,10 +190,13 @@ async function main() {
   await waitFor(() => page.evaluate('location.pathname === "/learning/youtube/pcOxhdu5gh8"'));
   console.log("PASS: YouTube catalog validates and opens a submitted video URL.");
   const homeFixture = `<!doctype html><html><head><style>
-    body{margin:0;background:#222}.preview-card{width:320px;height:180px;position:relative}
+    :root{--color-bg-surface:magenta;--color-study-surface:magenta}
+    body{margin:0;background:#222}.preview-card{width:min(320px,100%);height:180px;position:relative}
     .preview-card video{width:100%;height:100%}.ytp-caption-window-container{position:absolute;bottom:24px;left:0;right:0}
-  </style></head><body><div class="preview-card"><video></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment">Preview card caption must stay native</span></div></div></body></html>`;
+  </style></head><body><div class="preview-card"><video></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment">Preview card caption must stay native</span></div></div>
+  <p id="bubble-fixture" style="color:white">Exemplary</p></body></html>`;
   const watchFixture = `<!doctype html><html><head><style>
+    :root{--color-study-text:magenta;--radius-pill:0px}
     *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#202020;color:#fff;font:14px Arial}
     ytd-watch-flexy{display:block;width:min(960px,calc(100vw - 32px));margin:24px auto}
     #movie_player{position:relative;width:100%;height:auto;aspect-ratio:16/9;background:#000;overflow:hidden}
@@ -182,6 +225,32 @@ async function main() {
   await delay(250);
   assert.equal(await page.evaluate('!!document.querySelector("#lingora-extension-root")'), false,
     "YouTube home preview captions must not mount Lingora");
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 720, deviceScaleFactor: 1, mobile: false });
+  await waitFor(() => page.evaluate('!!document.querySelector("#lingora-web-tools-root")?.shadowRoot'));
+  await page.evaluate(`(() => {
+    document.documentElement.dataset.theme = "light";
+    const prompt = document.querySelector("#bubble-fixture");
+    const selection = getSelection();
+    selection.selectAllChildren(prompt);
+    prompt.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  })()`);
+  const bubbleHost = 'document.querySelector("#lingora-web-tools-root").shadowRoot';
+  await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector(".selection-trigger.open")`));
+  await page.evaluate(`${bubbleHost}.querySelector(".selection-trigger").click()`);
+  await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector(".bubble.open")`));
+  assert.equal(await page.evaluate(`getComputedStyle(${bubbleHost}.querySelector(".bubble")).backgroundColor`), "rgb(255, 255, 255)");
+  assert.equal(await page.evaluate(`(() => {
+    const bubble = ${bubbleHost}.querySelector(".bubble");
+    const rect = bubble.getBoundingClientRect();
+    return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth;
+  })()`), true, "Word bubble fits a 320px viewport");
+  await page.evaluate('document.documentElement.dataset.theme = "dark"');
+  await waitFor(() => page.evaluate(`getComputedStyle(${bubbleHost}.querySelector(".bubble")).backgroundColor === "rgb(24, 27, 34)"`));
+  assert.equal(await page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--color-bg-surface").trim()'), "magenta",
+    "Lingora tokens must stay scoped to its own Shadow DOM");
+  await page.call("Emulation.clearDeviceMetricsOverride");
+  console.log("PASS: Web bubble resolves light and dark shared tokens inside Shadow DOM on a narrow page.");
+
   await page.call("Page.navigate", { url: "https://www.youtube.com/watch?v=abcdefghijk" });
   await waitFor(() => page.evaluate('document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot?.textContent.includes("Hello captured subtitle")'));
   assert.equal(await page.evaluate('document.querySelector("#lingora-extension-root").parentElement.id'), "movie_player",
@@ -189,6 +258,16 @@ async function main() {
   const scopedCaptionText = await page.evaluate('document.querySelector("#lingora-extension-root").shadowRoot.textContent');
   assert.match(scopedCaptionText, /Hello captured subtitle/);
   assert.doesNotMatch(scopedCaptionText, /Preview card caption|Adjacent preview caption/);
+  assert.deepEqual(await page.evaluate(`(() => {
+    const shadow = document.querySelector("#lingora-extension-root").shadowRoot;
+    const caption = shadow.children[1];
+    const button = shadow.querySelector(".hud-btn:not(.active)");
+    const styles = getComputedStyle(button);
+    return { caption: caption.classList.contains("caption"), lineCount: caption.children.length,
+      original: caption.children[0]?.classList.contains("original"), translation: caption.children[1]?.classList.contains("translation"),
+      color: styles.color, radius: styles.borderTopLeftRadius };
+  })()`), { caption: true, lineCount: 2, original: true, translation: true, color: "rgb(242, 244, 248)", radius: "999px" },
+  "Media HUD uses scoped shared tokens and keeps the caption child structure");
   console.log("PASS: YouTube preview cards are ignored and captions are read from the main watch player only.");
 
   const assertPlayerGeometry = async label => {
@@ -311,6 +390,7 @@ async function main() {
     };
   })();`;
   await studio.call("Page.enable");
+  await studio.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 750, deviceScaleFactor: 1, mobile: false });
   await studio.call("Page.addScriptToEvaluateOnNewDocument", { source: lookupFixture });
   await studio.evaluate(lookupFixture);
   await studio.evaluate(`(() => {
@@ -328,13 +408,28 @@ async function main() {
     })()`);
     throw new Error(`Studio lookup did not become ready: ${JSON.stringify(state)}`, { cause: error });
   }
+  assert.equal(await studio.evaluate('document.querySelector(".lc-word-popover select.lg-select").value'), "My words",
+    "Studio recognizes the default Deck in the shared selector");
+  assert.equal(await fitsViewport(studio, [".lc-word-popover select.lg-select", ".lc-word-save.lg-btn"]), true);
+  await assertFieldThemes(studio, ".lc-word-popover .lg-select");
   await studio.evaluate(`(() => { window.speechSynthesis.speak = utterance => { window.testSpeechLocale = utterance.lang; }; document.querySelector('.lc-word-phonetic button').click(); })()`);
   assert.equal(await studio.evaluate('window.testSpeechLocale'), 'en-US', "Studio lookup falls back to speech when dictionary audio is absent");
   await studio.evaluate(`(() => {const select=document.querySelector('.lc-word-popover select');select.value='Browser deck';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await waitFor(() => studio.evaluate('document.querySelector(".lc-word-popover select")?.value === "Browser deck"'));
-  await studio.evaluate('document.querySelector(".lc-word-save").click()');
+  await waitFor(async () => (await (await fetch(`${webOrigin}/api/preferences`, { headers: { authorization } })).json()).settings?.activeDeck === "Browser deck");
+  assert.ok(!(await words()).some(entry => entry.word.toLowerCase() === "hello"), "Changing Studio's Deck does not save a word");
+  await studio.evaluate('document.querySelector(".lc-word-popover select").focus()');
+  await pressKey(studio, "Tab", 9);
+  assert.equal(await studio.evaluate('document.activeElement.matches(".lc-word-save:focus-visible")'), true);
+  assert.equal(await studio.evaluate(`(() => {
+    const button = document.activeElement.getBoundingClientRect();
+    const panel = document.querySelector(".lc-word-popover").getBoundingClientRect();
+    return button.top >= panel.top && button.bottom <= Math.min(panel.bottom, innerHeight);
+  })()`), true, "The focused Save button remains inside the popover and visible viewport");
+  await pressKey(studio, "Enter", 13);
   await waitFor(async () => (await words()).some(entry => entry.word.toLowerCase() === "hello" && entry.deck === "Browser deck"));
-  console.log("PASS: Studio saves a lookup into the selected Deck.");
+  await studio.call("Emulation.clearDeviceMetricsOverride");
+  console.log("PASS: Studio synchronizes the shared Deck selector and saves to it by keyboard at 320px.");
 
   await page.evaluate('Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()');
   const secondStudioTarget = await waitFor(async () => (await targets()).find(target => target.type === "page" && target.id !== studioTarget.id && target.url.includes("/learning/youtube/zyxwvutsrqp?t=22")));
@@ -391,6 +486,7 @@ async function main() {
 
   const popupTarget = await (await fetch(`${endpoint}/json/new?chrome-extension://${extensionId}/popup.html`, { method: "PUT" })).json();
   const popup = await cdp(popupTarget.webSocketDebuggerUrl);
+  await popup.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 750, deviceScaleFactor: 1, mobile: false });
   await waitFor(() => popup.evaluate('!!document.querySelector("#quick-lookup-form")'));
   // Hold the first deck response to exercise overlapping lookups deterministically.
   await popup.evaluate(`(() => { const send=chrome.runtime.sendMessage.bind(chrome.runtime); let deckCalls=0;
@@ -404,19 +500,27 @@ async function main() {
   await popup.evaluate(`(() => { const input=document.querySelector('#quick-lookup-input'); input.value='first'; document.querySelector('#quick-lookup-form').requestSubmit(); })()`);
   await waitFor(() => popup.evaluate('typeof window.releaseFirstLookup === "function"'));
   await popup.evaluate(`(() => { const input=document.querySelector('#quick-lookup-input'); input.value='second'; document.querySelector('#quick-lookup-form').requestSubmit(); })()`);
-  await waitFor(() => popup.evaluate('document.querySelectorAll(".ql-save-btn").length === 1'));
+  await waitFor(() => popup.evaluate('document.querySelectorAll(".ql-save-btn.lg-btn").length === 1'));
   await popup.evaluate('window.releaseFirstLookup()');
   await delay(50);
   assert.equal(await popup.evaluate('document.querySelectorAll(".ql-save-btn").length'), 1, "A delayed lookup must not add stale controls");
   assert.equal(await popup.evaluate('document.querySelector(".ql-head strong").textContent'), "second");
   assert.equal(await popup.evaluate('document.querySelector(".ql-phonetic").textContent'), "/test/");
+  assert.equal(await popup.evaluate('document.querySelector(".ql-deck-select.lg-select").value'), "My words");
   await popup.call("Page.reload");
   await waitFor(() => popup.evaluate('!!document.querySelector("#quick-lookup-form")'));
-  // Only the external lookup is stubbed; Deck selection and saving use the real worker and API.
+  // Stub the external lookup and one rejected save. The retry uses the real worker and API.
   await popup.evaluate(`(() => { const send = chrome.runtime.sendMessage.bind(chrome.runtime);
-    chrome.runtime.sendMessage = (message, ...args) => message.type === 'lookup-word'
-      ? queueMicrotask(() => args[0]({translation:'nghĩa kiểm thử',phonetic:'',lemma:'',definitions:[{example:'A real example.'}]}))
-      : message.type === 'save-word' ? send(message, response => {window.testSaveResponse=response;args[0](response);}) : send(message,...args);
+    window.rejectNextLookupSave = true;
+    chrome.runtime.sendMessage = (message, ...args) => {
+      if (message.type === 'lookup-word') return queueMicrotask(() => args[0]({translation:'nghĩa kiểm thử',phonetic:'',lemma:'',definitions:[{example:'A real example.'}]}));
+      if (message.type !== 'save-word') return send(message,...args);
+      if (window.rejectNextLookupSave) {
+        window.rejectNextLookupSave = false;
+        return queueMicrotask(() => args[0]({error:'Unable to save word. Please try again.'}));
+      }
+      return send(message, response => { window.testSaveResponse=response; args[0](response); });
+    };
   })()`);
   await popup.evaluate(`document.querySelector('[data-popup-tab="lookup"]').click(); document.querySelector('#quick-lookup-input').value='browserlookup'; document.querySelector('#quick-lookup-form').requestSubmit()`);
   await waitFor(() => popup.evaluate('[...document.querySelectorAll(".ql-deck-select option")].some(option=>option.value==="Browser deck")'));
@@ -425,7 +529,21 @@ async function main() {
   assert.equal((await words()).some(entry => entry.word === "browserlookup"), false, "Choosing a Deck must not save the word");
   await popup.evaluate(`(() => { const select=document.querySelector('.ql-deck-select');select.value='Browser deck';select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
   await waitFor(() => popup.evaluate('(async()=> (await chrome.storage.sync.get("activeDeck")).activeDeck === "Browser deck")()'));
+  await waitFor(async () => (await (await fetch(`${webOrigin}/api/preferences`, { headers: { authorization } })).json()).settings?.activeDeck === "Browser deck");
+  assert.equal(await fitsViewport(popup, [".ql-deck-select.lg-select", ".ql-save-btn.lg-btn"]), true);
+  await assertFieldThemes(popup, ".ql-deck-select");
+  assert.equal(await popup.evaluate('document.querySelector(".ql-deck-select").getAttribute("aria-label")'), "Save to Deck");
+  await popup.evaluate('chrome.storage.sync.set({uiLanguage:"vi"})');
+  await waitFor(() => popup.evaluate('document.querySelector(".ql-deck-select")?.getAttribute("aria-label") === "Lưu vào Deck"'));
   await popup.evaluate('document.querySelector(".ql-save-btn").click()');
+  await waitFor(() => popup.evaluate('document.body.innerText.includes("Vui lòng thử lại") && !document.querySelector(".ql-save-btn").disabled'));
+  assert.equal(await popup.evaluate('document.querySelector(".ql-deck-select:not(:disabled)").value'), "Browser deck");
+  await popup.evaluate('chrome.storage.sync.set({uiLanguage:"en"})');
+  await waitFor(() => popup.evaluate('document.querySelector(".ql-deck-select")?.getAttribute("aria-label") === "Save to Deck"'));
+  await popup.evaluate('document.querySelector(".ql-deck-select").focus()');
+  await pressKey(popup, "Tab", 9);
+  assert.equal(await popup.evaluate('document.activeElement.matches(".ql-save-btn:focus-visible")'), true);
+  await pressKey(popup, "Enter", 13);
   await waitFor(() => popup.evaluate('!!window.testSaveResponse'));
   assert.equal(await popup.evaluate('window.testSaveResponse.error || ""'), "", "Popup save should succeed");
   await waitFor(async () => (await words()).some(entry => entry.word === "browserlookup" && entry.deck === "Browser deck"));
@@ -434,26 +552,70 @@ async function main() {
   await popup.evaluate(`(() => { document.querySelector('[data-popup-tab="shelf"]').click(); const input=document.querySelector('#word-search'); input.value='nghĩa kiểm thử'; input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
   await waitFor(() => popup.evaluate('document.querySelector("#words .word-meaning")?.textContent === "nghĩa kiểm thử"'));
   assert.match(await popup.evaluate('document.querySelector("#words").textContent'), /browserlookup/, "Popup search includes the saved translation");
-  console.log("PASS: Popup selects a Deck and displays and searches the saved meaning and example.");
+  console.log("PASS: Popup synchronizes the Deck, localizes controls, retries a failed save by keyboard, and displays the saved lookup.");
+
+  const offlineWorkerTarget = await waitFor(async () => (await targets()).find(target => target.type === "service_worker" && target.url === `chrome-extension://${extensionId}/background.js`));
+  const offlineWorker = await cdp(offlineWorkerTarget.webSocketDebuggerUrl);
+  await offlineWorker.evaluate(`(() => {
+    self.fixtureFetch = self.fetch;
+    self.fetch = (url, options) => new URL(url).pathname === '/api/words' && options?.method === 'POST'
+      ? Promise.reject(new TypeError('Failed to fetch')) : self.fixtureFetch(url, options);
+  })()`);
+  try {
+    await popup.evaluate(`document.querySelector('[data-popup-tab="lookup"]').click();
+      document.querySelector('#quick-lookup-input').value='queuedlookup';
+      document.querySelector('#quick-lookup-form').requestSubmit()`);
+    await waitFor(() => popup.evaluate('document.querySelector(".ql-deck-select")?.value === "Browser deck"'));
+    await popup.evaluate('window.testSaveResponse = null; document.querySelector(".ql-save-btn").click()');
+    await waitFor(() => popup.evaluate('window.testSaveResponse?.pending && document.body.innerText.includes("Saved locally")'));
+    const queued = await popup.evaluate(`(async () => (await chrome.storage.local.get('savedWords')).savedWords
+      .find(item => item.word === 'queuedlookup'))()`);
+    assert.equal(queued.deck, "Browser deck");
+    assert.equal(queued.ownerId, session.userId);
+    assert.ok(!(await words()).some(entry => entry.word === "queuedlookup"));
+  } finally {
+    await offlineWorker.evaluate('self.fetch = self.fixtureFetch; delete self.fixtureFetch; true');
+  }
+  await popup.evaluate('chrome.runtime.sendMessage({type:"list-words"})');
+  await waitFor(async () => (await words()).some(entry => entry.word === "queuedlookup" && entry.deck === "Browser deck"));
+  console.log("PASS: Popup saves offline to the selected Deck and the same queue syncs on reconnect.");
 
   const japanese = await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify({ word: "日本語", lemma: "日本語", partOfSpeech: "unknown", context: "", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "ja", targetLanguage: "vi" }) });
   assert.equal(japanese.status, 200);
   const panelTarget = await (await fetch(`${endpoint}/json/new?chrome-extension://${extensionId}/vocabulary.html`, { method: "PUT" })).json();
   const panel = await cdp(panelTarget.webSocketDebuggerUrl);
+  await panel.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 750, deviceScaleFactor: 1, mobile: false });
   await waitFor(() => panel.evaluate('location.protocol === "chrome-extension:" && !!document.body'));
   await waitFor(() => panel.evaluate('document.querySelectorAll("#all-words .word-card").length > 0'));
+  assert.equal(await fitsViewport(panel, ["#word-search.lg-input", ".sub-scope-bar"]), true);
+  await assertFieldThemes(panel, "#word-search");
+  assert.equal(await panel.evaluate('document.querySelector("#word-search").getAttribute("aria-label")'), "Search saved words");
   await panel.evaluate(`(() => { const send=chrome.runtime.sendMessage.bind(chrome.runtime); chrome.runtime.sendMessage=(message,...args) => message.type==='lookup-word' ? queueMicrotask(()=>args[0]({translation:'tiếng Nhật',definitions:[]})) : send(message,...args); window.speechSynthesis.speak = utterance => { window.testSpeechLocale = utterance.lang; }; })()`);
   await waitFor(() => panel.evaluate(`[...document.querySelectorAll('#all-words .word-card')].some(row=>row.textContent.includes('日本語'))`));
   await panel.evaluate(`[...document.querySelectorAll('#all-words .word-card')].find(row=>row.textContent.includes('日本語')).querySelector('.word-expand').click()`);
   await waitFor(() => panel.evaluate(`[...document.querySelectorAll('#all-words .word-card')].find(row=>row.textContent.includes('日本語'))?.querySelector('.pronunciation button')`));
   await panel.evaluate(`[...document.querySelectorAll('#all-words .word-card')].find(row=>row.textContent.includes('日本語')).querySelector('.pronunciation button').click()`);
   assert.equal(await panel.evaluate('window.testSpeechLocale'), 'ja-JP', "Side Panel speaks a saved word in its own language");
-  await panel.evaluate(`(() => { document.querySelector('#toggle-word-selection').click(); const box=document.querySelector('#all-words input[type=checkbox]'); box.checked=true; box.dispatchEvent(new Event('change',{bubbles:true})); const search=document.querySelector('#word-search'); search.value='no matching word 9dbf4e'; search.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await panel.evaluate(`(() => { document.querySelector('#toggle-word-selection').click(); const box=document.querySelector('#all-words input[type=checkbox]'); box.checked=true; box.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await setSearch(panel, "#word-search", "no matching word 9dbf4e");
+  await waitFor(() => panel.evaluate('document.querySelector("#library-empty:not([hidden]) .lg-text.empty-title")?.textContent === "No matches."'));
   assert.equal(await panel.evaluate('document.querySelector("#batch-delete").disabled'), true, "Hidden selected words must not be processed");
+  await panel.evaluate('chrome.storage.sync.set({uiLanguage: "vi"})');
+  await waitFor(() => panel.evaluate('document.querySelector("#word-search")?.getAttribute("aria-label") === "Tìm từ đã lưu"'));
+  assert.match(await panel.evaluate('document.querySelector(".lg-text.empty-title").textContent'), /Không tìm thấy/);
+  assert.equal(await panel.evaluate('document.querySelector("#word-search").value'), "no matching word 9dbf4e");
+  await panel.evaluate('chrome.storage.sync.set({uiLanguage: "en"})');
+  await waitFor(() => panel.evaluate('document.querySelector("#word-search")?.getAttribute("aria-label") === "Search saved words"'));
   await panel.evaluate('document.querySelector("[data-vocab-scope=page]").click()');
+  await waitFor(() => panel.evaluate('document.querySelector(".lg-btn[data-vocab-scope=page]")?.getAttribute("aria-pressed") === "true"'));
   assert.equal(await panel.evaluate('document.querySelectorAll("#page-words input[type=checkbox]").length'), 0, "On-page words cannot expose selection controls");
   assert.equal(await panel.evaluate('document.querySelector("#batch-action-bar").hidden'), true);
-  await panel.evaluate(`(() => { document.querySelector('[data-vocab-scope=library]').click(); const search=document.querySelector('#word-search'); search.value=''; search.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await panel.evaluate('document.querySelector("#bento-open-library").click()');
+  await waitFor(() => panel.evaluate('document.activeElement.id === "word-search"'));
+  await setSearch(panel, "#word-search", "");
+  await waitFor(() => panel.evaluate('document.querySelectorAll("#all-words .word-card").length > 0'));
+  await panel.call("Emulation.clearDeviceMetricsOverride");
+  console.log("PASS: Side Panel shared filters preserve scope, selection, and the search term across both languages at 320px.");
   const word = `undo${randomUUID().replaceAll("-", "").slice(0, 10)}`;
   const saved = await fetch(`${webOrigin}/api/words`, { method: "POST", headers: { "content-type": "application/json", authorization },
     body: JSON.stringify({ word, context: "", url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" }) });
@@ -505,22 +667,24 @@ async function main() {
   await panel.evaluate(`chrome.storage.local.set({rejectedSyncItems:[{kind:'word',ownerId:${JSON.stringify(session.userId)},error:'Invalid word',item:{word:'',context:'',url:'chrome-extension://test/popup.html',deck:'My words',savedAt:1,ownerId:${JSON.stringify(session.userId)},sourceLanguage:'en',targetLanguage:'vi'}}]})`);
   await panel.call("Page.enable");
   await panel.call("Page.reload");
-  await waitFor(() => panel.evaluate('!!document.querySelector("#inspect-sync") && !document.querySelector("#inspect-sync").hidden'));
+  await waitFor(() => panel.evaluate('document.querySelector("#inspect-sync")?.hidden === false'), 20000, "the Sync Inspector trigger");
   await panel.call("Page.bringToFront");
   await panel.evaluate('document.querySelector("#inspect-sync").focus(); document.querySelector("#inspect-sync").click()');
-  await waitFor(() => panel.evaluate('!!document.querySelector("#rejected-sync-dialog[open] #rejected-sync-items input")'));
+  const hasInspectorInput = () => panel.evaluate('!!document.querySelector("#rejected-sync-dialog[open] #rejected-sync-items input")');
+  await waitFor(hasInspectorInput, 20000, "the first Sync Inspector input");
   assert.equal(await panel.evaluate('document.querySelector("#rejected-sync-dialog").matches(":modal")'), true);
   assert.equal(await panel.evaluate('document.querySelector("#rejected-sync-dialog").contains(document.activeElement)'), true);
   await panel.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await panel.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await waitFor(() => panel.evaluate('!document.querySelector("#rejected-sync-dialog").open'));
+  await waitFor(() => panel.evaluate('!document.querySelector("#rejected-sync-dialog").open && !document.querySelector("#rejected-sync-items").childElementCount'),
+    20000, "the Sync Inspector close and cleanup");
   assert.equal(await panel.evaluate('document.activeElement.id'), "inspect-sync", "Closing the dialog restores focus");
   await panel.evaluate('document.querySelector("#inspect-sync").click()');
-  await waitFor(() => panel.evaluate('!!document.querySelector("#rejected-sync-dialog[open] #rejected-sync-items input")'));
+  await waitFor(hasInspectorInput, 20000, "the reopened Sync Inspector input");
   await panel.evaluate(`document.querySelector('#rejected-sync-items input').value=${JSON.stringify(rejectedWord)}`);
   await panel.evaluate(`[...document.querySelectorAll('#rejected-sync-items label')].find(label=>label.textContent.includes('Source URL')).querySelector('input').value='https://example.com/'`);
   await panel.evaluate('[...document.querySelectorAll("#rejected-sync-items button")].find(button=>button.textContent==="Retry").click()');
-  await waitFor(async () => (await words()).some(entry => entry.word === rejectedWord));
+  await waitFor(async () => (await words()).some(entry => entry.word === rejectedWord), 20000, "the repaired word to sync");
   console.log("PASS: Side Panel repaired and retried a rejected sync item.");
 
   await panel.evaluate(`chrome.storage.local.set({rejectedSyncItems:[{kind:'word',ownerId:${JSON.stringify(session.userId)},error:'Invalid word',item:{word:'private-inspector-word',context:'private content',url:'',deck:'My words',savedAt:1,ownerId:${JSON.stringify(session.userId)}}}]})`);
@@ -554,10 +718,35 @@ async function main() {
   const webItem = (await words()).find(entry => entry.word === webWord);
   assert.ok(webItem?.id);
   await studio.call("Page.navigate", { url: `${webOrigin}/learning/vocab` });
+  const recallSearch = ".rd-search input.lg-input";
+  await studio.call("Emulation.setDeviceMetricsOverride", { width: 320, height: 750, deviceScaleFactor: 1, mobile: false });
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(recallSearch)})`));
+  await setSearch(studio, recallSearch, "Browser deck");
+  await waitFor(() => studio.evaluate('[...document.querySelectorAll(".rd-deck-name button")].map(button => button.textContent).join() === "Browser deck"'));
+  await setSearch(studio, recallSearch, "");
   await waitFor(() => studio.evaluate('[...document.querySelectorAll("button")].some(button=>button.textContent==="My words")'));
   await studio.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent==="My words").click()');
   const deleteSelector = `[aria-label="Delete ${webWord}"]`;
   await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(deleteSelector)})`));
+  const recallStatus = ".rd-filters .lg-select";
+  assert.equal(await fitsViewport(studio, [recallSearch, recallStatus]), true, "Recall controls fit a 320px viewport");
+  await assertFieldThemes(studio, recallStatus);
+  await studio.evaluate(`document.querySelector(${JSON.stringify(recallSearch)}).focus()`);
+  await setSearch(studio, recallSearch, webWord);
+  await pressKey(studio, "Tab", 9);
+  assert.equal(await studio.evaluate(`document.activeElement.matches(${JSON.stringify(`${recallStatus}:focus-visible`)})`), true);
+  const setRecallStatus = value => studio.evaluate(`(() => {
+    const status = document.querySelector(${JSON.stringify(recallStatus)});
+    status.value = ${JSON.stringify(value)};
+    status.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  await setRecallStatus("mastered");
+  await waitFor(() => studio.evaluate('!!document.querySelector(".rd-empty.lg-text") && !document.querySelector(".rd-word-row")'));
+  await setRecallStatus("all");
+  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(deleteSelector)})`));
+  await setSearch(studio, recallSearch, "");
+  await studio.call("Emulation.clearDeviceMetricsOverride");
+  console.log("PASS: Recall shared search and status filter keep the scoped empty state and keyboard order at 320px.");
   const deckWordCount = () => studio.evaluate(`Number([...document.querySelectorAll('.rd-side-row')].find(row => row.querySelector('span')?.textContent === 'Total Vocab')?.querySelector('strong')?.textContent)`);
   const countBeforeDelete = await deckWordCount();
   await studio.evaluate(`document.querySelector(${JSON.stringify(deleteSelector)}).click()`);

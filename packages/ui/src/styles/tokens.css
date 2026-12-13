@@ -4,6 +4,7 @@
    Supports Light, Dark, and Study (Learning Center) themes
    ========================================================================== */
 
+:host,
 :root {
   /* 1. Primitive Palette */
   --primitive-cream: #fdfcf8;

@@ -76,6 +76,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
    - Prefetches `/api/translate` for `cues.slice(max(0, activeIndex - 1), activeIndex + 2)` in `targetLanguage` (plus `secondaryLanguage` for `activeIndex` when `languageMode === "multilingual"`).
    - Saving a cue without an available translation requests one on demand. A failed translation is reported and the sentence is not saved; retry remains available.
    - Clicking a word token (`segmentCaptionTokens`) pauses playback, opens the portal popover (`lookupWord`), queries `/api/dictionary` + `/api/translate` in parallel, and allows saving the word to `/api/words` under the selected active Deck with `?t=<seconds>` in the URL.
+   - The popover uses shared `Select` and `Button` controls. Studio owns the Deck preference update, lookup request, and save feedback.
 2. **Web Studio Shadowing & Dictation Flow**:
    - In **Dictation** mode, `hideAnswer` masks the cue via `<DictationMask />` (`·` for unrevealed letters, showing typed letters as `is-typed` / `is-mismatch` and revealing whole words when the lightbulb hint button is clicked). Submitting calls `evaluateDictationAttempt(cue.sourceText, attempt)`.
    - In **Shadowing** mode, `useShadowingRecorder` pauses the video, captures microphone audio via `MediaRecorder` (`navigator.mediaDevices.getUserMedia`) and speech-to-text via `SpeechRecognition` / `webkitSpeechRecognition`, allows playing back the user's recorded voice (`playOwnRecording`), and evaluates the transcript via `evaluateShadowingAttempt(cue.sourceText, attempt)`.
@@ -83,6 +84,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
    - `MutationObserver` calls `scanCaptions()` on `requestAnimationFrame`.
    - Runs only for a valid `/watch?v={id}` page with a detected main `ytd-watch-flexy #movie_player`; preview and adjacent players are ignored. Reads `.ytp-caption-segment` only inside that player, hides only that player's `.ytp-caption-window-container` while Lingora captions/dictation masking are visible, segments words into buttons, requests `translate-caption` (and secondary translation if `multilingual`), and appends to the current video's `cueHistory` (up to 30 cues).
    - Attaches the existing Shadow DOM host inside the main player. The caption/HUD are constrained to the video frame (maximum caption width 980px and minimum 8px inset), the HUD remains a horizontally scrollable single row on narrow players, and History/Practice drawers scroll within the measured remaining space above the caption. Resize, scroll, theater/fullscreen, and player replacement trigger layout recalculation; insufficient space hides Lingora and restores native CC.
+   - The HUD and practice drawer use shared study tokens in the existing Shadow DOM stylesheet. The caption box stays at child index 1 with exactly two caption lines.
    - `yt-navigate-start`, `yt-navigate-finish`, and `popstate` suspend/rebind the overlay. Changing video/player invalidates late translation callbacks and resets history/captured cues so Studio receives only the current video's observed captions.
    - Clicking a caption word pauses the video before opening its lookup card.
    - Saving a caption retries a missing or failed translation before sending the captured text and timestamp; a failed retry reports the error without saving an empty translation.
@@ -147,13 +149,14 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - `apps/web/public/lessons/nasa-how-light-carries-information.vtt`
 - `apps/extension/entrypoints/youtube.content.ts`
 - `apps/extension/src/content/youtube.ts`
+- `apps/extension/src/content/youtube-overlay-styles.ts`
 
 ## 18. Test References
 - `scripts/test-audit-layout-browser.cjs` (Chromium mode-menu layout at 320, 768, and 1,280 px; style fixture)
 - `apps/extension/tests/learning-center.test.cjs` (including YouTube shortcuts in editable Shadow DOM paths)
 - `apps/extension/tests/cross-surface.test.cjs` (handoff validation and isolation)
 - `apps/extension/tests/extension.test.cjs` (`"caption translation, saving with context, and caption removal"`, `"YouTube preview cards are ignored and watch captions are scoped to the main player"`, `"late translations cannot cross YouTube video changes, Back navigation, or Studio transfers"`, `"Lingora restores native CC when the main player is too small, minimized, or in Picture-in-Picture"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
-- `scripts/test-phase-2a-browser.cjs` (packaged Extension preview-card isolation, primary-player anchoring, responsive caption/HUD geometry, and video-change isolation in Chromium fixtures)
+- `scripts/test-phase-2a-browser.cjs` (shared Studio Deck controls and packaged Extension preview-card isolation, primary-player anchoring, scoped HUD styles, caption structure, responsive geometry, and video-change isolation)
 - `packages/shared/tests/shared.test.cjs` (Tests 5 & 6)
 - `supabase/tests/cloud_transcripts_and_sentence_srs.sql` (eight-track quota, account isolation and sentence-review replay with disposable SQL fixtures)
 

@@ -28,6 +28,7 @@ declare const chrome: {
     sync: ChromeStorageArea;
     onChanged: {
       addListener(listener: (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, areaName: string) => void): void;
+      removeListener(listener: (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, areaName: string) => void): void;
     };
   };
   runtime: {
@@ -46,8 +47,14 @@ declare const chrome: {
     sendMessage(tabId: number, message: unknown, callback: (response: unknown) => void): void;
     create(createProperties: { url: string; active?: boolean }): Promise<ChromeTab>;
     update(tabId: number, updateProperties: { url: string }): Promise<ChromeTab>;
-    onActivated: { addListener(listener: (info: { tabId: number }) => void): void };
-    onUpdated: { addListener(listener: (tabId: number, changeInfo: { status?: string }) => void): void };
+    onActivated: {
+      addListener(listener: (info: { tabId: number }) => void): void;
+      removeListener(listener: (info: { tabId: number }) => void): void;
+    };
+    onUpdated: {
+      addListener(listener: (tabId: number, changeInfo: { status?: string }) => void): void;
+      removeListener(listener: (tabId: number, changeInfo: { status?: string }) => void): void;
+    };
   };
   sidePanel: {
     open(options: { tabId: number }): Promise<void>;

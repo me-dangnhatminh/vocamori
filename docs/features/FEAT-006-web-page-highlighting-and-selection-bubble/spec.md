@@ -41,6 +41,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - DOM text-node scanning, `<mark>` injection, and `MutationObserver` incremental highlighting (`apps/extension/src/content/web.ts`).
 - 6 highlight styles (`annotation`, `color`, `opacity`, `underline`, `bold`, `text-color`) and custom hex color in `apps/extension/src/shared/highlight.css`.
 - Shadow DOM selection trigger button, Word Card (compact + expanded Detail view), Hover Tip Card, and Long Sentence Card (`web.ts`, `web-bubble-styles.ts`, `web-bubble-helpers.ts`, `drag-card.ts`).
+- Shared styles in the bubble's Shadow DOM supply the theme colors and control styling while the content script owns the existing DOM and interactions.
 - Per-word lookup frequency counter (`record-word-lookup`, `get-word-lookup-count` in `apps/extension/src/features/vocabulary/background.ts`).
 - Page vocabulary detection (`get-page-vocabulary` message used by the Side Panel `On page` scope).
 
@@ -109,6 +110,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 ## 17. Implementation References
 - `apps/extension/entrypoints/web.content.ts`
 - `apps/extension/src/content/web.ts`
+- `apps/extension/src/content/web-bubble-styles.ts`
 - `apps/extension/src/content/web-bubble-helpers.ts`
 - `apps/extension/src/content/web-bubble-styles.ts`
 - `apps/extension/src/content/drag-card.ts`

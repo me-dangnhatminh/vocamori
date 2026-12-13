@@ -1,4 +1,6 @@
-export function PopupMarkup() {
+import type { ReactNode } from "react";
+
+export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
   return (
     <main className="popup-shell">
       <header className="popup-header">
@@ -175,7 +177,7 @@ export function PopupMarkup() {
         </form>
         <p id="quick-lookup-help" className="empty-msg">{"Select text while reading or look up a word here."}</p>
         <p id="quick-lookup-status" className="feedback" role="status"></p>
-        <div id="quick-lookup-result" className="quick-lookup-result"></div>
+        <div id="quick-lookup-result" className="quick-lookup-result">{lookupResult}</div>
       </section>
       <section className="popup-view saved-section card-surface" id="tab-shelf" role="tabpanel" aria-labelledby="popup-tab-btn-shelf" data-popup-view="shelf" hidden={true}>
         <div className="saved-head">

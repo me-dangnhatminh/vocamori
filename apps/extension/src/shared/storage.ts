@@ -133,6 +133,7 @@ export function readSyncWithCallback<T extends Record<string, unknown>>(
 
 export function onStorageChanged(
   listener: (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, areaName: string) => void,
-): void {
+): () => void {
   chrome.storage.onChanged.addListener(listener);
+  return () => chrome.storage.onChanged.removeListener(listener);
 }

@@ -22,6 +22,26 @@ test("side panel exposes named tabs and selected filters", () => {
   assert.match(markup, /id="toggle-page-words"[^>]*aria-controls="page-words-body"/);
 });
 
+test("side panel presents the current search, scope counts and localized empty feedback with shared UI", () => {
+  const markup = renderUiMarkup("vocabulary.html", {
+    filters: {
+      scope: "due",
+      search: "world",
+      counts: { library: 12, page: 3, due: 4 },
+      language: "vi",
+      empty: { title: "No matches.", hint: "Try another search keyword.", hidden: false },
+    },
+  });
+  const search = markup.match(/<input[^>]*id="word-search"[^>]*>/)?.[0] || "";
+  assert.match(search, /class="lg-input[^"]*"/);
+  assert.match(search, /aria-label="Tìm từ đã lưu"/);
+  assert.match(search, /value="world"/);
+  assert.match(markup, /class="lg-btn[^"]*" data-vocab-scope="due" aria-pressed="true"/);
+  assert.match(markup, /id="due-count"[^>]*>4<\/span>/);
+  assert.match(markup, /id="library-empty"[^>]*role="status"[^>]*><p class="lg-text[^"]*">Không tìm thấy kết quả\.<\/p>/);
+  assert.match(markup, /Thử từ khóa khác\./);
+});
+
 test("sidebar uses consistent, nonempty icons and hides plan badges", () => {
   const { resolve } = require("node:path");
   const { buildSync } = require("esbuild");

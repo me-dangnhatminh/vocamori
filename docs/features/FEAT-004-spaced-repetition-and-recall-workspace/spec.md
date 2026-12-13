@@ -56,6 +56,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`REQ-014`**: Provide Web `/learning/vocab` Deck Library, Deck Detail, Study Setup (`order`, `scope`, selected modes, `limit`, `direction`), and 4 interactive study modes (`flashcard`, `recall`, `dictation`, `quiz`) with keyboard shortcuts (`Space`, `1`–`4`). Multiple modes can be combined and custom session limits are supported.
 - **`REQ-015`**: Provide Extension Side Panel Practice (`flashcard`, `cloze`, `dictation`, `reverse`) snapshotting the session queue via `createPracticeQueue`.
 - The Deck Activity tab loads recent per-grade review events, supports retry on failure, and refreshes after grading. Equal-priority due words are ordered by due time.
+- Recall uses shared `Input` for Deck and vocabulary search, `Select` for sorting and vocabulary status, and `Text` for filtered empty states. The workspace owns query, pagination and study state.
 
 ## 9. Business Rules
 - **`BR-SRS-001`**: `isWordDue(word, now)` is `true` only when `word.srs` exists, `word.srs.stage !== "new"`, and `word.srs.dueAt <= now`.
@@ -131,7 +132,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `supabase/migrations/20261026000000_learning_center.sql`
 
 ## 18. Test References
-- `scripts/test-phase-2a-browser.cjs` (direct-link custom limit, multiple-mode summary and failed-translation grading; browser execution remains environment-dependent)
+- `scripts/test-phase-2a-browser.cjs` (shared search and status filter at narrow widths, direct-link custom limit, multiple-mode summary, and failed-translation grading)
 - `packages/shared/tests/shared.test.cjs` (Tests 6 & 7; `"active recall masks every matching whole word and CJK occurrence"`)
 - `apps/extension/tests/learning-center.test.cjs` (`"active recall masks only the saved whole word in its real context"`, `"recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility"`)
 - `apps/extension/tests/learning-center-api.test.cjs` (`"review and overview handlers expose account and RPC failures"`)

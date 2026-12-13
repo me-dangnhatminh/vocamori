@@ -53,3 +53,21 @@ test("popup tabs support arrow keys, Home and End with roving focus", () => {
   key("Home"); assert.equal(root.activeElement, tabs[0]);
   assert.equal(key("Tab"), false);
 });
+
+test("popup lookup renders its selected Deck and save state with the shared controls", () => {
+  const actions = {
+    decks: ["My words", "Deck A"], deck: "Deck A", deckLabel: "Lưu vào Deck", saveLabel: "Lưu",
+    saving: false, saved: false, onDeckChange() {}, onSave() {},
+  };
+  const lookup = { meaning: "nghĩa", language: "vi", engineLabel: "Google", definitions: ["noun: example"] };
+  const idle = renderUiMarkup("popup-lookup-result", { ...lookup, actions });
+  assert.match(idle, /<strong lang="vi">nghĩa<\/strong>/);
+  assert.match(idle, /<select[^>]*class="lg-select[^>]*aria-label="Lưu vào Deck"/);
+  assert.match(idle, /<option value="Deck A" selected="">Deck A<\/option>/);
+  assert.match(idle, /<button type="button" class="lg-btn[^>]*><span>Lưu<\/span><\/button>/);
+
+  const busy = renderUiMarkup("popup-lookup-result", { ...lookup, actions: { ...actions, saving: true, saveLabel: "Đang lưu…" } });
+  assert.match(busy, /<select[^>]*disabled=""/);
+  assert.match(busy, /<button type="button" disabled="" aria-busy="true" class="lg-btn/);
+  assert.match(busy, /<span>Đang lưu…<\/span>/);
+});

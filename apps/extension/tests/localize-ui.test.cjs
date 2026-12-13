@@ -4,26 +4,31 @@ const { buildSync } = require("esbuild");
 const { runInNewContext } = require("node:vm");
 const { resolve } = require("node:path");
 
-test("language changes translate captured UI labels without touching later user content", () => {
-  const uiText = { data: "Saved words", parentElement: { tagName: "SPAN" } };
+test("language changes translate captured UI labels without touching React-owned or later user content", () => {
+  const uiText = { data: "Saved words", parentElement: { tagName: "SPAN", closest: () => null } };
   const userText = { data: "Saved words", parentElement: { tagName: "SPAN" } };
-  const nodes = [uiText];
+  const reactOwner = {};
+  const reactText = { data: "Saved words", parentElement: { tagName: "SPAN", closest: () => reactOwner } };
+  const nodes = [uiText, reactText];
   const label = { attrs: { "aria-label": "Search saved words" }, getAttribute(name) { return this.attrs[name] || null; },
-    setAttribute(name, value) { this.attrs[name] = value; } };
+    setAttribute(name, value) { this.attrs[name] = value; }, closest: () => null };
+  const reactLabel = { ...label, attrs: { ...label.attrs }, closest: () => reactOwner };
   const document = { documentElement: {}, createTreeWalker() {
     let index = -1;
     return { nextNode() { return ++index < nodes.length; }, get currentNode() { return nodes[index]; } };
   } };
-  const root = { querySelectorAll: () => [label] };
+  const root = { querySelectorAll: () => [label, reactLabel] };
   const module = { exports: {} };
   const code = buildSync({ entryPoints: [resolve(__dirname, "../src/ui/localize.ts")], bundle: true, write: false, format: "cjs", platform: "node" }).outputFiles[0].text;
   runInNewContext(code, { module, exports: module.exports, document, NodeFilter: { SHOW_TEXT: 4 } });
-  const localize = module.exports.createUiLocalizer(root);
+  const localize = module.exports.createUiLocalizer(root, "[data-vocabulary-react]");
   nodes.push(userText);
   localize("vi");
   assert.equal(uiText.data, "Từ đã lưu");
   assert.equal(label.attrs["aria-label"], "Tìm từ đã lưu");
   assert.equal(userText.data, "Saved words");
+  assert.equal(reactText.data, "Saved words");
+  assert.equal(reactLabel.attrs["aria-label"], "Search saved words");
   assert.equal(document.documentElement.lang, "vi");
   localize("en");
   assert.equal(uiText.data, "Saved words");

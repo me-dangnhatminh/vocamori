@@ -7,8 +7,10 @@ import { saveTranscript, transcriptStorageKey } from "../transcript-storage";
 const fixture = vi.hoisted(() => ({
   id: "dQw4w9WgXcQ",
   owner: "studio-test-owner",
+  uiLanguage: "en" as "en" | "vi",
   getAccessToken: vi.fn(async () => "studio-test-token"),
-  updatePreferences: vi.fn(),
+  updatePreferences: vi.fn(async (_patch: { activeDeck: string }) => {}),
+  prepareWordSave: vi.fn(async () => {}),
   preferences: { sourceLanguage: "en", targetLanguage: "en", subtitleMode: "original", activeDeck: "My words" },
   router: { push: vi.fn(), replace: vi.fn() },
 }));
@@ -19,13 +21,15 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../LearningCenterContext", () => ({
   useLearningCenter: () => ({
-    user: { id: fixture.owner }, ready: true, uiLanguage: "en",
+    user: { id: fixture.owner }, ready: true, uiLanguage: fixture.uiLanguage,
     preferences: fixture.preferences, getAccessToken: fixture.getAccessToken, updatePreferences: fixture.updatePreferences,
   }),
 }));
 vi.mock("../LearningCenterMenu", () => ({ LearningCenterMenu: () => null }));
 vi.mock("../YouTubePlayer", () => ({ YouTubePlayer: () => null }));
-vi.mock("../UndoDeletionProvider", () => ({ useUndoDeletion: () => ({ isPending: () => false }) }));
+vi.mock("../UndoDeletionProvider", () => ({
+  useUndoDeletion: () => ({ isPending: () => false, prepareWordSave: fixture.prepareWordSave }),
+}));
 
 function payload(data: object, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -35,19 +39,27 @@ function mockRequests({
   deleteTranscript = () => Promise.resolve(payload({ ok: true })),
   loadWords = () => payload({ words: [] }),
   loadSentences = () => payload({ sentences: [] }),
+  saveWord = async () => payload({ ok: true }),
+  loadDecks = () => payload({ decks: [{ name: "My words" }, { name: "Travel" }] }),
+  lookupDictionary = async (_word: string) => payload({ entry: null }),
 }: {
   deleteTranscript?: () => Promise<Response>;
   loadWords?: () => Response;
   loadSentences?: () => Response;
+  saveWord?: () => Promise<Response>;
+  loadDecks?: () => Response;
+  lookupDictionary?: (word: string) => Promise<Response>;
 } = {}) {
   const fetch = vi.fn(async (input: string, options?: RequestInit) => {
     if (input.startsWith("/api/transcripts")) {
       if (options?.method === "DELETE") return deleteTranscript();
       return payload({ transcripts: [] });
     }
-    if (input.startsWith("/api/words")) return loadWords();
+    if (input.startsWith("/api/words")) return options?.method === "POST" ? saveWord() : loadWords();
     if (input.startsWith("/api/sentences")) return loadSentences();
-    if (input.startsWith("/api/decks")) return payload({ decks: [] });
+    if (input.startsWith("/api/decks")) return loadDecks();
+    if (input === "/api/dictionary") return lookupDictionary(JSON.parse(String(options?.body)).word);
+    if (input === "/api/translate") return payload({ translation: "luyện tập" });
     throw new Error(`Unexpected HTTP request ${input}`);
   });
   vi.stubGlobal("fetch", fetch);
@@ -63,6 +75,10 @@ function storeTrack(cloudSaved?: true) {
 
 beforeEach(() => {
   localStorage.clear();
+  fixture.uiLanguage = "en";
+  fixture.preferences.activeDeck = "My words";
+  fixture.prepareWordSave.mockClear();
+  fixture.updatePreferences.mockReset();
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
   if (!HTMLElement.prototype.scrollTo) Object.defineProperty(HTMLElement.prototype, "scrollTo", {
     configurable: true, value() {},
@@ -78,6 +94,21 @@ beforeEach(() => {
 });
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+function positionLookupTokens() {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.matches(".lc-lookup-token")) return new DOMRect(120, 120, 60, 24);
+    if (this.matches(".transcript-list, .lc-media-area")) return new DOMRect(0, 0, 800, 600);
+    return new DOMRect();
+  });
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+}
+
+async function openPracticeLookup(user: ReturnType<typeof userEvent.setup>) {
+  const transcript = screen.getByRole("tabpanel");
+  await user.click(await within(transcript).findByRole("button", { name: "practice" }));
+  return screen.findByRole("dialog", { name: /practice/i });
+}
 
 describe("YouTube Studio", () => {
   it("opens the caption editor from the empty player and supports keyboard tab navigation", async () => {
@@ -147,5 +178,85 @@ describe("YouTube Studio", () => {
     expect(await within(panel).findByText(/No sentences saved from this video/)).toBeInTheDocument();
     expect(words).toHaveBeenCalledOnce();
     expect(sentences).toHaveBeenCalledTimes(2);
+  });
+
+  it("syncs the selected Deck separately and retains it for a save retry", async () => {
+    storeTrack();
+    positionLookupTokens();
+    let resolveSave!: (response: Response) => void;
+    const saveWord = vi.fn().mockImplementationOnce(() => new Promise(resolve => { resolveSave = resolve; }))
+      .mockResolvedValueOnce(payload({ ok: true }));
+    const fetch = mockRequests({ saveWord });
+    const user = userEvent.setup();
+    const app = render(<YouTubeStudio />);
+    const lookup = await openPracticeLookup(user);
+    const deck = await within(lookup).findByRole("combobox", { name: "Save to Deck" });
+    await within(lookup).findByRole("option", { name: "Travel" });
+    expect(deck).toHaveClass("lg-select");
+    expect(deck).toHaveValue("My words");
+    await user.selectOptions(deck, "Travel");
+    expect(fixture.updatePreferences).toHaveBeenCalledWith({ activeDeck: "Travel" });
+    expect(saveWord).not.toHaveBeenCalled();
+    fixture.preferences.activeDeck = "Travel";
+    app.rerender(<YouTubeStudio />);
+    const save = within(lookup).getByRole("button", { name: "Save word" });
+    expect(save).toHaveClass("lg-btn");
+    await user.click(save);
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-busy", "true");
+    await act(async () => resolveSave(payload({ error: "Unavailable" }, 503)));
+    expect(await within(lookup).findByRole("alert")).toHaveTextContent("Unable to save word.");
+    expect(deck).toHaveValue("Travel");
+    fixture.uiLanguage = "vi";
+    app.rerender(<YouTubeStudio />);
+    expect(within(lookup).getByRole("combobox", { name: "Lưu vào Deck" })).toBe(deck);
+    expect(within(lookup).getByRole("button", { name: "Lưu từ" })).toBe(save);
+    expect(within(lookup).getByRole("alert")).toHaveTextContent("Không thể lưu từ.");
+    fixture.uiLanguage = "en";
+    app.rerender(<YouTubeStudio />);
+    await user.click(save);
+    expect(await within(lookup).findByRole("button", { name: "Saved" })).toBeDisabled();
+    const posts = fetch.mock.calls.filter(([url, request]) => url === "/api/words" && request?.method === "POST");
+    expect(posts.map(([, request]) => JSON.parse(String(request?.body)))).toEqual([
+      expect.objectContaining({ deck: "Travel", word: "practice", context: "A line to practice." }),
+      expect.objectContaining({ deck: "Travel", word: "practice", context: "A line to practice." }),
+    ]);
+  });
+
+  it("keeps the new lookup available while the old save finishes", async () => {
+    storeTrack();
+    positionLookupTokens();
+    let resolveSave!: (response: Response) => void;
+    mockRequests({ saveWord: () => new Promise(resolve => { resolveSave = resolve; }) });
+    const user = userEvent.setup();
+    render(<YouTubeStudio />);
+    const first = await openPracticeLookup(user);
+    await user.click(await within(first).findByRole("button", { name: "Save word" }));
+    await user.click(within(first).getByRole("button", { name: "Close word lookup" }));
+    const second = await openPracticeLookup(user);
+    await act(async () => resolveSave(payload({ ok: true })));
+    expect(await within(second).findByRole("button", { name: "Save word" })).toBeEnabled();
+  });
+
+  it("ignores an old dictionary response after a different lookup opens", async () => {
+    storeTrack();
+    positionLookupTokens();
+    let resolveFirst!: (response: Response) => void;
+    mockRequests({
+      lookupDictionary: word => word === "practice"
+        ? new Promise(resolve => { resolveFirst = resolve; })
+        : Promise.resolve(payload({ entry: { phonetic: "/current/" } })),
+    });
+    const user = userEvent.setup();
+    render(<YouTubeStudio />);
+    const first = await openPracticeLookup(user);
+    await user.click(within(first).getByRole("button", { name: "Close word lookup" }));
+    await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "line" }));
+    const current = await screen.findByRole("dialog", { name: /line/i });
+    expect(await within(current).findByRole("button", { name: "Save word" })).toBeEnabled();
+    await act(async () => resolveFirst(payload({ entry: { phonetic: "/old/" } })));
+    expect(within(current).getByText("/current/")).toBeVisible();
+    expect(screen.queryByText("/old/")).not.toBeInTheDocument();
+    expect(within(current).getByRole("combobox", { name: "Save to Deck" })).toHaveValue("My words");
   });
 });

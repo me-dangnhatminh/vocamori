@@ -588,6 +588,7 @@ function startCaptionFixture(caption = "We learn together", savedSettings = {}, 
   const script = buildSync({
     stdin: { contents: 'import { startYoutubeContent } from "./src/content/youtube.ts"; startYoutubeContent();', resolveDir: resolve(root, "apps/extension") },
     bundle: true, write: false, format: "iife", platform: "browser",
+    loader: { ".css": "text" },
   }).outputFiles[0].text;
   const documentElement = new Element();
   const watch = new Element("ytd-watch-flexy");

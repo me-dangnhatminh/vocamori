@@ -17,7 +17,7 @@ import { useLearningCenter } from "./LearningCenterContext";
 import { SavedSentencesLibrary } from "./SavedSentencesLibrary";
 import { loadSavedSentences } from "./load-sentences";
 import { loadSavedWords, loadWordsPage } from "./load-words";
-import { useTheme } from "@lingora/ui";
+import { Input, Select, Text, useTheme } from "@lingora/ui";
 import { translationModel } from "./translation-preferences";
 import { createRecallSettingsStore } from "./recall-settings-storage";
 import { buildQuizQuestion } from "./quiz";
@@ -26,6 +26,7 @@ import { LanguagePicker } from "./LanguagePicker";
 import { useUndoDeletion } from "./UndoDeletionProvider";
 import { moveWordBatches } from "./move-batch";
 import { t, translateFixedUi, type UiLanguage } from "@lingora/shared/i18n";
+import "@lingora/ui/styles.css";
 import "./recall-deck.css";
 
 type Deck = { name: string; wordCount: number };
@@ -939,8 +940,27 @@ function RecallDeckWorkspaceContent() {
           </section>
           <section className="rd-panel" aria-label={ui("All Decks")}>
             <div className="rd-panel-head"><div><h2>{ui("All Decks")}</h2><small>{ui("Chọn tên Deck để xem chi tiết.")}</small></div>
-              <div className="rd-filters"><label className="rd-search"><Search size={16} /><input aria-label={ui("Tìm Deck")} placeholder={ui("Tìm Deck…")} value={deckSearch} onChange={event => { setDeckSearch(event.target.value); setDeckPage(1); }} /></label>
-                <select aria-label={ui("Sắp xếp Deck")} value={deckSort} onChange={event => { setDeckSort(event.target.value); setDeckPage(1); }}><option value="name">{ui("Tên A–Z")}</option><option value="due">{ui("Nhiều Due nhất")}</option><option value="words">{ui("Nhiều Vocab nhất")}</option></select></div></div>
+              <div className="rd-filters">
+                <Input
+                  wrapperClassName="rd-search"
+                  leftAddon={<Search size={16} aria-hidden="true" />}
+                  aria-label={ui("Tìm Deck")}
+                  placeholder={ui("Tìm Deck…")}
+                  value={deckSearch}
+                  onChange={event => { setDeckSearch(event.currentTarget.value); setDeckPage(1); }}
+                />
+                <Select
+                  aria-label={ui("Sắp xếp Deck")}
+                  value={deckSort}
+                  onChange={event => { setDeckSort(event.currentTarget.value); setDeckPage(1); }}
+                  options={[
+                    { value: "name", label: ui("Tên A–Z") },
+                    { value: "due", label: ui("Nhiều Due nhất") },
+                    { value: "words", label: ui("Nhiều Vocab nhất") },
+                  ]}
+                />
+              </div>
+            </div>
             <div className="rd-deck-head"><span>{ui("Deck")}</span><span>{ui("New")}</span><span>{ui("Learn")}</span><span>{ui("Due")}</span><span>{ui("Actions")}</span></div>
             {shownDecks.length ? shownDecks.map(deck => {
               const counts = wordCounts(words.filter(word => word.deck === deck.name));
@@ -955,7 +975,7 @@ function RecallDeckWorkspaceContent() {
                   <button type="button" className="rd-icon-button small" disabled={busy || sameWord(deck.name, "My words")} aria-label={`${ui("Rename Deck")}: ${deck.name}`} title={sameWord(deck.name, "My words") ? (uiLanguage === "vi" ? "Không thể đổi tên bộ từ hệ thống" : "The system deck cannot be renamed") : ui("Rename Deck")} onClick={() => { setDeckName(deck.name); setFormName(deck.name); setModal("rename"); }}><Pencil size={16} /></button>
                   <button type="button" className="rd-icon-button small" disabled={busy || sameWord(deck.name, "My words")} aria-label={`${ui("Delete Deck")}: ${deck.name}`} title={sameWord(deck.name, "My words") ? (uiLanguage === "vi" ? "Không thể xóa bộ từ hệ thống" : "The system deck cannot be deleted") : ui("Delete Deck")} onClick={event => { deckDeleteTrigger.current = event.currentTarget; setDeckName(deck.name); deckDialog.current?.showModal(); }}><Trash2 size={16} /></button></div>
               </div>;
-            }) : <div className="rd-empty">{decks.length ? ui("Không tìm thấy Deck phù hợp.") : ui("Chưa có Deck. Tạo Deck đầu tiên để bắt đầu.")}</div>}
+            }) : <Text className="rd-empty" tone="secondary" size="sm" role="status">{decks.length ? ui("Không tìm thấy Deck phù hợp.") : ui("Chưa có Deck. Tạo Deck đầu tiên để bắt đầu.")}</Text>}
             <div className="rd-pager"><span>{filteredDecks.length} {ui("Deck")}</span><div><button type="button" disabled={deckPage <= 1} onClick={() => setDeckPage(page => page - 1)} aria-label={ui("Trang trước")}><ChevronLeft size={17} /></button><span>{Math.min(deckPage, deckPages)} / {deckPages}</span><button type="button" disabled={deckPage >= deckPages} onClick={() => setDeckPage(page => page + 1)} aria-label={ui("Trang sau")}><ChevronRight size={17} /></button></div></div>
           </section>
 
@@ -973,9 +993,40 @@ function RecallDeckWorkspaceContent() {
           <section className="rd-panel" aria-label={ui("Vocab in this Deck")}>
             {filterFailed && <div className="rd-alert" role="alert"><p>{uiLanguage === "vi" ? "Không thể tải thêm kết quả tìm kiếm." : "More search results could not load."}</p><button type="button" className="rd-button" onClick={() => setFilterAttempt(attempt => attempt + 1)}>{t(uiLanguage, "tryAgain")}</button></div>}
             <div className="rd-panel-head"><div><h2>{ui("Vocab in this Deck")}</h2><small>{ui("Tìm kiếm, lọc và nghe từ.")}</small></div><button type="button" className="rd-button small" onClick={() => { setFormName(""); setFormContext(""); setFormTranslation(""); setModal("word"); }}><Plus size={16} /> {ui("Add Vocab")}</button>
-              <div className="rd-filters full"><label className="rd-search"><Search size={16} /><input aria-label={ui("Tìm Vocab")} placeholder={ui("Tìm Vocab…")} value={wordSearch} onChange={event => { setWordSearch(event.target.value); setWordPage(1); }} /></label>
-                <select aria-label={ui("Lọc trạng thái")} value={wordFilter} onChange={event => { setWordFilter(event.target.value); setWordPage(1); }}><option value="all">{ui("All status")}</option><option value="new">{ui("New")}</option><option value="learning">{ui("Learning")}</option><option value="due">{ui("Due now")}</option><option value="review">{ui("Review")}</option><option value="mastered">{ui("Mastered")}</option></select>
-                <select aria-label={ui("Sắp xếp Vocab")} value={wordSort} onChange={event => { setWordSort(event.target.value); setWordPage(1); }}><option value="saved">{ui("Mới lưu")}</option><option value="alpha">A–Z</option><option value="due">{ui("Due first")}</option></select></div></div>
+              <div className="rd-filters full">
+                <Input
+                  wrapperClassName="rd-search"
+                  leftAddon={<Search size={16} aria-hidden="true" />}
+                  aria-label={ui("Tìm Vocab")}
+                  placeholder={ui("Tìm Vocab…")}
+                  value={wordSearch}
+                  onChange={event => { setWordSearch(event.currentTarget.value); setWordPage(1); }}
+                />
+                <Select
+                  aria-label={ui("Lọc trạng thái")}
+                  value={wordFilter}
+                  onChange={event => { setWordFilter(event.currentTarget.value); setWordPage(1); }}
+                  options={[
+                    { value: "all", label: ui("All status") },
+                    { value: "new", label: ui("New") },
+                    { value: "learning", label: ui("Learning") },
+                    { value: "due", label: ui("Due now") },
+                    { value: "review", label: ui("Review") },
+                    { value: "mastered", label: ui("Mastered") },
+                  ]}
+                />
+                <Select
+                  aria-label={ui("Sắp xếp Vocab")}
+                  value={wordSort}
+                  onChange={event => { setWordSort(event.currentTarget.value); setWordPage(1); }}
+                  options={[
+                    { value: "saved", label: ui("Mới lưu") },
+                    { value: "alpha", label: "A–Z" },
+                    { value: "due", label: ui("Due first") },
+                  ]}
+                />
+              </div>
+            </div>
             {selectedWordIds.size > 0 && <div className="rd-batch-bar" role="group" aria-label={uiLanguage === "vi" ? "Thao tác hàng loạt" : "Batch actions"}>
               <strong>{t(uiLanguage, "selectedOnPageCount", { count: selectedWordIds.size })}</strong>
               <button type="button" className="rd-button small" disabled={busy} onClick={() => setSelectedWordIds(new Set(filteredWords.flatMap(word => word.id ? [word.id] : [])))}>{uiLanguage === "vi" ? `Chọn tất cả (${filteredWords.length})` : `Select all (${filteredWords.length})`}</button>
@@ -992,7 +1043,7 @@ function RecallDeckWorkspaceContent() {
                 {decks.map(deck => <option key={deck.name} value={`deck:${deck.name}`}>{deck.name}</option>)}<option value="create">{uiLanguage === "vi" ? "+ Tạo bộ từ mới…" : "+ Create a new deck…"}</option></select>
                 <button type="button" aria-label={t(uiLanguage, "editWord", { word: word.word })} onClick={() => { setEditingWord(word); setFormName(word.word); setFormContext(word.context || ""); setFormTranslation(word.translation || ""); setFormPhonetic(word.phonetic || ""); setFormPartOfSpeech(word.partOfSpeech || ""); setFormSourceLanguage(word.sourceLanguage || "en"); setFormTargetLanguage(word.targetLanguage || "vi"); setModal("edit-word"); }}><Pencil size={17} /></button>
                 <button type="button" aria-label={`${t(uiLanguage, "listen")} ${word.word}`} onClick={() => speak(word.word, word.sourceLanguage)}><Volume2 size={17} /></button><button type="button" aria-label={t(uiLanguage, "deleteWord", { word: word.word })} onClick={() => void deleteWord(word)} disabled={busy}><Trash2 size={17} /></button></div>
-            </div>) : <div className="rd-empty">{selectedWords.length ? ui("Không có từ phù hợp với bộ lọc.") : ui("Deck này chưa có từ. Chọn Add Vocab để bắt đầu.")}</div>}
+            </div>) : <Text className="rd-empty" tone="secondary" size="sm" role="status">{selectedWords.length ? ui("Không có từ phù hợp với bộ lọc.") : ui("Deck này chưa có từ. Chọn Add Vocab để bắt đầu.")}</Text>}
             <div className="rd-pager"><span>{filteredWords.length} {ui("Vocab")}{deckNextCursor && <> · <button type="button" className="rd-button small" disabled={loadingMoreWords} onClick={() => void loadMoreWords()}>{t(uiLanguage, loadingMoreWords ? "loadingMoreWords" : "loadMoreWords")}</button></>}</span><div><button type="button" disabled={wordPage <= 1} onClick={() => setWordPage(page => page - 1)} aria-label={ui("Trang trước")}><ChevronLeft size={17} /></button><span>{Math.min(wordPage, wordPages)} / {wordPages}</span><button type="button" disabled={wordPage >= wordPages} onClick={() => setWordPage(page => page + 1)} aria-label={ui("Trang sau")}><ChevronRight size={17} /></button></div></div>
           </section>
         </> : sessionDone ? <div className="rd-study-layout"><div className="rd-eyebrow">{ui("SESSION / COMPLETED")}</div><section className="rd-complete rd-panel"><div className="rd-complete-icon"><Check size={36} /></div><h1 tabIndex={-1}>{ui("Session complete")}</h1><p>{ui("Bạn đã hoàn thành")} {session?.cards.length} {ui("Vocab trong")} <strong>{sessionName}</strong>.</p><div className="rd-done-stats"><div><strong>{session?.cards.length}</strong><span>{ui("Vocab reviewed")}</span></div><div><strong>{session?.correct}</strong><span>{ui("Good / Easy")}</span></div></div><div className="rd-study-actions"><button type="button" className="rd-button" onClick={leaveStudy}><ArrowLeft size={16} /> {session?.scope.kind === "all-due" ? ui("Back to Decks") : ui("Back to Deck")}</button>{session?.scope.kind === "deck" && <button type="button" className="rd-button primary" onClick={() => startStudy(session.scope.kind === "deck" ? session.scope.name : "")}><Play size={16} /> {ui("Quick Learn again")}</button>}</div></section></div> : current && session ? <div className="rd-study-layout">

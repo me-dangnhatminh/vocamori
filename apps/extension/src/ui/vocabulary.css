@@ -392,20 +392,18 @@ button.bento-card:hover {
 /* Purposeful Sub-Scope Navigation Bar */
 .sub-scope-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1);
   margin-bottom: 14px;
   border-radius: 12px;
   background: var(--color-bg-subtle);
 }
 
 .scope-pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
   gap: 2px 5px;
+  height: auto;
   min-height: 38px;
   padding: 5px 6px;
   border: 0;
@@ -414,10 +412,11 @@ button.bento-card:hover {
   color: var(--color-text-secondary);
   font-size: 11.5px;
   font-weight: 600;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  white-space: normal;
 }
 
-.scope-pill.active {
+.scope-pill.active,
+.scope-pill.active:hover {
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   box-shadow: inset 0 -2px var(--color-action-primary), 0 2px 6px rgba(0, 0, 0, 0.06);
@@ -648,17 +647,12 @@ button.bento-card:hover {
 }
 
 .search-box {
-  position: relative;
-  margin: 4px 0 8px;
+  --size-control-md: 36px;
+  --color-bg-surface: var(--color-bg-subtle);
+  margin: var(--space-1) 0 var(--space-2);
 }
 
-.search-icon {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-text-muted);
-  pointer-events: none;
+.search-box .lg-input-addon-left > span {
   display: inline-flex;
 }
 
@@ -668,13 +662,6 @@ button.bento-card:hover {
 }
 
 #word-search {
-  width: 100%;
-  height: 36px;
-  padding: 0 12px 0 34px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 10px;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
   font-size: 12.5px;
 }
 
@@ -910,7 +897,7 @@ button.bento-card:hover {
   margin: 10px 0 0;
   padding: 18px 12px;
   border: 1px solid var(--color-border-default);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   text-align: center;
 }
 
@@ -921,7 +908,7 @@ button.bento-card:hover {
 .empty-title {
   margin: 0;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .empty-hint {

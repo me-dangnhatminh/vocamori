@@ -1,4 +1,3 @@
-import "@lingora/ui/tokens.css";
 import "../src/shared/highlight.css";
 import { startWebContent } from "../src/content/web";
 import { startAuthBridge } from "../src/content/auth-bridge";

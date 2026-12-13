@@ -8,6 +8,7 @@ const dependencies = vi.hoisted(() => ({
   replace: vi.fn(),
   updatePreferences: vi.fn(async () => {}),
   user: { id: "user-1", email: "learner@example.test" },
+  uiLanguage: "en" as "en" | "vi",
   preferences: { activeDeck: "My words", sourceLanguage: "en", targetLanguage: "vi", translationEngine: "google" },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: dependencies.replace }) }));
@@ -16,7 +17,7 @@ vi.mock("../LearningCenterContext", () => ({
     user: dependencies.user, ready: true,
     getAccessToken: dependencies.getAccessToken, signOut: vi.fn(), signingOut: false,
     preferences: dependencies.preferences,
-    updatePreferences: dependencies.updatePreferences, uiLanguage: "en",
+    updatePreferences: dependencies.updatePreferences, uiLanguage: dependencies.uiLanguage,
   }),
 }));
 vi.mock("../UndoDeletionProvider", () => ({
@@ -28,6 +29,7 @@ function respond(data: unknown, status = 200) {
 }
 
 beforeEach(() => {
+  dependencies.uiLanguage = "en";
   window.history.replaceState(null, "", "/learning/vocab");
   window.localStorage.clear();
   Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_name: string, task: () => Promise<void>) => task() } });
@@ -56,9 +58,35 @@ describe("Recall Deck workspace", () => {
     render(<RecallDeckWorkspace />);
     await screen.findByRole("button", { name: "Travel" });
     const panel = screen.getByRole("region", { name: "All Decks" });
+    expect(within(panel).getByRole("combobox", { name: "Sort decks" })).toHaveClass("lg-select");
     await userEvent.type(within(panel).getByRole("textbox"), "Travel");
     expect(within(panel).getByRole("button", { name: "Travel" })).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "My words" })).not.toBeInTheDocument();
+  });
+
+  it("preserves the focused word search and status filter when the language changes", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole("button", { name: "My words" }));
+    const statusFilter = screen.getByRole("combobox", { name: "Filter status" });
+    const search = screen.getByRole("textbox", { name: "Search vocabulary" });
+    expect(statusFilter).toHaveClass("lg-select");
+    expect(search).toHaveClass("lg-input");
+    await user.selectOptions(statusFilter, "new");
+    await user.type(search, "no matching word");
+    expect(screen.getByText("No words match this filter.")).toHaveClass("lg-text");
+    expect(search).toHaveFocus();
+
+    dependencies.uiLanguage = "vi";
+    rerender(<RecallDeckWorkspace />);
+    expect(screen.getByRole("textbox", { name: "Tìm Vocab" })).toBe(search);
+    expect(search).toHaveValue("no matching word");
+    expect(search).toHaveFocus();
+    expect(screen.getByRole("combobox", { name: "Lọc trạng thái" })).toHaveValue("new");
+    expect(screen.getByRole("combobox", { name: "Sắp xếp Vocab" })).toHaveValue("saved");
+    expect(screen.getByText("Không có từ phù hợp với bộ lọc.")).toBeVisible();
+    await user.clear(search);
+    expect(screen.getByText("hello")).toBeVisible();
   });
 
   it("opens a Deck and shows real review history", async () => {

@@ -1,10 +1,24 @@
 import { mountPopupTabs } from "./popup-tabs";
 import { matchesSavedWord, renderSavedWordDetails } from "./popup-saved";
 import { renderLucideIcons } from "./icons";
-import { DEFAULT_AUTO_TRANSLATE_SELECTION, errorMessage, resolveUiLanguage, t, translateFixedUi, type SavedWord, type UiLanguage } from "@lingora/shared";
+import {
+  DEFAULT_AUTO_TRANSLATE_SELECTION,
+  DEFAULT_DECK_NAME,
+  errorMessage,
+  isRecord,
+  libraryDecks,
+  resolveUiLanguage,
+  t,
+  translateFixedUi,
+  type DataRecord,
+  type SavedWord,
+  type UiLanguage,
+} from "@lingora/shared";
+import type { DictionaryDefinition } from "../features/dictionary/background";
 import { requestRuntimeMessage, requestSavedWords } from "../shared/messaging";
 import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/storage";
 import { createUiLocalizer } from "./localize";
+import type { PopupLookupResultProps } from "./react/PopupLookupResult";
 import { restoreUndoDeletions, showUndoDeletion } from "./undo-deletion";
 
 const ENGINE_LABELS: Record<string, string> = {
@@ -14,6 +28,21 @@ const ENGINE_LABELS: Record<string, string> = {
   libretranslate: "Libre",
   microsoft: "MS Edge",
 };
+
+const LOOKUP_SAVE_LABELS = {
+  idle: "Save",
+  saving: "Saving…",
+  saved: "✓ Saved",
+  pending: "✓ Saved locally",
+} as const;
+
+interface LookupResponse extends DataRecord {
+  translation?: string;
+  engine?: string;
+  phonetic?: string;
+  lemma?: string;
+  definitions?: DictionaryDefinition[];
+}
 
 function normalizeEngine(value: unknown) {
   return typeof value === "string" && ENGINE_LABELS[value] ? value : "google";
@@ -25,7 +54,9 @@ function qs(selector: string): HTMLInputElement {
   return element;
 }
 
-export function mountPopup() {
+export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | null) => void) {
+  const popupEvents = new AbortController();
+  const eventOptions = { signal: popupEvents.signal };
   const localize = createUiLocalizer(document.body);
   const enabled = qs("#enabled");
   renderLucideIcons();
@@ -57,7 +88,6 @@ export function mountPopup() {
   const localWordsMessage = qs("#local-words-message");
   const quickLookupForm = qs("#quick-lookup-form");
   const quickLookupInput = qs("#quick-lookup-input");
-  const quickLookupResult = qs("#quick-lookup-result");
   const quickLookupHelp = qs("#quick-lookup-help");
   const lookupStatus = qs("#quick-lookup-status");
   let currentEmail: string | null = null;
@@ -70,25 +100,33 @@ export function mountPopup() {
   let currentSourceLanguage = "en";
   let currentTargetLanguage = "vi";
   let lookupRevision = 0;
+  let lookupStatusLabel: string | null = "";
+  let renderActiveLookup: (() => void) | undefined;
 
-  function setLookupStatus(message: string, announcementOnly = false) {
-    lookupStatus.classList.toggle("announcement-only", announcementOnly);
-    lookupStatus.textContent = message;
+  function setLookupStatus(message: string, mode: "visible" | "translation" | "announcement" = "visible") {
+    lookupStatusLabel = mode === "translation" ? null : message;
+    lookupStatus.classList.toggle("announcement-only", mode !== "visible");
+    lookupStatus.textContent = lookupStatusLabel === null ? message : ui(lookupStatusLabel);
+  }
+
+  function clearLookupResult() {
+    renderActiveLookup = undefined;
+    setLookupResult(null);
   }
 
   function resetLookup() {
     lookupRevision++;
-    quickLookupResult.replaceChildren();
+    clearLookupResult();
     quickLookupHelp.hidden = false;
     setLookupStatus("");
   }
 
-  mountPopupTabs(document);
+  mountPopupTabs(document, eventOptions);
   shelfStartLookup.addEventListener("click", () => {
     qs("#popup-tab-btn-lookup").click();
     quickLookupInput.focus();
-  });
-  retryShelf.addEventListener("click", () => { void loadWords(); });
+  }, eventOptions);
+  retryShelf.addEventListener("click", () => { void loadWords(); }, eventOptions);
 
   qs("#open-vocabulary").addEventListener("click", async () => {
     try {
@@ -99,7 +137,7 @@ export function mountPopup() {
     } catch (error) {
       popupStatus.textContent = ui(errorMessage(error));
     }
-  });
+  }, eventOptions);
 
   function send(message: unknown) {
     return requestRuntimeMessage<Record<string, any>>(message);
@@ -123,9 +161,8 @@ export function mountPopup() {
     showAccount(currentEmail);
     render(savedItems);
     if (status.textContent) status.textContent = ui(status.textContent);
-    const lookupSave = quickLookupResult.querySelector?.(".ql-save-btn");
-    if (lookupSave?.textContent) lookupSave.textContent = ui(lookupSave.textContent);
-    if (!lookupStatus.classList.contains("announcement-only") && lookupStatus.textContent) lookupStatus.textContent = ui(lookupStatus.textContent);
+    renderActiveLookup?.();
+    if (lookupStatusLabel !== null) lookupStatus.textContent = ui(lookupStatusLabel);
     if (shelfStatus.textContent) shelfStatus.textContent = ui(shelfStatus.textContent);
   }
 
@@ -136,7 +173,7 @@ export function mountPopup() {
         showLocalWords(0);
         await loadWords();
       } catch (error) { status.textContent = ui(errorMessage(error)); }
-    });
+    }, eventOptions);
   }
 
   function updateEngineSummary() {
@@ -174,6 +211,7 @@ export function mountPopup() {
       captionEngine: "google",
     },
     settings => {
+      if (popupEvents.signal.aborted) return;
       enabled.checked = settings.enabled;
       autoTranslateSelection.checked = settings.autoTranslateSelection;
       savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
@@ -188,12 +226,14 @@ export function mountPopup() {
     },
   );
 
-  enabled.addEventListener("change", () => savePreference({ enabled: enabled.checked }));
+  enabled.addEventListener("change", () => savePreference({ enabled: enabled.checked }), eventOptions);
   autoTranslateSelection.addEventListener("change", () =>
     savePreference({ autoTranslateSelection: autoTranslateSelection.checked }),
+    eventOptions,
   );
   savedWordHoverTranslation.addEventListener("change", () =>
     savePreference({ savedWordHoverTranslation: savedWordHoverTranslation.checked }),
+    eventOptions,
   );
   sourceLanguage.addEventListener("change", () => {
     resetLookup();
@@ -201,19 +241,19 @@ export function mountPopup() {
     currentSourceLanguage = sourceLanguage.value;
     currentTargetLanguage = language.value;
     void savePreference({ sourceLanguage: currentSourceLanguage, targetLanguage: currentTargetLanguage });
-  });
+  }, eventOptions);
   language.addEventListener("change", () => {
     resetLookup();
     if (language.value === sourceLanguage.value) sourceLanguage.value = currentTargetLanguage !== language.value ? currentTargetLanguage : (language.value === "en" ? "vi" : "en");
     currentSourceLanguage = sourceLanguage.value;
     currentTargetLanguage = language.value;
     void savePreference({ sourceLanguage: currentSourceLanguage, targetLanguage: currentTargetLanguage });
-  });
+  }, eventOptions);
   interfaceLanguage.addEventListener("change", () => {
     const next = resolveUiLanguage(interfaceLanguage.value);
     renderLanguage(next);
     void savePreference({ uiLanguage: next });
-  });
+  }, eventOptions);
 
   if (swapLanguages) {
     swapLanguages.addEventListener("click", () => {
@@ -227,120 +267,132 @@ export function mountPopup() {
         sourceLanguage: sourceLanguage.value,
         targetLanguage: language.value,
       });
-    });
+    }, eventOptions);
   }
 
   translationEngine.addEventListener("change", () => {
     updateEngineSummary();
     savePreference({ translationEngine: translationEngine.value });
-  });
+  }, eventOptions);
   captionEngine.addEventListener("change", () => {
     updateEngineSummary();
     savePreference({ captionEngine: captionEngine.value });
-  });
+  }, eventOptions);
 
-  if (quickLookupForm && quickLookupInput && quickLookupResult) {
-    quickLookupInput.addEventListener("input", resetLookup);
-    quickLookupForm.addEventListener("submit", async event => {
-      event.preventDefault();
-      const query = quickLookupInput.value.trim().normalize("NFC");
-      if (!query) return;
-      const revision = ++lookupRevision;
-      const lookupSourceLanguage = sourceLanguage.value;
-      const lookupTargetLanguage = language.value;
-      quickLookupHelp.hidden = true;
-      quickLookupResult.replaceChildren();
-      setLookupStatus(ui("Translating…"));
-      try {
-        const res = await send({
-          type: "lookup-word",
-          word: query,
-          sourceLanguage: lookupSourceLanguage,
-          language: lookupTargetLanguage,
-          engine: translationEngine.value,
-        });
-        if (revision !== lookupRevision) return;
-        const head = document.createElement("div");
-        head.className = "ql-head";
-        const strong = document.createElement("strong");
-        strong.textContent = res.translation || query;
-        if (res.translation) strong.lang = lookupTargetLanguage;
-        const badge = document.createElement("span");
-        badge.className = "plan-badge";
-        badge.textContent = ENGINE_LABELS[res.engine || translationEngine.value] || ui("Engine");
-        head.append(strong, badge);
-        quickLookupResult.append(head);
+  quickLookupInput.addEventListener("input", resetLookup, eventOptions);
+  quickLookupForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const query = quickLookupInput.value.trim().normalize("NFC");
+    if (!query) return;
+    const revision = ++lookupRevision;
+    const lookupSourceLanguage = sourceLanguage.value;
+    const lookupTargetLanguage = language.value;
+    const engine = translationEngine.value;
+    quickLookupHelp.hidden = true;
+    clearLookupResult();
+    setLookupStatus("Translating…");
+    try {
+      const res = await requestRuntimeMessage<LookupResponse>({
+        type: "lookup-word",
+        word: query,
+        sourceLanguage: lookupSourceLanguage,
+        language: lookupTargetLanguage,
+        engine,
+      });
+      if (revision !== lookupRevision) return;
 
-        if (res.phonetic) {
-          const phon = document.createElement("small");
-          phon.className = "ql-phonetic";
-          phon.textContent = `/${String(res.phonetic).trim().replace(/^\/+|\/+$/g, "")}/`;
-          quickLookupResult.append(phon);
-        }
-        for (const def of (res.definitions || []).slice(0, 2)) {
-          const p = document.createElement("p");
-          p.className = "ql-def";
-          p.textContent = `${def.partOfSpeech ? def.partOfSpeech + ": " : ""}${def.definition}`;
-          quickLookupResult.append(p);
-        }
-        setLookupStatus(res.translation || query, true);
-        const saveBtn = document.createElement("button");
-        const deckSelect = document.createElement("select");
-        deckSelect.className = "ql-deck-select";
-        deckSelect.setAttribute("aria-label", ui("Save to Deck"));
-        const defaultDeck = document.createElement("option");
-        defaultDeck.value = "My words"; defaultDeck.textContent = "My words"; deckSelect.append(defaultDeck);
-        try {
-          const deckResult = await send({ type: "list-save-decks" });
-          if (revision !== lookupRevision) return;
-          if (Array.isArray(deckResult.decks)) {
-            deckSelect.replaceChildren(...deckResult.decks.filter((name: unknown): name is string => typeof name === "string").map((name: string) => {
-              const option = document.createElement("option"); option.value = name; option.textContent = name; return option;
-            }));
-            deckSelect.value = deckResult.activeDeck || "My words";
-          }
-        } catch { /* The default deck remains available. */ }
+      const meaning = res.translation || query;
+      const phonetic = res.phonetic ? `/${res.phonetic.trim().replace(/^\/+|\/+$/g, "")}/` : undefined;
+      const definitions = (res.definitions ?? []).filter(item => item.definition).slice(0, 2)
+        .map(item => item.partOfSpeech ? `${item.partOfSpeech}: ${item.definition}` : item.definition);
+      let decks: string[] | undefined;
+      let deck: string = DEFAULT_DECK_NAME;
+      let selectionRevision = 0;
+      let saveState: keyof typeof LOOKUP_SAVE_LABELS = "idle";
+
+      function renderResult() {
         if (revision !== lookupRevision) return;
-        deckSelect.addEventListener("change", () => {
-          void send({ type: "select-save-deck", deck: deckSelect.value }).catch(error => { setLookupStatus(ui(errorMessage(error))); });
+        setLookupResult({
+          meaning,
+          language: res.translation ? lookupTargetLanguage : undefined,
+          engineLabel: ENGINE_LABELS[res.engine || engine] || ui("Engine"),
+          phonetic,
+          definitions,
+          actions: decks && {
+            decks,
+            deck,
+            deckLabel: ui("Save to Deck"),
+            saveLabel: ui(LOOKUP_SAVE_LABELS[saveState]),
+            saving: saveState === "saving",
+            saved: saveState === "saved" || saveState === "pending",
+            onDeckChange: selectDeck,
+            onSave: saveWord,
+          },
         });
-        saveBtn.type = "button";
-        saveBtn.className = "ql-save-btn";
-        saveBtn.textContent = ui("Save");
-        saveBtn.addEventListener("click", async () => {
-          saveBtn.disabled = true;
-          deckSelect.disabled = true;
-          let saved = false;
-          try {
-            const result = await send({
-              type: "save-word",
-              item: { word: query, context: res.definitions?.find((definition: { example?: string }) => definition.example)?.example || "", deck: deckSelect.value || "My words", sourceLanguage: lookupSourceLanguage, targetLanguage: lookupTargetLanguage,
-                translation: res.translation, phonetic: res.phonetic, lemma: res.lemma, partOfSpeech: res.definitions?.[0]?.partOfSpeech },
-            });
-            saved = result.saved === true;
-            if (!saved) throw new Error("Unable to save word. Please try again.");
-            if (revision === lookupRevision) {
-              const feedback = ui(result.pending ? "✓ Saved locally" : "✓ Saved");
-              saveBtn.textContent = feedback;
-              setLookupStatus(feedback, true);
-            }
-            void loadWords();
-          } catch (error) {
-            if (revision === lookupRevision) setLookupStatus(ui(errorMessage(error)));
-          } finally {
-            saveBtn.disabled = saved;
-            deckSelect.disabled = saved;
-          }
-        });
-        const actions = document.createElement("div");
-        actions.className = "quick-lookup-fields";
-        actions.append(deckSelect, saveBtn);
-        quickLookupResult.append(actions);
-      } catch (err) {
-        if (revision === lookupRevision) setLookupStatus(ui(errorMessage(err) || "Lookup unavailable."));
       }
-    });
-  }
+
+      async function selectDeck(selected: string) {
+        if (revision !== lookupRevision || saveState !== "idle") return;
+        const selection = ++selectionRevision;
+        deck = selected;
+        renderResult();
+        try {
+          await send({ type: "select-save-deck", deck: selected });
+        } catch (error) {
+          if (revision === lookupRevision && selection === selectionRevision && saveState === "idle") {
+            setLookupStatus(errorMessage(error));
+          }
+        }
+      }
+
+      async function saveWord() {
+        if (revision !== lookupRevision || saveState !== "idle") return;
+        selectionRevision++;
+        saveState = "saving";
+        renderResult();
+        setLookupStatus(LOOKUP_SAVE_LABELS.saving, "announcement");
+        try {
+          const result = await send({
+            type: "save-word",
+            item: {
+              word: query,
+              context: res.definitions?.find(definition => definition.example)?.example || "",
+              deck,
+              sourceLanguage: lookupSourceLanguage,
+              targetLanguage: lookupTargetLanguage,
+              translation: res.translation,
+              phonetic: res.phonetic,
+              lemma: res.lemma,
+              partOfSpeech: res.definitions?.[0]?.partOfSpeech,
+            },
+          });
+          if (result.saved !== true) throw new Error("Unable to save word. Please try again.");
+          saveState = result.pending ? "pending" : "saved";
+          if (revision === lookupRevision) setLookupStatus(LOOKUP_SAVE_LABELS[saveState], "announcement");
+          if (!popupEvents.signal.aborted) void loadWords();
+        } catch (error) {
+          saveState = "idle";
+          if (revision === lookupRevision) setLookupStatus(errorMessage(error));
+        } finally {
+          renderResult();
+        }
+      }
+
+      setLookupStatus(meaning, "translation");
+      renderActiveLookup = renderResult;
+      renderResult();
+      try {
+        const deckResult = await send({ type: "list-save-decks" });
+        decks = libraryDecks(Array.isArray(deckResult.decks) ? deckResult.decks : [], []);
+        if (decks.includes(deckResult.activeDeck)) deck = deckResult.activeDeck;
+      } catch {
+        decks = [DEFAULT_DECK_NAME];
+      }
+      renderResult();
+    } catch (error) {
+      if (revision === lookupRevision) setLookupStatus(errorMessage(error) || "Lookup unavailable.");
+    }
+  }, eventOptions);
 
   function showAccount(email: unknown) {
     const next = typeof email === "string" ? email : null;
@@ -354,6 +406,7 @@ export function mountPopup() {
   }
 
   async function loadWords() {
+    if (popupEvents.signal.aborted) return;
     const revision = ++wordsRevision;
     retryShelf.hidden = true;
     if (!wordsLoaded) shelfStatus.textContent = ui("Loading saved words…");
@@ -417,7 +470,7 @@ export function mountPopup() {
     }
   }
 
-  wordSearch.addEventListener("input", () => render(savedItems));
+  wordSearch.addEventListener("input", () => render(savedItems), eventOptions);
 
   let authBusy = false;
   async function authenticate(action: "sign-in" | "sign-up") {
@@ -455,8 +508,8 @@ export function mountPopup() {
   qs("#auth-form").addEventListener("submit", event => {
     event.preventDefault();
     authenticate("sign-in");
-  });
-  qs("#sign-up").addEventListener("click", () => authenticate("sign-up"));
+  }, eventOptions);
+  qs("#sign-up").addEventListener("click", () => authenticate("sign-up"), eventOptions);
   qs("#sign-out").addEventListener("click", async () => {
     try {
       await send({ type: "sign-out" });
@@ -466,10 +519,14 @@ export function mountPopup() {
     } catch (error) {
       status.textContent = ui(errorMessage(error));
     }
-  });
-  onStorageChanged((changes, area) => {
+  }, eventOptions);
+  const stopStorageChanges = onStorageChanged((changes, area) => {
     if (area === "sync" && changes.uiLanguage) renderLanguage(resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language));
     if (area === "local" && changes.session) {
+      const { oldValue, newValue } = changes.session;
+      const previousOwner = isRecord(oldValue) ? oldValue.userId : undefined;
+      const nextOwner = isRecord(newValue) ? newValue.userId : undefined;
+      if (previousOwner !== nextOwner) resetLookup();
       const revision = ++accountRevision;
       wordsRevision++;
       wordsLoaded = false;
@@ -490,12 +547,23 @@ export function mountPopup() {
 
   send({ type: "auth-state" })
     .then(result => {
+      if (popupEvents.signal.aborted) return;
       showAccount(result.email);
       showLocalWords(result.localWordCount || 0);
       loadWords();
     })
     .catch(error => {
+      if (popupEvents.signal.aborted) return;
       status.textContent = ui(errorMessage(error));
       loadWords();
     });
+
+  return () => {
+    lookupRevision++;
+    accountRevision++;
+    wordsRevision++;
+    renderActiveLookup = undefined;
+    popupEvents.abort();
+    stopStorageChanges();
+  };
 }
