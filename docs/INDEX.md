@@ -51,7 +51,8 @@ lingora-workspace/
     │       ├── ADR-004-multi-engine-translation-fallback.md # [ADR-004] Multi-provider translation fallback & auth gating
     │       ├── ADR-005-user-supplied-youtube-captions.md # [ADR-005] User-supplied/curated captions in Web vs DOM scanning in Extension
     │       ├── ADR-006-rls-and-security-definer-rpcs.md # [ADR-006] Publishable-key RLS + transactional security-definer RPCs
-    │       └── ADR-007-zero-dependency-shared-and-ui.md # [ADR-007] Zero external runtime dependencies in @lingora/shared and @lingora/ui
+    │       ├── ADR-007-zero-dependency-shared-and-ui.md # [ADR-007] Zero external runtime dependencies in @lingora/shared and @lingora/ui
+    │       └── ADR-008-gitnexus-development-tool.md   # [ADR-008] GitNexus workspace development dependency
     ├── standards/
     │   ├── coding.md                              # [DOC-STD-001] TypeScript, React, CSS token, and module coding standards
     │   ├── testing.md                             # [DOC-STD-002] Node test runner, esbuild bundling, boundary & pgSQL testing standards
@@ -108,7 +109,7 @@ To prevent duplicated or contradictory definitions, every piece of project knowl
 | **Requirements (`REQ-*`) & Business Rules (`BR-*`)** | [`docs/product/requirements.md`](product/requirements.md) (`DOC-PROD-003`) | `packages/shared/src/**` |
 | **Feature Behavior & Acceptance Criteria (`AC-*`)** | `docs/features/FEAT-XXX-*/spec.md` (`FEAT-001`..`FEAT-007`) | `apps/web/src/features/**`, `apps/extension/src/features/**` |
 | **System Architecture & Module Boundaries** | [`docs/architecture/overview.md`](architecture/overview.md) (`DOC-ARCH-001`) | `apps/extension/tests/src-architecture.test.cjs` |
-| **Architectural Decisions (`ADR-*`)** | `docs/architecture/decisions/ADR-*.md` (`ADR-001`..`ADR-007`) | Enforcing test suites |
+| **Architectural Decisions (`ADR-*`)** | `docs/architecture/decisions/ADR-*.md` (`ADR-001`..`ADR-008`) | Enforcing test suites |
 | **Database Schema, RLS, Triggers & RPCs** | [`docs/architecture/data-model.md`](architecture/data-model.md) (`DOC-ARCH-002`) | `supabase/migrations/*.sql`, `apps/web/src/types/database.ts` |
 | **HTTP API Contracts** | [`docs/contracts/openapi.yaml`](contracts/openapi.yaml) + [`docs/contracts/README.md`](contracts/README.md) | `apps/web/src/app/api/**/route.ts` |
 | **Extension Runtime Message Contracts** | [`docs/contracts/extension-messages.schema.json`](contracts/extension-messages.schema.json) | `apps/extension/src/background/index.ts` |
@@ -146,6 +147,7 @@ Every Markdown governance/specification document in `docs/` and root `AGENTS.md`
 | `ADR-005` | [`docs/architecture/decisions/ADR-005-user-supplied-youtube-captions.md`](architecture/decisions/ADR-005-user-supplied-youtube-captions.md) | `adr` | `verified` | `existing` | `observed` |
 | `ADR-006` | [`docs/architecture/decisions/ADR-006-rls-and-security-definer-rpcs.md`](architecture/decisions/ADR-006-rls-and-security-definer-rpcs.md) | `adr` | `verified` | `existing` | `observed` |
 | `ADR-007` | [`docs/architecture/decisions/ADR-007-zero-dependency-shared-and-ui.md`](architecture/decisions/ADR-007-zero-dependency-shared-and-ui.md) | `adr` | `verified` | `existing` | `observed` |
+| `ADR-008` | [`docs/architecture/decisions/ADR-008-gitnexus-development-tool.md`](architecture/decisions/ADR-008-gitnexus-development-tool.md) | `adr` | `draft` | `existing` | `observed` |
 | `DOC-STD-001` | [`docs/standards/coding.md`](standards/coding.md) | `standard` | `draft` | `existing` | `observed` |
 | `DOC-STD-002` | [`docs/standards/testing.md`](standards/testing.md) | `standard` | `draft` | `existing` | `observed` |
 | `DOC-STD-003` | [`docs/standards/security.md`](standards/security.md) | `standard` | `draft` | `existing` | `observed` |
@@ -204,6 +206,7 @@ Temporary working-note IDs `DOC-TEMP-001` and `DOC-TEMP-002` are registered for 
 | [`ADR-005`](architecture/decisions/ADR-005-user-supplied-youtube-captions.md) | User-Supplied/Curated Captions in Web vs. DOM Scanning in Extension | `verified` | `observed` | Web studio never scrapes YouTube caption endpoints; it uses bundled NASA VTTs or user-imported SRT/VTT/timestamps. Extension scans live `.ytp-caption-segment` DOM nodes in the main player on valid YouTube watch pages. |
 | [`ADR-006`](architecture/decisions/ADR-006-rls-and-security-definer-rpcs.md) | Publishable-Key Authentication with PostgreSQL RLS & Security-Definer RPCs | `verified` | `observed` | No service-role key is used at runtime. Next.js verifies Bearer JWTs via `userClient(request)` and executes queries under user-scoped RLS and atomic `security definer` RPCs. |
 | [`ADR-007`](architecture/decisions/ADR-007-zero-dependency-shared-and-ui.md) | Zero External Runtime Dependencies in `@lingora/shared` and `@lingora/ui` | `verified` | `observed` | `@lingora/shared` is 100% pure TS; `@lingora/ui` uses only React 19 peer dependencies and `.lg-*` CSS custom properties. |
+| [`ADR-008`](architecture/decisions/ADR-008-gitnexus-development-tool.md) | Pin GitNexus as a Workspace Development Tool | `draft` | `observed` | The workspace pins the CLI as a root dev dependency. |
 
 ---
 
@@ -251,7 +254,7 @@ related_docs: []              # Array of related Document IDs
 - **`FEAT-XXX`**: Feature specification unit (`FEAT-001`..`FEAT-007`).
 - **`BR-XXX`**: Domain business rule or invariant (owned in `docs/product/requirements.md`).
 - **`AC-XXX`**: Given/When/Then acceptance criterion (owned in `docs/features/FEAT-XXX-*/spec.md`).
-- **`ADR-XXX`**: Architecture Decision Record (`ADR-001`..`ADR-007`).
+- **`ADR-XXX`**: Architecture Decision Record (`ADR-001`..`ADR-008`).
 - **`CONFLICT-XXX`**: Recorded discrepancy or unresolved ambiguity (`docs/operations/conflicts.md`).
 
 ---
