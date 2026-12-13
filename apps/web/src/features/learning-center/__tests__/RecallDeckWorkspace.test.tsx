@@ -174,8 +174,51 @@ describe("Recall Deck workspace", () => {
   it("switches to saved sentences through the library navigation", async () => {
     render(<RecallDeckWorkspace />);
     await userEvent.click(await screen.findByRole("button", { name: /Saved Sentences/ }));
-    expect(screen.getByRole("heading", { name: "Saved Sentences" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Saved Sentences" })).toBeInTheDocument();
     expect(screen.getByText(/No sentences yet/)).toBeInTheDocument();
+  });
+
+  it("keeps decks available when saved sentences are unavailable and retries in place", async () => {
+    const defaultFetch = vi.mocked(fetch).getMockImplementation()!;
+    let sentencesAvailable = false;
+    vi.mocked(fetch).mockImplementation((input, options) => {
+      if (String(input).startsWith("/api/sentences") && !sentencesAvailable) {
+        return respond({ error: "Unavailable" }, 503);
+      }
+      return defaultFetch(input, options);
+    });
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    expect(await screen.findByRole("heading", { name: "My Decks" })).toBeVisible();
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).startsWith("/api/sentences"))).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: /Saved Sentences/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Saved sentences could not load.");
+    sentencesAvailable = true;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Saved Sentences" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Choose a video lesson" })).toBeVisible();
+  });
+
+  it("starts quick learning for a deck whose words are outside the initial page", async () => {
+    const defaultFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, options) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/decks") return respond({ decks: [{ name: "Travel", wordCount: 1 }] });
+      if (url.pathname === "/api/words") {
+        return url.searchParams.get("deck") === "Travel"
+          ? respond({ words: [{
+            id: "travel", word: "ticket", translation: "vé", context: "Book a ticket",
+            deck: "Travel", savedAt: 1, targetLanguage: "vi", sourceLanguage: "en",
+          }], nextCursor: null })
+          : respond({ words: [], nextCursor: "next-page" });
+      }
+      return defaultFetch(input, options);
+    });
+    render(<RecallDeckWorkspace />);
+    await userEvent.click(await screen.findByRole("button", { name: "Quick Learn" }));
+    expect(await screen.findByText("ticket")).toBeVisible();
+    expect(screen.getByText(/Vocab 1 \//)).toHaveTextContent("Vocab 1 / 1");
   });
 
   it("saves a Deck's study setup through the authenticated preference API", async () => {

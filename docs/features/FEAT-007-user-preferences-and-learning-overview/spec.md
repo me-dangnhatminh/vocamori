@@ -114,6 +114,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-06` (`observed`)**: **Given** the Extension popup at 320 or 368 px, **When** its language controls are displayed, **Then** the interface language occupies its own row and the learning and target language selectors remain readable on the next row.
 - **`AC-007-07` (`observed`)**: **Given** an authenticated user edits a Deck's Recall setup while offline, **When** Web reconnects under the same account, **Then** it retries the owner-scoped change, preserves other Decks' cloud settings, and does not assign the change to another account.
 
+- **`AC-007-08` (`observed`)** Settings groups interface and learning languages, translation providers, and appearance. If an optimistic interface language change fails to sync, the selected language stays on screen and the learner can retry saving it.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - JSON Schema: [`docs/contracts/preferences.schema.json`](../../contracts/preferences.schema.json).

@@ -120,6 +120,55 @@ test("dictionary lookup shares one deadline across fallback candidates", async (
   assert.equal(signals[0], signals[1]);
 });
 
+test("dictionary lookup distinguishes a provider failure from a missing word", async () => {
+  for (const status of [404, 429, 503]) {
+    const service = load("dictionary/server.ts", null, {
+      fetch: async () => new Response(null, { status }),
+    });
+    const response = await service.handleDictionaryLookupRequest(new Request("http://localhost/api/dictionary", {
+      method: "POST", body: JSON.stringify({ word: "running" }),
+    }));
+    assert.equal(response.status, status === 404 ? 200 : 503);
+    if (status === 404) assert.deepEqual(await response.json(), { entry: null });
+  }
+});
+
+test("translation cancels a pending body read and stops fallback when the caller disconnects", async () => {
+  const controller = new AbortController();
+  let attempts = 0;
+  const server = load("translation/server.ts", null, {
+    fetch: async (_url, { signal }) => {
+      attempts++;
+      return { ok: true, json: () => new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        controller.abort();
+      }) };
+    },
+  });
+  const response = await server.handleTranslationRequest(new Request("http://localhost/api/translate", {
+    method: "POST", signal: controller.signal,
+    body: JSON.stringify({ text: "hello", sourceLanguage: "en", targetLanguage: "vi" }),
+  }));
+  assert.equal(response.status, 503);
+  assert.equal(attempts, 1);
+});
+
+test("translation does not repeat comparison providers on the fallback path", async () => {
+  const hosts = [];
+  const server = load("translation/server.ts", null, {
+    fetch: async url => {
+      hosts.push(url.hostname);
+      return url.hostname === "clients5.google.com" ? Response.json(["xin chào"]) : new Response(null, { status: 503 });
+    },
+  });
+  const response = await server.handleTranslationRequest(new Request("http://localhost/api/translate", {
+    method: "POST", body: JSON.stringify({ text: "hello", sourceLanguage: "en", targetLanguage: "vi", compare: true }),
+  }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).engine, "microsoft");
+  assert.equal(hosts.length, new Set(hosts).size);
+});
+
 test("anonymous translation cannot consume the server SiliconFlow key", async () => {
   const requests = [];
   const server = load("translation/server.ts", null, { fetch: async url => {

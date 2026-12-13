@@ -97,6 +97,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **`AC-006-04` (`observed`)**: **Given** an open translation card, **When** the user drags `.long-head`, `.head`, or `.hover-header`, **Then** `makeDraggableCard` repositions the card within `[12px, viewport - size - 12px]` without intercepting clicks on action buttons inside the header.
 - **`AC-006-05` (`observed`)**: **Given** a normalized web selection of 2,000 characters, **When** the user selects it, **Then** the translation control is available; a selection over 2,000 characters does not issue a translation request.
 
+- **`AC-006-06` (`observed`)** An open translation card exposes an accessible dialog name and a named close control.
+
 ## 15. Related API/Data Contracts
 - Extension Messages: `get-highlight-words`, `refresh-highlights`, `open-word-card`, `get-page-vocabulary`, `translate-selection`, `record-word-lookup`, `get-word-lookup-count`, `save-word`, `delete-word`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
 

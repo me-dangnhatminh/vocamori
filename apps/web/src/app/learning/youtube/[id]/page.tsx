@@ -17,8 +17,8 @@ import { cueIndexForStudyTime, formatCueTime, parseTranscriptInput, parseUserCap
 import { requestStudioBridge, type StudioCaptionSnapshot } from "../../../../features/learning-center/studio-bridge";
 import { useUndoDeletion } from "../../../../features/learning-center/UndoDeletionProvider";
 import type { TranscriptDraftRow } from "../../../../features/learning-center/captions";
-import { deleteCloudTranscript, fetchCloudTranscript, loadSavedTranscript, removeSavedTranscript, saveCloudTranscript, saveTranscript, MAX_SAVED_TRANSCRIPTS } from "../../../../features/learning-center/transcript-storage";
-import type { TranscriptSourceKind } from "../../../../features/learning-center/transcript-storage";
+import { deleteCloudTranscript, fetchCloudTranscript, loadSavedTranscript, removeSavedTranscript, removeSyncedTranscriptCache, saveCloudTranscript, saveTranscript } from "../../../../features/learning-center/transcript-storage";
+import type { SavedTranscript, TranscriptSourceKind } from "../../../../features/learning-center/transcript-storage";
 import { extractYouTubeVideoId, youtubeWatchUrl } from "../../../../features/learning-center/youtube";
 import { YOUTUBE_RECOMMENDATIONS } from "../../../../features/learning-center/youtube-recommendations";
 import { useShadowingRecorder } from "../../../../features/learning-center/use-shadowing-recorder";
@@ -28,11 +28,13 @@ import { t, translateFixedUi } from "@lingora/shared/i18n";
 
 type PracticeMode = "watch" | "shadowing" | "dictation";
 type SidebarTab = "subtitles" | "words" | "sentences" | "sources";
+type CollectionStatus = "loading" | "ready" | "error";
 
 const videoIdFromUrl = extractYouTubeVideoId;
 const SUBTITLE_MODE_LABELS: Record<SubtitleLanguageMode, string> = {
   original: "Original", target: "Translation", bilingual: "Bilingual", multilingual: "Multilingual", blur: "Blur",
 };
+const SIDEBAR_TABS = ["subtitles", "words", "sentences", "sources"] as const;
 
 function PracticeModeIcon({ mode }: { mode: PracticeMode }) {
   if (mode === "watch") return <Video aria-hidden="true" size={15} />;
@@ -76,18 +78,33 @@ function YouTubeLearningPageContent() {
   const { user, ready, getAccessToken, preferences, updatePreferences, uiLanguage } = useLearningCenter();
   const undoDeletion = useUndoDeletion();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
+  const copy = (english: string, vietnamese: string) => uiLanguage === "vi" ? vietnamese : english;
   const [videoInput, setVideoInput] = useState("");
+  const [videoInputError, setVideoInputError] = useState(false);
   const recommendation = YOUTUBE_RECOMMENDATIONS.find(item => item.id === videoId);
-  const videoTitle = recommendation?.title || "Your YouTube video";
+  const videoTitle = recommendation?.title || copy("Your YouTube video", "Video YouTube của bạn");
   const videoChannel = recommendation?.channel || "YouTube";
   const [captionInput, setCaptionInput] = useState("");
+  const [captionFileName, setCaptionFileName] = useState("");
   const [draftRows, setDraftRows] = useState<TranscriptDraftRow[]>([]);
+  const [importError, setImportError] = useState("");
+  const [importLanguage, setImportLanguage] = useState(preferences.sourceLanguage);
+  const previewHeading = useRef<HTMLElement>(null);
+  const fileReadVersion = useRef(0);
   const [importSourceKind, setImportSourceKind] = useState<TranscriptSourceKind>("paste");
   const [transcriptOrigin, setTranscriptOrigin] = useState<"catalog" | "user" | null>(null);
   const [transcriptSaved, setTranscriptSaved] = useState(false);
   const [transcriptSourceKind, setTranscriptSourceKind] = useState<TranscriptSourceKind>("paste");
   const [transcriptLoading, setTranscriptLoading] = useState(false);
   const [reloadTranscript, setReloadTranscript] = useState(0);
+  const [transcriptOperation, setTranscriptOperation] = useState<"saving" | "removing" | null>(null);
+  const transcriptOperationRef = useRef<symbol | null>(null);
+  const [transcriptFeedback, setTranscriptFeedback] = useState<"saved" | "local" | "session" | "removed" | null>(null);
+  const [transcriptError, setTranscriptError] = useState<"load" | "remove" | "local-remove" | null>(null);
+  const [pendingTranscriptSave, setPendingTranscriptSave] = useState<Omit<SavedTranscript, "savedAt"> | null>(null);
+  const removeDialog = useRef<HTMLDialogElement>(null);
+  const sourceInput = useRef<HTMLTextAreaElement>(null);
+  const focusSource = useRef(false);
   const [cues, setCues] = useState<LearningSubtitleCue[]>([]);
   const [pendingTransfer, setPendingTransfer] = useState<StudioCaptionSnapshot & { id: string; ownerId: string } | null>(null);
   const [player, setPlayer] = useState<YouTubePlayerApi | null>(null);
@@ -96,6 +113,12 @@ function YouTubeLearningPageContent() {
   const timeLabelRef = useRef<HTMLSpanElement | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("subtitles");
+  const [wordsStatus, setWordsStatus] = useState<CollectionStatus>("loading");
+  const [sentencesStatus, setSentencesStatus] = useState<CollectionStatus>("loading");
+  const [wordsRevision, setWordsRevision] = useState(0);
+  const [sentencesRevision, setSentencesRevision] = useState(0);
+  const [playerError, setPlayerError] = useState("");
+  const [playerRevision, setPlayerRevision] = useState(0);
   const [storedVideoWords, setSavedVideoWords] = useState<SavedWord[]>([]);
   const [storedVideoSentences, setSavedVideoSentences] = useState<SavedSentence[]>([]);
   const savedVideoWords = useMemo(() => storedVideoWords.filter(item => !undoDeletion.isPending("words", item.id)), [storedVideoWords, undoDeletion]);
@@ -145,11 +168,19 @@ function YouTubeLearningPageContent() {
   const [lookup, setLookup] = useState<WordLookup | null>(null);
   const previousVideoId = useRef(videoId);
   useEffect(() => {
+    if (sidebarVisible && sidebarTab === "sources" && focusSource.current) {
+      focusSource.current = false;
+      if (transcriptImport.current) transcriptImport.current.open = true;
+      sourceInput.current?.focus();
+    }
+  }, [sidebarVisible, sidebarTab]);
+  useEffect(() => {
     const selector = ".lc-youtube-page details.yt-mode-picker[open], .lc-youtube-page details.lc-cue-settings[open], .lc-youtube-page details.lc-video-switcher[open]";
     const closeMenus = (event: PointerEvent | KeyboardEvent) => {
       if (event instanceof KeyboardEvent && event.key !== "Escape") return;
       document.querySelectorAll<HTMLDetailsElement>(selector).forEach(menu => {
         if (event instanceof KeyboardEvent || !(event.target instanceof Node) || !menu.contains(event.target)) {
+          if (event instanceof KeyboardEvent && menu.contains(document.activeElement)) menu.querySelector("summary")?.focus();
           menu.open = false;
         }
       });
@@ -187,20 +218,16 @@ function YouTubeLearningPageContent() {
     return () => window.removeEventListener("lingora-deletion-committed", committed);
   }, [user?.id]);
   useEffect(() => {
-    let active = true;
     const onRestored = (event: Event) => {
       const detail = (event as CustomEvent<{ owner: string; kind: string }>).detail;
-      if (detail?.owner !== user?.id || detail.kind !== "words") return;
-      const generation = viewScope.current.generation;
-      void getAccessToken().then(token => token ? loadSavedWords({ Authorization: `Bearer ${token}` }) : [])
-        .then(words => { if (active && viewScope.current.generation === generation) setSavedVideoWords(words.filter(item => videoIdFromUrl(item.url) === videoId)); })
-        .catch(() => { if (active && viewScope.current.generation === generation) setError("Unable to refresh saved words."); });
+      if (detail?.owner && detail.owner === user?.id && detail.kind === "words") setWordsRevision(value => value + 1);
     };
     window.addEventListener("lingora-deletion-superseded", onRestored);
-    return () => { active = false; window.removeEventListener("lingora-deletion-superseded", onRestored); };
-  }, [getAccessToken, user?.id, videoId]);
+    return () => window.removeEventListener("lingora-deletion-superseded", onRestored);
+  }, [user?.id]);
   useEffect(() => {
     if (!transcriptOrigin) setSourceLanguage(preferences.sourceLanguage);
+    if (!captionInput) setImportLanguage(preferences.sourceLanguage);
     setTargetLanguage(preferences.targetLanguage);
     setSecondaryLanguage(preferences.subtitleSecondaryLanguage);
     setLanguageMode(preferences.subtitleMode);
@@ -214,9 +241,13 @@ function YouTubeLearningPageContent() {
     if (previousVideoId.current === videoId) return;
     previousVideoId.current = videoId;
     resetShadowingCapture();
-    setVideoInput(""); setPlayer(null); setCues([]); setCaptionInput(""); setDraftRows([]);
+    lookupRequest.current?.abort(); setLookup(null);
+    setVideoInput(""); setVideoInputError(false); setPlayer(null); setCues([]); setCaptionInput(""); setCaptionFileName(""); setDraftRows([]); setImportError(""); fileReadVersion.current++;
     setTranscriptOrigin(null); setTranslations({}); setSavedCueIds(new Set()); setCopiedCueId("");
     setTranscriptDetached(false); setSidebarTab("subtitles"); setSavedVideoWords([]); setSavedVideoSentences([]);
+    removeDialog.current?.close(); transcriptOperationRef.current = null;
+    setTranscriptOperation(null); setTranscriptFeedback(null); setTranscriptError(null); setPendingTranscriptSave(null);
+    setPlayerError("");
     setSavingCueIds(new Set()); savingCueIdsRef.current.clear();
     sentenceMutationIds.current.clear(); studyRevision.current += 1;
     setActiveIndex(0); activeIndexRef.current = 0;
@@ -224,37 +255,50 @@ function YouTubeLearningPageContent() {
     setError(""); setMessage("");
   }, [videoId]);
   useEffect(() => {
-    if (!user) return;
+    if (!user || transcriptOperationRef.current) return;
     const controller = new AbortController();
     catalogLoad.current = controller;
     const catalog = YOUTUBE_RECOMMENDATIONS.find(item => item.id === videoId);
     setTranscriptLoading(true);
     setCues([]); setTranscriptOrigin(null); setTranscriptSaved(false); setActiveIndex(0); activeIndexRef.current = 0;
     let localSaved: ReturnType<typeof loadSavedTranscript> = null;
+    const openTrack = (track: SavedTranscript) => {
+      setCues(track.cues); setSourceLanguage(track.language); setTranscriptOrigin("user");
+      setTranscriptSaved(true); setTranscriptSourceKind(track.sourceKind);
+      setTranscriptLoading(false);
+    };
     try {
       localSaved = loadSavedTranscript(window.localStorage, user.id, videoId);
-      if (localSaved) {
-        setCues(localSaved.cues); setSourceLanguage(localSaved.language); setTranscriptOrigin("user");
-        setTranscriptSaved(true); setTranscriptSourceKind(localSaved.sourceKind);
-        setTranscriptLoading(false);
-      }
+      if (localSaved) openTrack(localSaved);
     } catch { /* Storage may be disabled; cloud and catalog lessons can still load. */ }
     void (async () => {
       try {
         const token = await getAccessToken();
+        if (!token && !controller.signal.aborted) throw new Error("Sign in to check synced captions.");
         if (token && !controller.signal.aborted) {
-          const remote = await fetchCloudTranscript({ Authorization: `Bearer ${token}` }, videoId, controller.signal);
-          if (remote && !controller.signal.aborted && (!localSaved || remote.savedAt > localSaved.savedAt)) {
-            setCues(remote.cues); setSourceLanguage(remote.language); setTranscriptOrigin("user");
-            setTranscriptSaved(true); setTranscriptSourceKind(remote.sourceKind);
+          const remote = await fetchCloudTranscript({ Authorization: `Bearer ${token}` }, videoId,
+            AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]));
+          if (controller.signal.aborted) return;
+          if (remote && (!localSaved || remote.savedAt > localSaved.savedAt || (localSaved.cloudSaved &&
+            (remote.savedAt !== localSaved.savedAt || remote.language !== localSaved.language || remote.sourceKind !== localSaved.sourceKind)))) {
             try {
-              saveTranscript(window.localStorage, user.id, { videoId: remote.videoId, language: remote.language, sourceKind: remote.sourceKind, cues: remote.cues }, remote.savedAt);
+              saveTranscript(window.localStorage, user.id, { ...remote, cloudSaved: true }, remote.savedAt);
             } catch { /* Local cache is best-effort. */ }
-            setTranscriptLoading(false);
+            openTrack(remote);
             return;
           }
+          if (!remote && localSaved?.cloudSaved) {
+            try {
+              removeSyncedTranscriptCache(window.localStorage, user.id, videoId);
+              localSaved = loadSavedTranscript(window.localStorage, user.id, videoId);
+            } catch { localSaved = null; }
+            if (localSaved) openTrack(localSaved);
+            else { setCues([]); setTranscriptOrigin(null); setTranscriptSaved(false); }
+          }
         }
-      } catch { /* Offline or cloud unavailable; continue with local/catalog fallback. */ }
+      } catch {
+        if (!controller.signal.aborted && !localSaved && !catalog?.transcriptPath) setTranscriptError("load");
+      }
       if (localSaved || controller.signal.aborted) return;
       if (!catalog?.transcriptPath) {
         setTranscriptLoading(false);
@@ -267,7 +311,7 @@ function YouTubeLearningPageContent() {
         if (controller.signal.aborted) return;
         setCues(parsed); setSourceLanguage("en"); setTranscriptOrigin("catalog"); setError("");
       } catch {
-        if (!controller.signal.aborted) setError("The curated transcript could not load. You can still add your own.");
+        if (!controller.signal.aborted) setTranscriptError("load");
       } finally {
         if (!controller.signal.aborted) setTranscriptLoading(false);
       }
@@ -293,7 +337,7 @@ function YouTubeLearningPageContent() {
   }, [user?.id, videoId, transcriptLoading]);
 
   function applyStudioTransfer(transfer: StudioCaptionSnapshot & { id: string; ownerId: string }) {
-    if (!user || transfer.ownerId !== user.id || transfer.data.videoId !== videoId) return;
+    if (!user || transcriptOperationRef.current || transfer.ownerId !== user.id || transfer.data.videoId !== videoId) return;
     if (transfer.expiresAt <= Date.now()) {
       setPendingTransfer(null);
       setError("Caption transfer unavailable. You can import a transcript instead.");
@@ -308,13 +352,7 @@ function YouTubeLearningPageContent() {
       catalogLoad.current?.abort();
       setCues(parsed); setSourceLanguage(data.language); setTranscriptOrigin("user"); setTranscriptSourceKind("extension");
       setActiveIndex(0); activeIndexRef.current = 0; setTranslations({});
-      try {
-        saveTranscript(window.localStorage, user.id, { videoId, language: data.language, sourceKind: "extension", cues: parsed });
-        setTranscriptSaved(true);
-      } catch { setTranscriptSaved(false); }
-      void getAccessToken().then(token => {
-        if (token) return saveCloudTranscript({ Authorization: `Bearer ${token}` }, { videoId, language: data.language, sourceKind: "extension", cues: parsed });
-      }).catch(() => {});
+      void persistTranscript({ videoId, language: data.language, sourceKind: "extension", cues: parsed });
       setMessage(`${ui("Partial captions captured on YouTube")}: ${parsed.length} · ${formatCueTime(parsed[0]!.startMs)}–${formatCueTime(parsed[parsed.length - 1]!.endMs)} · ${ui("Times are estimated")}${data.truncated ? ` · ${ui("Capture limit reached")}` : ""}`);
     }
     setPendingTransfer(null);
@@ -324,24 +362,42 @@ function YouTubeLearningPageContent() {
 
   useEffect(() => {
     if (pendingTransfer && (pendingTransfer.ownerId !== user?.id || pendingTransfer.data.videoId !== videoId)) { setPendingTransfer(null); return; }
-    if (pendingTransfer && !transcriptLoading && !cues.length) applyStudioTransfer(pendingTransfer);
-  }, [pendingTransfer, transcriptLoading, cues.length, user?.id, videoId]);
+    if (pendingTransfer && !transcriptLoading && !cues.length && !transcriptOperation) applyStudioTransfer(pendingTransfer);
+  }, [pendingTransfer, transcriptLoading, transcriptOperation, cues.length, user?.id, videoId]);
   useEffect(() => {
     if (!user || !videoId) return;
-    let active = true;
+    const controller = new AbortController();
+    setWordsStatus("loading");
     void (async () => {
       const token = await getAccessToken();
-      if (!token) return;
+      if (!token) throw new Error("Sign in to load saved items.");
+      if (controller.signal.aborted) return;
       const headers = { Authorization: `Bearer ${token}` };
-      const sentences = await loadSavedSentences(headers);
-      const words = await loadSavedWords(headers);
-      if (active) {
+      const words = await loadSavedWords(headers, { signal: controller.signal });
+      if (!controller.signal.aborted) {
         setSavedVideoWords(words.filter(item => videoIdFromUrl(item.url) === videoId));
-        setSavedVideoSentences(sentences.filter(item => videoIdFromUrl(item.sourceUrl) === videoId));
+        setWordsStatus("ready");
       }
-    })().catch(() => { if (active) setError("Saved lesson items could not load. Retry by reopening the lesson."); });
-    return () => { active = false; };
-  }, [getAccessToken, user?.id, videoId]);
+    })().catch(() => { if (!controller.signal.aborted) setWordsStatus("error"); });
+    return () => controller.abort();
+  }, [getAccessToken, user?.id, videoId, wordsRevision]);
+  useEffect(() => {
+    if (!user || !videoId) return;
+    const controller = new AbortController();
+    setSentencesStatus("loading");
+    void (async () => {
+      const token = await getAccessToken();
+      if (!token) throw new Error("Sign in to load saved items.");
+      if (controller.signal.aborted) return;
+      const headers = { Authorization: `Bearer ${token}` };
+      const sentences = await loadSavedSentences(headers, controller.signal);
+      if (!controller.signal.aborted) {
+        setSavedVideoSentences(sentences.filter(item => videoIdFromUrl(item.sourceUrl) === videoId));
+        setSentencesStatus("ready");
+      }
+    })().catch(() => { if (!controller.signal.aborted) setSentencesStatus("error"); });
+    return () => controller.abort();
+  }, [getAccessToken, user?.id, videoId, sentencesRevision]);
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -410,7 +466,7 @@ function YouTubeLearningPageContent() {
   }, [practiceMode, result]);
   useEffect(() => {
     resetShadowingCapture();
-    setAttempt(""); setEvaluation(null); setDictationHintCount(0); setLookup(null); lookupRequest.current?.abort();
+    setAttempt(""); setEvaluation(null); setDictationHintCount(0);
     return disposeShadowingCapture;
   }, [cue?.id, practiceMode, videoId]);
   useEffect(() => {
@@ -481,14 +537,14 @@ function YouTubeLearningPageContent() {
     const active = list.querySelector<HTMLElement>("[data-active-cue='true']");
     if (!active) return;
     list.scrollTo({ top: list.scrollTop + active.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3,
-      behavior: "smooth" });
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [activeIndex, cues.length, transcriptDetached]);
   function returnToActiveCue() {
     const list = transcriptList.current;
     const active = list?.querySelector<HTMLElement>("[data-active-cue='true']");
     if (!list || !active) return;
     list.scrollTo({ top: list.scrollTop + active.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3,
-      behavior: "smooth" });
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     setTranscriptDetached(false);
     active.querySelector<HTMLElement>("button")?.focus();
   }
@@ -528,15 +584,16 @@ function YouTubeLearningPageContent() {
     return () => controllers.forEach(controller => controller.abort());
   }, [activeIndex, cue?.id, cues, languageMode, secondaryLanguage, sourceLanguage, targetLanguage, preferences.captionEngine, preferences.siliconflowModel, getAccessToken]);
 
-  function openVideo(event: React.FormEvent) {
+  function openVideo(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const url = youtubeWatchUrl(videoInput);
-    if (!url) { setError("Enter a valid YouTube video URL or ID."); return; }
+    const url = youtubeWatchUrl(String(new FormData(event.currentTarget).get("video") ?? ""));
+    if (!url) { setVideoInputError(true); videoSwitcher.current?.querySelector("input")?.focus(); return; }
+    setVideoInputError(false);
     setError(""); setMessage("");
     const id = new URL(url).searchParams.get("v") || "";
+    videoSwitcher.current?.querySelector("summary")?.focus();
     videoSwitcher.current?.removeAttribute("open");
-    if (id === videoId) setReloadTranscript(value => value + 1);
-    else router.push(`/learning/youtube/${encodeURIComponent(id)}`);
+    if (id !== videoId) router.push(`/learning/youtube/${encodeURIComponent(id)}`);
   }
   async function lookupWord(raw: string) {
     const word = raw.replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, "");
@@ -578,6 +635,8 @@ function YouTubeLearningPageContent() {
   }
   async function saveLookupWord() {
     if (!lookup || !cue) return;
+    const generation = viewScope.current.generation;
+    const selectedWord = lookup.word;
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Sign in again to save this word.");
@@ -588,11 +647,12 @@ function YouTubeLearningPageContent() {
           url: `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(cue.startMs / 1000)}s`,
           savedAt: Date.now(), deck: preferences.activeDeck || "My words" }) });
       if (!response.ok) throw new Error("Unable to save word.");
-      const words = await loadSavedWords({ Authorization: `Bearer ${token}` });
-      setSavedVideoWords(words.filter(item => videoIdFromUrl(item.url) === videoId));
-      setLookup(value => value ? { ...value, saved: true, error: "" } : null);
+      if (viewScope.current.generation !== generation) return;
+      setLookup(value => value?.word === selectedWord ? { ...value, saved: true, error: "" } : value);
+      setWordsRevision(value => value + 1);
     } catch (failure) {
-      setLookup(value => value ? { ...value, error: failure instanceof Error ? failure.message : "Unable to save word." } : null);
+      if (viewScope.current.generation === generation) setLookup(value => value?.word === selectedWord
+        ? { ...value, error: failure instanceof Error ? failure.message : "Unable to save word." } : value);
     }
   }
   function wordButtons(text: string) {
@@ -601,14 +661,100 @@ function YouTubeLearningPageContent() {
           onClick={event => { lookupTrigger.current = event.currentTarget; void lookupWord(part.text); }}>{part.text}</button>
       : <span key={`${index}-${part.text}`}>{part.text}</span>);
   }
+  function showTranscriptSource() {
+    if (sidebarVisible && sidebarTab === "sources") {
+      if (transcriptImport.current) transcriptImport.current.open = true;
+      sourceInput.current?.focus();
+      return;
+    }
+    focusSource.current = true;
+    setSidebarVisible(true);
+    setSidebarTab("sources");
+  }
+
+  function retryTranscript() {
+    if (transcriptOperationRef.current) return;
+    setTranscriptError(null);
+    setReloadTranscript(value => value + 1);
+  }
+
+  async function persistTranscript(track: Omit<SavedTranscript, "savedAt">) {
+    if (!user || transcriptOperationRef.current) return;
+    const operation = Symbol();
+    transcriptOperationRef.current = operation;
+    setTranscriptOperation("saving");
+    setTranscriptError(null);
+    setTranscriptFeedback(null);
+    setPendingTranscriptSave(null);
+    let localSaved = false;
+    try {
+      const saved = saveTranscript(window.localStorage, user.id, track);
+      localSaved = true;
+      if (saved.evictedCount) setMessage(copy(
+        "This browser reached its eight-track limit and replaced the oldest track.",
+        "Trình duyệt đã đủ tám bản phụ đề và đã thay bản cũ nhất.",
+      ));
+    } catch { /* A browser may block storage while cloud persistence is available. */ }
+    setTranscriptSaved(localSaved);
+    try {
+      const token = await getAccessToken();
+      if (!token || transcriptOperationRef.current !== operation) throw new Error("Session unavailable");
+      const result = await saveCloudTranscript({ Authorization: `Bearer ${token}` }, track);
+      if (transcriptOperationRef.current !== operation) return;
+      try {
+        saveTranscript(window.localStorage, user.id, { ...track, cloudSaved: true }, result.savedAt);
+      } catch { /* The account copy remains available when browser storage is disabled. */ }
+      setTranscriptSaved(true);
+      setTranscriptFeedback("saved");
+      if (result.evictedCount) setMessage(copy(
+        "Your account reached its eight-track limit and replaced the oldest track.",
+        "Tài khoản đã đủ tám bản phụ đề và đã thay bản cũ nhất.",
+      ));
+    } catch {
+      if (transcriptOperationRef.current !== operation) return;
+      setPendingTranscriptSave(track);
+      setTranscriptFeedback(localSaved ? "local" : "session");
+    } finally {
+      if (transcriptOperationRef.current === operation) {
+        transcriptOperationRef.current = null;
+        setTranscriptOperation(null);
+      }
+    }
+  }
+
   function prepareCaptions(event: React.FormEvent) {
     event.preventDefault();
     try {
       const rows = parseTranscriptInput(captionInput);
-      setDraftRows(rows); setError(""); setMessage(t(uiLanguage, "reviewCaptionLines", { count: rows.length }));
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Invalid caption file."); }
+      setDraftRows(rows); setError(""); setMessage("");
+      setImportError("");
+      requestAnimationFrame(() => previewHeading.current?.focus());
+    } catch (failure) { setImportError(failure instanceof Error ? failure.message : "Invalid caption file."); }
   }
+
+  async function uploadCaptionFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    event.currentTarget.value = "";
+    const version = ++fileReadVersion.current;
+    setImportError("");
+    const sizeError = "Transcript is too large (200,000 characters maximum).";
+    if (file.size > 800_000) { setImportError(sizeError); return; }
+    try {
+      const value = await file.text();
+      if (version !== fileReadVersion.current) return;
+      if (value.length > 200_000) { setImportError(sizeError); return; }
+      setCaptionInput(value);
+      setCaptionFileName(file.name);
+      setDraftRows([]);
+      setImportSourceKind("file");
+    } catch {
+      if (version === fileReadVersion.current) setImportError("Unable to read subtitle file.");
+    }
+  }
+
   function applyCaptions() {
+    if (!user || transcriptOperationRef.current) return;
     try {
       const parsed = validateTranscriptDraft(draftRows);
       catalogLoad.current?.abort();
@@ -618,38 +764,54 @@ function YouTubeLearningPageContent() {
       setSavedCueIds(new Set()); setCopiedCueId(""); setTranscriptDetached(false);
       studyRevision.current += 1;
       setSavingCueIds(new Set()); savingCueIdsRef.current.clear(); sentenceMutationIds.current.clear();
-      setTranslations({}); setError(""); setTranscriptOrigin("user"); setTranscriptSaved(false);
-      setTranscriptSourceKind(importSourceKind); setDraftRows([]);
-      try {
-        if (!user) throw new Error("Sign in to save this transcript.");
-        const saved = saveTranscript(window.localStorage, user.id, { videoId, language: sourceLanguage, sourceKind: importSourceKind, cues: parsed });
-        setTranscriptSaved(true);
-        setMessage(t(uiLanguage, "captionsSaved", { count: parsed.length, used: saved.totalSaved, max: MAX_SAVED_TRANSCRIPTS, evicted: saved.evictedCount ? t(uiLanguage, "trackReplaced") : "" }));
-        void getAccessToken().then(token => {
-          if (token) return saveCloudTranscript({ Authorization: `Bearer ${token}` }, { videoId, language: sourceLanguage, sourceKind: importSourceKind, cues: parsed });
-        }).catch(() => {
-          setMessage(t(uiLanguage, "transcriptCloudSyncError"));
-        });
-      } catch {
-        setMessage(t(uiLanguage, "captionsSession", { count: parsed.length }));
-      }
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Invalid transcript."); }
+      setTranslations({}); setError(""); setMessage(""); setImportError("");
+      setTranscriptOrigin("user"); setTranscriptSourceKind(importSourceKind);
+      setSourceLanguage(importLanguage); setDraftRows([]); setCaptionInput("");
+      setCaptionFileName("");
+      setSidebarTab("subtitles");
+      requestAnimationFrame(() => document.getElementById("studio-tab-subtitles")?.focus());
+      void persistTranscript({ videoId, language: importLanguage, sourceKind: importSourceKind, cues: parsed });
+    } catch (failure) { setImportError(failure instanceof Error ? failure.message : "Invalid transcript."); }
   }
-  function removeTranscript() {
-    if (!user) return;
+
+  async function removeTranscript() {
+    if (!user || transcriptOperationRef.current) return;
+    const operation = Symbol();
+    transcriptOperationRef.current = operation;
+    catalogLoad.current?.abort();
+    setTranscriptLoading(false);
+    setTranscriptOperation("removing");
+    let accountRemoved = transcriptError === "local-remove";
+    setTranscriptError(null);
     try {
       if (transcriptSaved) {
+        if (!accountRemoved) {
+          const token = await getAccessToken();
+          if (!token || transcriptOperationRef.current !== operation) throw new Error("Session unavailable");
+          await deleteCloudTranscript({ Authorization: `Bearer ${token}` }, videoId);
+          accountRemoved = true;
+        }
         removeSavedTranscript(window.localStorage, user.id, videoId);
-        void getAccessToken().then(token => { if (token) return deleteCloudTranscript({ Authorization: `Bearer ${token}` }, videoId); }).catch(() => {});
       }
-      resetShadowingCapture(); setDraftRows([]); setCaptionInput(""); setTranslations({});
+      if (transcriptOperationRef.current !== operation) return;
+      removeDialog.current?.close();
+      resetShadowingCapture(); setDraftRows([]); setCaptionInput(""); setCaptionFileName(""); setTranslations({});
       setSavedCueIds(new Set()); setCopiedCueId(""); setTranscriptDetached(false);
       studyRevision.current += 1; setSavingCueIds(new Set()); savingCueIdsRef.current.clear(); sentenceMutationIds.current.clear();
       setCues([]); setTranscriptOrigin(null); setTranscriptSaved(false); setActiveIndex(0); activeIndexRef.current = 0;
-      setPracticeMode("watch"); setLoopCue(false);
-      setReloadTranscript(value => value + 1); setError("");
-      setMessage(transcriptSaved ? "Your transcript was removed from this browser." : "Transcript discarded.");
-    } catch { setError("Unable to remove the saved transcript from this browser."); }
+      setPracticeMode("watch"); setLoopCue(false); setPendingTranscriptSave(null);
+      setError(""); setMessage("");
+      setTranscriptFeedback(transcriptSaved ? "removed" : null);
+      setReloadTranscript(value => value + 1);
+      requestAnimationFrame(() => document.getElementById("studio-tab-subtitles")?.focus());
+    } catch {
+      if (transcriptOperationRef.current === operation) setTranscriptError(accountRemoved ? "local-remove" : "remove");
+    } finally {
+      if (transcriptOperationRef.current === operation) {
+        transcriptOperationRef.current = null;
+        setTranscriptOperation(null);
+      }
+    }
   }
   function seekCue(index: number) {
     const selected = cues[index];
@@ -686,8 +848,11 @@ function YouTubeLearningPageContent() {
     player?.playVideo();
   }
   function switchPractice(mode: PracticeMode) {
+    modePicker.current?.querySelector("summary")?.focus();
     modePicker.current?.removeAttribute("open");
     if (mode === practiceMode) return;
+    lookupRequest.current?.abort();
+    setLookup(null);
     resetShadowingCapture();
     setPracticeMode(mode); setEvaluation(null); setAttempt(""); setLoopCue(false);
     if (mode !== "watch") player?.pauseVideo();
@@ -770,7 +935,18 @@ function YouTubeLearningPageContent() {
     }
   }
 
-  if (!ready || !user) return null;
+  if (!ready) return <main className="lc-shell lc-youtube-page lc-studio-wait"><p role="status">{copy("Opening your lesson…", "Đang mở bài học…")}</p></main>;
+  if (!user) return null;
+  const transcriptNotice = transcriptOperation === "saving"
+    ? copy("Saving captions to your account…", "Đang lưu phụ đề vào tài khoản…")
+    : transcriptFeedback === "saved" ? copy("Captions saved to your account.", "Đã lưu phụ đề vào tài khoản.")
+      : transcriptFeedback === "local" ? copy("Captions are saved in this browser. Account sync failed.", "Phụ đề đã lưu trên trình duyệt này. Không thể đồng bộ vào tài khoản.")
+        : transcriptFeedback === "session" ? copy("Captions are available for this session. Saving failed.", "Bạn có thể dùng phụ đề trong phiên này. Không thể lưu phụ đề.")
+          : transcriptFeedback === "removed" ? copy("Saved captions removed from your account and this browser.", "Đã xóa phụ đề đã lưu khỏi tài khoản và trình duyệt này.") : "";
+  const savedItemsNotice = (status: CollectionStatus, retry: () => void) => status === "loading"
+    ? <p className="lc-saved-empty" role="status">{copy("Loading saved items…", "Đang tải mục đã lưu…")}</p>
+    : status === "error" ? <div className="lc-panel-feedback"><p role="alert">{copy("Saved items could not load.", "Không thể tải mục đã lưu.")}</p>
+      <button type="button" onClick={retry}>{t(uiLanguage, "tryAgain")}</button></div> : null;
   const targetText = cue ? targetLanguage === sourceLanguage ? cue.sourceText
     : translations[`${cue.id}:${targetLanguage}`] || "Translating…" : "";
   const secondaryText = cue ? secondaryLanguage === sourceLanguage ? cue.sourceText
@@ -786,8 +962,9 @@ function YouTubeLearningPageContent() {
         <details className="lc-video-switcher" ref={videoSwitcher}><summary title={ui("Change video")}><Video aria-hidden="true" size={16} /><span>{ui("Change video")}</span></summary>
           <form className="yt-import-card lc-video-form" onSubmit={openVideo}>
             <label htmlFor="youtube-video-url">{ui("YouTube URL or video ID")}</label>
-            <input id="youtube-video-url" value={videoInput} onChange={event => setVideoInput(event.target.value)}
-              placeholder={ui("Paste a YouTube link or video ID")} required />
+            <input id="youtube-video-url" name="video" value={videoInput} onChange={event => { setVideoInput(event.target.value); setVideoInputError(false); }}
+              placeholder={ui("Paste a YouTube link or video ID")} aria-invalid={videoInputError} aria-describedby={videoInputError ? "studio-video-error" : undefined} />
+            {videoInputError && <p id="studio-video-error" role="alert">{ui("Enter a valid YouTube video URL or ID.")}</p>}
             <button className="btn-solid" type="submit">{ui("Open video")} <Play aria-hidden="true" size={15} /></button>
           </form>
         </details>
@@ -795,13 +972,35 @@ function YouTubeLearningPageContent() {
         <button type="button" className="lc-youtube-sidebar-toggle" aria-label={sidebarVisible ? ui("Hide transcript sidebar") : ui("Show transcript sidebar")} aria-pressed={sidebarVisible} onClick={() => setSidebarVisible(value => !value)}>{sidebarVisible ? <PanelRightClose aria-hidden="true" size={17} /> : <PanelRightOpen aria-hidden="true" size={17} />}</button>
       </div>
     </header>
-    {error && <p className="lc-study-notice error" role="alert">{ui(error)}</p>}
-    {message && <p className="lc-study-notice" role="status">{ui(message)}</p>}
-    {pendingTransfer && pendingTransfer.ownerId === user?.id && pendingTransfer.data.videoId === videoId && cues.length > 0 && <p className="lc-study-notice" role="status">{ui("A partial transcript was captured on YouTube.")} <button type="button" onClick={() => applyStudioTransfer(pendingTransfer)}>{ui("Use captured captions")}</button></p>}
+    {(error || message || (pendingTransfer && pendingTransfer.ownerId === user.id && pendingTransfer.data.videoId === videoId && cues.length > 0)) && <div className="lc-studio-feedback">
+      {error && <div className="lc-panel-feedback"><p role="alert">{ui(error)}</p><button type="button" onClick={() => setError("")}>{t(uiLanguage, "dismiss")}</button></div>}
+      {message && <div className="lc-panel-feedback"><p role="status">{ui(message)}</p><button type="button" onClick={() => setMessage("")}>{t(uiLanguage, "dismiss")}</button></div>}
+      {pendingTransfer && pendingTransfer.ownerId === user.id && pendingTransfer.data.videoId === videoId && cues.length > 0 && <div className="lc-panel-feedback">
+        <p role="status">{ui("A partial transcript was captured on YouTube.")}</p>
+        <button type="button" disabled={!!transcriptOperation} onClick={() => applyStudioTransfer(pendingTransfer)}>{ui("Use captured captions")}</button>
+      </div>}
+    </div>}
     {videoId && <div className={`lc-youtube-layout lc-youtube-workspace${sidebarVisible ? "" : " sidebar-hidden"}`} ref={workspaceRef} style={{ "--yt-sidebar-width": `${sidebarPercent}%` } as React.CSSProperties}><div className="lc-player-column">
       <div className="lc-media-area"><div className="lc-media-inner">
-      <YouTubePlayer uiLanguage={uiLanguage} videoId={videoId} onPlayer={setPlayer} onError={setError} onRateChange={setRate} />
-      {!cue && <div className="lc-caption-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? ui("Loading lesson transcript…") : cues.length ? ui("Press play to follow the transcript.") : ui("Ready when your transcript is.")}</strong><p>{transcriptLoading ? ui("Preparing timed captions for this video.") : cues.length ? ui("Choose a timestamp in the transcript panel to jump to a line.") : ui("Add subtitles in the transcript panel to unlock replay, translation and practice.")}</p></div>}
+      <YouTubePlayer key={playerRevision} uiLanguage={uiLanguage} videoId={videoId} onPlayer={player => { setPlayer(player); if (player) setPlayerError(""); }} onError={setPlayerError} onRateChange={setRate} />
+      {playerError && <div className="lc-panel-feedback">
+        <p role="alert">{playerError === "YouTube player did not load."
+          ? copy("The YouTube player could not load.", "Không thể tải trình phát YouTube.")
+          : ui(playerError)}</p>
+        <button type="button" onClick={() => { setPlayerError(""); setPlayerRevision(value => value + 1); }}>{t(uiLanguage, "tryAgain")}</button>
+        <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer">{ui("Open on YouTube")} <ExternalLink aria-hidden="true" size={14} /></a>
+      </div>}
+      {!cue && <div className="lc-caption-empty">
+        <Captions aria-hidden="true" size={21} />
+        {transcriptLoading ? <strong role="status">{ui("Loading lesson transcript…")}</strong>
+          : cues.length ? <><strong>{ui("Press play to follow the transcript.")}</strong><p>{ui("Choose a timestamp in the transcript panel to jump to a line.")}</p></>
+            : <><strong>{copy("Add captions to practice with this video", "Thêm phụ đề để luyện tập với video này")}</strong>
+              <p>{copy("Use an SRT or VTT file, or paste a transcript with timestamps.", "Dùng tệp SRT hoặc VTT, hoặc dán bản chép lời có mốc thời gian.")}</p>
+              <button type="button" className="btn-solid" onClick={showTranscriptSource}>{ui("Add a transcript")}</button>
+              {transcriptError === "load" && <div className="lc-panel-feedback"><p role="alert">{copy("Could not check for saved captions.", "Không thể kiểm tra phụ đề đã lưu.")}</p><button type="button" onClick={retryTranscript}>{t(uiLanguage, "tryAgain")}</button></div>}
+              <Link href="/learning/youtube#ready-lessons">{copy("Choose a video with captions", "Chọn video có sẵn phụ đề")}</Link>
+            </>}
+      </div>}
       {cue && <>
         <div className={`yt-subtitle-overlay font-${preferences.subtitleFontSize}${practiceMode === "dictation" ? " is-dictation" : ""}`} aria-live={practiceMode === "dictation" ? "off" : "polite"}>
           <div className="yt-cue-badge-row"><span className="cue-time-pill">{cue.timestampLabel}</span>
@@ -851,12 +1050,12 @@ function YouTubeLearningPageContent() {
       </div></div>
       <div className={"lc-player-controls " + (practiceMode === "watch" ? "is-watch" : "is-practice")} aria-label={ui("Practice controls")}>
         {practiceMode === "watch" && <div className="lc-video-progress">
-          <input ref={progressRef} type="range" min={0} max={1} defaultValue={0} step={0.1}
+          <input ref={progressRef} type="range" min={0} max={1} defaultValue={0} step={0.1} disabled={!player}
             onChange={event => seekVideo(Number(event.target.value))} aria-label={ui("Seek video")} />
         </div>}
         <div className="lc-controls-row">
           {practiceMode === "watch" ? <div className="lc-controls-left" role="group" aria-label={ui("Video playback")}>
-            <button type="button" onClick={() => isPlaying ? player?.pauseVideo() : player?.playVideo()}
+            <button type="button" disabled={!player} onClick={() => isPlaying ? player?.pauseVideo() : player?.playVideo()}
               aria-label={isPlaying ? ui("Pause video") : ui("Play video")}>{isPlaying ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}</button>
             <button type="button" disabled={!cue || activeIndex <= 0} onClick={() => stepCue(-1)} aria-label={ui("Previous caption")}><SkipBack aria-hidden="true" size={17} /></button>
             <button type="button" disabled={!cue || activeIndex >= cues.length - 1} onClick={() => stepCue(1)} aria-label={ui("Next caption")}><SkipForward aria-hidden="true" size={17} /></button>
@@ -874,7 +1073,7 @@ function YouTubeLearningPageContent() {
             </div>
             <div className="lc-controls-center" role="group" aria-label={ui("Practice playback")}>
               <button type="button" disabled={!cue || activeIndex <= 0} onClick={() => stepCue(-1)} aria-label={ui("Previous caption")}><SkipBack aria-hidden="true" size={17} /></button>
-              <button type="button" disabled={!cue || listening} onClick={replayCue} aria-label={ui("Play original caption")}><Play aria-hidden="true" size={17} /></button>
+              <button type="button" disabled={!player || !cue || listening} onClick={replayCue} aria-label={ui("Play original caption")}><Play aria-hidden="true" size={17} /></button>
               {practiceMode === "shadowing" ? <>
                 <button type="button" className={"lc-shadow-record" + (listening ? " recording" : "")}
                   disabled={!cue || startingRecording || (!audioCaptureAvailable && !speechAvailable)}
@@ -891,7 +1090,7 @@ function YouTubeLearningPageContent() {
           </>}
           <div className="lc-controls-right">
             <label className="lc-rate-select"><span className="lc-sr-only">{ui("Playback speed")}</span>
-              <select aria-label={ui("Playback speed")} value={rate} onChange={event => { const speed = Number(event.target.value); player?.setPlaybackRate(speed); savePreference({ subtitleSpeed: speed }); }}>
+              <select aria-label={ui("Playback speed")} value={rate} disabled={!player || availableRates.length < 2} onChange={event => { const speed = Number(event.target.value); player?.setPlaybackRate(speed); savePreference({ subtitleSpeed: speed }); }}>
                 {availableRates.map(speed => <option key={speed} value={speed}>{speed}×</option>)}
               </select>
             </label>
@@ -900,9 +1099,15 @@ function YouTubeLearningPageContent() {
                 <div className="config-group"><span className="config-label">{ui("Subtitle display")}</span><div className="speed-pills">
                   {(["original", "target", "bilingual", "multilingual", "blur"] as const).map(mode =>
                     <button key={mode} type="button" className={"speed-pill" + (languageMode === mode ? " active" : "")}
+                      aria-pressed={languageMode === mode}
                       onClick={() => { setLanguageMode(mode); savePreference({ subtitleMode: mode }); }}>{ui(SUBTITLE_MODE_LABELS[mode])}</button>)}
                 </div></div>
-                <div className="config-group"><span className="config-label">{ui("Font size")}</span><div className="speed-pills">{(["sm", "md", "lg"] as const).map(size => <button key={size} type="button" className={"speed-pill" + (preferences.subtitleFontSize === size ? " active" : "")} onClick={() => savePreference({ subtitleFontSize: size })}>{size}</button>)}</div></div>
+                <div className="config-group"><span className="config-label">{ui("Font size")}</span><div className="speed-pills">
+                  {([["sm", copy("Small", "Nhỏ")], ["md", copy("Medium", "Vừa")], ["lg", copy("Large", "Lớn")]] as const)
+                    .map(([size, label]) => <button key={size} type="button" aria-pressed={preferences.subtitleFontSize === size}
+                      className={"speed-pill" + (preferences.subtitleFontSize === size ? " active" : "")}
+                      onClick={() => savePreference({ subtitleFontSize: size })}>{label}</button>)}
+                </div></div>
                 <div className="config-group lc-language-controls">
                   <label>{ui("Original")}<select value={sourceLanguage} onChange={event => { setSourceLanguage(event.target.value); setTranslations({}); savePreference({ sourceLanguage: event.target.value }); }}>
                     {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{ui(lang.label)}</option>)}</select></label>
@@ -917,12 +1122,14 @@ function YouTubeLearningPageContent() {
             </details>}
             <details className="yt-mode-picker" ref={modePicker}>
               <summary aria-label={t(uiLanguage, "currentMode", { mode: ui(practiceMode === "watch" ? "Video" : practiceMode === "shadowing" ? "Shadowing" : "Dictation") })}
-                title={ui("Choose learning mode")}><PracticeModeIcon mode={practiceMode} /><ChevronDown aria-hidden="true" size={13} /></summary>
+                title={ui("Choose learning mode")}><PracticeModeIcon mode={practiceMode} />
+                <span className="lc-mode-label">{ui(practiceMode === "watch" ? "Video" : practiceMode === "shadowing" ? "Shadowing" : "Dictation")}</span>
+                <ChevronDown aria-hidden="true" size={13} /></summary>
               <div className="yt-mode-switcher" role="group" aria-label={ui("Learning mode")}>
                 {(["watch", "shadowing", "dictation"] as const).map(mode => <button key={mode} type="button"
                   className={"yt-mode-btn" + (practiceMode === mode ? " active" : "")}
                   disabled={!cue && mode !== "watch"} onClick={() => switchPractice(mode)} aria-pressed={practiceMode === mode}>
-                  <PracticeModeIcon mode={mode} /><span>{mode === "watch" ? "Video" : mode === "shadowing" ? ui("Shadowing") : ui("Dictation")}</span>
+                  <PracticeModeIcon mode={mode} /><span>{ui(mode === "watch" ? "Video" : mode === "shadowing" ? "Shadowing" : "Dictation")}</span>
                   <small>{mode === "watch" ? ui("Follow captions") : mode === "shadowing" ? ui("Compare a speech transcript") : ui("Listen and type")}</small>
                 </button>)}
               </div>
@@ -938,18 +1145,39 @@ function YouTubeLearningPageContent() {
       onPointerCancel={() => { resizingSidebar.current = false; }}
       onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setSidebarPercent(value => Math.max(26, Math.min(57, value + (event.key === "ArrowLeft" ? 2 : -2)))); } }} />
       <div className="transcript-box">
-      <nav className="lc-study-sidebar-tabs" role="tablist" aria-label={ui("Study collections")}>
+      <div className="lc-study-sidebar-tabs" role="tablist" aria-label={ui("Study collections")}
+        onKeyDown={event => {
+          const index = SIDEBAR_TABS.indexOf(sidebarTab);
+          const next = event.key === "Home" ? 0 : event.key === "End" ? SIDEBAR_TABS.length - 1 :
+            event.key === "ArrowLeft" ? (index + SIDEBAR_TABS.length - 1) % SIDEBAR_TABS.length :
+              event.key === "ArrowRight" ? (index + 1) % SIDEBAR_TABS.length : -1;
+          const tab = SIDEBAR_TABS[next];
+          if (!tab) return;
+          event.preventDefault();
+          setSidebarTab(tab);
+          document.getElementById(`studio-tab-${tab}`)?.focus();
+        }}>
         {([ ["subtitles", Captions, ui("Subtitles"), cues.length], ["words", BookOpen, ui("Words"), savedVideoWords.length],
           ["sentences", Bookmark, ui("Sentences"), savedVideoSentences.length], ["sources", FileText, ui("Sources"), null] ] as const)
-          .map(([id, Icon, label, count]) => <button key={id} type="button" role="tab" aria-selected={sidebarTab === id}
-            onClick={() => setSidebarTab(id)}><Icon aria-hidden="true" size={18} /><span>{label}{count !== null && <b>{count || "—"}</b>}</span></button>)}
-      </nav>
-      {sidebarTab === "subtitles" && <section className="lc-sidebar-panel" role="tabpanel" aria-label={ui("Subtitles")}>
+          .map(([id, Icon, label, count]) => <button key={id} id={`studio-tab-${id}`} type="button" role="tab"
+            aria-controls={`studio-panel-${id}`} aria-selected={sidebarTab === id} tabIndex={sidebarTab === id ? 0 : -1}
+            onClick={() => setSidebarTab(id)}><Icon aria-hidden="true" size={18} /><span>{label}{!!count && <b> {count}</b>}</span></button>)}
+      </div>
+      {SIDEBAR_TABS.filter(tab => tab !== sidebarTab).map(tab =>
+        <div key={tab} id={`studio-panel-${tab}`} role="tabpanel" aria-labelledby={`studio-tab-${tab}`} hidden />)}
+      {sidebarTab === "subtitles" && <section className="lc-sidebar-panel" role="tabpanel" id="studio-panel-subtitles" aria-labelledby="studio-tab-subtitles">
       {cues.length > 0 && <div className="lc-transcript-source"><span>{transcriptOrigin === "catalog" ? <>{ui("Transcript:")} <a href="https://svs.gsfc.nasa.gov/10116/" target="_blank" rel="noopener noreferrer">NASA/Goddard <ExternalLink aria-hidden="true" size={12} /></a></> :
-        transcriptSourceKind === "extension" ? ui("Partial captions captured on YouTube") : t(uiLanguage, "transcriptOrigin", { kind: t(uiLanguage, transcriptSourceKind === "file" ? "transcriptFile" : "transcriptPasted"), storage: t(uiLanguage, transcriptSaved ? "transcriptSaved" : "transcriptSession") })}</span>
-        {transcriptOrigin === "user" && <button type="button" onClick={removeTranscript}>{transcriptSaved ? ui("Remove saved track") : ui("Discard transcript")}</button>}</div>}
+        transcriptSourceKind === "extension" ? ui("Partial captions captured on YouTube") : copy("Imported captions", "Phụ đề đã nhập")}</span>
+        {transcriptOrigin === "user" && <button type="button" disabled={!!transcriptOperation}
+          onClick={() => transcriptSaved ? removeDialog.current?.showModal() : void removeTranscript()}>
+          {transcriptSaved ? copy("Remove saved captions", "Xóa phụ đề đã lưu") : ui("Discard transcript")}
+        </button>}</div>}
+      {transcriptNotice && <div className="lc-panel-feedback lc-transcript-feedback">
+        <p role="status">{transcriptNotice}</p>
+        {pendingTranscriptSave && <button type="button" onClick={() => void persistTranscript(pendingTranscriptSave)}>{copy("Retry sync", "Thử đồng bộ lại")}</button>}
+      </div>}
       {!cues.length ? <div className="lc-transcript-empty"><Captions aria-hidden="true" size={21} /><strong>{transcriptLoading ? ui("Loading transcript…") : ui("No transcript yet")}</strong><p>{transcriptLoading ? ui("The lesson will be ready shortly.") : ui("Import subtitles you have permission to use. Lines will appear here with timestamps, like a reading companion.")}</p>
-        <button type="button" className="lc-empty-transcript-link" onClick={() => setSidebarTab("sources")}>{ui("Add a transcript")}</button>
+        <button type="button" className="lc-empty-transcript-link" disabled={transcriptLoading} onClick={showTranscriptSource}>{ui("Add a transcript")}</button>
       </div> : <div className="transcript-list" ref={transcriptList} tabIndex={0} aria-label={ui("Transcript lines")}
         onWheel={() => setTranscriptDetached(true)}
         onTouchStart={() => setTranscriptDetached(true)}
@@ -960,7 +1188,7 @@ function YouTubeLearningPageContent() {
             <button type="button" className="tc-meta lc-cue-seek" onClick={() => seekCue(index)} aria-label={t(uiLanguage, "seekTo", { time: item.timestampLabel })}><Play aria-hidden="true" size={12} />{item.timestampLabel}</button>
             <div className="lc-transcript-row-actions">
               <button type="button" disabled={hideAnswer} onClick={() => void copyCue(item)} aria-label={t(uiLanguage, "copyCaption", { time: item.timestampLabel })}>{copiedCueId === item.id ? <><Check aria-hidden="true" size={13} />{ui("Copied")}</> : <><Copy aria-hidden="true" size={13} />{ui("Copy")}</>}</button>
-              <button type="button" disabled={savedCueIds.has(item.id) || savingCueIds.has(item.id)} onClick={() => void saveCue(item)} aria-label={t(uiLanguage, "saveCaption", { time: item.timestampLabel })}>{savedCueIds.has(item.id) ? <Check aria-hidden="true" size={13} /> : <Bookmark aria-hidden="true" size={13} />}{savedCueIds.has(item.id) ? ui("Saved") : savingCueIds.has(item.id) ? ui("Saving…") : ui("Save")}</button>
+              <button type="button" disabled={hideAnswer || savedCueIds.has(item.id) || savingCueIds.has(item.id)} onClick={() => void saveCue(item)} aria-label={t(uiLanguage, "saveCaption", { time: item.timestampLabel })}>{savedCueIds.has(item.id) ? <Check aria-hidden="true" size={13} /> : <Bookmark aria-hidden="true" size={13} />}{savedCueIds.has(item.id) ? ui("Saved") : savingCueIds.has(item.id) ? ui("Saving…") : ui("Save")}</button>
             </div>
           </div>
           {index === activeIndex && !hideAnswer ? <p className="tc-source">{wordButtons(item.sourceText)}</p> :
@@ -976,43 +1204,53 @@ function YouTubeLearningPageContent() {
       </div>}
       {transcriptDetached && cues.length > 0 && <button type="button" className="lc-back-to-active" onClick={returnToActiveCue}><Captions aria-hidden="true" size={14} />{ui("Back to current line")}</button>}
       </section>}
-      {sidebarTab === "words" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label={ui("Saved words in this video")}>
+      {sidebarTab === "words" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" id="studio-panel-words" aria-labelledby="studio-tab-words">
         <header><strong>{ui("Words from this video")}</strong><Link href="/learning/vocab">{ui("Open library")} <ExternalLink aria-hidden="true" size={13} /></Link></header>
+        {savedItemsNotice(wordsStatus, () => setWordsRevision(value => value + 1))}
         {savedVideoWords.length ? savedVideoWords.map((item, index) => <article key={item.id || `${item.word}-${index}`}>
           <strong>{item.word}</strong><p>{item.translation || item.context}</p><small>{item.deck}</small>
           <button type="button" aria-label={t(uiLanguage, "pronunciationFor", { word: item.word })} onClick={() => speakSaved(item.word, item.sourceLanguage || sourceLanguage)}><Volume2 size={16} /></button>
           <button type="button" aria-label={t(uiLanguage, "deleteWord", { word: item.word })} onClick={() => void deleteSaved("words", item.id)}><Trash2 size={16} /></button>
-        </article>) : <p className="lc-saved-empty">{ui("No words saved from this video yet. Select a word in the transcript to save it.")}</p>}
+        </article>) : wordsStatus === "ready" && <p className="lc-saved-empty">{ui("No words saved from this video yet. Select a word in the transcript to save it.")}</p>}
       </section>}
-      {sidebarTab === "sentences" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" aria-label={ui("Saved sentences in this video")}>
+      {sidebarTab === "sentences" && <section className="lc-sidebar-panel lc-saved-list" role="tabpanel" id="studio-panel-sentences" aria-labelledby="studio-tab-sentences">
         <header><strong>{ui("Sentences from this video")}</strong><Link href="/learning/vocab?tab=sentences">{ui("Open library")} <ExternalLink aria-hidden="true" size={13} /></Link></header>
+        {savedItemsNotice(sentencesStatus, () => setSentencesRevision(value => value + 1))}
         {savedVideoSentences.length ? savedVideoSentences.map(item => <article key={item.id}>
           <button type="button" className="lc-saved-seek" onClick={() => { if (item.timestampMs !== null) player?.seekTo(item.timestampMs / 1000, true); }}>
             {item.timestampMs !== null ? formatPlaybackTime(item.timestampMs / 1000) : ui("Saved")}</button>
           <strong>{item.sourceText}</strong>{item.translatedText && <p>{item.translatedText}</p>}
           <button type="button" aria-label={ui("Listen to sentence")} onClick={() => speakSaved(item.sourceText, item.sourceLanguage)}><Volume2 size={16} /></button>
           <button type="button" aria-label={ui("Delete sentence")} onClick={() => void deleteSaved("sentences", item.id)}><Trash2 size={16} /></button>
-        </article>) : <p className="lc-saved-empty">{ui("No sentences saved from this video yet. Use Save beside a transcript line.")}</p>}
+        </article>) : sentencesStatus === "ready" && <p className="lc-saved-empty">{ui("No sentences saved from this video yet. Use Save beside a transcript line.")}</p>}
       </section>}
-      {sidebarTab === "sources" && <section className="lc-sidebar-panel lc-sources-panel" role="tabpanel" aria-label={ui("Transcript sources")}>
+      {sidebarTab === "sources" && <section className="lc-sidebar-panel lc-sources-panel" role="tabpanel" id="studio-panel-sources" aria-labelledby="studio-tab-sources">
         <p className="lc-sources-summary">{transcriptOrigin === "catalog" ? ui("Curated transcript · NASA/Goddard") : transcriptOrigin === "user" ?
           transcriptSourceKind === "extension" ? ui("Partial captions captured on YouTube") : t(uiLanguage, "transcriptOrigin", { kind: t(uiLanguage, transcriptSourceKind === "file" ? "transcriptFile" : "transcriptPasted"), storage: t(uiLanguage, transcriptSaved ? "transcriptSaved" : "transcriptSession") }) : ui("Add a transcript for this video.")}</p>
       <details className="lc-transcript-import" ref={transcriptImport} open={!cues.length}>
         <summary>{cues.length ? ui("Replace transcript") : ui("Add a transcript")} <ChevronDown aria-hidden="true" size={14} /></summary>
         <form className="yt-import-card" onSubmit={prepareCaptions}>
-          <p>{ui("Paste SRT/VTT or timestamped text copied from a transcript. Lingora does not fetch captions from YouTube.")}</p>
-          <label>{ui("Original language")}<select value={sourceLanguage} onChange={event => { setSourceLanguage(event.target.value); setTranslations({}); }}>
+          <p>{copy("Add an SRT or VTT file, or paste lines that start with a timestamp.", "Thêm tệp SRT hoặc VTT, hoặc dán các dòng bắt đầu bằng mốc thời gian.")}</p>
+          <label>{ui("Original language")}<select value={importLanguage} onChange={event => setImportLanguage(event.target.value)}>
             {SUPPORTED_LANGUAGES.map(lang => <option key={lang.code} value={lang.code}>{ui(lang.label)}</option>)}</select></label>
-          <textarea value={captionInput} onChange={event => { setCaptionInput(event.target.value); setDraftRows([]); setImportSourceKind("paste"); }}
-            placeholder={t(uiLanguage, "captionExample")}
-            rows={5} aria-label={ui("SRT, VTT or timestamped transcript")} />
-          <input type="file" accept=".srt,.vtt,text/plain" aria-label={ui("Choose subtitle file")}
-            onChange={event => { const file = event.target.files?.[0]; if (file) void file.text()
-              .then(value => { setCaptionInput(value); setDraftRows([]); setImportSourceKind("file"); }).catch(() => setError("Unable to read subtitle file.")); }} />
+          <label htmlFor="studio-transcript-input">{copy("Transcript text", "Nội dung bản chép lời")}</label>
+          <textarea ref={sourceInput} id="studio-transcript-input" value={captionInput} onChange={event => {
+            fileReadVersion.current++; setCaptionInput(event.target.value); setCaptionFileName(""); setDraftRows([]); setImportError(""); setImportSourceKind("paste");
+          }} placeholder={t(uiLanguage, "captionExample")} rows={5} />
+          <label className="lc-transcript-file">
+            <span className="lc-file-picker">
+              <span className="lc-file-picker-action">{copy("Choose subtitle file", "Chọn tệp phụ đề")}</span>
+              <span className="lc-file-picker-name" title={captionFileName || undefined}>
+                {captionFileName || copy("No file chosen", "Chưa chọn tệp")}
+              </span>
+              <input type="file" accept=".srt,.vtt,text/plain" aria-label={ui("Choose subtitle file")} onChange={uploadCaptionFile} />
+            </span>
+          </label>
           <button type="submit" className="btn-solid">{ui("Preview transcript")}</button>
         </form>
+        {importError && <p className="lc-transcript-import-error" role="alert">{ui(importError)}</p>}
         {draftRows.length > 0 && <div className="lc-transcript-preview" aria-label={ui("Transcript preview")}>
-          <div className="lc-preview-head"><strong>{ui("Review")} {draftRows.length} {ui("lines")}</strong><small>{ui("Start and end times are editable.")}</small></div>
+          <div className="lc-preview-head"><strong ref={previewHeading} tabIndex={-1}>{copy(`Check ${draftRows.length} lines`, `Kiểm tra ${draftRows.length} dòng`)}</strong><small>{ui("Start and end times are editable.")}</small></div>
           {draftRows.some(row => row.inferredEnd) && <p>{ui("End times were estimated from the next start time. Check them against the video.")}</p>}
           <div className="lc-preview-list">{draftRows.map((row, index) => <div key={index} className="lc-preview-row">
             <span>{index + 1}</span>
@@ -1020,10 +1258,26 @@ function YouTubeLearningPageContent() {
             <label>{ui("End")}<input aria-label={t(uiLanguage, "lineEnd", { index: index + 1 })} value={row.end} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} /></label>
             <label>{ui("Text")}<textarea aria-label={t(uiLanguage, "lineText", { index: index + 1 })} rows={2} value={row.text} onChange={event => setDraftRows(current => current.map((item, i) => i === index ? { ...item, text: event.target.value } : item))} /></label>
           </div>)}</div>
-          <button type="button" className="btn-solid" onClick={applyCaptions}>{ui("Apply")} {draftRows.length} {ui("lines")}</button>
+          <button type="button" className="btn-solid" disabled={!!transcriptOperation} onClick={applyCaptions}>{ui("Apply")} {draftRows.length} {ui("lines")}</button>
         </div>}
       </details></section>}
     </div></aside>}</div>}
+    <dialog className="lc-transcript-dialog" ref={removeDialog} aria-labelledby="remove-captions-title" onCancel={event => {
+      if (transcriptOperationRef.current) event.preventDefault();
+    }}>
+      <h2 id="remove-captions-title">{copy("Remove saved captions for this video?", "Xóa phụ đề đã lưu của video này?")}</h2>
+      <p>{copy("All saved caption tracks for this video will be removed from your account and this browser.", "Tất cả bản phụ đề đã lưu của video này sẽ bị xóa khỏi tài khoản và trình duyệt này.")}</p>
+      {(transcriptError === "remove" || transcriptError === "local-remove") && <p role="alert">
+        {transcriptError === "local-remove"
+          ? copy("Account copies were removed. Could not clear this browser’s copy. Try again.", "Đã xóa bản lưu trên tài khoản. Chưa thể xóa bản trên trình duyệt. Hãy thử lại.")
+          : copy("Could not confirm removal from your account. Try again.", "Chưa thể xác nhận đã xóa khỏi tài khoản. Hãy thử lại.")}
+      </p>}
+      {transcriptOperation === "removing" && <p role="status">{copy("Removing saved captions…", "Đang xóa phụ đề đã lưu…")}</p>}
+      <div className="lc-transcript-dialog-actions">
+        <button type="button" autoFocus disabled={!!transcriptOperation} onClick={() => removeDialog.current?.close()}>{copy("Cancel", "Hủy")}</button>
+        <button type="button" className="lc-remove-confirm" disabled={!!transcriptOperation} onClick={() => void removeTranscript()}>{copy("Remove captions", "Xóa phụ đề")}</button>
+      </div>
+    </dialog>
     {lookup && createPortal(<section ref={lookupPopup} className="lc-word-popover" role="dialog"
       aria-label={t(uiLanguage, "lookup", { word: lookup.word })}
       style={lookupPosition ? { left: lookupPosition.left, top: lookupPosition.top, maxHeight: lookupPosition.maxHeight } : { left: 0, top: 0, visibility: "hidden" }}>

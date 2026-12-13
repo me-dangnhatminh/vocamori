@@ -1,15 +1,44 @@
-.lc-settings-content { width: min(100%, 680px); margin: 0 auto; }
+.lc-shell.lc-settings-page {
+  min-height: 100dvh;
+  padding: clamp(12px, 3vw, 26px) clamp(12px, 4vw, 56px) 50px;
+  background: var(--color-bg-page);
+}
+.lc-settings-page .lc-nav, .lc-settings-content { width: min(100%, 1152px); margin-inline: auto; }
+.lc-settings-page .lc-nav { margin-block: 0 clamp(22px, 5vw, 48px); }
+.lc-settings-content > header { margin-bottom: 20px; }
+.lc-settings-content h1 { margin: 0 0 8px; font-size: clamp(1.9rem, 4.8vw, 3.55rem); line-height: 1.06; letter-spacing: -.046em; }
+.lc-settings-content p { margin: 0; color: var(--color-text-secondary); }
+.lc-settings-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); align-items: start; gap: 14px; }
+.lc-settings-form, .lc-settings-personal { display: grid; gap: 16px; }
+.lc-settings-form fieldset,
+.lc-settings-personal > section {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 13px;
+  background: var(--color-bg-surface);
+}
+.lc-settings-form legend { padding-inline: 5px; font-size: 1.1rem; font-weight: 650; }
+.lc-settings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.lc-settings-fields label { display: grid; min-width: 0; align-content: start; gap: 5px; font-weight: 600; }
+.lc-settings-fields label small { color: var(--color-text-secondary); font-weight: 400; }
+.lc-settings-fields :is(input, select), .lc-settings-personal select, .lc-settings-save button { min-height: 44px; }
+.lc-settings-fields .lc-settings-model { grid-column: 1 / -1; }
+.lc-settings-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.lc-settings-save p { font-size: .95rem; }
+.lc-settings-save [role="alert"] { color: var(--color-danger); }
+.lc-settings-personal h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.lc-settings-personal p { margin-block-start: 8px; overflow-wrap: anywhere; }
+.lc-settings-content :is(button, select, input):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.lc-settings-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :root[data-theme="dark"] .lc-settings-page .lc-nav-brand img { filter: brightness(0) invert(1); }
-.lc-settings-content h1 { margin: 0 0 12px; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.05; }
-.lc-settings-content > p { color: var(--color-text-secondary); margin: 0 0 32px; }
-.lc-settings-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.lc-settings-form label, .lc-settings-appearance label { display: grid; align-content: start; gap: 8px; font-weight: 600; }
-.lc-settings-form label small { color: var(--color-text-secondary); font-weight: 400; }
-.lc-settings-form > button { justify-self: start; }
-.lc-settings-form > p { margin: 0; align-self: center; }
-.lc-settings-content > section { margin-top: 48px; }
-.lc-settings-content h2 { font-size: 1.25rem; }
-.lc-settings-appearance label { max-width: 320px; }
-.lc-settings-appearance p { color: var(--color-text-secondary); }
-@media (max-width: 600px) { .lc-settings-form { grid-template-columns: 1fr; } }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lc-settings-page .lc-nav-brand img { filter: brightness(0) invert(1); } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lc-settings-page .lc-nav-brand img { filter: brightness(0) invert(1); }
+}
+@media (max-width: 720px) {
+  .lc-settings-layout { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (max-width: 540px) {
+  .lc-settings-fields { grid-template-columns: 1fr; }
+}

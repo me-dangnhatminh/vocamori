@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Captions, Moon, Pause, Play, Plus, Sun, Volume2 } from "lucide-react";
+import { ArrowRight, BookOpen, Captions, Check, Download, Eye, EyeOff, Layers3, Moon, Plus, Sun, X } from "lucide-react";
+import { useTheme } from "@lingora/ui";
 import { useLearningCenter } from "../features/learning-center/LearningCenterContext";
 import { useModalFocus } from "../features/learning-center/useModalFocus";
 import { LanguagePicker } from "../features/learning-center/LanguagePicker";
 import { t, translateFixedUi } from "@lingora/shared/i18n";
+import "./landing.css";
 
 const words = [
   {
     word: "subtle",
     pronunciation: "/ˈsʌtəl/",
-    meaning: "tinh tế; khó nhận ra",
+    meaning: "tinh tế, khó nhận ra",
     line: "There is a subtle difference in the way they tell the story.",
   },
   {
@@ -25,461 +27,328 @@ const words = [
   {
     word: "gesture",
     pronunciation: "/ˈdʒestʃər/",
-    meaning: "cử chỉ; hành động",
+    meaning: "cử chỉ, hành động",
     line: "It was a small gesture, but it meant a lot.",
   },
 ];
 
 const translations: Record<string, string> = {
-  Vietnamese: "Có một khác biệt tinh tế trong cách họ kể câu chuyện.",
-  English: "There is a subtle difference in the way they tell the story.",
-  Japanese: "物語の語り方には、微妙な違いがあります。",
-  Korean: "이야기를 풀어가는 방식에는 미묘한 차이가 있어요.",
-  French: "Il y a une différence subtile dans leur façon de raconter l’histoire.",
+  vi: "Có một khác biệt tinh tế trong cách họ kể câu chuyện.",
+  en: "There is a subtle difference in the way they tell the story.",
+  ja: "物語の語り方には、微妙な違いがあります。",
+  ko: "이야기를 풀어가는 방식에는 미묘한 차이가 있어요.",
+  fr: "Il y a une différence subtile dans leur façon de raconter l’histoire.",
 };
+const PREVIEW_STORAGE_KEY = "lingora-demo-saved-words";
+const EXTENSION_DOWNLOAD = "/lingora-extension.zip";
 
-export default function Home() {
+export default function LandingPage() {
   const router = useRouter();
   const { user, ready: sessionReady, signIn, signUp, getAccessToken, extensionAccount, continueWithExtension, uiLanguage } = useLearningCenter();
+  const { theme, setTheme } = useTheme();
+  const copy = (en: string, vi: string) => uiLanguage === "vi" ? vi : en;
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
-  const [isOn, setIsOn] = useState(true);
-  const [saved, setSaved] = useState<string[]>(["subtle"]);
-  const [ready, setReady] = useState(false);
-  const [language, setLanguage] = useState("Vietnamese");
-  const [toast, setToast] = useState("");
+  const [showTranslation, setShowTranslation] = useState(true);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [previewReady, setPreviewReady] = useState(false);
+  const [language, setLanguage] = useState("vi");
+  const [previewNotice, setPreviewNotice] = useState<{ word: string; text: string; where: "caption" | "shelf" } | null>(null);
+  const [importingWord, setImportingWord] = useState("");
+  const [imported, setImported] = useState<{ owner: string; words: string[] } | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const authModalRef = useModalFocus(showAuthModal, authBusy, () => setShowAuthModal(false));
   const [authError, setAuthError] = useState("");
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
   const [authMode, setAuthMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [authDestination, setAuthDestination] = useState("/home");
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const ownerRef = useRef(user?.id);
+  ownerRef.current = user?.id;
 
   useEffect(() => {
     if (!sessionReady) return;
     const destination = new URLSearchParams(window.location.search).get("returnTo");
     if (!destination || !/^\/learning\/youtube\/[A-Za-z0-9_-]{11}\?t=\d+#lingora-transfer=[0-9a-f-]{36}$/i.test(destination)) return;
     if (user) router.replace(destination);
-    else { setAuthDestination(destination); setShowAuthModal(true); }
-  }, [sessionReady, user, router]);
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("lingora-theme");
-    setTheme(savedTheme === "dark" || (savedTheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
-      ? "dark" : "light");
-  }, []);
-
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("lingora-theme", next);
-    setTheme(next);
-  }
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem("lingora-demo-saved-words");
-      if (stored) {
-        const parsed: unknown = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          setSaved(parsed.filter((item): item is string => typeof item === "string"));
-        }
-      }
-    } catch {
-      /* Browser storage optional */
-    }
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem("lingora-demo-saved-words", JSON.stringify(saved));
-    } catch {
-      /* Preview still works */
-    }
-  }, [saved, ready]);
-
-  function saveWord(word: string) {
-    setSaved(current => (current.includes(word) ? current : [...current, word]));
-    setToast(t(uiLanguage, "previewWordSaved", { word }));
-    window.setTimeout(() => setToast(""), 2200);
-  }
-
-  function removeWord(word: string) {
-    setSaved(current => current.filter(item => item !== word));
-  }
-
-  async function importPreviewWord(entry: typeof words[number]) {
-    try {
-      const token = await getAccessToken();
-      if (!token) throw new Error("Sign in again to import this word.");
-      const response = await fetch("/api/words", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ word: entry.word, context: entry.line, translation: entry.meaning, phonetic: entry.pronunciation,
-          url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" }) });
-      if (!response.ok) throw new Error("Unable to import this word.");
-      setToast(t(uiLanguage, "previewWordImported", { word: entry.word }));
-    } catch (error) { setToast(error instanceof Error ? error.message : "Unable to import this word."); }
-  }
-
-  function handleEnterLearningCenter(destination = "/home") {
-    if (user) {
-      router.push(destination);
-    } else {
+    else {
       setAuthDestination(destination);
       setShowAuthModal(true);
     }
+  }, [sessionReady, user, router]);
+
+  useEffect(() => {
+    try {
+      const parsed: unknown = JSON.parse(window.localStorage.getItem(PREVIEW_STORAGE_KEY) || "[]");
+      if (Array.isArray(parsed)) {
+        setSaved(words.filter(entry => parsed.includes(entry.word)).map(entry => entry.word));
+      }
+    } catch {
+      // The preview remains usable with browser storage disabled.
+    }
+    setPreviewReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!previewReady) return;
+    try {
+      window.localStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify(saved));
+    } catch {
+      // The preview remains usable with browser storage disabled.
+    }
+  }, [saved, previewReady]);
+
+  function togglePreviewWord(word: string, where: "caption" | "shelf") {
+    const alreadySaved = saved.includes(word);
+    setSaved(current => alreadySaved ? current.filter(item => item !== word) : [...current, word]);
+    setPreviewNotice({ word, where, text: alreadySaved
+      ? copy(`Removed “${word}” from the preview.`, `Đã bỏ “${word}” khỏi bản thử.`)
+      : copy(`Saved “${word}” in this browser.`, `Đã lưu “${word}” trong trình duyệt này.`) });
   }
 
-  function openProtectedLink(event: React.MouseEvent<HTMLAnchorElement>, destination: string) {
-    if (user) return;
-    event.preventDefault();
-    handleEnterLearningCenter(destination);
+  async function importPreviewWord(entry: typeof words[number]) {
+    const owner = user?.id;
+    if (!owner || importingWord) return;
+    setImportingWord(entry.word);
+    setPreviewNotice(null);
+    try {
+      const token = await getAccessToken();
+      if (ownerRef.current !== owner) return;
+      if (!token) throw new Error("Session unavailable");
+      const response = await fetch("/api/words", {
+        method: "POST",
+        headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ word: entry.word, context: entry.line, translation: entry.meaning, phonetic: entry.pronunciation,
+          url: "", savedAt: Date.now(), deck: "My words", sourceLanguage: "en", targetLanguage: "vi" }),
+      });
+      if (!response.ok) throw new Error("Import failed");
+      if (ownerRef.current !== owner) return;
+      setImported(current => ({ owner, words: [...(current?.owner === owner ? current.words : []), entry.word] }));
+      setPreviewNotice({ word: entry.word, where: "shelf", text: t(uiLanguage, "previewWordImported", { word: entry.word }) });
+    } catch {
+      if (ownerRef.current === owner) {
+        setPreviewNotice({ word: entry.word, where: "shelf", text: copy("Could not add the word to your account. Try again.", "Không thể thêm từ vào tài khoản. Hãy thử lại.") });
+      }
+    } finally {
+      setImportingWord("");
+    }
   }
+
+  function enterLearningCenter(mode: "sign-in" | "sign-up" = "sign-in", destination = "/home") {
+    if (user) {
+      router.push(destination);
+      return;
+    }
+    setAuthDestination(destination);
+    changeAuthMode(mode);
+    setShowAuthModal(true);
+  }
+
+  function changeAuthMode(mode: "sign-in" | "sign-up") {
+    setAuthMode(mode);
+    setAuthError("");
+    setConfirmationRequired(false);
+    setPasswordInput("");
+    setPasswordVisible(false);
+  }
+
+  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (authBusy) return;
+    setAuthBusy(true);
+    setAuthError("");
+    setConfirmationRequired(false);
+    try {
+      if (authMode === "sign-in") {
+        await signIn(emailInput.trim(), passwordInput);
+      } else if (!await signUp(emailInput.trim(), passwordInput)) {
+        changeAuthMode("sign-in");
+        setConfirmationRequired(true);
+        return;
+      }
+      setShowAuthModal(false);
+      router.push(authDestination);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : copy("Could not sign in. Try again.", "Không thể đăng nhập. Hãy thử lại."));
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  const previewSaved = saved.includes("subtle");
+  const light = theme !== "dark";
+  const accountDestination = copy("Enter Learning Center", "Vào trung tâm học");
+  const signInLabel = copy("Sign in", "Đăng nhập");
+  const signUpLabel = copy("Create account", "Tạo tài khoản");
 
   return (
-    <main className="landing-page">
-      <header className="topbar">
+    <main className="landing-page landing-start" id="top">
+      <a className="landing-skip" href="#get-started">{copy("Skip to content", "Đến nội dung chính")}</a>
+      <header className="landing-header">
         <a className="brand" href="#top" aria-label={ui("Lingora home")}>
           <img className="brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
         </a>
-        <nav aria-label={ui("Landing navigation")}>
-          <a href="#extension">{ui("Extension")}</a>
-          <a href="#method">{ui("How it works")}</a>
-          <a href="#shelf">{ui("Word shelf")}</a>
-          <button type="button" className="nav-lc-link" onClick={() => handleEnterLearningCenter()}>
-            Learning Center <ArrowRight aria-hidden="true" size={15} />
-          </button>
+        <nav className="landing-links" aria-label={ui("Landing navigation")}>
+          <a href="#preview">{copy("Try it", "Dùng thử")}</a>
+          <a href="#shelf">{copy("Sample words", "Từ vựng mẫu")}</a>
+          <a href="#extension">{copy("Chrome setup", "Cài trên Chrome")}</a>
         </nav>
-        <div className="topbar-actions">
+        <div className="landing-header-actions">
           <LanguagePicker />
-          <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={t(uiLanguage, theme === "dark" ? "switchToLightTheme" : "switchToDarkTheme")} title={ui("Toggle theme")}>
-            {theme === "dark" ? <Sun aria-hidden="true" size={17} /> : <Moon aria-hidden="true" size={17} />}
+          <button type="button" className="landing-icon-button" onClick={() => setTheme(light ? "dark" : "light")} aria-label={t(uiLanguage, light ? "switchToDarkTheme" : "switchToLightTheme")}>
+            {light ? <Moon aria-hidden="true" size={17} /> : <Sun aria-hidden="true" size={17} />}
           </button>
-          <button
-            type="button"
-            className="secondary-cta compact-cta"
-            onClick={() => handleEnterLearningCenter()}
-          >
-            {user ? ui("Go to /home") : ui("Sign in to Learning Center")}{user && <ArrowRight aria-hidden="true" size={15} />}
+          <button type="button" className="landing-text-button" onClick={() => enterLearningCenter()}>
+            {user ? copy("My learning", "Trang học") : signInLabel}
           </button>
-          <a className="nav-action" href="/lingora-extension.zip" download>
-            {ui("Download extension")} <ArrowUpRight aria-hidden="true" size={15} />
-          </a>
         </div>
       </header>
 
-      <section className="hero" id="top">
-        <div
-          className="hero-image"
-          data-ui
-          aria-label={ui("A video lesson with bilingual captions")}
-          role="img"
-        >
-          <div className="sun"></div>
-          <div className="horizon"></div>
-          <div className="hill hill-a"></div>
-          <div className="hill hill-b"></div>
-          <div className="figure">
-            <i></i>
-            <b></b>
-          </div>
-          <div className="player-controls">
-            <Play aria-hidden="true" size={16} />
-            <div className="track">
-              <i></i>
-            </div>
-            <small>04:18 / 12:42</small>
-            <Captions aria-hidden="true" size={17} />
-          </div>
-          <div className="caption-stack">
-            <span>There is a subtle difference in the way they tell the story.</span>
-            <strong>Có một khác biệt tinh tế trong cách họ kể câu chuyện.</strong>
-          </div>
-          <div className="image-caption">{ui("A language lesson, found in the middle of a video.")}</div>
-        </div>
-        <div className="hero-copy">
-          <h1>
-            {ui("Two lines.")}
-            <br />
-            {ui("More meaning.")}
-          </h1>
-          <p className="lead">
-            {ui("Keep the original line in view. Let the meaning meet you there—then practice in your personal Learning Center.")}
-          </p>
-          <div className="hero-cta-row">
-            <button type="button" className="primary" onClick={() => handleEnterLearningCenter()}>
-              {user ? ui("Enter Learning Center") : ui("Sign in to Learning Center")}<ArrowRight aria-hidden="true" size={17} />
+      <section className="landing-first-fold" id="get-started" tabIndex={-1} aria-labelledby="landing-title">
+        <div className="landing-intro">
+          <h1 id="landing-title">{copy("Learn a language through video.", "Học ngôn ngữ qua video.")}</h1>
+          <p>{copy("Follow captions in two languages, save useful words in context, and practice them again at your own pace.", "Theo dõi phụ đề song ngữ, lưu từ mới cùng ngữ cảnh và ôn lại theo nhịp của bạn.")}</p>
+          <div className="landing-actions">
+            <button type="button" className="landing-button landing-button-primary" onClick={() => enterLearningCenter(user ? "sign-in" : "sign-up")}>
+              {user ? accountDestination : copy("Start learning", "Bắt đầu học")}<ArrowRight aria-hidden="true" size={18} />
             </button>
-            <a className="secondary-cta" href="/lingora-extension.zip" download>
-              {ui("Download for Chrome")} <ArrowUpRight aria-hidden="true" size={17} />
-            </a>
+            <a className="landing-button" href="#extension"><Download aria-hidden="true" size={17} />{copy("Set up Chrome", "Cài trên Chrome")}</a>
           </div>
-          <p className="quiet">
-            {ui("Unzip, then load the folder at")} <code>chrome://extensions</code>. {ui("In Learning Center, open a")} <Link href="/learning/youtube" onClick={event => openProtectedLink(event, "/learning/youtube")}>{ui("YouTube lesson")}</Link> {ui("or review your")} <Link href="/learning/vocab" onClick={event => openProtectedLink(event, "/learning/vocab")}>{ui("saved words")}</Link>.
-          </p>
+          <p className="landing-intro-note">{copy("Start on the web, or add the extension to learn while browsing.", "Học ngay trên web hoặc cài tiện ích để học khi lướt web.")}</p>
         </div>
-      </section>
-
-      <section className="method" id="method">
-        <div className="section-aside">
-          <p>
-            {ui("Three small habits")}
-            <br />
-            {ui("make a lesson.")}
-          </p>
-        </div>
-        <div className="method-content">
-          <h2>{ui("Stay with the sentence.")}</h2>
-          <p className="section-intro">
-            {ui("Lingora connects YouTube captions and saved words to a simple place for review.")}
-          </p>
-          <ol className="steps">
-            <li>
-              <div>
-                <b>{ui("Watch and practice on YouTube")}</b>
-                <p>
-                  {ui("Open a video from Learning Center. The extension supports transcript checking, dictation, playback speed and language display modes on accessible captions.")}
-                </p>
-              </div>
-            </li>
-            <li>
-              <div>
-                <b>{ui("Review saved words")}</b>
-                <p>
-                  {ui("Practice flashcards and fill in saved sentence contexts in Vocabulary review. The extension Side Panel also has spaced repetition ratings.")}
-                </p>
-              </div>
-            </li>
-            <li>
-              <div>
-                <b>{ui("Keep your lessons together")}</b>
-                <p>
-                  {ui("Use /home to reach YouTube lessons and vocabulary. Organize word decks in the extension Side Panel.")}
-                </p>
-              </div>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section className="extension" id="extension">
-        <div className="extension-head">
-          <h2>{ui("Meet the extension.")}</h2>
-          <p>
-            {ui("Turn captions into a useful pause. Try the preview below, then open YouTube with the extension to practice on real videos.")}
-          </p>
-          <div style={{ marginTop: "20px" }}>
-            <Link href="/learning/youtube" className="secondary-cta" onClick={event => openProtectedLink(event, "/learning/youtube")}>
-              {ui("Open a YouTube lesson")} <ArrowRight aria-hidden="true" size={16} />
-            </Link>
+        <section className="landing-preview" id="preview" aria-labelledby="preview-title">
+          <header className="landing-preview-header">
+            <Captions aria-hidden="true" size={22} />
+            <h2 id="preview-title">{copy("Try bilingual captions", "Thử phụ đề song ngữ")}</h2>
+          </header>
+          <p className="landing-preview-help">{copy("Tap or click the underlined word to save it in this browser.", "Chạm hoặc bấm vào từ được gạch dưới để lưu trong trình duyệt này.")}</p>
+          <div className="landing-caption-panel">
+            <p className="landing-original-caption" lang="en">
+              There is a <button type="button" onClick={() => togglePreviewWord("subtle", "caption")} disabled={!previewReady} aria-label={t(uiLanguage, previewSaved ? "removeFromVocabulary" : "saveWordFor", { word: "subtle" })} aria-pressed={previewSaved}>subtle</button> difference in the way they tell the story.
+            </p>
+            {showTranslation && <p className="landing-caption-translation" lang={language}>{translations[language]}</p>}
           </div>
-        </div>
-        <div className="extension-demo" data-ui>
-          <div className="demo-top">
-            <span className="brand small">
-              <img className="brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
-            </span>
-            <span className="watching">
-              <i></i> {ui("Watching on YouTube")}
-            </span>
-            <button
-              className={`toggle ${isOn ? "enabled" : ""}`}
-              onClick={() => setIsOn(!isOn)}
-              aria-label={isOn ? ui("Turn subtitles off") : ui("Turn subtitles on")}
-            >
-              <i />
-            </button>
-          </div>
-          <div className={`demo-video ${!isOn ? "muted" : ""}`}>
-            <div className="demo-scene">
-              <div className="demo-sun" />
-              <div className="demo-ridge" />
-              <div className="demo-person" />
-            </div>
-            <div className="demo-captions">
-              <p>
-                There is a <button onClick={() => saveWord("subtle")}>subtle</button> difference in
-                the way they tell the story.
-              </p>
-              <p className="translated">{translations[language]}</p>
-            </div>
-            <div className="demo-controls">
-              <Pause aria-hidden="true" size={16} />
-              <div>
-                <i />
-              </div>
-              <span>04:18</span>
-              <Volume2 aria-hidden="true" size={16} />
-            </div>
-          </div>
-          <div className="demo-settings">
-            <label>
-              {ui("Translate into")}
-              <select value={language} onChange={e => setLanguage(e.target.value)}>
-                <option value="Vietnamese">{ui("Vietnamese")}</option>
-                <option value="English">{ui("English")}</option>
-                <option value="Japanese">{ui("Japanese")}</option>
-                <option value="Korean">{ui("Korean")}</option>
-                <option value="French">{ui("French")}</option>
+          <div className="landing-preview-controls">
+            <label>{ui("Translate into")}
+              <select value={language} disabled={!showTranslation} onChange={e => setLanguage(e.target.value)}>
+                <option value="vi">{ui("Vietnamese")}</option><option value="en">{ui("English")}</option>
+                <option value="ja">{ui("Japanese")}</option><option value="ko">{ui("Korean")}</option><option value="fr">{ui("French")}</option>
               </select>
             </label>
-            <button className="text-action" onClick={() => saveWord("subtle")}>
-              <Plus aria-hidden="true" size={16} /> {ui("Save a word")}
-            </button>
+            <label className="landing-preview-toggle">
+              <input type="checkbox" checked={showTranslation} onChange={event => setShowTranslation(event.target.checked)} />
+              {copy("Show translation", "Hiện bản dịch")}
+            </label>
           </div>
-          <div className="demo-foot">
-            <span>{ui("Click a word in the caption to save it")}</span>
-            <span>{ui("Saved in this browser")}</span>
+          <div className="landing-preview-footer">
+            <a href="#shelf">
+              {copy(`Sample words saved: ${saved.length}`, `Từ mẫu đã lưu: ${saved.length}`)} <ArrowRight aria-hidden="true" size={16} />
+            </a>
           </div>
-        </div>
+          <p className="landing-preview-announcement" role="status">{previewNotice?.where === "caption" && previewNotice.text}</p>
+        </section>
       </section>
 
-      <section className="shelf" id="shelf">
-        <div className="shelf-heading">
-          <div>
-            <h2>
-              {ui("Words worth")}
-              <br />
-              {ui("keeping.")}
-            </h2>
-          </div>
-          <p className="shelf-note">
-            {ui("These are preview words. Save your own with the extension, then open")} <Link href="/learning/vocab" onClick={event => openProtectedLink(event, "/learning/vocab")}>{ui("vocabulary review")}</Link> {ui("for flashcards and active recall.")}
-          </p>
+      <section className="landing-section" id="shelf" aria-labelledby="shelf-title">
+        <div className="landing-section-heading">
+          <h2 id="shelf-title">{copy("Your sample words", "Từ vựng mẫu của bạn")}</h2>
+          <p>{copy("Use these examples to try saving words. Each word stays in this browser until you add it to your account.", "Thử lưu từ với các ví dụ bên dưới. Từ mẫu chỉ có trong trình duyệt này cho đến khi bạn thêm vào tài khoản.")}</p>
         </div>
-        <div className="word-list">
-          {words.map(entry => (
-            <article className="word-row" key={entry.word}>
-              <div className="word-main">
-                <h3>{entry.word}</h3>
-                <span>{entry.pronunciation}</span>
+        <div className="landing-word-list">
+          {words.map(entry => {
+            const isSaved = saved.includes(entry.word);
+            const isImported = !!user && imported?.owner === user.id && imported.words.includes(entry.word);
+            return <article className="landing-word" key={entry.word}>
+              <div><h3 lang="en">{entry.word}</h3><span className="landing-pronunciation">{entry.pronunciation}</span></div>
+              <p lang="vi">{entry.meaning}</p>
+              <blockquote lang="en">{entry.line}</blockquote>
+              <div className="landing-word-actions">
+                <button type="button" className="landing-button" disabled={!previewReady} aria-pressed={isSaved}
+                  aria-label={t(uiLanguage, isSaved ? "removeFromVocabulary" : "saveWordFor", { word: entry.word })}
+                  onClick={() => togglePreviewWord(entry.word, "shelf")}>
+                  {isSaved ? <Check aria-hidden="true" size={16} /> : <Plus aria-hidden="true" size={16} />}
+                  {isSaved ? copy("Saved in preview", "Đã lưu trong bản thử") : copy("Save sample", "Lưu từ mẫu")}
+                </button>
+                {user && isSaved && <button type="button" className="landing-text-button" aria-busy={importingWord === entry.word}
+                  disabled={isImported || importingWord !== ""} onClick={() => void importPreviewWord(entry)}>
+                  {isImported ? copy("Added to account", "Đã thêm vào tài khoản")
+                    : importingWord === entry.word ? t(uiLanguage, "saving") : copy("Add to account", "Thêm vào tài khoản")}
+                </button>}
               </div>
-              <p>{entry.meaning}</p>
-              <blockquote>“{entry.line}”</blockquote>
-              <button
-                onClick={() =>
-                  saved.includes(entry.word) ? removeWord(entry.word) : saveWord(entry.word)
-                }
-                aria-label={t(uiLanguage, saved.includes(entry.word) ? "removeFromVocabulary" : "saveWordFor", { word: entry.word })}
-              >
-                {saved.includes(entry.word) ? ui("Saved") : <><Plus aria-hidden="true" size={15} /> {ui("Save")}</>}
-              </button>
-              {user && saved.includes(entry.word) && <button type="button" onClick={() => void importPreviewWord(entry)}>{ui("Import into account")}</button>}
-            </article>
-          ))}
+              <p className="landing-word-notice" role="status">{previewNotice?.where === "shelf" && previewNotice.word === entry.word && previewNotice.text}</p>
+            </article>;
+          })}
         </div>
       </section>
 
-      <section className="last-call">
-        <p>
-          {ui("A sentence worth")}
-          <br />
-          {ui("keeping.")}
-        </p>
-        <div className="hero-cta-row">
-          <button type="button" className="secondary-cta" onClick={() => handleEnterLearningCenter()}>
-            {ui("Enter Learning Center")} <ArrowRight aria-hidden="true" size={16} />
-          </button>
-          <a href="/lingora-extension.zip" download>
-            {ui("Download the extension")} <ArrowUpRight aria-hidden="true" size={16} />
+      <section className="landing-section landing-install" id="extension" aria-labelledby="extension-title">
+        <div className="landing-section-heading">
+          <h2 id="extension-title">{copy("Learn as you browse with Chrome", "Học ngay khi lướt web trên Chrome")}</h2>
+          <p>{copy("Use the extension to translate selected text, look up words, and study captions on YouTube.", "Dùng tiện ích để dịch đoạn văn đã chọn, tra từ và học với phụ đề trên YouTube.")}</p>
+          <a className="landing-button landing-button-primary" href={EXTENSION_DOWNLOAD} download>
+            <Download aria-hidden="true" size={18} /> {copy("Download extension ZIP", "Tải tiện ích dạng ZIP")}
           </a>
         </div>
+        <ol>
+          <li>{copy("Download and unzip the extension.", "Tải và giải nén tiện ích.")}</li>
+          <li>{copy("In desktop Chrome, open", "Trong Chrome trên máy tính, mở")} <code>chrome://extensions</code>.</li>
+          <li>{copy("Turn on Developer mode, choose Load unpacked, then select the unzipped folder.", "Bật Chế độ dành cho nhà phát triển, chọn Tải tiện ích đã giải nén rồi chọn thư mục vừa giải nén.")}</li>
+          <li>{copy("Open a YouTube video and turn on its captions, or select text on a web page.", "Mở video YouTube và bật phụ đề, hoặc chọn một đoạn văn trên trang web.")}</li>
+        </ol>
       </section>
 
-      <footer>
+      <footer className="landing-footer">
         <a className="brand" href="#top" aria-label={ui("Lingora home")}>
-              <img className="brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
+          <img className="brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
         </a>
-        <p>{ui("Learn languages through the things you already love.")}</p>
-        <span>{ui("Made for the curious.")}</span>
+        <nav aria-label={copy("Learning shortcuts", "Lối tắt học tập")}>
+          <Link href="/learning/youtube" onClick={event => { if (!user) { event.preventDefault(); enterLearningCenter("sign-in", "/learning/youtube"); } }}><BookOpen aria-hidden="true" size={16} />{copy("Video lessons", "Bài học qua video")}</Link>
+          <Link href="/learning/vocab" onClick={event => { if (!user) { event.preventDefault(); enterLearningCenter("sign-in", "/learning/vocab"); } }}><Layers3 aria-hidden="true" size={16} />{copy("Review words", "Ôn từ vựng")}</Link>
+          <button type="button" className="landing-text-button" onClick={() => enterLearningCenter()}>{accountDestination}</button>
+        </nav>
       </footer>
 
       {showAuthModal && (
         <div className="modal-backdrop" onClick={() => { if (!authBusy) setShowAuthModal(false); }}>
-          <div ref={authModalRef} className="lc-auth-card" role="dialog" aria-modal="true" aria-labelledby="lc-auth-modal-title" tabIndex={-1} onClick={e => e.stopPropagation()}>
-            <span className="eyebrow-badge">{ui("LEARNING CENTER SIGN IN")}</span>
-            <h2 id="lc-auth-modal-title">{authMode === "sign-in" ? ui("Welcome back") : ui("Create your account")}</h2>
-            {extensionAccount && <button type="button" disabled={authBusy} className="secondary-cta" onClick={() => {
+          <div ref={authModalRef} className="lc-auth-card" role="dialog" aria-modal="true" aria-labelledby="lc-auth-modal-title" tabIndex={-1} onClick={event => event.stopPropagation()}>
+            <button className="landing-icon-button landing-auth-close" type="button" aria-label={copy("Close", "Đóng")} disabled={authBusy} onClick={() => setShowAuthModal(false)}><X aria-hidden="true" size={19} /></button>
+            <h2 id="lc-auth-modal-title">{authMode === "sign-in" ? signInLabel : signUpLabel}</h2>
+            <p>{copy("Keep your saved words and learning progress together.", "Lưu từ vựng và tiến độ học của bạn trong cùng một tài khoản.")}</p>
+            {extensionAccount && <button type="button" disabled={authBusy} className="landing-button landing-extension-account" onClick={() => {
               setAuthBusy(true);
               setAuthError("");
               void continueWithExtension().then(() => { setShowAuthModal(false); router.push(authDestination); })
-                .catch(error => setAuthError(error instanceof Error ? error.message : "Extension unavailable."))
+                .catch(() => setAuthError(copy("The extension is unavailable. Try again or sign in with email.", "Tiện ích chưa sẵn sàng. Hãy thử lại hoặc đăng nhập bằng email.")))
                 .finally(() => setAuthBusy(false));
             }}>{t(uiLanguage, "continueExtension", { email: extensionAccount.email || extensionAccount.userId })}</button>}
-            <p>
-              {authMode === "sign-in"
-                ? <>{ui("Sign in to open your personal dashboard at")} <code>/home</code>.</>
-                : <>{ui("Create an account to open your personal dashboard at")} <code>/home</code>.</>}
-            </p>
-            <form
-              className="lc-auth-form"
-              onSubmit={e => {
-                e.preventDefault();
-                if (authBusy) return;
-                setAuthBusy(true);
-                setAuthError("");
-                void (authMode === "sign-in"
-                  ? signIn(emailInput, passwordInput).then(() => true)
-                  : signUp(emailInput, passwordInput))
-                  .then(created => {
-                    if (!created) {
-                      setAuthError("Check your email to confirm your account, then sign in.");
-                      setAuthMode("sign-in");
-                      return;
-                    }
-                    setShowAuthModal(false);
-                    router.push(authDestination);
-                  })
-                  .catch(error => {
-                    setAuthError(error instanceof Error ? error.message : "Unable to sign in");
-                  }).finally(() => setAuthBusy(false));
-              }}
-            >
+            <form className="lc-auth-form" aria-busy={authBusy} onSubmit={event => void submitAuth(event)}>
               <label>
                 <span>Email</span>
-                <input
-                  type="email"
-                  value={emailInput}
-                  onChange={e => setEmailInput(e.target.value)}
-                  required
-                />
+                <input type="email" value={emailInput} onChange={event => setEmailInput(event.target.value)} autoComplete="email" maxLength={254} readOnly={authBusy} data-modal-initial-focus required />
               </label>
-              <label>
-                <span>{ui("Password")}</span>
-                <input
-                  type="password"
-                  value={passwordInput}
-                  onChange={e => setPasswordInput(e.target.value)}
-                  minLength={6}
-                  required
-                />
-              </label>
+              <label htmlFor="landing-password">{ui("Password")}</label>
+              <div className="landing-password-field">
+                <input type={passwordVisible ? "text" : "password"} id="landing-password" value={passwordInput} onChange={event => setPasswordInput(event.target.value)}
+                  autoComplete={authMode === "sign-up" ? "new-password" : "current-password"} minLength={6} maxLength={256}
+                  aria-describedby={authMode === "sign-up" ? "landing-password-hint" : undefined} readOnly={authBusy} required />
+                <button type="button" className="landing-icon-button" aria-label={passwordVisible ? copy("Hide password", "Ẩn mật khẩu") : copy("Show password", "Hiện mật khẩu")}
+                  onClick={() => setPasswordVisible(value => !value)} disabled={authBusy}>
+                  {passwordVisible ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
+                </button>
+              </div>
+              {authMode === "sign-up" && <p id="landing-password-hint">{copy("Use at least 6 characters.", "Dùng ít nhất 6 ký tự.")}</p>}
               {authError && <p className="auth-error" role="alert">{ui(authError)}</p>}
-              <button type="submit" disabled={authBusy} className="btn-solid full-width">
-                {authMode === "sign-in" ? ui("Sign in & Go to /home") : ui("Create account")}<ArrowRight aria-hidden="true" size={16} />
+              {confirmationRequired && <p role="status">{copy("Check your email to confirm your account. Then sign in here.", "Xác nhận tài khoản qua email rồi quay lại đăng nhập.")}</p>}
+              <button type="submit" disabled={authBusy} className="landing-button landing-button-primary">
+                {authBusy ? copy("Please wait…", "Vui lòng đợi…") : authMode === "sign-in" ? signInLabel : signUpLabel}
               </button>
-              <button
-                type="button"
-                className="auth-mode-toggle"
-                disabled={authBusy}
-                onClick={() => {
-                  setAuthError("");
-                  setAuthMode(current => current === "sign-in" ? "sign-up" : "sign-in");
-                }}
-              >
-                {authMode === "sign-in" ? ui("Need an account? Create one") : ui("Already have an account? Sign in")}
+              <button type="button" className="landing-text-button" disabled={authBusy} onClick={() => changeAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in")}>
+                {authMode === "sign-in" ? copy("New to Lingora? Create an account", "Mới dùng Lingora? Tạo tài khoản") : copy("Already have an account? Sign in", "Đã có tài khoản? Đăng nhập")}
               </button>
             </form>
           </div>
-        </div>
-      )}
-
-      {toast && (
-        <div className="toast" role="status">
-          {ui(toast)}
         </div>
       )}
     </main>

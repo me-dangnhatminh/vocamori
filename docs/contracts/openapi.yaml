@@ -273,14 +273,14 @@ paths:
               description: Seconds until the next attempt
               schema: { type: integer, minimum: 1 }
         "503":
-          description: Translation or configured rate-limit service unavailable
+          description: No provider returned a translation within the 12-second provider budget, or the configured rate-limit service was unavailable
   /api/dictionary:
     post:
       summary: Look up English word definitions and phonetics with lemma fallback
       operationId: handleDictionaryLookupRequest
       responses:
         "200":
-          description: Dictionary entry or null
+          description: Dictionary entry or null after a completed search with no match
         "400":
           description: Invalid word
         "429":
@@ -290,7 +290,7 @@ paths:
               description: Seconds until the next attempt
               schema: { type: integer, minimum: 1 }
         "503":
-          description: Dictionary or configured rate-limit service unavailable
+          description: Dictionary lookup could not complete or the configured rate-limit service was unavailable
   /api/dictionary/audio:
     get:
       summary: Proxy HTTPS pronunciation audio from allowed dictionary hosts
@@ -803,7 +803,7 @@ paths:
         "503":
           description: Transcripts unavailable
     delete:
-      summary: Delete cloud-synced transcript(s) for a video ID
+      summary: Delete every cloud-synced track owned by the caller for a video ID
       operationId: handleDeleteTranscriptRequest
       security:
         - BearerAuth: []
@@ -815,7 +815,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Transcript deleted
+          description: All matching cloud-synced tracks removed. A video with no matching track also succeeds.
         "400":
           description: Invalid video ID
         "401":

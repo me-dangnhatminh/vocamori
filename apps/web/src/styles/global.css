@@ -1,6 +1,6 @@
 :root {
-  --font-sans: var(--font-outfit), Arial, sans-serif;
-  --font-accent: var(--font-reenie), cursive;
+  --font-sans: "Outfit", "Outfit Fallback", Arial, sans-serif;
+  --font-accent: "Reenie Beanie", cursive;
   --cream: var(--color-bg-page);
   --surface: var(--color-bg-surface);
   --sage: var(--color-bg-subtle);

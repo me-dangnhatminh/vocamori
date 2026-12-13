@@ -79,7 +79,7 @@ This opt-in test requires Node.js 22+, Docker and a headless Chrome/Chromium exe
 ## 3. Database Migration & Upgrade Procedures (`Observed`)
 
 ### 3.1 Applying Migrations to a Fresh or Existing Database
-The committed files in [`supabase/migrations/`](../../supabase/migrations/) define the schema in timestamp order. Add a new timestamped file for each schema change and keep applied files in Git. CI starts a disposable Supabase database, applies the committed migrations, and runs [`learning_center.sql`](../../supabase/tests/learning_center.sql) with `ON_ERROR_STOP=1`.
+The committed files in [`supabase/migrations/`](../../supabase/migrations/) define the schema in timestamp order. Add a new timestamped file for each schema change and keep applied files in Git. CI starts a disposable Supabase database, applies the committed migrations, and runs each SQL file under [`supabase/tests/`](../../supabase/tests/) with `ON_ERROR_STOP=1`.
 
 ### 3.2 Repairing Legacy Migration History (`20261025000001` / `20261025000002`)
 - If upgrading a database that previously recorded legacy migration versions `20261025000001` or `20261025000002` in `supabase_migrations.schema_migrations`:
@@ -118,6 +118,7 @@ Without a complete Redis configuration, rate limits use bounded in-memory counte
 - Set Vercel **Root Directory** to `apps/web` (`README.md`, `infra/vercel/project.json`).
 - Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.mjs`](../../scripts/package-web-extension.mjs), which selects the API origin and invokes `pnpm package:extension` at the workspace root. That builds the WXT extension, then runs `package_extension.py` to validate it and generate `apps/web/public/lingora-extension.zip`.
 - Release packaging rejects a non-HTTPS origin in every environment. For local testing, build the extension and run `python3 apps/extension/scripts/package_extension.py --dev`; this writes a separate archive under `apps/extension/.output/`. The public release archive is generated at build time and is not tracked.
+- Web typography loads the checked-in WOFF2 assets under `apps/web/public/fonts/`. Follow the included SIL Open Font License files when updating them.
 - CSP is report-only. Validate all routes, Next.js hydration and the YouTube player on a Vercel preview before enforcing it; update the bootstrap hash when the inline theme script changes.
 
 ### 4.4 Applying Vercel Project Settings

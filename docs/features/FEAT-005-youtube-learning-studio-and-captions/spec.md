@@ -119,6 +119,12 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-15` (`implemented`)**: **Given** YouTube navigates from video A to video B in the same tab or replaces its player, **When** navigation begins and the new player becomes ready, **Then** Lingora is hidden during transition, stale A translation callbacks are ignored, and History/Studio transfer contain only B cues.
 - **`AC-005-16` (`implemented`)**: **Given** Lingora is disabled, hidden for insufficient player space, navigating, in miniplayer/PiP, or has lost its main player, **When** Lingora stops displaying captions or a dictation mask, **Then** the main player's native CC is restored and no unrelated player's CC is changed.
 
+- **`AC-005-17` (`observed`)** Studio identifies the scope of video-wide transcript removal and requires confirmation for account removal. A failed cloud deletion keeps the track available and allows retry. A saved-items failure can be retried from the lesson sidebar without leaving the player.
+
+- **`AC-005-18` (`observed`)** The Extension History drawer exposes keyboard-operable caption rows. Escape closes a focused drawer and restores focus to its opener.
+
+- **`AC-005-19` (`observed`)**: **Given** active Dictation or Shadowing in the Extension, **When** playback reaches a caption gap or another cue, **Then** the input, focus, selection and score stay with the original cue. Replay seeks to that cue's observed time, including timestamp zero. The learner can explicitly choose the current caption to start a fresh attempt. Closing, switching practice modes, or navigating away ends the active exercise.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `POST /api/words`, `POST /api/sentences` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `translate-caption`, `open-caption-word`, `save-caption-sentence` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -153,7 +159,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 19. Known Gaps
 - The catalog URL form and Studio speech fallback are exercised in `scripts/test-phase-2a-browser.cjs` against a local Supabase stack; URL parsing also has Node coverage. The Extension player-scope and geometry checks use controlled Chromium fixtures; a final manual comparison against live YouTube remains an installation/acceptance step.
-- Saved custom transcripts in Web Studio are stored in browser `localStorage` (`MAX_SAVED_TRANSCRIPTS = 8`) and do not sync across devices.
+- Imported transcripts are stored in browser `localStorage` and synced through the authenticated transcript API when available. The API and browser each cap storage at eight tracks. See [CONFLICT-020](../../operations/conflicts.md#conflict-020-transcript-sync-specification-drift) for the lifecycle discrepancy.
 - Importing more than 500 cues or duplicate start times remains subject to [`CONFLICT-011`](../../operations/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan).
 
 ## 20. Open Questions

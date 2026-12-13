@@ -34,6 +34,9 @@ test("popup tab panels and sign-in controls have accessible names", () => {
   }
   assert.match(html, /aria-label="Email"[^>]*id="email"/);
   assert.match(html, /aria-label="Password"[^>]*id="password"/);
+  assert.match(html, /id="popup-tab-btn-lookup"[^>]*tabindex="0"[^>]*aria-selected="true"/);
+  assert.match(html, /id="tab-controls"[^>]*hidden=""/);
+  assert.match(html, /<label for="quick-lookup-input">Word or phrase to translate<\/label>/);
 });
 
 test("popup tabs support arrow keys, Home and End with roving focus", () => {

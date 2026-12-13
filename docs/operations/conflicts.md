@@ -34,8 +34,8 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`CONFLICT-018`](#conflict-018-rate-limit-store-outage-policy) | **High** | Supplied plan vs security standard | During an outage of configured Redis, the plan calls for local fallback while the security standard requires production HTTP 503. | `open` | `DOC-STD-003` / operations |
 | [`CONFLICT-019`](#conflict-019-overdue-order-across-priority-ranks) | **Medium** | Supplied plan vs product rule | The plan says more overdue words always come first; the feature specification orders due review words before due learning words. | `open` | `FEAT-004` / product |
-| [`CONFLICT-020`](#conflict-020-transcript-sync-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The feature specification says transcripts do not sync; the HTTP contract and local implementation provide cloud sync. | `open` | `FEAT-005` / `DOC-CONTRACT-001` |
-| [`CONFLICT-021`](#conflict-021-saved-sentence-review-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The feature specification describes temporary sentence practice; the HTTP contract and UI persist graded SRS reviews. | `open` | `FEAT-003` / `DOC-CONTRACT-001` |
+| [`CONFLICT-020`](#conflict-020-transcript-sync-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The feature specification originally omitted cloud sync. The current API and Studio support both account and browser copies, with distinct failure states. | `open` | `FEAT-005` / `DOC-CONTRACT-001` |
+| [`CONFLICT-021`](#conflict-021-saved-sentence-review-specification-drift) | **Medium** | Feature specification vs HTTP contract and implementation | The original specification described temporary practice. The HTTP contract and UI also provide a separate persisted grade. | `open` | `FEAT-003` / `DOC-CONTRACT-001` |
 | [`CONFLICT-012`](#conflict-012-editing-a-words-surface-form-and-vocabulary-identity) | **Medium** | Product rule vs remediation plan | The user confirmed that surface-form edits retain the lemma and existing lexeme-based uniqueness. | `resolved` | `FEAT-003` / `DOC-PROD-003` |
 | [`CONFLICT-013`](#conflict-013-preference-patch-validation) | **Medium** | Product rule vs supplied plan | Retain atomic preference validation. | `resolved` | `FEAT-007` |
 | [`CONFLICT-014`](#conflict-014-transcript-track-quota) | **Medium** | Product rule vs supplied plan | Retain the eight-track quota. | `resolved` | `FEAT-005` |
@@ -60,13 +60,13 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 ### `CONFLICT-020`: Transcript Sync Specification Drift
 
-- **Conflicting sources**: `docs/features/FEAT-005-youtube-learning-studio-and-captions/spec.md:146` says custom transcripts do not sync across devices. `docs/contracts/openapi.yaml:754` documents cloud transcripts and `apps/web/src/features/learning-center/transcripts-server.ts:34-88` implements their list/save endpoints.
+- **Conflicting sources**: The earlier FEAT-005 Known Gaps section described custom transcripts as browser-only. `docs/contracts/openapi.yaml` documents cloud transcripts and `apps/web/src/features/learning-center/transcripts-server.ts` implements list, save, and delete. FEAT-005 now describes the observed copies and links this decision about the supported lifecycle.
 - **Impact and owner**: The feature specification understates the implemented cross-device behavior. `FEAT-005` / product and the HTTP contract owner must reconcile the documented lifecycle and failure behavior.
 - **Agent guardrail**: A disposable local two-profile test observed synchronization; this does not establish Preview or production behavior. Do not alter the cloud or local-storage contract without the owners' decision.
 
 ### `CONFLICT-021`: Saved Sentence Review Specification Drift
 
-- **Conflicting sources**: `docs/features/FEAT-003-vocabulary-decks-and-sync/spec.md:60` describes sentence practice as temporary and says it does not alter scheduling. `docs/contracts/openapi.yaml:618` documents a persisted review, which `apps/web/src/features/learning-center/SavedSentencesLibrary.tsx:128-147` submits to the server.
+- **Conflicting sources**: The earlier FEAT-003 requirements described temporary sentence practice. `docs/contracts/openapi.yaml` documents a persisted grade that `apps/web/src/features/learning-center/SavedSentencesLibrary.tsx` submits separately. FEAT-003 now distinguishes answer checking and reveal from submitting a grade, while the feature owner retains the product decision.
 - **Impact and owner**: Documentation disagrees on whether grading a sentence changes its schedule. `FEAT-003` / product and the HTTP contract owner must reconcile the intended practice and review flows.
 - **Agent guardrail**: Preserve existing behavior during verification; do not silently decide which sentence-review contract is authoritative.
 

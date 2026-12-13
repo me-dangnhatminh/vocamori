@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SavedSentence } from "@lingora/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +21,23 @@ describe("Saved sentences", () => {
     render(<SavedSentencesLibrary sentences={[]} busy={false} onDelete={vi.fn()} />);
     expect(screen.getByText(/No sentences yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /next page/i })).not.toBeInTheDocument();
+  });
+
+  it("marks a learning sentence due when its scheduled interval ends", () => {
+    vi.useFakeTimers();
+    const dueAt = Date.now() + 10 * 60 * 1000;
+    try {
+      render(<SavedSentencesLibrary sentences={[sentence(1, { srs: {
+        stage: "learning", intervalDays: 0, easeFactor: 2.3, reps: 0, lapses: 1,
+        lastReviewedAt: Date.now(), dueAt,
+      } })]} busy={false} onDelete={vi.fn()} />);
+      expect(screen.queryByRole("button", { name: /review due sentences/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /practice dictation/i })).toBeEnabled();
+      act(() => vi.advanceTimersByTime(10 * 60 * 1000));
+      expect(screen.getByRole("button", { name: "Review due sentences (1)" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows source and translation with their language metadata", () => {

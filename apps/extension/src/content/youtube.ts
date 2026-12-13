@@ -3,6 +3,13 @@ import { onStorageChanged, readSyncWithCallback, writeSync } from "../shared/sto
 
 const SPEEDS = SUBTITLE_SPEED_OPTIONS;
 
+interface HistoryCue {
+  source: string;
+  translation: string;
+  time: number;
+  translationError?: boolean;
+}
+
 function normalizeEngine(value: any) {
   return typeof value === "string" && SUPPORTED_TRANSLATION_ENGINES.has(value.toLowerCase())
     ? value.toLowerCase()
@@ -29,7 +36,9 @@ export function startYoutubeContent() {
   let subtitleSpeed = 1.0;
   let autoPauseSubtitle = false;
   let loopSubtitle = false;
-  let activeDrawerTab = "none"; // "none" | "shadowing" | "dictation" | "transcript"
+  let activeDrawerTab: "none" | "shadowing" | "dictation" | "transcript" = "none";
+  let practiceCue: Pick<HistoryCue, "source" | "time"> | null = null;
+  let useCurrentCaptionButton: HTMLButtonElement | null = null;
   let lastSource = "";
   let lastTranslation = "";
   let lastTranslationError = false;
@@ -37,7 +46,7 @@ export function startYoutubeContent() {
   let requestId = 0;
   let scanScheduled = false;
   let currentCueStart = 0;
-  const cueHistory: any[] = [];
+  const cueHistory: HistoryCue[] = [];
   const capturedCues: CapturedCaption[] = [];
   let captureKey = "";
   let captureTruncated = false;
@@ -87,8 +96,7 @@ export function startYoutubeContent() {
     lastTranslation = "";
     lastTranslationError = false;
     lastSecondaryTranslation = "";
-    activeDrawerTab = "none";
-    drawer?.classList.add("off");
+    resetDrawer();
     applySubtitleMode();
     requestId++;
   }
@@ -127,7 +135,10 @@ export function startYoutubeContent() {
 
   const drawer = document.createElement("aside");
   drawer.className = "drawer off";
+  drawer.id = "lingora-caption-drawer";
   drawer.classList.add("off");
+  style.textContent += `button.cue-row{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;font:inherit}button.cue-row:hover{background:#ffffff12}.cue-row span{display:block}.practice-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.practice-actions button{min-height:30px}.practice-actions button:disabled{cursor:default;opacity:.6}.practice-input:focus-visible,button.cue-row:focus-visible,.hud-btn:focus-visible{outline:2px solid #ffdca8;outline-offset:-2px}`;
+  const historyButtons = new WeakMap<Element, HistoryCue>();
 
   function getVideoElement() {
     return activePlayer && activeVideo && activePlayer.contains(activeVideo) ? activeVideo : null;
@@ -147,6 +158,7 @@ export function startYoutubeContent() {
     lastTranslation = "";
     lastTranslationError = false;
     lastSecondaryTranslation = "";
+    resetDrawer();
     setNativeCaptionsHidden(false);
     layoutObserver?.disconnect();
     layoutObserver = null;
@@ -215,7 +227,7 @@ export function startYoutubeContent() {
     drawer.style.maxHeight = "";
 
     setHostVisible(true);
-    setNativeCaptionsHidden(!box.classList.contains("off") || activeDrawerTab === "dictation");
+    setNativeCaptionsHidden(!box.classList.contains("off"));
     return true;
   }
 
@@ -280,7 +292,7 @@ export function startYoutubeContent() {
   function replayCurrentCue() {
     const video = getVideoElement();
     if (video && typeof video.currentTime === "number") {
-      video.currentTime = Math.max(0, currentCueStart || video.currentTime - 2.5);
+      video.currentTime = Math.max(0, practiceCue?.time ?? (lastSource ? currentCueStart : video.currentTime - 2.5));
       video.play?.();
     }
   }
@@ -301,6 +313,49 @@ export function startYoutubeContent() {
     } else {
       translated.textContent = display;
     }
+  }
+
+  function resetDrawer() {
+    const hadOpenDrawer = activeDrawerTab !== "none";
+    activeDrawerTab = "none";
+    practiceCue = null;
+    useCurrentCaptionButton = null;
+    drawer.classList.add("off");
+    drawer.replaceChildren?.();
+    if (hadOpenDrawer) refreshHudState();
+  }
+
+  function closeDrawer() {
+    const opener = activeDrawerTab === "shadowing" ? btnShadow : activeDrawerTab === "dictation" ? btnDictate : btnDrawer;
+    resetDrawer();
+    applySubtitleMode();
+    if (!lastSource) showStudioOnly();
+    scheduleLayout();
+    (opener.hidden ? btnStudio : opener).focus?.();
+  }
+
+  function toggleDrawer(tab: Exclude<typeof activeDrawerTab, "none">) {
+    if (activeDrawerTab === tab) {
+      closeDrawer();
+      return;
+    }
+    if (!lastSource && tab !== "transcript") return;
+    activeDrawerTab = tab;
+    practiceCue = tab === "transcript" ? null : { source: lastSource, time: currentCueStart };
+    useCurrentCaptionButton = null;
+    applySubtitleMode();
+    renderDrawer();
+  }
+
+  function updateCurrentCaptionButton() {
+    if (!useCurrentCaptionButton) return;
+    useCurrentCaptionButton.disabled = !lastSource || lastSource === practiceCue?.source;
+  }
+
+  function practicePrompt(source: string) {
+    return activeDrawerTab === "shadowing"
+      ? t(uiLanguage, "cueText", { text: source })
+      : t(uiLanguage, "listenAndTypeCount", { count: source.split(/\s+/).filter(Boolean).length });
   }
 
   function renderDrawer() {
@@ -324,26 +379,28 @@ export function startYoutubeContent() {
     closeBtn.type = "button";
     closeBtn.className = "hud-btn";
     closeBtn.textContent = "×";
-    closeBtn.addEventListener("click", () => {
-      activeDrawerTab = "none";
-      setClassFlag(drawer, "off", true);
-      applySubtitleMode();
-      refreshHudState();
-      scheduleLayout();
-    });
+    closeBtn.setAttribute("aria-label", ui("Close"));
+    closeBtn.addEventListener("click", closeDrawer);
     head.append(title, closeBtn);
 
     if (activeDrawerTab === "transcript") {
+      const previouslyFocused = shadow.activeElement;
+      const focusedCue = previouslyFocused && historyButtons.get(previouslyFocused);
+      const wasCloseFocused = Boolean(previouslyFocused?.closest(".drawer-head") && drawer.contains(previouslyFocused));
+      let nextFocus: HTMLButtonElement | undefined;
       const rows = cueHistory
         .slice(-12)
         .reverse()
         .map(item => {
-          const row = document.createElement("div");
+          const row = document.createElement("button");
+          row.type = "button";
           row.className = "cue-row";
-          const o = document.createElement("div");
+          historyButtons.set(row, item);
+          if (item === focusedCue) nextFocus = row;
+          const o = document.createElement("span");
           o.className = "cue-orig";
           o.textContent = item.source;
-          const t = document.createElement("div");
+          const t = document.createElement("span");
           t.className = "cue-trans";
           t.textContent = item.translationError ? ui(item.translation) : item.translation || "…";
           row.append(o, t);
@@ -357,19 +414,18 @@ export function startYoutubeContent() {
           return row;
         });
       drawer.replaceChildren(head, ...rows);
+      if (focusedCue || wasCloseFocused) (nextFocus || closeBtn).focus?.({ preventScroll: true });
       return;
     }
 
-    // Shadowing or Dictation interactive box inside YouTube player
+    const exercise = practiceCue;
+    if (!exercise) return;
     const body = document.createElement("div");
     const promptLine = document.createElement("div");
     promptLine.className = "cue-orig";
-    promptLine.textContent =
-      activeDrawerTab === "shadowing"
-        ? t(uiLanguage, "cueText", { text: lastSource })
-        : t(uiLanguage, "listenAndTypeCount", { count: lastSource.split(/\s+/).filter(Boolean).length });
+    promptLine.textContent = practicePrompt(exercise.source);
 
-    const inputRow = document.createElement("div");
+    const inputRow = document.createElement("form");
     inputRow.className = "practice-input-row";
     const input = document.createElement("input");
     input.className = "practice-input";
@@ -377,17 +433,21 @@ export function startYoutubeContent() {
       activeDrawerTab === "shadowing"
         ? ui("Type the words you said, or use a speech transcript…")
         : ui("Type the sentence you hear…");
+    input.setAttribute("aria-label", input.placeholder);
     const actionBtn = document.createElement("button");
-    actionBtn.type = "button";
+    actionBtn.type = "submit";
     actionBtn.className = "hud-btn active";
     actionBtn.textContent = ui(activeDrawerTab === "shadowing" ? "Evaluate" : "Check");
 
     const resultBox = document.createElement("div");
-    actionBtn.addEventListener("click", () => {
+    resultBox.setAttribute("aria-live", "polite");
+    inputRow.addEventListener("submit", event => {
+      event.preventDefault();
       const val = input.value.trim();
-      if (!val) return;
+      const cue = practiceCue;
+      if (!val || !cue) return;
       if (activeDrawerTab === "shadowing") {
-        const res = evaluateShadowingAttempt(lastSource, val);
+        const res = evaluateShadowingAttempt(cue.source, val);
         resultBox.replaceChildren();
         const scoreLine = document.createElement("div");
         scoreLine.className = "cue-trans";
@@ -405,7 +465,7 @@ export function startYoutubeContent() {
         }
         resultBox.append(scoreLine, diffWrap);
       } else {
-        const res = evaluateDictationAttempt(lastSource, val);
+        const res = evaluateDictationAttempt(cue.source, val);
         resultBox.replaceChildren();
         const scoreLine = document.createElement("div");
         scoreLine.className = "cue-trans";
@@ -423,32 +483,59 @@ export function startYoutubeContent() {
       }
     });
 
+    const actions = document.createElement("div");
+    actions.className = "practice-actions";
+    const replay = makeHudBtn(ui("Replay practice caption"), ui("Replay practice caption"), replayCurrentCue);
+    replay.classList.add("practice-replay");
+    const next = makeHudBtn(ui("Practice current caption"), ui("Practice current caption"), () => {
+      if (!lastSource || lastSource === practiceCue?.source) return;
+      practiceCue = { source: lastSource, time: currentCueStart };
+      input.value = "";
+      resultBox.replaceChildren();
+      promptLine.textContent = practicePrompt(practiceCue.source);
+      updateCurrentCaptionButton();
+      input.focus?.();
+    });
+    useCurrentCaptionButton = next;
+    updateCurrentCaptionButton();
+    actions.append(replay, next);
     inputRow.append(input, actionBtn);
-    body.append(promptLine, inputRow, resultBox);
+    body.append(promptLine, inputRow, resultBox, actions);
     drawer.replaceChildren(head, body);
   }
 
   function refreshDrawerLanguage() {
     if (activeDrawerTab === "none") return;
     const title = drawer.querySelector?.(".drawer-head span");
+    drawer.querySelector?.(".drawer-head button")?.setAttribute("aria-label", ui("Close"));
     if (title) title.textContent = activeDrawerTab === "shadowing" ? ui("🎙 Shadowing transcript check") :
       activeDrawerTab === "dictation" ? ui("⌨ Dictation Mode (Listen & Type)") : t(uiLanguage, "subtitleHistory", { count: cueHistory.length });
-    if (activeDrawerTab === "transcript") return;
+    if (!practiceCue) return;
     const prompt = drawer.querySelector?.(".cue-orig");
-    if (prompt) prompt.textContent = activeDrawerTab === "shadowing" ? t(uiLanguage, "cueText", { text: lastSource }) :
-      t(uiLanguage, "listenAndTypeCount", { count: lastSource.split(/\s+/).filter(Boolean).length });
+    if (prompt) prompt.textContent = practicePrompt(practiceCue.source);
     const input = drawer.querySelector?.(".practice-input") as HTMLInputElement | null;
-    if (input) input.placeholder = activeDrawerTab === "shadowing" ? ui("Type the words you said, or use a speech transcript…") : ui("Type the sentence you hear…");
+    if (input) {
+      input.placeholder = activeDrawerTab === "shadowing" ? ui("Type the words you said, or use a speech transcript…") : ui("Type the sentence you hear…");
+      input.setAttribute("aria-label", input.placeholder);
+    }
+    const replay = drawer.querySelector?.(".practice-replay") as HTMLButtonElement | null;
+    const replayLabel = ui("Replay practice caption");
+    if (replay) { replay.textContent = replayLabel; replay.title = replayLabel; }
+    const nextLabel = ui("Practice current caption");
+    if (useCurrentCaptionButton) {
+      useCurrentCaptionButton.textContent = nextLabel;
+      useCurrentCaptionButton.title = nextLabel;
+    }
     const action = drawer.querySelector?.(".practice-input-row button");
     if (action) action.textContent = ui(activeDrawerTab === "shadowing" ? "Evaluate" : "Check");
     const score = drawer.querySelector?.(".practice-input-row + div .cue-trans");
     if (score && input?.value.trim()) {
       if (activeDrawerTab === "shadowing") {
-        const result = evaluateShadowingAttempt(lastSource, input.value.trim());
+        const result = evaluateShadowingAttempt(practiceCue.source, input.value.trim());
         const feedback = result.feedback.startsWith("Check these words: ") ? t(uiLanguage, "checkWords", { words: result.wordsToPractice.slice(0, 3).join(", ") }) : ui(result.feedback);
         score.textContent = t(uiLanguage, "textMatch", { score: result.accuracyScore, feedback });
       } else {
-        const result = evaluateDictationAttempt(lastSource, input.value.trim());
+        const result = evaluateDictationAttempt(practiceCue.source, input.value.trim());
         score.textContent = t(uiLanguage, "dictationScore", { score: result.accuracyScore, correct: result.correctCount, total: result.totalCount });
       }
     }
@@ -513,31 +600,19 @@ export function startYoutubeContent() {
   const btnShadow = makeHudBtn(
     "🎙 Shadow",
     "Check a shadowing transcript against this cue",
-    () => {
-      activeDrawerTab = activeDrawerTab === "shadowing" ? "none" : "shadowing";
-      applySubtitleMode();
-      renderDrawer();
-    },
+    () => toggleDrawer("shadowing"),
     () => activeDrawerTab === "shadowing",
   );
   const btnDictate = makeHudBtn(
     "⌨ Dictate",
     "Toggle Dictation listening & typing mode",
-    () => {
-      activeDrawerTab = activeDrawerTab === "dictation" ? "none" : "dictation";
-      applySubtitleMode();
-      renderDrawer();
-    },
+    () => toggleDrawer("dictation"),
     () => activeDrawerTab === "dictation",
   );
   const btnDrawer = makeHudBtn(
     "☰ History",
     "Toggle bilingual subtitle history",
-    () => {
-      activeDrawerTab = activeDrawerTab === "transcript" ? "none" : "transcript";
-      applySubtitleMode();
-      renderDrawer();
-    },
+    () => toggleDrawer("transcript"),
     () => activeDrawerTab === "transcript",
   );
   const btnSaveSentence = makeHudBtn("☆ Save line", "Save this caption to Sentences", () => {
@@ -613,6 +688,10 @@ export function startYoutubeContent() {
     btnShadow.className = "hud-btn" + (activeDrawerTab === "shadowing" ? " active" : "");
     btnDictate.className = "hud-btn" + (activeDrawerTab === "dictation" ? " active" : "");
     btnDrawer.className = "hud-btn" + (activeDrawerTab === "transcript" ? " active" : "");
+    for (const [button, panel] of [[btnShadow, "shadowing"], [btnDictate, "dictation"], [btnDrawer, "transcript"]] as const) {
+      button.setAttribute("aria-controls", drawer.id);
+      button.setAttribute("aria-expanded", String(activeDrawerTab === panel));
+    }
     for (const [button, label, title] of [
       [btnPrev, "⏮ A", "Previous sentence (A)"], [btnReplay, "↻ S", "Replay sentence (S)"], [btnNext, "⏭ D", "Next sentence (D)"],
       [btnSpeed, "", "Cycle subtitle & video playback speed (0.5x – 1.5x)"], [btnLangMode, "", "Cycle 1-Language / Bilingual / Multilingual / Blur mode (B)"],
@@ -713,8 +792,14 @@ export function startYoutubeContent() {
   window.addEventListener?.("hashchange", scheduleScan);
 
   document.addEventListener("keydown", event => {
-    if (!enabled || box.classList.contains("off") || !activePlayer || host.style.display === "none") return;
+    if (!enabled || !activePlayer || host.style.display === "none") return;
     const targets = [...(typeof event.composedPath === "function" ? event.composedPath() : [event.target]), document.activeElement];
+    if (event.key === "Escape" && activeDrawerTab !== "none" && targets.includes(drawer)) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDrawer();
+      return;
+    }
     if (targets.some(target => {
       if (!target || typeof target !== "object") return false;
       const element = target as HTMLElement;
@@ -723,6 +808,7 @@ export function startYoutubeContent() {
     })) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = String(event.key || "").toLowerCase();
+    if (box.classList.contains("off") && !(key === "s" && practiceCue)) return;
     if (key === "a") seekRelative(-4);
     else if (key === "s") replayCurrentCue();
     else if (key === "d") seekRelative(4);
@@ -815,8 +901,7 @@ export function startYoutubeContent() {
 
   function showStudioOnly() {
     box.classList.add("off");
-    drawer.classList.add("off");
-    activeDrawerTab = "none";
+    resetDrawer();
     applySubtitleMode();
     captionControls.forEach(button => { button.hidden = true; });
     btnStudio.hidden = false;
@@ -863,8 +948,14 @@ export function startYoutubeContent() {
       lastTranslation = "";
       lastTranslationError = false;
       lastSecondaryTranslation = "";
-      showStudioOnly();
-      setNativeCaptionsHidden(false);
+      if (practiceCue) {
+        box.classList.add("off");
+        captionControls.forEach(button => { button.hidden = true; });
+        updateCurrentCaptionButton();
+        updateOverlayLayout();
+      } else {
+        showStudioOnly();
+      }
       return;
     }
     if (source === lastSource) {
@@ -897,7 +988,7 @@ export function startYoutubeContent() {
     drawer.classList.toggle("off", activeDrawerTab === "none");
     updateOverlayLayout();
 
-    const historyEntry = { source, translation: "…", time: currentCueStart };
+    const historyEntry: HistoryCue = { source, translation: "…", time: currentCueStart };
     cueHistory.push(historyEntry);
     if (cueHistory.length > 30) cueHistory.shift();
     const startMs = Math.max(0, Math.round(currentCueStart * 1000));
@@ -914,7 +1005,8 @@ export function startYoutubeContent() {
         capturedCharacters += source.length;
       } else captureTruncated = true;
     } else if (source.length > 1000) captureTruncated = true;
-    if (activeDrawerTab !== "none") renderDrawer();
+    if (activeDrawerTab === "transcript") renderDrawer();
+    else updateCurrentCaptionButton();
 
     chrome.runtime.sendMessage(
       {
@@ -933,7 +1025,7 @@ export function startYoutubeContent() {
         lastTranslationError = Boolean(chrome.runtime.lastError || !response?.translation);
         lastTranslation = text;
         historyEntry.translation = text;
-        (historyEntry as { translationError?: boolean }).translationError = lastTranslationError;
+        historyEntry.translationError = lastTranslationError;
         updateTranslatedDisplay();
         if (activeDrawerTab === "transcript") renderDrawer();
         updateOverlayLayout();

@@ -76,7 +76,7 @@ async function main() {
   mkdirSync(output, { recursive: true });
   const results = [];
   const routes = [
-    ["landing", "/", ".landing-page"], ["home", "/home", ".lc-home-page"],
+    ["landing", "/", ".landing-preview button:not(:disabled)"], ["home", "/home", ".lc-home-page h1"],
     ["learning", "/learning", ".lc-learning-page"], ["vocabulary", "/learning/vocab", ".recall-page"],
     ["settings", "/settings", ".lc-settings-page"],
     ["youtube-catalog", "/learning/youtube", "#catalog-video-url"],
@@ -95,21 +95,24 @@ async function main() {
         await waitFor(() => evaluate(`document.documentElement.lang === ${JSON.stringify(language)}`), `${name} language`);
         await delay(500);
         const dimensions = await evaluate(`(() => {
-          const bounds = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { top:r.top, bottom:r.bottom }; };
-          const hero = location.pathname === '/' ? { caption:bounds('.caption-stack'), controls:bounds('.player-controls'), footer:bounds('.image-caption') } : null;
-          return {scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth, language:document.documentElement.lang,
-            heroOverlap:hero ? hero.caption.bottom > hero.controls.top || hero.controls.bottom > hero.footer.top : false};
+          const preview = document.querySelector('.landing-preview');
+          const bounds = selector => preview?.querySelector(selector)?.getBoundingClientRect();
+          const caption = bounds('.landing-caption-panel');
+          const controls = bounds('.landing-preview-controls');
+          const footer = bounds('.landing-preview-footer');
+          const previewOverlap = caption && controls && footer ? caption.bottom > controls.top || controls.bottom > footer.top : false;
+          return {scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth, language:document.documentElement.lang, previewOverlap};
         })()`);
         const filename = `${name}-${width}-${language}-${theme}.png`;
         const screenshot = await call("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(output, filename), Buffer.from(screenshot.data, "base64"));
         results.push({ route, width, height, language, theme, filename, ...dimensions, overflow: dimensions.scrollWidth > dimensions.clientWidth });
-        console.log(`${dimensions.scrollWidth > dimensions.clientWidth || dimensions.heroOverlap ? "OVERLAP" : "PASS"} ${filename} ${dimensions.scrollWidth}/${dimensions.clientWidth}`);
+        console.log(`${dimensions.scrollWidth > dimensions.clientWidth || dimensions.previewOverlap ? "OVERLAP" : "PASS"} ${filename} ${dimensions.scrollWidth}/${dimensions.clientWidth}`);
       } catch (error) { results.push({ route, width, height, language, theme, error: error.message }); console.error(`FAILED ${route}: ${error.message}`); }
     }
   }
   writeFileSync(join(output, "results.json"), JSON.stringify({ note: "Synthetic browser session and API fixtures; current implementation, not a pre-change capture.", results }, null, 2));
-  if (results.some(result => result.error || result.overflow || result.heroOverlap)) process.exitCode = 1;
+  if (results.some(result => result.error || result.overflow || result.previewOverlap)) process.exitCode = 1;
 }
 main().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; }).finally(() => {
   socket?.close();

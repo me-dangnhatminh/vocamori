@@ -57,12 +57,15 @@ describe("shared UI hooks", () => {
     expect(onOutside).toHaveBeenCalledOnce();
   });
 
-  it("hydrates a saved theme and persists explicit changes", () => {
+  it("hydrates a saved theme and shares persisted changes between controls", () => {
     window.localStorage.setItem("lingora-theme", "dark");
     const { result } = renderHook(() => useTheme());
+    const { result: other } = renderHook(() => useTheme());
     expect(result.current.theme).toBe("dark");
+    expect(other.current.theme).toBe("dark");
     act(() => result.current.toggleTheme());
     expect(result.current.theme).toBe("light");
+    expect(other.current.theme).toBe("light");
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(window.localStorage.getItem("lingora-theme")).toBe("light");
   });

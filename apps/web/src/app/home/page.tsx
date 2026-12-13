@@ -1,12 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BookOpen, Clock3, FolderOpen, Layers3, MessageSquareText, Play } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ArrowRight, BookOpen, Clock3, FolderOpen, Layers3, MessageSquareText, Play } from "lucide-react";
 import { useLearningCenter } from "../../features/learning-center/LearningCenterContext";
 import { LearningCenterNav } from "../../features/learning-center/LearningCenterNav";
+import { SessionLoading } from "../../features/learning-center/SessionLoading";
 import { t, translateFixedUi } from "@lingora/shared/i18n";
+import "../learning-index.css";
 
 interface Overview {
   wordCount: number;
@@ -19,122 +21,136 @@ interface Overview {
   activity: Array<{ kind: "word" | "sentence" | "review"; label: string; occurredAt: string }>;
 }
 
+type ProgressState =
+  | { owner: string; kind: "loading" | "failed" }
+  | { owner: string; kind: "loaded"; overview: Overview };
+
 export default function LearningCenterHome() {
   const router = useRouter();
   const { user, ready, getAccessToken, uiLanguage } = useLearningCenter();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const copy = (en: string, vi: string) => uiLanguage === "vi" ? vi : en;
+  const owner = user?.id;
+  const [progressState, setProgressState] = useState<ProgressState>();
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
-    if (ready && !user) router.replace("/");
-  }, [ready, router, user]);
-
-  const retryLoad = useCallback(() => {
-    setError("");
-    setLoading(true);
-    setReloadTick(tick => tick + 1);
-  }, []);
+    if (ready && !owner) router.replace("/");
+  }, [ready, router, owner]);
 
   useEffect(() => {
-    if (!ready || !user) return;
-    let active = true;
-    setLoading(true);
-    setError("");
+    if (!ready || !owner) return;
+    const controller = new AbortController();
+    setProgressState({ owner, kind: "loading" });
     void (async () => {
       try {
         const token = await getAccessToken();
-        if (!token) throw new Error("Sign in again to view your progress.");
-        const response = await fetch("/api/learning/overview", { headers: { Authorization: `Bearer ${token}` } });
-        const result = (await response.json()) as { overview?: Overview; error?: string };
-        if (!response.ok || !result.overview) throw new Error(result.error || "Progress unavailable.");
-        if (active) setOverview(result.overview);
-      } catch (failure) {
-        if (active) setError(failure instanceof Error ? failure.message : "Progress unavailable.");
-      } finally {
-        if (active) setLoading(false);
+        if (!token) throw new Error("Session unavailable");
+        if (controller.signal.aborted) return;
+        const response = await fetch("/api/learning/overview", {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const result = (await response.json()) as { overview?: Overview };
+        if (!response.ok || !result.overview) throw new Error("Progress unavailable");
+        if (!controller.signal.aborted) setProgressState({ owner, kind: "loaded", overview: result.overview });
+      } catch {
+        if (!controller.signal.aborted) setProgressState({ owner, kind: "failed" });
       }
     })();
-    return () => { active = false; };
-  }, [getAccessToken, ready, user, reloadTick]);
+    return () => controller.abort();
+  }, [getAccessToken, ready, owner, reloadTick]);
 
-  if (!ready || !user) return null;
+  if (!ready) return <SessionLoading language={uiLanguage} />;
+  if (!owner) return null;
 
+  const current = progressState?.owner === owner ? progressState : undefined;
+  const overview = current?.kind === "loaded" ? current.overview : undefined;
   const progress = overview?.wordCount
     ? Math.round(overview.masteredCount / overview.wordCount * 100) : 0;
+  const dueCount = overview?.dueCount ?? 0;
+  const hasSavedWords = (overview?.wordCount ?? 0) > 0;
+  const nextAction = dueCount
+    ? {
+        href: "/learning/vocab?start=due",
+        label: dueCount === 1 ? t(uiLanguage, "homeReviewDueOne") : t(uiLanguage, "homeReviewDueMany", { count: dueCount }),
+      }
+    : hasSavedWords
+      ? { href: "/learning", label: ui("Choose a lesson") }
+      : { href: "/learning/youtube", label: copy("Find a video lesson", "Chọn bài học qua video") };
+
+  const stats = overview ? [
+    { icon: Clock3, label: ui("Due today"), value: dueCount },
+    { icon: BookOpen, label: ui("Saved words"), value: overview.wordCount },
+    { icon: Layers3, label: ui("New words"), value: overview.newCount },
+    { icon: MessageSquareText, label: ui("Saved sentences"), value: overview.sentenceCount },
+    { icon: FolderOpen, label: ui("Decks"), value: overview.deckCount },
+  ] : [];
 
   return (
-    <main className="lc-shell lc-home-page">
-      <LearningCenterNav />
-      <div className="lc-topbar lc-home-hero">
+    <main className="lc-shell lc-home-page lc-learner-index">
+      <LearningCenterNav skipTo="home-content" />
+      <header className="lc-index-intro" id="home-content" tabIndex={-1}>
         <div>
-          <span className="lc-kicker">{ui("YOUR SPACE · LINGORA")}</span>
-          <h1>{ui("Pick up where")}<br />{ui("you left off.")}</h1>
-          <p className="workspace-sub">{ui("A little practice today makes the words you save easier to remember.")}</p>
+          <h1>{copy("Your learning", "Trang học của bạn")}</h1>
+          <p>{overview && !hasSavedWords
+            ? copy("Start with a video that includes captions. Save a word or sentence you want to remember.", "Hãy bắt đầu với một video có phụ đề. Lưu từ hoặc câu bạn muốn ghi nhớ.")
+            : copy("Pick up with a video lesson or review words from your library.", "Tiếp tục với bài học qua video hoặc ôn các từ trong thư viện.")}</p>
         </div>
-        <div className="lc-home-hero-action">
-          <span>{user.email}</span>
-          <Link className="btn-solid" href={overview?.dueCount ? "/learning/vocab?start=due" : "/learning"}>
-            {overview?.dueCount
-              ? overview.dueCount === 1
-                ? t(uiLanguage, "homeReviewDueOne")
-                : t(uiLanguage, "homeReviewDueMany", { count: overview.dueCount })
-              : ui("Choose a lesson")}<ArrowRight aria-hidden="true" size={17} />
-          </Link>
-        </div>
-      </div>
-      {loading && <p role="status">{ui("Loading your activity…")}</p>}
-      {error && (
-        <div className="lc-inline-error" role="alert">
-          <p className="auth-error">{ui(error)}</p>
-          <button type="button" className="lc-nav-signout" onClick={retryLoad}>{t(uiLanguage, "tryAgain")}</button>
+        <Link className="btn-solid lc-index-cta" href={nextAction.href}>{nextAction.label}<ArrowRight aria-hidden="true" size={18} /></Link>
+      </header>
+      {(!current || current.kind === "loading") && <p className="lc-index-notice" role="status">{ui("Loading your activity…")}</p>}
+      {current?.kind === "failed" && (
+        <div className="lc-index-notice lc-index-error">
+          <p role="alert">{copy("Your progress is unavailable. You can still open lessons or review saved items.", "Chưa tải được tiến độ. Bạn vẫn có thể mở bài học hoặc ôn nội dung đã lưu.")}</p>
+          <button type="button" className="lc-nav-signout" onClick={() => {
+            setProgressState({ owner, kind: "loading" });
+            setReloadTick(tick => tick + 1);
+          }}>{t(uiLanguage, "tryAgain")}</button>
         </div>
       )}
-      {overview && <>
-        <section className="lc-stats" aria-label={ui("Learning progress")}>
-          <Link href="/learning/vocab" className="lc-stat"><BookOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.wordCount}</strong><span>{ui("Saved words")}</span></Link>
-          <Link href="/learning/vocab?start=due" className="lc-stat lc-stat-due"><Clock3 className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.dueCount}</strong><span>{ui("Due today")}</span></Link>
-          <Link href="/learning/vocab" className="lc-stat"><BookOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.newCount}</strong><span>{ui("New words")}</span></Link>
-          <Link href="/learning/vocab?tab=sentences" className="lc-stat"><MessageSquareText className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.sentenceCount}</strong><span>{ui("Saved sentences")}</span></Link>
-          <Link href="/learning/vocab" className="lc-stat"><FolderOpen className="lc-stat-icon" aria-hidden="true" size={19} /><strong>{overview.deckCount}</strong><span>{ui("Decks")}</span></Link>
-        </section>
-        <section className="lc-progress-card" aria-label={ui("Review progress")}>
-          <div className="lc-section-heading"><div><span className="lc-kicker">{ui("RETENTION")}</span><h2>{ui("Words becoming familiar")}</h2></div><strong>{progress}%</strong></div>
+      {overview && <dl className="lc-index-stats" aria-label={ui("Learning progress")}>
+        {stats.map(({ icon: Icon, label, value }) => <div key={label}>
+          <dt><Icon size={17} aria-hidden="true" />{label}</dt><dd>{value.toLocaleString(uiLanguage)}</dd>
+        </div>)}
+      </dl>}
+      <section className="lc-index-section" aria-labelledby="home-practice">
+        <h2 id="home-practice">{copy("Practice and saved items", "Luyện tập và nội dung đã lưu")}</h2>
+        <div className="lc-index-cards">
+          <Link className="lc-index-card" href="/learning/youtube">
+            <Play aria-hidden="true" size={22} />
+            <div><h3>{ui("Learn with a video")}</h3><p>{copy("Read and replay captions. Try saying or typing what you hear.", "Đọc và phát lại phụ đề. Thử nói hoặc gõ lại những gì bạn nghe.")}</p></div>
+            <ArrowRight aria-hidden="true" size={18} />
+          </Link>
+          <Link className="lc-index-card" href="/learning/vocab">
+            <Layers3 aria-hidden="true" size={23} />
+            <div><h3>{copy("Words and decks", "Từ vựng và bộ từ")}</h3><p>{copy("Find your words, organize decks, and start a review session.", "Tìm từ đã lưu, sắp xếp bộ từ và bắt đầu ôn tập.")}</p></div>
+            <ArrowRight aria-hidden="true" size={18} />
+          </Link>
+          <Link className="lc-index-card" href="/learning/vocab?tab=sentences">
+            <MessageSquareText aria-hidden="true" size={23} />
+            <div><h3>{ui("Saved sentences")}</h3><p>{copy("Listen to the sentences you saved and practice writing them.", "Nghe những câu đã lưu và luyện viết lại.")}</p></div>
+            <ArrowRight aria-hidden="true" size={18} />
+          </Link>
+        </div>
+      </section>
+      {overview && <div className="lc-index-secondary">
+        <section className="lc-progress-card" aria-labelledby="home-progress">
+          <div className="lc-section-heading"><h2 id="home-progress">{ui("Review progress")}</h2><strong>{progress}%</strong></div>
           <p>{t(uiLanguage, "homeMasteredProgress", { mastered: overview.masteredCount, total: overview.wordCount, reviews: overview.reviewsLast7Days })}</p>
           <div className="lc-progress-track" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={ui("Mastered words")}>
             <span style={{ width: `${progress}%` }} />
           </div>
         </section>
-      </>}
-      <div className="workspace-tabs lc-home-links" aria-label={ui("Choose what to learn")}>
-        <Link className="ws-tab lc-home-feature" href="/learning/youtube">
-          <span className="lc-feature-number">{ui("01 / WATCH")}</span><Play className="lc-feature-mark" aria-hidden="true" strokeWidth={1.35} />
-          <strong>{ui("Learn with a video")}</strong>
-          <small>{ui("Follow a line, replay it, then try shadowing or dictation.")}</small>
-          <span className="lc-feature-arrow">{ui("Open YouTube studio")} <ArrowUpRight aria-hidden="true" size={15} /></span>
-        </Link>
-        <Link className="ws-tab lc-home-feature" href="/learning/vocab">
-          <span className="lc-feature-number">{ui("02 / REMEMBER")}</span><Layers3 className="lc-feature-mark" aria-hidden="true" strokeWidth={1.35} />
-          <strong>{ui("Review your words")}</strong>
-          <small>{ui("Set the pace for a focused spaced repetition session.")}</small>
-          <span className="lc-feature-arrow">{ui("Start a review")} <ArrowUpRight aria-hidden="true" size={15} /></span>
-        </Link>
-        <Link className="ws-tab lc-home-feature" href="/learning/vocab">
-          <span className="lc-feature-number">{ui("03 / ORGANIZE")}</span><FolderOpen className="lc-feature-mark" aria-hidden="true" strokeWidth={1.35} />
-          <strong>{ui("Explore your Decks")}</strong><small>{ui("Find the words you saved and choose a Deck to practice.")}</small>
-          <span className="lc-feature-arrow">{ui("Open Deck library")} <ArrowUpRight aria-hidden="true" size={15} /></span>
-        </Link>
-      </div>
-      {overview && <section className="lc-activity" aria-label={ui("Recent activity")}>
-        <div className="lc-activity-head"><h2>{ui("Recent activity")}</h2><Link href="/learning/vocab">{ui("Open Decks")} <ArrowRight aria-hidden="true" size={15} /></Link></div>
-        {overview.activity.length ? <ul>{overview.activity.map((item, index) =>
-          <li key={`${item.kind}-${item.occurredAt}-${index}`}>
-            <span className="lc-activity-kind">{ui(item.kind === "review" ? "Reviewed" : item.kind === "sentence" ? "Saved sentence" : "Saved word")}</span>
-            <strong>{item.label}</strong><time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleDateString(uiLanguage === "vi" ? "vi-VN" : "en-US")}</time>
-          </li>)}</ul> : <p>{ui("Your first saved word or review will appear here.")}</p>}
-      </section>}
+        <section className="lc-activity" aria-labelledby="home-activity">
+          <h2 id="home-activity">{ui("Recent activity")}</h2>
+          {overview.activity.length ? <ul>{overview.activity.map((item, index) =>
+            <li key={`${item.kind}-${item.occurredAt}-${index}`}>
+              <span className="lc-activity-kind">{ui(item.kind === "review" ? "Reviewed" : item.kind === "sentence" ? "Saved sentence" : "Saved word")}</span>
+              <strong>{item.label}</strong><time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleDateString(uiLanguage === "vi" ? "vi-VN" : "en-US")}</time>
+            </li>)}</ul> : <p>{ui("Your first saved word or review will appear here.")}</p>}
+        </section>
+      </div>}
     </main>
   );
 }

@@ -76,6 +76,23 @@ describe("Settings page", () => {
     expect(mocks.updatePreferences.mock.invocationCallOrder[0]).toBeLessThan(mocks.setUiLanguage.mock.invocationCallOrder[0]!);
   });
 
+  it("retries language sync after a failure changed the local interface language", async () => {
+    mocks.setUiLanguage.mockImplementationOnce(async language => {
+      mocks.state.uiLanguage = language;
+      throw new Error("offline");
+    });
+    const { rerender } = render(<SettingsPage />);
+    await userEvent.selectOptions(screen.getByLabelText("Interface language"), "vi");
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await screen.findByRole("alert");
+
+    rerender(<SettingsPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Lưu cài đặt" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Đã lưu cài đặt.");
+    expect(mocks.setUiLanguage).toHaveBeenCalledTimes(2);
+    expect(mocks.setUiLanguage).toHaveBeenLastCalledWith("vi");
+  });
+
   it("does not switch interface language when preference saving fails", async () => {
     mocks.updatePreferences.mockRejectedValue(new Error("offline"));
     render(<SettingsPage />);

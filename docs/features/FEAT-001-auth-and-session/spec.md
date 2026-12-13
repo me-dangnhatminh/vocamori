@@ -126,7 +126,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 
 ## 18. Test References
 
-- `apps/extension/tests/popup-accessibility.test.cjs` checks Popup field labels, tab semantics, roving focus and arrow/Home/End navigation. `apps/extension/tests/modal-focus.test.cjs` exercises the shared dialog focus handler; integrated Web dialog interaction still requires a browser regression.
+- `apps/extension/tests/popup-accessibility.test.cjs` checks Popup field labels, tab semantics, roving focus and arrow/Home/End navigation. `apps/extension/tests/modal-focus.test.cjs` exercises the shared dialog focus handler; Chromium interaction checks verified Web keyboard opening, initial email focus, password visibility, Escape dismissal, and focus restoration in English and Vietnamese.
 - `apps/extension/tests/learning-center-api.test.cjs` (`"auth validates credentials and handles sign-in, sign-up and sign-out"`)
 - `apps/extension/tests/learning-center.test.cjs` (`"stored session validation and expiry refresh are deterministic"`, `"auth refresh distinguishes expired tokens from upstream outages"`)
 - `apps/extension/tests/extension.test.cjs` (`"offline words and sentences sync after sign-in without importing another account's queue"`)

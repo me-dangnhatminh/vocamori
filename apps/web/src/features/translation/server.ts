@@ -4,6 +4,7 @@ const LANGUAGES = new Set<string>(SUPPORTED_LANGUAGES.map(language => language.c
 const ENGINES = SUPPORTED_TRANSLATION_ENGINES;
 const MAX_TEXT_LENGTH = 2000;
 const PROVIDER_TIMEOUT_MS = 8000;
+const TRANSLATION_BUDGET_MS = 12000;
 
 const LANGUAGE_NAMES: Record<string, string> = {
   vi: "Vietnamese",
@@ -20,6 +21,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
 };
 
 interface ProviderOptions {
+  signal: AbortSignal;
   context?: string;
   apiKey?: string;
   model?: string;
@@ -29,23 +31,19 @@ type ProviderFn = (
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
-  options?: ProviderOptions,
+  options: ProviderOptions,
 ) => Promise<{ translation: string; alternatives?: string[]; model?: string }>;
 
-async function fetchWithTimeout(input: URL | string, init?: RequestInit, timeoutMs = PROVIDER_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(input, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+function fetchWithTimeout(input: URL | string, signal: AbortSignal, init?: RequestInit, timeoutMs = PROVIDER_TIMEOUT_MS) {
+  signal.throwIfAborted();
+  return fetch(input, { ...init, signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) });
 }
 
 async function googleTranslate(
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
+  { signal }: ProviderOptions,
 ): Promise<{ translation: string; alternatives?: string[] }> {
   const url = new URL("https://translate.googleapis.com/translate_a/single");
   url.searchParams.set("client", "gtx");
@@ -54,7 +52,7 @@ async function googleTranslate(
   url.searchParams.append("dt", "t");
   url.searchParams.append("dt", "bd");
   url.searchParams.set("q", text);
-  const response = await fetchWithTimeout(url);
+  const response = await fetchWithTimeout(url, signal);
   if (!response.ok) throw new Error("Google Translate request failed");
   const data: unknown = await response.json();
   const segments = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : [];
@@ -111,11 +109,11 @@ function splitTextByByteLimit(text: string, maxBytes = 460): string[] {
   return chunks.length ? chunks : [text.slice(0, 200)];
 }
 
-async function myMemorySingleChunk(chunk: string, sourceLanguage: string, targetLanguage: string): Promise<string> {
+async function myMemorySingleChunk(chunk: string, sourceLanguage: string, targetLanguage: string, signal: AbortSignal): Promise<string> {
   const url = new URL("https://api.mymemory.translated.net/get");
   url.searchParams.set("q", chunk);
   url.searchParams.set("langpair", `${sourceLanguage}|${targetLanguage}`);
-  const response = await fetchWithTimeout(url);
+  const response = await fetchWithTimeout(url, signal);
   if (!response.ok) throw new Error("MyMemory request failed");
   const data = (await response.json()) as {
     responseStatus?: number;
@@ -137,12 +135,13 @@ async function myMemoryTranslate(
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
+  { signal }: ProviderOptions,
 ): Promise<{ translation: string }> {
   const chunks = splitTextByByteLimit(text, 460);
   if (chunks.length > 5) throw new Error("Text too long for MyMemory chunking");
   const translatedChunks: string[] = [];
   for (const chunk of chunks) {
-    translatedChunks.push(await myMemorySingleChunk(chunk, sourceLanguage, targetLanguage));
+    translatedChunks.push(await myMemorySingleChunk(chunk, sourceLanguage, targetLanguage, signal));
   }
   const joined = translatedChunks.join(" ").trim();
   if (!joined) throw new Error("MyMemory returned empty translation");
@@ -153,17 +152,16 @@ async function siliconFlowTranslate(
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
-  options?: ProviderOptions,
+  { signal, apiKey = "", model: requestedModel, context }: ProviderOptions,
 ): Promise<{ translation: string; model?: string }> {
-  const apiKey = (options?.apiKey || "").trim();
-  const model = (options?.model || process.env.SILICONFLOW_MODEL || "Qwen/Qwen2.5-7B-Instruct").trim();
+  const model = (requestedModel || process.env.SILICONFLOW_MODEL || "Qwen/Qwen2.5-7B-Instruct").trim();
   if (!apiKey) {
     throw new Error("SiliconFlow API key not configured; falling back to free engine");
   }
   const sourceName = LANGUAGE_NAMES[sourceLanguage] || sourceLanguage;
   const targetName = LANGUAGE_NAMES[targetLanguage] || targetLanguage;
-  const contextLine = options?.context
-    ? `\nSurrounding context (for disambiguation only, do not translate): "${options.context.slice(0, 400)}"`
+  const contextLine = context
+    ? `\nSurrounding context (for disambiguation only, do not translate): "${context.slice(0, 400)}"`
     : "";
 
   const endpoints = [
@@ -175,6 +173,7 @@ async function siliconFlowTranslate(
     try {
       const response = await fetchWithTimeout(
         new URL(endpoint),
+        signal,
         {
           method: "POST",
           headers: {
@@ -199,13 +198,17 @@ async function siliconFlowTranslate(
         },
         7500,
       );
-      if (!response.ok) continue;
+      if (!response.ok) {
+        await response.body?.cancel();
+        continue;
+      }
       const data = (await response.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
       const content = data.choices?.[0]?.message?.content?.trim();
       if (content) return { translation: content.replace(/^["“]|["”]$/g, "").trim(), model };
     } catch {
+      signal.throwIfAborted();
       // Try alternate SiliconFlow regional endpoint
     }
   }
@@ -216,6 +219,7 @@ async function libreTranslate(
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
+  { signal }: ProviderOptions,
 ): Promise<{ translation: string }> {
   const mirrors = [
     `https://lingva.ml/api/v1/${encodeURIComponent(sourceLanguage)}/${encodeURIComponent(targetLanguage)}/${encodeURIComponent(text)}`,
@@ -223,12 +227,16 @@ async function libreTranslate(
   ];
   for (const mirror of mirrors) {
     try {
-      const response = await fetchWithTimeout(new URL(mirror), undefined, 6000);
-      if (!response.ok) continue;
+      const response = await fetchWithTimeout(new URL(mirror), signal, undefined, 6000);
+      if (!response.ok) {
+        await response.body?.cancel();
+        continue;
+      }
       const data = (await response.json()) as { translation?: string };
       const translation = data.translation?.trim();
       if (translation) return { translation };
     } catch {
+      signal.throwIfAborted();
       // Try next public mirror
     }
   }
@@ -239,6 +247,7 @@ async function microsoftFreeTranslate(
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
+  { signal }: ProviderOptions,
 ): Promise<{ translation: string }> {
   // Uses Google clients=dict-chrome-ex neural endpoint as zero-key edge fallback when Bing auth token is absent
   const url = new URL("https://clients5.google.com/translate_a/t");
@@ -246,7 +255,7 @@ async function microsoftFreeTranslate(
   url.searchParams.set("sl", sourceLanguage);
   url.searchParams.set("tl", targetLanguage);
   url.searchParams.set("q", text);
-  const response = await fetchWithTimeout(url, undefined, 6000);
+  const response = await fetchWithTimeout(url, signal, undefined, 6000);
   if (!response.ok) throw new Error("Microsoft/Edge fallback request failed");
   const data: unknown = await response.json();
   if (Array.isArray(data)) {
@@ -324,13 +333,15 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
     });
   }
 
-  if (compare) {
-    const compareEngines = ["google", "mymemory", "libretranslate", ...(apiKey ? ["siliconflow"] : [])];
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(TRANSLATION_BUDGET_MS)]);
+  const options = { context, apiKey, model, signal };
+  const compareEngines = compare ? ["google", "mymemory", "libretranslate", ...(apiKey ? ["siliconflow"] : [])] : [];
+  if (compareEngines.length) {
     const settled = await Promise.allSettled(
       compareEngines.map(async name => {
         const started = Date.now();
         const fn = PROVIDER_MAP[name]!;
-        const res = await fn(text, sourceLanguage, targetLanguage, { context, apiKey, model });
+        const res = await fn(text, sourceLanguage, targetLanguage, options);
         return {
           engine: name,
           translation: res.translation,
@@ -356,8 +367,10 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
 
   const providers = buildProviderOrder(engine);
   for (const [provider, translate] of providers) {
+    if (signal.aborted) break;
+    if (compareEngines.includes(provider)) continue;
     try {
-      const result = await translate(text, sourceLanguage, targetLanguage, { context, apiKey, model });
+      const result = await translate(text, sourceLanguage, targetLanguage, options);
       return Response.json({
         translation: result.translation,
         engine: provider,

@@ -628,13 +628,19 @@ function startCaptionFixture(caption = "We learn together", savedSettings = {}, 
     },
   };
   const window = { addEventListener() {} }; window.top = window;
+  const location = { href: "https://www.youtube.com/watch?v=abcdefghijk" };
   runInNewContext(script, {
-    window, document, chrome, location: { href: "https://www.youtube.com/watch?v=abcdefghijk" }, URL, AbortController,
+    window, document, chrome, location, URL, AbortController,
     MutationObserver: class { observe() {} },
     requestAnimationFrame: callback => callback(), setTimeout: () => 0,
   });
   const host = player.children.find(child => child.id === "lingora-extension-root");
-  return { host, messages, changes, video, storageListener, documentListeners };
+  const setCaption = (text, time) => {
+    caption = text;
+    video.currentTime = time;
+    documentListeners["yt-player-updated"]();
+  };
+  return { host, messages, changes, video, storageListener, documentListeners, setCaption, location };
 }
 
 test("YouTube CJK captions split into clickable words and preserve punctuation", () => {
@@ -695,6 +701,70 @@ test("dictation hides both subtitle answers until the learner leaves practice", 
   dictationButton.listeners.click();
   assert.equal(box.children[0].classList.contains("hidden-line"), false);
   assert.equal(box.children[1].classList.contains("hidden-line"), false);
+});
+
+test("YouTube dictation keeps the same draft and replay target across a gap and a new caption", () => {
+  const { host, video, setCaption, documentListeners } = startCaptionFixture();
+  setCaption("Type this line", 0);
+  const [ , box, hud, drawer ] = host.shadowRoot.children;
+  hud.children[8].listeners.click();
+  const [prompt, form, score, actions] = drawer.children[1].children;
+  const [input] = form.children;
+  const [replay, next] = actions.children;
+  input.value = "Type this line";
+  input.selectionStart = 4;
+  input.selectionEnd = 9;
+  host.shadowRoot.activeElement = input;
+
+  setCaption("", 3);
+  assert.equal(box.classList.contains("off"), true);
+  assert.equal(drawer.classList.contains("off"), false);
+  assert.equal(next.disabled, true);
+  documentListeners.keydown({ key: "s", target: replay });
+  assert.equal(video.currentTime, 0);
+
+  setCaption("There is another caption now", 8);
+  assert.equal(drawer.children[1].children[1].children[0], input);
+  assert.equal(host.shadowRoot.activeElement, input);
+  assert.equal(input.value, "Type this line");
+  assert.equal(input.selectionStart, 4);
+  assert.equal(input.selectionEnd, 9);
+  assert.match(prompt.textContent, /3 words/);
+  assert.equal(next.disabled, false);
+  form.listeners.submit({ preventDefault() {} });
+  assert.match(score.textContent, /100%/);
+  replay.listeners.click();
+  assert.equal(video.currentTime, 0);
+
+  next.listeners.click();
+  assert.equal(input.value, "");
+  assert.equal(score.textContent, "");
+  assert.match(prompt.textContent, /5 words/);
+  assert.equal(next.disabled, true);
+  replay.listeners.click();
+  assert.equal(video.currentTime, 8);
+});
+
+test("YouTube shadowing retains its target until changed and clears the exercise on navigation", () => {
+  const { host, setCaption, location, documentListeners } = startCaptionFixture("Speak clearly");
+  const [ , , hud, drawer ] = host.shadowRoot.children;
+  hud.children[7].listeners.click();
+  const [prompt, form, score] = drawer.children[1].children;
+  form.children[0].value = "Speak clearly";
+  setCaption("A different line", 17);
+  assert.match(prompt.textContent, /Speak clearly/);
+  form.listeners.submit({ preventDefault() {} });
+  assert.match(score.textContent, /100%/);
+
+  documentListeners["yt-navigate-start"]();
+  location.href = "https://www.youtube.com/watch?v=zyxwvutsrqp";
+  documentListeners["yt-navigate-finish"]();
+  assert.equal(drawer.classList.contains("off"), true);
+  assert.equal(hud.children[7]["aria-expanded"], "false");
+  setCaption("New video cue", 1);
+  hud.children[7].listeners.click();
+  assert.match(drawer.textContent, /New video cue/);
+  assert.equal(drawer.children[1].children[1].children[0].value || "", "");
 });
 
 test("saving a visible YouTube caption sends its context and timestamp", () => {

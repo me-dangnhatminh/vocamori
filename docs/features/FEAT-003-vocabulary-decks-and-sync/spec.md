@@ -57,7 +57,7 @@ Enable learners to capture words and sentences in context from any video or webp
 ## 8. Functional Requirements
 - **`REQ-008`**: Store, list (offset, microsecond cursor, and `?view=terms`), update, and delete saved words normalized via `ensure_lexemes` and `upsert_user_vocabs`. Editing a surface form retains the existing lemma, registers the new form with `ensure_lexemes`, and preserves SRS; changing language or part of speech selects the corresponding lexeme under the same lemma. The existing lexeme and target-language uniqueness rule returns HTTP 409 on collision.
 - **`REQ-009`**: Create, list (with word counts), rename, and delete custom Decks, preserving the immutable `"My words"` default deck.
-- **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. The practice is temporary and does not alter review scheduling.
+- **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. Checking, revealing, and retrying are temporary. The current interface also offers a separate grade submission, which persists a schedule under the behavior recorded in [CONFLICT-021](../../operations/conflicts.md#conflict-021-saved-sentence-review-specification-drift).
 - **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
@@ -130,6 +130,10 @@ Enable learners to capture words and sentences in context from any video or webp
 
 - **`AC-003-14` (`observed`)**: **Given** a Web Deck editor, **When** a learner uses Tab or Shift+Tab, **Then** focus stays inside the dialog; Escape closes it when idle and closing restores focus to the opener. Deck deletion confirmation is a styled native dialog on Web and Side Panel.
 - **`AC-003-15` (`observed`)**: **Given** a saved word with review progress, **When** its surface form, pronunciation or part of speech is edited, **Then** its lemma and review progress are retained; a lexeme-and-target collision returns 409 and leaves the form available for correction.
+
+- **`AC-003-20` (`observed`)** If the saved-sentences API is unavailable, the Deck library can load independently. The sentences tab shows a retry and can recover without leaving the page. A previously graded sentence enters the scheduled queue at its stored due time. New sentences can join a practice session and keep their New label until graded.
+
+- **`AC-003-21` (`observed`)** The Side Panel keeps usable cached words visible when a refresh reports a transient sync error. It shows retry feedback, renders large lists incrementally, and searches the full loaded library.
 
 ## 15. Related API/Data Contracts
 - OpenAPI: `/api/words`, `/api/words/{id}`, `/api/decks`, `/api/sentences`, `/api/sentences/{id}` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).

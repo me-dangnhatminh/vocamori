@@ -108,6 +108,8 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`AC-004-08` (`observed`)**: **Given** a context containing repeated occurrences of a saved word, **When** Active Recall builds the prompt, **Then** every case-insensitive whole-word occurrence is masked; CJK terms are matched as substrings. Inflected forms are not implicitly masked.
 - **`AC-004-10` (`observed`)**: **Given** reviews of words in the selected Deck, **When** Activity loads, **Then** it displays recent grades and review times, with loading, empty and retry states. The API returns only the authenticated user's events.
 
+- **`AC-004-11` (`observed`)** When a Deck has words beyond the initial account page, Quick Learn requests the selected Deck and builds a session with its saved settings. A learner can reach Setup and Activity using the arrow keys in the Deck tab list.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `GET` and `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `review-word` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).

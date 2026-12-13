@@ -11,6 +11,14 @@ export function PopupMarkup() {
           <span data-lucide="externalLink" aria-hidden="true"></span>
         </button>
       </header>
+      <p id="popup-status" className="feedback" role="status"></p>
+      <nav className="popup-tabs" role="tablist" aria-label="Popup sections">
+        <button type="button" className="popup-tab active" id="popup-tab-btn-lookup" aria-controls="tab-lookup" tabIndex={0} data-popup-tab="lookup" role="tab" aria-selected="true">{"Quick Lookup"}</button>
+        <button type="button" className="popup-tab" id="popup-tab-btn-shelf" aria-controls="tab-shelf" tabIndex={-1} data-popup-tab="shelf" role="tab" aria-selected="false">
+          {" Saved ("}<span id="count">{"0"}</span>{") "}
+        </button>
+        <button type="button" className="popup-tab" id="popup-tab-btn-controls" aria-controls="tab-controls" tabIndex={-1} data-popup-tab="controls" role="tab" aria-selected="false">{"Settings"}</button>
+      </nav>
       <section className="language-section card-surface" aria-label="Languages">
         <label className="language-row" htmlFor="ui-language"><span id="ui-language-label">{"Interface language"}</span>
           <select id="ui-language"><option value="en">{"English"}</option><option value="vi">{"Tiếng Việt"}</option></select>
@@ -51,18 +59,7 @@ export function PopupMarkup() {
           </select>
         </label>
       </section>
-      <nav className="popup-tabs" role="tablist" aria-label="Popup sections">
-        <button type="button" className="popup-tab active" id="popup-tab-btn-controls" aria-controls="tab-controls" tabIndex={0} data-popup-tab="controls" role="tab" aria-selected="true">{"Controls"}</button>
-        {" "}
-        <button type="button" className="popup-tab" id="popup-tab-btn-lookup" aria-controls="tab-lookup" tabIndex={-1} data-popup-tab="lookup" role="tab" aria-selected="false">{"Quick Lookup"}</button>
-        {" "}
-        <button type="button" className="popup-tab" id="popup-tab-btn-shelf" aria-controls="tab-shelf" tabIndex={-1} data-popup-tab="shelf" role="tab" aria-selected="false">
-          {" Saved ("}
-          <span id="count">{"0"}</span>
-          {") "}
-        </button>
-      </nav>
-      <div className="popup-view" id="tab-controls" role="tabpanel" aria-labelledby="popup-tab-btn-controls" data-popup-view="controls">
+      <div className="popup-view" id="tab-controls" role="tabpanel" aria-labelledby="popup-tab-btn-controls" data-popup-view="controls" hidden={true}>
         <section className="control-section card-surface" aria-label="Browsing controls">
           <label className="switch-row" htmlFor="enabled">
             <span className="row-icon icon-red" aria-hidden="true">{"CC"}</span>
@@ -144,8 +141,8 @@ export function PopupMarkup() {
               <div id="signed-out">
                 <p>{"Sign in to keep your words and preferences synced across devices."}</p>
                 <form id="auth-form">
-                  <input aria-label="Email" id="email" type="email" autoComplete="email" placeholder="Email" required={true} />
-                  <input aria-label="Password" id="password" type="password" autoComplete="current-password" placeholder="Password (min. 6 chars)" minLength={6} required={true} />
+                  <label className="auth-field">{"Email"}<input aria-label="Email" id="email" type="email" autoComplete="email" required={true} /></label>
+                  <label className="auth-field">{"Password"}<input aria-label="Password" id="password" type="password" autoComplete="current-password" placeholder="Password (min. 6 chars)" minLength={6} required={true} /></label>
                   <div className="auth-actions">
                     <button type="submit" className="btn-primary">{"Sign in"}</button>
                     {" "}
@@ -168,14 +165,17 @@ export function PopupMarkup() {
           </details>
         </div>
       </div>
-      <section className="popup-view card-surface quick-lookup-card" id="tab-lookup" role="tabpanel" aria-labelledby="popup-tab-btn-lookup" data-popup-view="lookup" hidden={true}>
+      <section className="popup-view card-surface quick-lookup-card" id="tab-lookup" role="tabpanel" aria-labelledby="popup-tab-btn-lookup" data-popup-view="lookup">
         <form id="quick-lookup-form" className="quick-lookup-form">
-          <input id="quick-lookup-input" type="search" placeholder="Type a word or phrase to translate…" aria-label="Word or phrase to translate" />
-          <button type="submit" className="btn-primary">{"Translate"}</button>
+          <label htmlFor="quick-lookup-input">{"Word or phrase to translate"}</label>
+          <div className="quick-lookup-fields">
+            <input id="quick-lookup-input" type="search" placeholder="Type a word or phrase to translate…" aria-label="Word or phrase to translate" required={true} maxLength={100} />
+            <button type="submit" className="btn-primary">{"Translate"}</button>
+          </div>
         </form>
-        <div id="quick-lookup-result" className="quick-lookup-result" aria-live="polite">
-          <p className="empty-msg">{"Test your active engine or look up any word with phonetic & POS details."}</p>
-        </div>
+        <p id="quick-lookup-help" className="empty-msg">{"Select text while reading or look up a word here."}</p>
+        <p id="quick-lookup-status" className="feedback" role="status"></p>
+        <div id="quick-lookup-result" className="quick-lookup-result"></div>
       </section>
       <section className="popup-view saved-section card-surface" id="tab-shelf" role="tabpanel" aria-labelledby="popup-tab-btn-shelf" data-popup-view="shelf" hidden={true}>
         <div className="saved-head">
@@ -186,8 +186,11 @@ export function PopupMarkup() {
           </div>
         </div>
         <input id="word-search" type="search" placeholder="Search saved words…" aria-label="Find a saved word" />
-        <ul id="words" aria-live="polite"></ul>
-        <p id="empty" className="empty-msg">{"Save a word from a caption or page to see it here."}</p>
+        <p id="shelf-status" className="feedback" role="status"></p>
+        <button id="retry-shelf" className="btn-secondary" type="button" hidden={true}>{"Try again"}</button>
+        <ul id="words"></ul>
+        <p id="empty" className="empty-msg" hidden={true}>{"Save a word from a caption or page to see it here."}</p>
+        <button id="shelf-start-lookup" className="btn-secondary" type="button" hidden={true}>{"Quick Lookup"}</button>
         <p id="no-results" className="empty-msg" hidden={true}>{"No saved words match this search."}</p>
       </section>
       <footer>

@@ -11,6 +11,16 @@ test("side panel keeps content and navigation in the two grid columns", () => {
   assert.ok(shell.endsWith("</aside></div>"), "rail must be the final shell child");
 });
 
+test("side panel exposes named tabs and selected filters", () => {
+  const markup = renderUiMarkup("vocabulary.html");
+  assert.match(markup, /role="tablist"[^>]*aria-orientation="vertical"/);
+  for (const [name, label, tabIndex] of [["vocab", "Word shelf", 0], ["practice", "Practice", -1], ["settings", "Settings", -1]]) {
+    assert.match(markup, new RegExp(`id="tab-btn-${name}"[^>]*tabindex="${tabIndex}"[^>]*>.*?<span class="rail-label">${label}</span>`));
+  }
+  assert.match(markup, /data-vocab-scope="library" aria-pressed="true"/);
+  assert.match(markup, /data-vocab-scope="due" aria-pressed="false"/);
+  assert.match(markup, /id="toggle-page-words"[^>]*aria-controls="page-words-body"/);
+});
 
 test("sidebar uses consistent, nonempty icons and hides plan badges", () => {
   const { resolve } = require("node:path");

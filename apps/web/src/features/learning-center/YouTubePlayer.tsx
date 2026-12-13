@@ -43,14 +43,26 @@ function loadPlayerApi(): Promise<YouTubeApi> {
   apiPromise = new Promise((resolve, reject) => {
     const script = document.createElement("script");
     const previousReady = window.onYouTubeIframeAPIReady;
-    const timer = window.setTimeout(() => { apiPromise = null; reject(new Error("YouTube player did not load.")); }, 15000);
-    window.onYouTubeIframeAPIReady = () => {
-      previousReady?.();
+    const cleanUp = () => {
       window.clearTimeout(timer);
-      if (window.YT?.Player) resolve(window.YT);
-      else reject(new Error("YouTube player unavailable."));
+      script.onerror = null;
+      if (window.onYouTubeIframeAPIReady === onReady) window.onYouTubeIframeAPIReady = previousReady;
     };
-    script.onerror = () => { window.clearTimeout(timer); apiPromise = null; reject(new Error("YouTube player did not load.")); };
+    const onFailure = () => {
+      cleanUp();
+      script.remove();
+      apiPromise = null;
+      reject(new Error("YouTube player did not load."));
+    };
+    const onReady = () => {
+      if (!window.YT?.Player) { onFailure(); return; }
+      cleanUp();
+      resolve(window.YT);
+      previousReady?.();
+    };
+    const timer = window.setTimeout(onFailure, 15000);
+    window.onYouTubeIframeAPIReady = onReady;
+    script.onerror = onFailure;
     script.src = "https://www.youtube.com/iframe_api";
     document.head.append(script);
   });

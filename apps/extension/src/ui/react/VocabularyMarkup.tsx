@@ -6,6 +6,7 @@ export function VocabularyMarkup() {
           <p id="status" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
           <p id="storage-quota-warning" className="status-banner" role="status" aria-live="polite" hidden={true}></p>
           <button id="inspect-sync" type="button" hidden={true}>{"Inspect & Resolve"}</button>
+          <button id="retry-library" type="button" className="text-button" hidden={true}>{"Try again"}</button>
         </div>
         <dialog id="rejected-sync-dialog" aria-labelledby="rejected-sync-title">
           <h2 id="rejected-sync-title">{"Sync errors"}</h2>
@@ -14,7 +15,7 @@ export function VocabularyMarkup() {
           <button id="clear-rejected-sync" type="button">{"Clear all"}</button>
           <button id="close-rejected-sync" type="button">{"Close"}</button>
         </dialog>
-        <div className="tab-panel" id="vocabulary-tab" role="tabpanel" aria-labelledby="tab-btn-vocab" data-panel="vocabulary">
+        <div className="tab-panel" id="vocabulary-tab" role="tabpanel" aria-labelledby="tab-btn-vocab" data-panel="vocabulary" tabIndex={-1}>
           <header className="masthead">
             <div className="brand-group">
               <img src="lingora-logo-horizontal.svg" alt="Lingora" className="brand" />
@@ -66,19 +67,19 @@ export function VocabularyMarkup() {
             </form>
           </div>
           <nav className="sub-scope-bar" aria-label="Vocabulary view filter">
-            <button type="button" className="scope-pill active" data-vocab-scope="library">
+            <button type="button" className="scope-pill active" data-vocab-scope="library" aria-pressed="true">
               <span>{"Library"}</span>
               {" "}
               <span id="library-count" className="scope-count">{"0"}</span>
             </button>
             {" "}
-            <button type="button" className="scope-pill" data-vocab-scope="page">
+            <button type="button" className="scope-pill" data-vocab-scope="page" aria-pressed="false">
               <span>{"On page"}</span>
               {" "}
               <span id="page-count" className="scope-count accent-count">{"0"}</span>
             </button>
             {" "}
-            <button type="button" className="scope-pill" data-vocab-scope="due">
+            <button type="button" className="scope-pill" data-vocab-scope="due" aria-pressed="false">
               <span>{"Due"}</span>
               {" "}
               <span id="due-count" className="scope-count">{"0"}</span>
@@ -92,7 +93,7 @@ export function VocabularyMarkup() {
               </label>
               <div className="site-allow-bottom">
                 <div className="domain-inline">
-                  <p id="page-domain" className="muted truncate">{"Open an HTTP(S) page to scan."}</p>
+                  <p id="page-domain" className="muted truncate" role="status">{"Open an HTTP(S) page to scan."}</p>
                   <button id="refresh-page" type="button" className="mini-icon-btn" aria-label="Rescan current page" title="Rescan page">
                     <span data-lucide="refreshCw" aria-hidden="true"></span>
                   </button>
@@ -109,7 +110,7 @@ export function VocabularyMarkup() {
                 <div className="list-title-wrap">
                   <h2 id="site-title">{"Words detected on this page"}</h2>
                 </div>
-                <button type="button" id="toggle-page-words" className="collapse-link" aria-expanded="true">
+                <button type="button" id="toggle-page-words" className="collapse-link" aria-controls="page-words-body" aria-expanded="true">
                   <span>{"Collapse"}</span>
                   {" "}
                   <span className="chevron-glyph" data-lucide="chevronDown" aria-hidden="true"></span>
@@ -132,7 +133,7 @@ export function VocabularyMarkup() {
               <label className="visually-hidden" htmlFor="word-search">{"Search saved words"}</label>
               {" "}
               <span data-lucide="search" className="search-icon" aria-hidden="true"></span>
-              <input id="word-search" type="search" placeholder="Search words, meaning, or context..." />
+              <input id="word-search" type="search" placeholder="Search saved words" />
             </div>
             <button type="button" id="toggle-word-selection" className="text-button" aria-pressed="false">{"Select multiple"}</button>
             <div id="batch-action-bar" className="batch-action-bar" hidden={true}>
@@ -142,32 +143,33 @@ export function VocabularyMarkup() {
               <button type="button" id="batch-delete"><span data-lucide="trash2" aria-hidden="true"></span><span>{"Delete"}</span></button>
             </div>
             <ul id="all-words" className="word-list"></ul>
+            <button type="button" id="more-words" className="text-button" hidden={true}>{"Load more words"}</button>
             <div id="library-empty" className="empty-state">
-              <p className="empty-title">{"Your library is empty"}</p>
-              <p className="empty-hint">{"Select text on any webpage to start building your vocabulary."}</p>
+              <p className="empty-title">{"Loading saved words…"}</p>
+              <p className="empty-hint"></p>
             </div>
           </section>
         </div>
-        <div className="tab-panel" id="practice-tab" role="tabpanel" aria-labelledby="tab-btn-practice" data-panel="practice" hidden={true}>
+        <div className="tab-panel" id="practice-tab" role="tabpanel" aria-labelledby="tab-btn-practice" data-panel="practice" tabIndex={-1} hidden={true}>
           <header className="masthead">
             <div>
-              <h1 className="panel-heading">{"Flashcard & Active Recall"}</h1>
-              <small className="muted">{"SM-2 Spaced Repetition & Contextual Recall"}</small>
+              <h1 className="panel-heading">{"Practice"}</h1>
+              <small id="practice-deck" className="muted">{"All decks"}</small>
             </div>
             <span className="plan-pill" id="practice-due-pill">{"0 due"}</span>
           </header>
-          <div className="practice-mode-bar" role="tablist" aria-label="Practice modes">
-            <button type="button" className="mode-chip active" data-practice-mode="flashcard">{"3D Flashcard"}</button>
+          <div className="practice-mode-bar" role="group" aria-label="Practice modes">
+            <button type="button" className="mode-chip active" data-practice-mode="flashcard" aria-pressed="true">{"Flashcard"}</button>
             {" "}
-            <button type="button" className="mode-chip" data-practice-mode="cloze">{"Cloze Recall"}</button>
+            <button type="button" className="mode-chip" data-practice-mode="cloze" aria-pressed="false">{"Cloze Recall"}</button>
             {" "}
-            <button type="button" className="mode-chip" data-practice-mode="dictation">{"Audio Dictation"}</button>
+            <button type="button" className="mode-chip" data-practice-mode="dictation" aria-pressed="false">{"Audio Dictation"}</button>
             {" "}
-            <button type="button" className="mode-chip" data-practice-mode="reverse">{"Reverse Recall"}</button>
+            <button type="button" className="mode-chip" data-practice-mode="reverse" aria-pressed="false">{"Reverse Recall"}</button>
           </div>
           <div id="practice-stage" className="practice-stage"></div>
         </div>
-        <div className="tab-panel" id="settings-tab" role="tabpanel" aria-labelledby="tab-btn-settings" data-panel="settings" hidden={true}>
+        <div className="tab-panel" id="settings-tab" role="tabpanel" aria-labelledby="tab-btn-settings" data-panel="settings" tabIndex={-1} hidden={true}>
           <section className="settings-page" aria-labelledby="settings-title">
             <div id="settings-home-view">
               <header className="masthead settings-masthead">
@@ -425,17 +427,20 @@ export function VocabularyMarkup() {
       </main>
       <aside className="side-rail top-nav" aria-label="Sidebar navigation">
         <button type="button" className="rail-close" aria-label="Close vocabulary panel" title="Close panel"><span data-lucide="x" aria-hidden="true"></span></button>
-        <div className="rail-nav" role="tablist" aria-orientation="vertical">
-          <button className="rail-button active" type="button" role="tab" id="tab-btn-vocab" data-tab="vocabulary" aria-controls="vocabulary-tab" aria-selected="true" title="Vocabulary &amp; Page">
+        <div className="rail-nav" role="tablist" aria-label="Sidebar navigation" aria-orientation="vertical">
+          <button className="rail-button active" type="button" role="tab" id="tab-btn-vocab" data-tab="vocabulary" aria-controls="vocabulary-tab" aria-selected="true" tabIndex={0} title="Vocabulary &amp; Page">
             <span data-lucide="bookOpen" aria-hidden="true"></span>
+            <span className="rail-label">{"Word shelf"}</span>
           </button>
           {" "}
-          <button className="rail-button" type="button" role="tab" id="tab-btn-practice" data-tab="practice" aria-controls="practice-tab" aria-selected="false" title="Flashcards &amp; Active Recall">
+          <button className="rail-button" type="button" role="tab" id="tab-btn-practice" data-tab="practice" aria-controls="practice-tab" aria-selected="false" tabIndex={-1} title="Flashcards &amp; Active Recall">
             <span data-lucide="graduationCap" aria-hidden="true"></span>
+            <span className="rail-label">{"Practice"}</span>
           </button>
           {" "}
-          <button className="rail-button" type="button" role="tab" id="tab-btn-settings" data-tab="settings" aria-controls="settings-tab" aria-selected="false" title="Settings">
+          <button className="rail-button" type="button" role="tab" id="tab-btn-settings" data-tab="settings" aria-controls="settings-tab" aria-selected="false" tabIndex={-1} title="Settings">
             <span data-lucide="settings" aria-hidden="true"></span>
+            <span className="rail-label">{"Settings"}</span>
           </button>
         </div>
         <div className="rail-shortcuts" aria-label="Quick shortcuts">

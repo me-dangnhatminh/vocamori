@@ -104,6 +104,9 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - **`AC-002-07` (`observed`)**: **Given** dictionary audio, **When** a redirect targets a non-allowlisted URL or the body is non-audio or exceeds 5 MiB, **Then** the proxy rejects it without returning the content.
 - **`AC-002-08` (`observed`)**: **Given** Redis is unconfigured and one IP makes 120 audio requests in an instance's 60-second window, **When** it receives another, **Then** the route returns HTTP `429` with `Retry-After` without contacting the audio provider.
 
+- **`AC-002-09` (`observed`)** Web translation provider requests share a 12-second budget that covers response-body reads. A disconnected caller stops the fallback chain. After a failed comparison, only untried providers are considered for fallback.
+- **`AC-002-10` (`observed`)** Dictionary lookup returns an empty entry after confirmed upstream misses. If an upstream failure prevented a definitive result, it returns HTTP 503.
+
 ## 15. Related API/Data Contracts
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - Extension Messages: `translate-selection`, `translate-caption`, `lookup-word` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).

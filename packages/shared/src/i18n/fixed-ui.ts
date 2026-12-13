@@ -310,6 +310,22 @@ const pairs: readonly (readonly [string, string])[] = [
   ["Cue", "Câu phụ đề"], ["Overview", "Tổng quan"], ["5 Vocab", "5 từ"], ["10 Vocab", "10 từ"], ["20 Vocab", "20 từ"],
   ["Unable to save word. Please try again.", "Không thể lưu từ. Vui lòng thử lại."],
 
+  ["Select text while reading or look up a word here.", "Chọn văn bản khi đọc hoặc tra từ ngay tại đây."],
+  ["Loading saved words…", "Đang tải từ đã lưu…"],
+  ["Saved words could not load.", "Không tải được từ đã lưu."],
+  ["Select a word on a webpage, then choose Save.", "Chọn một từ trên trang web, rồi bấm Lưu."],
+  ["Scanning this page…", "Đang quét trang này…"],
+  ["Open a website in the current tab, then try again.", "Mở một trang web trong thẻ hiện tại, rồi thử lại."],
+  ["Page scan unavailable.", "Không thể quét trang."],
+  ["Reload the webpage, then choose Rescan page.", "Tải lại trang web, rồi chọn Quét lại trang."],
+  ["No words ready to review here", "Chưa có từ cần ôn ở đây"],
+  ["Choose another deck or come back when a review is due.", "Chọn bộ từ khác hoặc quay lại khi đến hạn ôn."],
+  ["Practice", "Luyện tập"],
+  ["Show meaning", "Hiện nghĩa"],
+  ["Rate your recall", "Bạn nhớ từ này đến đâu?"],
+  ["Load more words", "Tải thêm từ"],
+  ["Replay practice caption", "Phát lại câu đang luyện"],
+  ["Practice current caption", "Luyện câu phụ đề hiện tại"],
 ];
 
 const englishToVietnamese = new Map<string, string>();

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ThemeMode } from "../tokens";
 
 const THEME_STORAGE_KEY = "lingora-theme";
+const THEME_CHANGE_EVENT = "lingora-theme-change";
 
 export function getActiveTheme(): "light" | "dark" | "study" {
   if (typeof document === "undefined") return "light";
@@ -34,6 +35,7 @@ export function applyTheme(theme: ThemeMode): "light" | "dark" | "study" {
   } catch {
     /* Storage optional */
   }
+  window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   return resolved;
 }
 
@@ -41,15 +43,18 @@ export function useTheme(initialTheme: "light" | "dark" | "study" = "light") {
   const [theme, setThemeState] = useState<"light" | "dark" | "study">(initialTheme);
 
   useEffect(() => {
-    setThemeState(getActiveTheme());
+    const synchronize = () => setThemeState(getActiveTheme());
+    synchronize();
+    window.addEventListener(THEME_CHANGE_EVENT, synchronize);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, synchronize);
   }, []);
 
   const setTheme = useCallback((next: ThemeMode) => {
-    setThemeState(applyTheme(next));
+    applyTheme(next);
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState(current => applyTheme(current === "dark" ? "light" : "dark"));
+    applyTheme(getActiveTheme() === "dark" ? "light" : "dark");
   }, []);
 
   return { theme, setTheme, toggleTheme };

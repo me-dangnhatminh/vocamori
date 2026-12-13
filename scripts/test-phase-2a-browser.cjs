@@ -313,7 +313,12 @@ async function main() {
   await studio.call("Page.enable");
   await studio.call("Page.addScriptToEvaluateOnNewDocument", { source: lookupFixture });
   await studio.evaluate(lookupFixture);
-  await studio.evaluate('[...document.querySelectorAll(".lc-lookup-token")].find(button=>button.textContent==="Hello").click()');
+  await studio.evaluate(`(() => {
+    const button = [...document.querySelectorAll(".transcript-list .lc-lookup-token")].find(button => button.textContent === "Hello");
+    if (!button) throw new Error("Studio transcript lookup control unavailable");
+    button.scrollIntoView({ block: "nearest", behavior: "instant" });
+    button.click();
+  })()`);
   try {
     await waitFor(() => studio.evaluate('!!document.querySelector(".lc-word-save:not([disabled])") && [...document.querySelectorAll(".lc-word-popover select option")].some(option=>option.value==="Browser deck")'));
   } catch (error) {
@@ -699,11 +704,10 @@ async function main() {
   const sentence = (await sentenceResponse.json()).sentence;
   const sentences = async () => (await (await fetch(`${webOrigin}/api/sentences`, { headers: { authorization } })).json()).sentences;
   await studio.call("Page.navigate", { url: `${webOrigin}/learning/vocab?tab=sentences` });
-  await waitFor(() => studio.evaluate(`!!document.querySelector('.rd-header .rd-icon-button[aria-pressed]')`));
-  assert.equal(await studio.evaluate(`document.querySelector('.rd-header .rd-icon-button[aria-pressed]')?.disabled`), true, "Sidebar toggle is disabled in saved sentences");
   await waitFor(() => studio.evaluate('document.querySelectorAll(".rd-sentence-row").length === 8'));
+  assert.equal(await studio.evaluate(`!!document.querySelector('.rd-header .rd-icon-button[aria-expanded]')`), false, "Saved sentences do not show a Deck sidebar toggle");
   await studio.evaluate(`document.querySelector('.rd-pager button[aria-label="Next page"]').click()`);
-  assert.equal(await studio.evaluate('document.querySelectorAll(".rd-sentence-row").length'), 2, "Saved sentences show eight entries per page");
+  await waitFor(() => studio.evaluate('document.querySelectorAll(".rd-sentence-row").length === 2'));
   await studio.evaluate(`document.querySelector('.rd-pager button[aria-label="Previous page"]').click()`);
   await Promise.all(fillerSentences.map(id => fetch(`${webOrigin}/api/sentences/${id}`, { method: "DELETE", headers: { authorization } })));
   await studio.call("Page.reload");
@@ -783,9 +787,11 @@ async function main() {
   await guard.evaluate("window.dispatchEvent(new StorageEvent('storage',{key:'lingora-session',oldValue:localStorage.getItem('lingora-session'),newValue:null,storageArea:localStorage}))");
   await waitFor(() => guard.evaluate('location.pathname === "/"'));
   assert.equal(await guard.evaluate(`document.body.innerText.includes(${JSON.stringify(webWord)})`), false, "The previous account's pending deletion must be hidden after sign-out");
-  await guard.evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Enter Learning Center")).click()');
+  await waitFor(() => guard.evaluate('[...document.querySelectorAll(".landing-header-actions button")].some(button=>button.textContent.trim()==="Sign in")'));
+  await guard.evaluate('[...document.querySelectorAll(".landing-header-actions button")].find(button=>button.textContent.trim()==="Sign in").click()');
   await waitFor(() => guard.evaluate('!!document.querySelector(".lc-auth-form")'));
-  await guard.evaluate(`(() => {const set=(element,value)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));};set(document.querySelector('.lc-auth-form input[type=email]'),${JSON.stringify(otherEmail)});set(document.querySelector('.lc-auth-form input[type=password]'),${JSON.stringify(otherPassword)});document.querySelector('.lc-auth-form').requestSubmit();})()`);
+  await guard.evaluate(`(() => {const set=(element,value)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));};set(document.querySelector('.lc-auth-form input[type=email]'),${JSON.stringify(otherEmail)});set(document.querySelector('.lc-auth-form input[type=password]'),${JSON.stringify(otherPassword)});})()`);
+  await guard.evaluate('document.querySelector(".lc-auth-form").requestSubmit()');
   await waitFor(() => guard.evaluate('location.pathname === "/home"'));
   await waitFor(() => guard.evaluate('!!document.querySelector(\'a[href="/learning/vocab"]\')'));
   await guard.evaluate('document.querySelector(\'a[href="/learning/vocab"]\').click()');

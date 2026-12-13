@@ -1,11 +1,12 @@
 "use client";
 
 import {
-  computeSm2Review, createUuidV4, evaluateDictationAttempt, resolveSpeechLocale,
+  computeSm2Review, createUuidV4, evaluateDictationAttempt, isWordDue, resolveSpeechLocale,
   type DictationEvaluationResult, type ReviewGrade, type SavedSentence, type WordReviewStats,
 } from "@lingora/shared";
 import { ChevronLeft, ChevronRight, ExternalLink, Headphones, Play, Search, Trash2, Volume2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useLearningCenter } from "./LearningCenterContext";
 import { t, translateFixedUi } from "@lingora/shared/i18n";
 import { extractYouTubeVideoId } from "./youtube";
@@ -13,10 +14,8 @@ import { extractYouTubeVideoId } from "./youtube";
 const GRADES: readonly ReviewGrade[] = ["again", "hard", "good", "easy"];
 const GRADE_LABELS: Record<ReviewGrade, string> = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
 
-function isSentenceDue(sentence: SavedSentence, now = Date.now()): boolean {
-  if (!sentence.srs || sentence.srs.stage === "new") return true;
-  if (sentence.srs.stage === "learning") return true;
-  return (sentence.srs.dueAt ?? 0) <= now;
+function isNewSentence(sentence: SavedSentence): boolean {
+  return !sentence.srs || sentence.srs.stage === "new";
 }
 
 function sentenceStageKey(sentence: SavedSentence): "sentenceStageNew" | "sentenceStageLearning" | "sentenceStageReview" | "sentenceStageMastered" {
@@ -55,6 +54,7 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete, onReviewed }:
 }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [now, setNow] = useState(Date.now);
   const [speechError, setSpeechError] = useState(false);
   const [practice, setPractice] = useState<{ id: string; owner: string | undefined; queue?: string[] } | null>(null);
   const [answer, setAnswer] = useState("");
@@ -66,10 +66,28 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete, onReviewed }:
   const pendingMutation = useRef<{ sentenceId: string; grade: ReviewGrade; id: string } | null>(null);
   const practiceButtons = useRef(new Map<string, HTMLButtonElement>());
   const returnFocus = useRef<string | null>(null);
+  const answerInput = useRef<HTMLTextAreaElement>(null);
+  const libraryHeading = useRef<HTMLHeadingElement>(null);
   const speechGeneration = useRef(0);
   const { preferences, uiLanguage, user, getAccessToken } = useLearningCenter();
 
-  const dueSentences = useMemo(() => sentences.filter(item => isSentenceDue(item)), [sentences]);
+  const readySentences = useMemo(() => sentences.filter(sentence => isNewSentence(sentence) || isWordDue(sentence, now)), [sentences, now]);
+  const containsNewSentence = readySentences.some(isNewSentence);
+  useEffect(() => {
+    const nextReviewAt = sentences.reduce((earliest, sentence) => {
+      const dueAt = sentence.srs?.dueAt;
+      return dueAt && dueAt > now && !isNewSentence(sentence) ? Math.min(earliest, dueAt) : earliest;
+    }, Infinity);
+    const refreshClock = () => setNow(Date.now());
+    const timeout = Number.isFinite(nextReviewAt)
+      ? window.setTimeout(refreshClock, Math.min(2_147_483_647, Math.max(1, nextReviewAt - Date.now())))
+      : undefined;
+    window.addEventListener("focus", refreshClock);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("focus", refreshClock);
+    };
+  }, [now, sentences]);
   const visible = sentences.filter(item => `${item.sourceText} ${item.translatedText}`
     .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const totalPages = Math.max(1, Math.ceil(visible.length / 8));
@@ -97,10 +115,14 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete, onReviewed }:
   const activeSentence = practice && practice.owner === user?.id ? sentences.find(item => item.id === practice.id) : undefined;
   useEffect(() => {
     if (!activeSentence && returnFocus.current) {
-      practiceButtons.current.get(returnFocus.current)?.focus();
+      (practiceButtons.current.get(returnFocus.current) ?? libraryHeading.current)?.focus();
       returnFocus.current = null;
     }
   }, [activeSentence]);
+
+  useEffect(() => {
+    if (activeSentence) answerInput.current?.focus();
+  }, [activeSentence?.id]);
 
   function startPractice(sentence: SavedSentence, queue?: string[]) {
     setPractice({ id: sentence.id, owner: user?.id, queue });
@@ -109,10 +131,9 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete, onReviewed }:
     speak(sentence);
   }
 
-  function startDueSession() {
-    if (!dueSentences.length) return;
-    const queue = dueSentences.map(item => item.id);
-    startPractice(dueSentences[0]!, queue);
+  function startReviewSession() {
+    const first = readySentences[0];
+    if (first) startPractice(first, readySentences.map(item => item.id));
   }
 
   function finishPractice() {
@@ -146,10 +167,12 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete, onReviewed }:
       const remaining = (practice?.queue || []).filter(id => id !== sentence.id);
       const nextSentence = remaining.length ? sentences.find(item => item.id === remaining[0]) : undefined;
       if (nextSentence) {
-        setReviewStatus(t(uiLanguage, "sentenceReviewSaved"));
         startPractice(nextSentence, remaining);
+        setReviewStatus(t(uiLanguage, "sentenceReviewSaved"));
       } else {
-        setReviewStatus(practice?.queue ? t(uiLanguage, "sentenceReviewComplete") : t(uiLanguage, "sentenceReviewSaved"));
+        setReviewStatus(practice?.queue
+          ? (uiLanguage === "vi" ? "Đã hoàn thành phiên luyện câu." : "Sentence practice complete.")
+          : t(uiLanguage, "sentenceReviewSaved"));
         finishPractice();
       }
     } catch (failure) {
@@ -159,18 +182,19 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete, onReviewed }:
     }
   }
 
-  if (activeSentence) return <section className="rd-panel rd-study-center" aria-label={t(uiLanguage, "sentenceDictation")}>
+  if (activeSentence) return <section className="rd-panel rd-study-center rd-sentence-practice" aria-label={t(uiLanguage, "sentenceDictation")}>
     <h1>{t(uiLanguage, "sentenceDictation")}</h1>
     <p>{t(uiLanguage, "sentenceDictationHint")}</p>
     <button type="button" className="rd-button" onClick={() => speak(activeSentence)}><Volume2 size={17} /> {t(uiLanguage, "listen")}</button>
     {speechError && <p role="alert">{t(uiLanguage, "speechUnavailable")}</p>}
     <form onSubmit={event => { event.preventDefault(); setResult(evaluateDictationAttempt(activeSentence.sourceText, answer)); }}>
       <label className="rd-sentence-dictation-answer">{t(uiLanguage, "sentenceDictationAnswer")}
-        <textarea className="rd-input" lang={activeSentence.sourceLanguage} value={answer} maxLength={2000} autoFocus
-          disabled={Boolean(result)} onChange={event => setAnswer(event.target.value)} />
+        <textarea ref={answerInput} className="rd-input" lang={activeSentence.sourceLanguage} value={answer} maxLength={2000}
+          readOnly={Boolean(result)} onChange={event => setAnswer(event.target.value)} />
       </label>
       {!result && <button type="submit" className="rd-button primary" disabled={!answer.trim()}>{t(uiLanguage, "checkAnswer")}</button>}
     </form>
+    {reviewStatus && <p role="status">{reviewStatus}</p>}
     {result && <p role="status">{t(uiLanguage, "dictationScore", { score: result.accuracyScore, correct: result.correctCount, total: result.totalCount })}</p>}
     {(result || revealed) && <>
       <p lang={activeSentence.sourceLanguage}>{activeSentence.sourceText}</p>
@@ -187,42 +211,48 @@ export function SavedSentencesLibrary({ sentences, busy, onDelete, onReviewed }:
     </>}
     {reviewError && <p role="alert">{reviewError}</p>}
     {!result && !revealed && <button type="button" className="rd-button" onClick={() => setRevealed(true)}>{t(uiLanguage, "sentenceDictationReveal")}</button>}
-    {(result || revealed) && <button type="button" className="rd-button" disabled={grading} onClick={() => { setAnswer(""); setResult(null); setRevealed(false); setReviewError(""); speak(activeSentence); }}>{t(uiLanguage, "sentenceDictationRetry")}</button>}
+    {(result || revealed) && <button type="button" className="rd-button" disabled={grading} onClick={() => { setAnswer(""); setResult(null); setRevealed(false); setReviewError(""); answerInput.current?.focus(); speak(activeSentence); }}>{t(uiLanguage, "sentenceDictationRetry")}</button>}
     <button type="button" className="rd-button" disabled={grading} onClick={finishPractice}>{t(uiLanguage, "back")}</button>
   </section>;
 
   return <>
     <div className="rd-title-row">
-      <div><h1>{t(uiLanguage, "savedSentencesTitle")}</h1><p>{t(uiLanguage, "savedSentencesIntro")}</p></div>
-      {dueSentences.length > 0 && (
-        <button type="button" className="rd-button primary" disabled={busy} onClick={startDueSession}>
-          <Play size={16} /> {t(uiLanguage, "sentenceReviewDue", { count: dueSentences.length })}
+      <div><h1 ref={libraryHeading} tabIndex={-1}>{t(uiLanguage, "savedSentencesTitle")}</h1><p>{t(uiLanguage, "savedSentencesIntro")}</p></div>
+      {readySentences.length > 0 && (
+        <button type="button" className="rd-button primary" disabled={busy} onClick={startReviewSession}>
+          <Play size={16} /> {containsNewSentence
+            ? (uiLanguage === "vi" ? `Luyện câu (${readySentences.length})` : `Practice sentences (${readySentences.length})`)
+            : t(uiLanguage, "sentenceReviewDue", { count: readySentences.length })}
         </button>
       )}
     </div>
     {reviewStatus && <p role="status" className="rd-notice">{reviewStatus}</p>}
     <section className="rd-panel" aria-label={t(uiLanguage, "savedSentencesRegion")}>
       <div className="rd-panel-head"><div><h2>{t(uiLanguage, "allSentences")}</h2><small>{t(uiLanguage, "savedSentencesCount", { count: sentences.length })}</small></div>
-        <label className="rd-search"><Search size={16} /><input aria-label={t(uiLanguage, "searchSentences")} placeholder={t(uiLanguage, "searchSentencesPlaceholder")}
-          value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} /></label></div>
+        {sentences.length > 0 && <label className="rd-search"><Search size={16} /><input aria-label={t(uiLanguage, "searchSentences")} placeholder={t(uiLanguage, "searchSentencesPlaceholder")}
+          value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} /></label>}</div>
       {speechError && <p role="alert">{t(uiLanguage, "speechUnavailable")}</p>}
       {visible.length ? visible.slice((currentPage - 1) * 8, currentPage * 8).map(sentence => {
         const href = sourceLink(sentence);
-        const due = isSentenceDue(sentence);
+        const due = isWordDue(sentence, now);
         return <article className="rd-sentence-row" key={sentence.id}>
           <div><strong lang={sentence.sourceLanguage}>{sentence.sourceText}</strong>
             {sentence.translatedText && <p lang={sentence.targetLanguage}>{sentence.translatedText}</p>}
             <small>{t(uiLanguage, sentenceStageKey(sentence))}{due ? ` · ${t(uiLanguage, "sentenceDueBadge")}` : ""} · {new Intl.DateTimeFormat(uiLanguage === "vi" ? "vi-VN" : "en-US", { day: "2-digit", month: "2-digit", year: "numeric" }).format(sentence.savedAt)}
               {sentence.timestampMs !== null ? ` · ${Math.floor(sentence.timestampMs / 60000)}:${String(Math.floor(sentence.timestampMs / 1000) % 60).padStart(2, "0")}` : ""}</small></div>
           <div className="rd-sentence-actions">
-            <button type="button" ref={element => { if (element) practiceButtons.current.set(sentence.id, element); else practiceButtons.current.delete(sentence.id); }} aria-label={`${t(uiLanguage, "sentenceDictation")}: ${sentence.sourceText}`} disabled={busy} onClick={() => startPractice(sentence)}><Headphones size={17} /></button>
+            <button type="button" ref={element => { if (element) practiceButtons.current.set(sentence.id, element); else practiceButtons.current.delete(sentence.id); }} aria-label={`${t(uiLanguage, "sentenceDictation")}: ${sentence.sourceText}`} disabled={busy} onClick={() => startPractice(sentence)}><Headphones size={17} aria-hidden="true" /> <span>{uiLanguage === "vi" ? "Luyện" : "Practice"}</span></button>
             <button type="button" aria-label={`${t(uiLanguage, "listen")} ${sentence.sourceText}`} onClick={() => speak(sentence)}><Volume2 size={17} /></button>
             {href && <a href={href} target={href.startsWith("/") ? undefined : "_blank"} rel={href.startsWith("/") ? undefined : "noopener noreferrer"}
               aria-label={t(uiLanguage, "openSentenceSource")}><ExternalLink size={17} /></a>}
             <button type="button" aria-label={t(uiLanguage, "deleteSentence", { sentence: sentence.sourceText })} disabled={busy} onClick={() => void onDelete(sentence)}><Trash2 size={17} /></button>
           </div>
         </article>;
-      }) : <div className="rd-empty">{t(uiLanguage, sentences.length ? "noMatchingSentences" : "noSavedSentences")}</div>}
+      }) : <div className="rd-empty rd-sentence-empty"><p>{t(uiLanguage, sentences.length ? "noMatchingSentences" : "noSavedSentences")}</p>
+        {sentences.length > 0
+          ? <button className="rd-button" type="button" onClick={() => { setQuery(""); setPage(1); }}>{uiLanguage === "vi" ? "Xóa tìm kiếm" : "Clear search"}</button>
+          : <Link className="rd-button" href="/learning/youtube">{uiLanguage === "vi" ? "Chọn video để học" : "Choose a video lesson"}</Link>}
+      </div>}
       {visible.length > 0 && <div className="rd-pager"><span>{t(uiLanguage, "savedSentencesCount", { count: visible.length })}</span><div><button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} aria-label={t(uiLanguage, "previousPage")}><ChevronLeft size={17} /></button><span>{currentPage} / {totalPages}</span><button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} aria-label={t(uiLanguage, "nextPage")}><ChevronRight size={17} /></button></div></div>}
     </section>
   </>;

@@ -68,6 +68,8 @@ export function startWebContent() {
   const bubble = document.createElement("section");
   bubble.className = "bubble";
   bubble.setAttribute("role", "dialog");
+  bubble.tabIndex = -1;
+  bubble.setAttribute("aria-label", ui("Translation"));
   bubble.setAttribute("aria-live", "polite");
   makeDraggableCard(bubble, () => ({ width: innerWidth, height: innerHeight }));
 
@@ -83,11 +85,12 @@ export function startWebContent() {
   selectionButton.title = ui("Translate selected text");
   selectionButton.setAttribute("aria-label", ui("Translate selected text"));
   selectionButton.append(createLingoraIcon("selection-icon"));
-  selectionButton.addEventListener("click", () => {
+  selectionButton.addEventListener("click", event => {
     if (!pendingSelection) return;
     const selected = pendingSelection;
     pendingSelection = null;
     showBubble(selected.text, selected.context, selected.rect, true);
+    if (event?.detail === 0) bubble.focus?.();
   });
   shadow.append(style, bubble, hoverTip, selectionButton);
 
@@ -136,6 +139,7 @@ export function startWebContent() {
       targetLanguage = settings.targetLanguage;
       uiLanguage = resolveUiLanguage(settings.uiLanguage, typeof navigator === "undefined" ? "en" : navigator.language);
       host.lang = uiLanguage;
+      bubble.setAttribute("aria-label", ui("Translation"));
       selectionButton.title = ui("Translate selected text");
       selectionButton.setAttribute("aria-label", ui("Translate selected text"));
       translationEngine = normalizeEngine(settings.translationEngine);
@@ -170,6 +174,7 @@ export function startWebContent() {
       if (changes.uiLanguage) {
         uiLanguage = resolveUiLanguage(changes.uiLanguage.newValue, typeof navigator === "undefined" ? "en" : navigator.language);
         host.lang = uiLanguage;
+        bubble.setAttribute("aria-label", ui("Translation"));
         selectionButton.title = ui("Translate selected text");
         selectionButton.setAttribute("aria-label", ui("Translate selected text"));
         document.querySelectorAll<HTMLElement>("[data-lingora-new-word]").forEach(mark => { mark.title = ui("Suggested word · click to look up"); });
@@ -1297,7 +1302,7 @@ export function startWebContent() {
     save.classList.add("sentence-save");
     save.disabled = true;
     save.setAttribute("aria-pressed", "false");
-    const close = makeLongTool("Close translation", "close", closeBubble);
+    const close = makeLongTool("Close", "close", closeBubble);
     tools.append(translate, speak, copy, save, close);
     head.append(brand, tools);
     bubble.append(head);

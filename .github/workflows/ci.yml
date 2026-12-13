@@ -37,4 +37,7 @@ jobs:
       - name: Verify migrations on local Supabase
         run: |
           pnpm exec supabase db start
-          docker exec -i supabase_db_lingora psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/learning_center.sql
+          for suite in supabase/tests/*.sql; do
+            echo "Running $suite"
+            docker exec -i supabase_db_lingora psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$suite"
+          done

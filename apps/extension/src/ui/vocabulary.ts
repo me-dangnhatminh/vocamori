@@ -1,6 +1,6 @@
 import { lucideIcon, renderLucideIcons } from "./icons";
 import { speakPronunciation } from "./pronunciation";
-import { requestRuntimeMessage } from "../shared/messaging";
+import { requestRuntimeMessage, requestSavedWords } from "../shared/messaging";
 import { onStorageChanged, readSync, writeSync } from "../shared/storage";
 import { createPracticeQueue } from "./practice-queue";
 import { createUiLocalizer } from "./localize";
@@ -37,6 +37,7 @@ const ENGINE_LABELS = {
   libretranslate: "Libre",
   microsoft: "MS Edge",
 };
+const LIBRARY_INCREMENT = 50;
 
 export function mountVocabulary() {
   const localize = createUiLocalizer(document.body);
@@ -67,13 +68,17 @@ export function mountVocabulary() {
   let words: any[] = [];
   let wordsOwnerId: string | null = null;
   let wordsRequestVersion = 0;
+  let wordLoadState: "loading" | "ready" | "error" = "loading";
   let rejectedCount = 0;
   let showingRejectedStatus = false;
   restoreUndoDeletions(document.body, ui, () => { void loadWords(); });
   let pageWords: any[] = [];
+  let pageRequestVersion = 0;
+  let pageState: "loading" | "ready" | "unsupported" | "error" = "loading";
   let activeTab: ChromeTab | null = null;
   let currentDeck = "all";
   let currentScope = "library"; // "library" | "page" | "due"
+  let visibleWordLimit = LIBRARY_INCREMENT;
   let selectingWords = false;
   const selectedWords = new Set<string>();
   let batchBusy = false;
@@ -83,26 +88,30 @@ export function mountVocabulary() {
   let practiceIndex = 0;
   let practiceQueue: typeof words = [];
   let practiceRevealed = false;
+  let practiceStarted = false;
+  let grading = false;
   const lookupCache = new Map();
 
   renderLucideIcons();
 
-  function activateTab(tabName: any) {
-    document.querySelectorAll<HTMLElement>(".rail-button").forEach(item => {
+  const railTabs = Array.from(document.querySelectorAll<HTMLButtonElement>(".rail-button"));
+  function activateTab(tabName?: string) {
+    railTabs.forEach(item => {
       const active = item.dataset.tab === tabName;
       item.classList.toggle("active", active);
       item.setAttribute("aria-selected", String(active));
+      item.tabIndex = active ? 0 : -1;
     });
     document.querySelectorAll<HTMLElement>("[data-panel]").forEach(panel => {
       panel.hidden = panel.dataset.panel !== tabName;
     });
-    if (tabName === "practice") {
+    if (tabName === "practice" && !practiceStarted) {
       startPractice();
       renderPracticeStage();
     }
   }
 
-  function showSettingsSubview(subviewName: string | null | undefined = null) {
+  function showSettingsSubview(subviewName: string | null | undefined = null, focus = false) {
     const home = $("#settings-home-view");
     const engines = $("#subview-engines");
     const highlights = $("#subview-highlights");
@@ -112,62 +121,94 @@ export function mountVocabulary() {
     if (engines) engines.hidden = subviewName !== "engines";
     highlights.hidden = subviewName !== "highlights";
     access.hidden = subviewName !== "access";
+    if (focus && subviewName) {
+      document.querySelector<HTMLButtonElement>(`#subview-${subviewName} [data-back-settings]`)?.focus();
+    }
   }
 
-  document.querySelectorAll<HTMLElement>("[data-tab]").forEach(button => {
-    button.addEventListener("click", () => {
+  railTabs.forEach(button => {
+    button.addEventListener("click", event => {
       const tab = button.dataset.tab;
       activateTab(tab);
       if (tab === "settings") showSettingsSubview(null);
+      if (!event.detail) document.getElementById(button.getAttribute("aria-controls") || "")?.focus();
     });
   });
 
-  // Purposeful Sub-Scope Switcher (Library vs On This Page vs Due SRS)
-  document.querySelectorAll<HTMLElement>("[data-vocab-scope]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      currentScope = btn.dataset.vocabScope || "library";
-      if (currentScope === "page") {
-        selectingWords = false;
-        selectedWords.clear();
-      }
-      document.querySelectorAll<HTMLElement>("[data-vocab-scope]").forEach(pill => {
-        pill.classList.toggle("active", pill.dataset.vocabScope === currentScope);
-      });
-      const pageView = $("#scope-view-page");
-      const libSection = $("#library-section");
-      if (pageView) pageView.hidden = currentScope !== "page";
-      if (libSection) libSection.hidden = currentScope === "page";
-      renderWords();
+  document.querySelector(".rail-nav")?.addEventListener("keydown", event => {
+    if (!(event instanceof KeyboardEvent)) return;
+    const current = railTabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (current === -1) return;
+    const last = railTabs.length - 1;
+    const next = event.key === "Home" ? 0 : event.key === "End" ? last
+      : event.key === "ArrowUp" ? (current + last) % railTabs.length
+      : event.key === "ArrowDown" ? (current + 1) % railTabs.length : -1;
+    if (next === -1) return;
+    event.preventDefault();
+    const button = railTabs[next];
+    activateTab(button?.dataset.tab);
+    if (button?.dataset.tab === "settings") showSettingsSubview(null);
+    button?.focus();
+  });
+
+  const scopes = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-vocab-scope]"));
+  function selectScope(scope: string) {
+    if (currentScope !== scope) {
+      selectingWords = false;
+      selectedWords.clear();
+      visibleWordLimit = LIBRARY_INCREMENT;
+    }
+    currentScope = scope;
+    scopes.forEach(pill => {
+      const active = pill.dataset.vocabScope === scope;
+      pill.classList.toggle("active", active);
+      pill.setAttribute("aria-pressed", String(active));
     });
+    $("#scope-view-page").hidden = scope !== "page";
+    $("#library-section").hidden = scope === "page";
+    renderWords();
+    if (scope === "page") void refreshPageWords();
+  }
+  scopes.forEach(btn => {
+    btn.addEventListener("click", () => selectScope(btn.dataset.vocabScope || "library"));
   });
 
   // Practice Mode Switcher (Flashcard | Cloze | Audio Dictation | Reverse Recall)
   document.querySelectorAll<HTMLElement>("[data-practice-mode]").forEach(btn => {
     btn.addEventListener("click", () => {
+      if (grading || btn.dataset.practiceMode === practiceMode) return;
       practiceMode = btn.dataset.practiceMode || "flashcard";
-      startPractice();
+      practiceRevealed = false;
       document.querySelectorAll<HTMLElement>("[data-practice-mode]").forEach(chip => {
-        chip.classList.toggle("active", chip.dataset.practiceMode === practiceMode);
+        const active = chip.dataset.practiceMode === practiceMode;
+        chip.classList.toggle("active", active);
+        chip.setAttribute("aria-pressed", String(active));
       });
       renderPracticeStage();
     });
   });
 
+  let subviewOpener: HTMLElement | null = null;
   document.querySelectorAll<HTMLElement>("[data-open-subview]").forEach(btn => {
     btn.addEventListener("click", () => {
-      showSettingsSubview(btn.dataset.openSubview);
+      subviewOpener = btn;
+      showSettingsSubview(btn.dataset.openSubview, true);
     });
   });
 
   document.querySelectorAll<HTMLElement>("[data-back-settings]").forEach(btn => {
-    btn.addEventListener("click", () => showSettingsSubview(null));
+    btn.addEventListener("click", () => {
+      showSettingsSubview(null);
+      (subviewOpener || document.getElementById("tab-btn-settings"))?.focus();
+    });
   });
 
   const railHighlights = $("#rail-open-highlights");
   if (railHighlights) {
     railHighlights.addEventListener("click", () => {
       activateTab("settings");
-      showSettingsSubview("highlights");
+      subviewOpener = document.querySelector('[data-open-subview="highlights"]');
+      showSettingsSubview("highlights", true);
     });
   }
 
@@ -175,7 +216,8 @@ export function mountVocabulary() {
   if (railAccess) {
     railAccess.addEventListener("click", () => {
       activateTab("settings");
-      showSettingsSubview("access");
+      subviewOpener = document.querySelector('[data-open-subview="access"]');
+      showSettingsSubview("access", true);
     });
   }
 
@@ -183,21 +225,15 @@ export function mountVocabulary() {
   if (jumpToRules) {
     jumpToRules.addEventListener("click", () => {
       activateTab("settings");
-      showSettingsSubview("access");
+      subviewOpener = document.querySelector('[data-open-subview="access"]');
+      showSettingsSubview("access", true);
     });
   }
 
   const bentoOpenLibrary = $("#bento-open-library");
   if (bentoOpenLibrary) {
     bentoOpenLibrary.addEventListener("click", () => {
-      currentScope = "library";
-      document.querySelectorAll<HTMLElement>("[data-vocab-scope]").forEach(pill => {
-        pill.classList.toggle("active", pill.dataset.vocabScope === "library");
-      });
-      const pageView = $("#scope-view-page");
-      const libSection = $("#library-section");
-      if (pageView) pageView.hidden = true;
-      if (libSection) libSection.hidden = false;
+      selectScope("library");
       const search = $("#word-search");
       if (search) search.focus();
     });
@@ -210,6 +246,8 @@ export function mountVocabulary() {
       if (!body) return;
       body.hidden = !body.hidden;
       togglePageWordsBtn.setAttribute("aria-expanded", String(!body.hidden));
+      const label = togglePageWordsBtn.firstElementChild;
+      if (label) label.textContent = ui(body.hidden ? "View saved words" : "Collapse");
     });
   }
 
@@ -239,6 +277,8 @@ export function mountVocabulary() {
   const rejectedList = document.querySelector<HTMLElement>("#rejected-sync-items");
   const rejectedFeedback = document.querySelector<HTMLElement>("#rejected-sync-feedback");
   const inspectSync = document.querySelector<HTMLButtonElement>("#inspect-sync");
+  const retryLibrary = $("#retry-library");
+  retryLibrary.addEventListener("click", () => { void loadWords(); });
   let rejectedIds: string[] = [];
   let rejectedOwnerGeneration = 0;
   let rejectedRenderGeneration = 0;
@@ -355,6 +395,7 @@ export function mountVocabulary() {
       ...decks.map(name => new Option(name, name)),
     );
     select.value = currentDeck;
+    select.title = currentDeck === "all" ? ui("All decks") : currentDeck;
     const isCustom = currentDeck !== "all" && currentDeck !== "My words";
     const renameBtn = $("#rename-deck");
     const deleteBtn = $("#delete-deck");
@@ -370,7 +411,9 @@ export function mountVocabulary() {
 
   function renderSettings() {
     const domain = activeTab?.url ? normalizeDomain(activeTab.url) : "";
-    $("#page-domain").textContent = domain || "Open an HTTP(S) page to scan.";
+    const text = pageState === "loading" ? ui("Scanning this page…") : domain || ui("Open an HTTP(S) page to scan.");
+    const pageDomain = $("#page-domain");
+    if (pageDomain.textContent !== text) pageDomain.textContent = text;
     $("#site-toggle").checked = siteAllowed(domain);
     $("#site-toggle").disabled = !domain;
     $("#new-words-enabled").checked = Boolean(settings.newWordsEnabled);
@@ -577,7 +620,9 @@ export function mountVocabulary() {
     word.textContent = entry.word;
     const srsBadge = document.createElement("span");
     srsBadge.className = `srs-pill srs-${entry.srs?.stage || "new"}`;
-    srsBadge.textContent = entry.srs?.stage || "new";
+    const stage = entry.srs?.stage;
+    const label = stage === "learning" ? "Learning" : stage === "review" ? "Review" : stage === "mastered" ? "Mastered" : "New";
+    srsBadge.textContent = ui(label);
     const chevron = document.createElement("span");
     chevron.innerHTML = lucideIcon("chevronDown");
     chevron.setAttribute("aria-hidden", "true");
@@ -791,19 +836,25 @@ export function mountVocabulary() {
     if (dueCountEl) dueCountEl.textContent = String(dueWords.length);
     const practiceDuePill = $("#practice-due-pill");
     if (practiceDuePill) practiceDuePill.textContent = t(resolveUiLanguage(settings.uiLanguage), "dueCount", { count: dueWords.length });
+    $("#practice-deck").textContent = currentDeck === "all" ? ui("All decks") : currentDeck;
 
     const query = key($("#word-search").value.trim());
     const visible = getVisibleLibraryWords();
     $("#library-count").textContent = String(inDeck.length);
-    $("#all-words").replaceChildren(...visible.map(entry => wordRow(entry)));
+    $("#all-words").replaceChildren(...visible.slice(0, visibleWordLimit).map(entry => wordRow(entry)));
+    $("#more-words").hidden = visible.length <= visibleWordLimit;
 
     const libEmpty = $("#library-empty");
     libEmpty.hidden = visible.length > 0;
-    if (words.length === 0) {
+    if (wordLoadState === "loading") {
+      updateEmptyBox(libEmpty, "Loading saved words…", "");
+    } else if (wordLoadState === "error" && words.length === 0) {
+      updateEmptyBox(libEmpty, "Saved words could not load.", "");
+    } else if (words.length === 0) {
       updateEmptyBox(
         libEmpty,
         "No saved words yet.",
-        "Select text on any webpage to start building your vocabulary.",
+        "Select a word on a webpage, then choose Save.",
       );
     } else if (currentScope === "due" && dueWords.length === 0) {
       updateEmptyBox(
@@ -821,21 +872,32 @@ export function mountVocabulary() {
       );
     }
 
+    renderPageWords();
+  }
+
+  function renderPageWords() {
+    const inDeck = words.filter(entry => currentDeck === "all" || deckOf(entry) === currentDeck);
     const pageSet = new Set(pageWords.map(key));
     const onPage = inDeck.filter(entry => pageSet.has(key(entry.word)));
     $("#page-count").textContent = String(onPage.length);
     $("#page-words").replaceChildren(...onPage.map(entry => wordRow(entry, false)));
-    $("#page-empty").hidden = onPage.length > 0;
+    const empty = $("#page-empty");
+    empty.hidden = onPage.length > 0;
+    if (pageState === "loading") updateEmptyBox(empty, "Scanning this page…", "");
+    else if (pageState === "unsupported") updateEmptyBox(empty, "Open a website in the current tab, then try again.", "");
+    else if (pageState === "error") updateEmptyBox(empty, "Page scan unavailable.", "Reload the webpage, then choose Rescan page.");
+    else updateEmptyBox(empty, "No saved words on this page", "Select a word on a webpage, then choose Save.");
   }
 
   function startPractice() {
+    practiceStarted = true;
     practiceQueue = createPracticeQueue(words, entry => currentDeck === "all" || deckOf(entry) === currentDeck,
       entry => isWordDue(entry) || ((!entry.srs || entry.srs.stage === "new") && !(settings.knownWords || []).some(item => key(item) === key(entry.word))));
     practiceIndex = 0;
     practiceRevealed = false;
   }
 
-  function renderPracticeStage() {
+  function renderPracticeStage(focus = false) {
     const stage = $("#practice-stage");
     if (!stage) return;
     stage.replaceChildren();
@@ -845,24 +907,35 @@ export function mountVocabulary() {
       empty.className = "empty-state";
       const title = document.createElement("p");
       title.className = "empty-title";
-      title.textContent = ui("Save words to start practicing");
+      title.tabIndex = -1;
+      title.textContent = ui(wordLoadState === "loading" ? "Loading saved words…" :
+        wordLoadState === "error" && !words.length ? "Saved words could not load." :
+        words.length ? "No words ready to review here" : "Save words to start practicing");
       const hint = document.createElement("p");
       hint.className = "empty-hint";
-      hint.textContent = ui("Select words on YouTube captions or webpages to unlock 3D Flashcards, Cloze Context, Audio Dictation, and Reverse Recall.");
+      hint.textContent = wordLoadState === "ready" ? ui(words.length
+        ? "Choose another deck or come back when a review is due."
+        : "Select a word on a webpage, then choose Save.") : "";
       empty.append(title, hint);
       stage.append(empty);
+      if (focus) title.focus();
       return;
     }
     if (practiceIndex >= activePool.length) {
       const complete = document.createElement("div");
       complete.className = "empty-state";
-      complete.textContent = ui("Practice complete!");
+      const title = document.createElement("p");
+      title.className = "empty-title";
+      title.tabIndex = -1;
+      title.textContent = ui("Practice complete!");
       const restart = document.createElement("button");
       restart.type = "button";
+      restart.className = "text-button";
       restart.textContent = ui("Start another session");
-      restart.addEventListener("click", () => { startPractice(); renderPracticeStage(); });
-      complete.append(restart);
+      restart.addEventListener("click", () => { startPractice(); renderPracticeStage(true); });
+      complete.append(title, restart);
       stage.append(complete);
+      if (focus) title.focus();
       return;
     }
     const current = activePool[practiceIndex];
@@ -873,6 +946,8 @@ export function mountVocabulary() {
 
     const meta = document.createElement("div");
     meta.className = "srs-meta";
+    meta.tabIndex = -1;
+    if (focus) requestAnimationFrame(() => { if (meta.isConnected) meta.focus(); });
     const stepText = document.createElement("span");
     stepText.textContent = t(resolveUiLanguage(settings.uiLanguage), "cardPosition", { current: practiceIndex + 1, total: activePool.length });
     const deckBadge = document.createElement("span");
@@ -903,29 +978,34 @@ export function mountVocabulary() {
         const revealBtn = document.createElement("button");
         revealBtn.type = "button";
         revealBtn.className = "srs-reveal-btn";
-        revealBtn.textContent = ui("Flip Card (Show Meaning & Answer)");
+        revealBtn.textContent = ui("Show meaning");
         revealBtn.addEventListener("click", async () => {
-          practiceRevealed = true;
+          revealBtn.disabled = true;
           if (!current.translation && !lookupCache.has(key(current.word))) {
+            revealBtn.textContent = ui("Loading meaning…");
             try {
               const res = await send({
                 type: "lookup-word",
                 word: current.word,
-                sourceLanguage: settings.sourceLanguage,
-                language: settings.targetLanguage,
+                sourceLanguage: current.sourceLanguage || settings.sourceLanguage,
+                language: current.targetLanguage || settings.targetLanguage,
                 engine: settings.translationEngine,
               });
               lookupCache.set(key(current.word), res);
             } catch {}
           }
+          if (!revealBtn.isConnected) return;
+          practiceRevealed = true;
           renderPracticeStage();
+          stage.querySelector<HTMLElement>(".srs-answer")?.focus();
         });
         card.append(revealBtn);
       } else {
         const answerBox = document.createElement("div");
         answerBox.className = "srs-answer";
+        answerBox.tabIndex = -1;
         const trans = document.createElement("strong");
-        trans.textContent = current.translation || cached?.translation || ui("Meaning unlocked");
+        trans.textContent = current.translation || cached?.translation || ui("Meaning unavailable");
         answerBox.append(trans);
         if (cached?.definitions?.[0]?.definition) {
           const def = document.createElement("p");
@@ -958,12 +1038,15 @@ export function mountVocabulary() {
       form.className = "inline-form";
       const input = document.createElement("input");
       input.placeholder = ui("Type the missing word…");
+      input.setAttribute("aria-label", input.placeholder);
+      input.required = true;
       input.autocomplete = "off";
       const checkBtn = document.createElement("button");
       checkBtn.type = "submit";
       checkBtn.textContent = ui("Check");
       const feedback = document.createElement("p");
       feedback.className = "srs-feedback";
+      feedback.setAttribute("role", "status");
       form.append(input, checkBtn);
       form.addEventListener("submit", e => {
         e.preventDefault();
@@ -971,6 +1054,8 @@ export function mountVocabulary() {
         const ok = key(input.value.trim()) === key(current.word);
         feedback.textContent = t(resolveUiLanguage(settings.uiLanguage), ok ? "answerCorrect" : "answerExpected", { word: current.word });
         practiceRevealed = true;
+        input.readOnly = true;
+        checkBtn.disabled = true;
         card.append(buildGradeBar(current));
       });
       card.append(prompt, form, feedback);
@@ -991,12 +1076,16 @@ export function mountVocabulary() {
           try {
             const res = await send({
               type: "lookup-word", word: current.word,
-              sourceLanguage: settings.sourceLanguage, language: settings.targetLanguage,
+              sourceLanguage: current.sourceLanguage || settings.sourceLanguage,
+              language: current.targetLanguage || settings.targetLanguage,
               engine: settings.translationEngine,
             });
             if (!res?.translation) throw new Error("Meaning unavailable");
             lookupCache.set(key(current.word), res);
-            if (practiceMode === "reverse") renderPracticeStage();
+            if (loadButton.isConnected) {
+              renderPracticeStage();
+              stage.querySelector<HTMLInputElement>(".inline-form input")?.focus();
+            }
           } catch {
             prompt.textContent = ui("Meaning unavailable. Try again later.");
             loadButton.disabled = false;
@@ -1010,11 +1099,15 @@ export function mountVocabulary() {
       form.className = "inline-form";
       const input = document.createElement("input");
       input.placeholder = ui("Type the target word…");
+      input.setAttribute("aria-label", input.placeholder);
+      input.required = true;
+      input.autocomplete = "off";
       const checkBtn = document.createElement("button");
       checkBtn.type = "submit";
       checkBtn.textContent = ui("Recall");
       const feedback = document.createElement("p");
       feedback.className = "srs-feedback";
+      feedback.setAttribute("role", "status");
       form.append(input, checkBtn);
       form.addEventListener("submit", e => {
         e.preventDefault();
@@ -1022,6 +1115,8 @@ export function mountVocabulary() {
         const ok = key(input.value.trim()) === key(current.word);
         feedback.textContent = t(resolveUiLanguage(settings.uiLanguage), ok ? "answerCorrect" : "answerExpected", { word: current.word });
         practiceRevealed = true;
+        input.readOnly = true;
+        checkBtn.disabled = true;
         card.append(buildGradeBar(current));
       });
       card.append(prompt, form, feedback);
@@ -1036,11 +1131,15 @@ export function mountVocabulary() {
       form.className = "inline-form";
       const input = document.createElement("input");
       input.placeholder = ui("Type what you hear…");
+      input.setAttribute("aria-label", input.placeholder);
+      input.required = true;
+      input.autocomplete = "off";
       const checkBtn = document.createElement("button");
       checkBtn.type = "submit";
       checkBtn.textContent = ui("Verify");
       const feedback = document.createElement("p");
       feedback.className = "srs-feedback";
+      feedback.setAttribute("role", "status");
       form.append(input, checkBtn);
       form.addEventListener("submit", e => {
         e.preventDefault();
@@ -1048,6 +1147,8 @@ export function mountVocabulary() {
         const ok = key(input.value.trim()) === key(current.word);
         feedback.textContent = t(resolveUiLanguage(settings.uiLanguage), ok ? "answerCorrect" : "answerExpected", { word: current.word });
         practiceRevealed = true;
+        input.readOnly = true;
+        checkBtn.disabled = true;
         card.append(buildGradeBar(current));
       });
       card.append(playPrompt, form, feedback);
@@ -1079,7 +1180,7 @@ export function mountVocabulary() {
     if (audio) audio.innerHTML = `${lucideIcon("volume2")} ${ui("Listen pronunciation")}`;
     const reveal = stage.querySelector(".srs-reveal-btn");
     if (reveal) {
-      if (practiceMode === "flashcard") reveal.textContent = ui("Flip Card (Show Meaning & Answer)");
+      if (practiceMode === "flashcard") reveal.textContent = ui((reveal as HTMLButtonElement).disabled ? "Loading meaning…" : "Show meaning");
       else if (practiceMode === "reverse") reveal.textContent = ui("Load meaning");
       else reveal.innerHTML = `${lucideIcon("volume2")} ${ui("Play Audio & Type Word")}`;
     }
@@ -1094,51 +1195,65 @@ export function mountVocabulary() {
       prompt.textContent = meaning ? t(language, "reversePrompt", { meaning }) : ui("Load the meaning before starting reverse recall.");
     }
     const input = stage.querySelector(".inline-form input") as HTMLInputElement | null;
-    if (input) input.placeholder = ui(practiceMode === "cloze" ? "Type the missing word…" : practiceMode === "reverse" ? "Type the target word…" : "Type what you hear…");
+    if (input) {
+      input.placeholder = ui(practiceMode === "cloze" ? "Type the missing word…" : practiceMode === "reverse" ? "Type the target word…" : "Type what you hear…");
+      input.setAttribute("aria-label", input.placeholder);
+    }
     const check = stage.querySelector(".inline-form button");
     if (check) check.textContent = ui(practiceMode === "cloze" ? "Check" : practiceMode === "reverse" ? "Recall" : "Verify");
     const feedback = stage.querySelector(".srs-feedback");
     if (feedback?.textContent && input) feedback.textContent = t(language, key(input.value.trim()) === key(current.word) ? "answerCorrect" : "answerExpected", { word: current.word });
-    for (const grade of ["again", "hard", "good", "easy"] as const) {
-      const button = stage.querySelector(`.grade-${grade}`);
-      if (!button) continue;
-      const time = button.textContent?.split("·").pop()?.trim() || "";
-      button.textContent = `${ui(`${grade[0]!.toUpperCase()}${grade.slice(1)}`)} · ${time}`;
-    }
+    stage.querySelectorAll<HTMLElement>(".grade-name").forEach(label => { label.textContent = ui(label.dataset.label || ""); });
+    stage.querySelector(".srs-grade-bar")?.setAttribute("aria-label", ui("Rate your recall"));
   }
 
   function buildGradeBar(entry: any) {
     const bar = document.createElement("div");
     bar.className = "srs-grade-bar";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", ui("Rate your recall"));
+    const queue = practiceQueue;
+    const index = practiceIndex;
     let submitted = false;
-    const grades = (["again", "hard", "good", "easy"] as const).map(grade => {
+    for (const grade of ["again", "hard", "good", "easy"] as const) {
       const next = computeSm2Review(entry.srs, grade);
-      const time = next.intervalDays ? `${next.intervalDays}d` : "10m";
-      return [grade, `${ui(`${grade[0]!.toUpperCase()}${grade.slice(1)}`)} · ${time}`] as const;
-    });
-    for (const [grade, label] of grades) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `srs-grade-btn grade-${grade}`;
-      btn.textContent = label;
+      const name = document.createElement("span");
+      name.className = "grade-name";
+      name.dataset.label = grade[0]!.toUpperCase() + grade.slice(1);
+      name.textContent = ui(name.dataset.label);
+      const interval = document.createElement("span");
+      interval.className = "grade-interval";
+      interval.textContent = new Intl.NumberFormat(resolveUiLanguage(settings.uiLanguage), {
+        style: "unit", unit: next.intervalDays ? "day" : "minute", unitDisplay: "short",
+      }).format(next.intervalDays || 10);
+      btn.append(name, interval);
       btn.addEventListener("click", async () => {
-        if (submitted) return;
+        if (submitted || grading) return;
         submitted = true;
+        grading = true;
         for (const button of bar.querySelectorAll<HTMLButtonElement>("button")) button.disabled = true;
         try {
           const res = await send({ type: "review-word", id: entry.id, word: entry.word, grade });
           if (!res?.ok) throw new Error(res?.error || "Review unavailable");
           if (res?.srs) entry.srs = res.srs;
         } catch (error) {
+          if (queue !== practiceQueue || index !== practiceIndex) return;
           submitted = false;
           for (const button of bar.querySelectorAll<HTMLButtonElement>("button")) button.disabled = false;
           setStatus(error instanceof Error ? errorMessage(error) : "Review unavailable");
+          if (!$("#practice-tab").hidden && document.activeElement === document.body) btn.focus();
           return;
+        } finally {
+          grading = false;
         }
+        if (queue !== practiceQueue || index !== practiceIndex) return;
         practiceRevealed = false;
         practiceIndex++;
         renderWords();
-        renderPracticeStage();
+        renderPracticeStage(!$("#practice-tab").hidden && (document.activeElement === document.body || bar.contains(document.activeElement)));
       });
       bar.append(btn);
     }
@@ -1147,10 +1262,17 @@ export function mountVocabulary() {
 
   async function loadWords() {
     const version = ++wordsRequestVersion;
+    retryLibrary.hidden = true;
+    if (wordLoadState === "error") {
+      wordLoadState = words.length ? "ready" : "loading";
+      setStatus("Loading saved words…");
+      renderWords();
+    }
     try {
-      const result = await send({ type: "list-words" });
+      const result = await requestSavedWords();
       if (version !== wordsRequestVersion) return;
       wordsOwnerId = typeof result.ownerId === "string" ? result.ownerId : null;
+      wordLoadState = "ready";
       rejectedCount = Number(result.rejectedCount) || 0;
       if (inspectSync) inspectSync.hidden = !rejectedCount;
       words = Array.isArray(result.words) ? result.words : [];
@@ -1159,13 +1281,15 @@ export function mountVocabulary() {
         await writeSync({ vocabularyDecks: settings.vocabularyDecks });
       }
       if (version !== wordsRequestVersion) return;
-      if (result.error) setStatus(result.error);
+      if (result.authExpired) setStatus("Session expired. Sign in again.");
       else if (rejectedCount) {
         setStatus(t(resolveUiLanguage(settings.uiLanguage), "rejectedItems", { count: rejectedCount }));
         showingRejectedStatus = true;
       }
-      else if (result.online === false) setStatus("Offline. Changes will sync later.");
+      else if (wordsOwnerId && result.online === false) setStatus("Offline. Changes will sync later.");
+      else if (typeof result.error === "string") setStatus(result.error);
       else setStatus();
+      retryLibrary.hidden = !result.error && !(wordsOwnerId && result.online === false);
       renderWords();
       const practicePanel = document.querySelector<HTMLElement>('[data-panel="practice"]');
       if (practicePanel && !practicePanel.hidden && !practiceQueue.length) {
@@ -1173,32 +1297,46 @@ export function mountVocabulary() {
         renderPracticeStage();
       }
     } catch (error) {
-      setStatus(errorMessage(error));
+      if (version !== wordsRequestVersion) return;
+      wordLoadState = "error";
+      setStatus(words.length ? "Saved words could not load." : "");
+      retryLibrary.hidden = false;
+      renderWords();
+      if (!$("#practice-tab").hidden && !practiceQueue.length) renderPracticeStage();
     }
   }
 
   async function refreshPageWords() {
+    const version = ++pageRequestVersion;
+    pageState = "loading";
+    pageWords = [];
+    renderPageWords();
+    renderSettings();
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (version !== pageRequestVersion) return;
       activeTab = tab || null;
-      renderSettings();
       if (!tab?.id || !/^https?:\/\//i.test(tab.url || "")) {
-        pageWords = [];
-        renderWords();
-        return;
+        pageState = "unsupported";
+      } else {
+        const result = await chrome.tabs.sendMessage(tab.id, { type: "get-page-vocabulary" }) as { words?: unknown } | null;
+        if (version !== pageRequestVersion) return;
+        pageWords = Array.isArray(result?.words) ? result.words : [];
+        pageState = Array.isArray(result?.words) ? "ready" : "error";
       }
-      const result = await chrome.tabs.sendMessage(tab.id, { type: "get-page-vocabulary" }) as { words?: unknown } | null;
-      pageWords = Array.isArray(result?.words) ? result.words : [];
     } catch {
-      pageWords = [];
+      if (version !== pageRequestVersion) return;
+      pageState = "error";
     }
-    renderWords();
+    renderPageWords();
+    renderSettings();
   }
 
   $("#deck-select").addEventListener("change", async event => {
     selectedWords.clear();
+    visibleWordLimit = LIBRARY_INCREMENT;
     currentDeck = (event.target as HTMLInputElement).value;
-    startPractice();
+    practiceStarted = false;
     await saveSettings({ activeDeck: currentDeck === "all" ? "My words" : currentDeck });
     renderWords();
   });
@@ -1238,7 +1376,18 @@ export function mountVocabulary() {
   }
   $("#batch-move").addEventListener("click", () => { void runBatch("move"); });
   $("#batch-delete").addEventListener("click", () => { void runBatch("delete"); });
-  $("#word-search").addEventListener("input", renderWords);
+  $("#word-search").addEventListener("input", () => {
+    visibleWordLimit = LIBRARY_INCREMENT;
+    renderWords();
+  });
+  $("#more-words").addEventListener("click", () => {
+    const visible = getVisibleLibraryWords();
+    const appended = visible.slice(visibleWordLimit, visibleWordLimit + LIBRARY_INCREMENT).map(entry => wordRow(entry));
+    $("#all-words").append(...appended);
+    visibleWordLimit += LIBRARY_INCREMENT;
+    $("#more-words").hidden = visible.length <= visibleWordLimit;
+    appended[0]?.querySelector("button")?.focus();
+  });
   $("#refresh-page").addEventListener("click", refreshPageWords);
   $("#new-deck").addEventListener("click", () => {
     wordToMoveAfterCreate = null;
@@ -1434,6 +1583,7 @@ export function mountVocabulary() {
       const currentOwner = isRecord(changes.session?.newValue) ? changes.session.newValue.userId : undefined;
       if (changes.session && previousOwner !== currentOwner) {
         wordsRequestVersion++;
+        wordLoadState = "loading";
         words = [];
         selectedWords.clear();
         wordToMoveAfterCreate = null;
@@ -1444,6 +1594,7 @@ export function mountVocabulary() {
         if (rejectedDialog?.open) rejectedDialog.close();
         if (inspectSync) inspectSync.hidden = true;
         practiceQueue = [];
+        practiceStarted = false;
         practiceIndex = 0;
         practiceRevealed = false;
         renderPracticeStage();

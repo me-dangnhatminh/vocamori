@@ -1,18 +1,37 @@
-import { errorMessage, isRecord, type DataRecord } from "@lingora/shared";
+import { errorMessage, isRecord, type DataRecord, type SavedWord } from "@lingora/shared";
 
-export function requestRuntimeMessage<T extends DataRecord = DataRecord>(message: unknown): Promise<T> {
+interface SavedWordsResponse extends DataRecord {
+  ownerId?: string | null;
+  words?: SavedWord[];
+  decks?: string[];
+  online?: boolean;
+  authExpired?: boolean;
+  rejectedCount?: number;
+  error?: string;
+}
+
+export function requestRuntimeMessage<T extends DataRecord = DataRecord>(
+  message: unknown,
+  hasUsableData?: (response: DataRecord) => boolean,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     try {
       chrome.runtime.sendMessage(message, response => {
         const runtimeError = chrome.runtime.lastError;
         if (runtimeError) return reject(new Error(runtimeError.message || "Extension request failed"));
-        if (isRecord(response) && typeof response.error === "string") return reject(new Error(response.error));
+        if (isRecord(response) && typeof response.error === "string" && !hasUsableData?.(response)) {
+          return reject(new Error(response.error));
+        }
         resolve((isRecord(response) ? response : {}) as T);
       });
     } catch (error) {
       reject(new Error(errorMessage(error)));
     }
   });
+}
+
+export function requestSavedWords(): Promise<SavedWordsResponse> {
+  return requestRuntimeMessage({ type: "list-words" }, response => Array.isArray(response.words));
 }
 
 export function sendRuntimeMessageWithCallback(

@@ -28,13 +28,18 @@ export async function handleDictionaryLookupRequest(request: Request): Promise<R
   }
   try {
     const candidates = deriveLemmaCandidates(word);
-    const signal = AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
+    let providerUnavailable = false;
     for (const candidate of candidates) {
       const response = await fetch(
         `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(candidate)}`,
         { signal },
       );
-      if (!response.ok) continue;
+      if (!response.ok) {
+        if (response.status !== 404) providerUnavailable = true;
+        await response.body?.cancel();
+        continue;
+      }
       const data: unknown = await response.json();
       const entry = Array.isArray(data) ? data[0] || null : null;
       if (entry && typeof entry === "object") {
@@ -59,6 +64,7 @@ export async function handleDictionaryLookupRequest(request: Request): Promise<R
         });
       }
     }
+    if (providerUnavailable) return Response.json({ error: "Dictionary unavailable" }, { status: 503 });
     return Response.json({ entry: null });
   } catch {
     return Response.json({ error: "Dictionary unavailable" }, { status: 503 });

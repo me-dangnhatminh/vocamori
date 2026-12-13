@@ -22,11 +22,13 @@ test("theme helpers resolve persisted, explicit, system and unavailable storage"
 
   const values = new Map([["lingora-theme", "study"]]);
   const document = { documentElement: { dataset: {} } };
-  const window = {
+  const window = Object.assign(new EventTarget(), {
     localStorage: { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) },
     matchMedia: () => ({ matches: true }),
-  };
-  const { getActiveTheme, applyTheme } = load({ document, window });
+  });
+  const changes = [];
+  window.addEventListener("lingora-theme-change", () => changes.push(document.documentElement.dataset.theme));
+  const { getActiveTheme, applyTheme } = load({ Event, document, window });
   assert.equal(getActiveTheme(), "study");
   document.documentElement.dataset.theme = "light";
   assert.equal(getActiveTheme(), "light", "the currently applied theme wins over an older stored value");
@@ -41,4 +43,5 @@ test("theme helpers resolve persisted, explicit, system and unavailable storage"
   window.localStorage.setItem = () => { throw new Error("storage unavailable"); };
   assert.equal(applyTheme("light"), "light");
   assert.equal(document.documentElement.dataset.theme, "light");
+  assert.deepEqual(changes, ["dark", "dark", "light"]);
 });

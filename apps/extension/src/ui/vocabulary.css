@@ -102,7 +102,7 @@ summary:focus-visible {
    ===================================================== */
 .panel-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px;
+  grid-template-columns: minmax(0, 1fr) 66px;
   height: 100vh;
   min-height: 0;
   overflow: hidden;
@@ -126,9 +126,10 @@ main {
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 14px 8px;
+  padding: 12px 5px;
   background: var(--color-bg-rail);
   border-left: 1px solid var(--color-border-default);
+  overflow-y: auto;
 }
 
 .rail-nav,
@@ -177,7 +178,21 @@ main {
 .rail-button.active {
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
-  box-shadow: var(--shadow-soft);
+  box-shadow: inset 3px 0 var(--color-action-primary), var(--shadow-soft);
+}
+
+.rail-button {
+  width: 54px;
+  min-height: 50px;
+  height: auto;
+  padding: 6px 2px;
+  gap: 3px;
+}
+
+.rail-label {
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.15;
 }
 
 .rail-glyph {
@@ -389,9 +404,9 @@ button.bento-card:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  white-space: nowrap;
+  flex-wrap: wrap;
   gap: 2px 5px;
-  min-height: 32px;
+  min-height: 38px;
   padding: 5px 6px;
   border: 0;
   border-radius: 9px;
@@ -405,7 +420,7 @@ button.bento-card:hover {
 .scope-pill.active {
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  box-shadow: inset 0 -2px var(--color-action-primary), 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
 .scope-count {
@@ -926,7 +941,7 @@ button.bento-card:hover {
 }
 
 .mode-chip {
-  height: 34px;
+  min-height: 38px;
   border: 1px solid var(--color-border-default);
   border-radius: 10px;
   background: var(--color-bg-surface);
@@ -1022,13 +1037,22 @@ button.bento-card:hover {
 }
 
 .srs-grade-btn {
-  height: 34px;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  min-height: 40px;
   border: 1px solid var(--color-border-default);
   border-radius: 9px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font-size: 12px;
   font-weight: 600;
+}
+
+.grade-interval {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 500;
 }
 
 .srs-grade-btn:hover {
@@ -1424,14 +1448,35 @@ button.bento-card:hover {
 
 @media (max-width: 380px) {
   .panel-shell {
-    grid-template-columns: minmax(0, 1fr) 48px;
+    grid-template-columns: minmax(0, 1fr) 62px;
+  }
+  .panel-content {
+    padding-inline: 10px;
+  }
+  .brand {
+    width: 91px;
   }
   .bento-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(70px, .75fr) minmax(0, 1.25fr);
+    gap: 6px;
   }
-  .sub-scope-bar {
-    grid-template-columns: 1fr;
+  .bento-icon {
+    display: none;
   }
+  .scope-pill {
+    padding-inline: 2px;
+  }
+}
+
+#more-words {
+  margin-top: 8px;
+}
+
+.srs-answer:focus-visible,
+.srs-meta:focus-visible,
+.empty-title:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
 }
 
 .batch-action-bar:not([hidden]) {
