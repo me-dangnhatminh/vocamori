@@ -12,7 +12,6 @@ depends_on:
   - FEAT-003
 related_docs:
   - TASKS-003
-  - DOC-STATES-001
 ---
 
 # PLAN-003: FEAT-003 Remediation Plan

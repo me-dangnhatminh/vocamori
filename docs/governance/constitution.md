@@ -5,7 +5,7 @@ type: constitution
 status: draft
 owner: architecture-governance
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-13
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -18,7 +18,7 @@ related_docs:
   - DOC-STD-003
 ---
 
-# `docs/constitution.md` — Engineering & AI Development Constitution
+# Engineering & AI Development Constitution
 
 This constitution defines the durable architectural, security, contract, testing, and AI governance principles for the **Lingora** monorepo.
 
@@ -80,14 +80,28 @@ The following governance rules are established by this documentation bootstrap (
 ### 5. Requirement Authority & Evidence Classification
 
 1. **No Implicit Promotion**: Existing code behavior is classified as `observed`. AI agents must not label inferred behavior or newly proposed changes as `approved` product policy without human sign-off.
-2. **Canonical Single Source of Truth**: Every domain concept, requirement (`REQ-XXX`), business rule (`BR-XXX`), feature spec (`FEAT-XXX`), and interface contract has one canonical owner in [`docs/INDEX.md`](INDEX.md). Other documents must link to the canonical source rather than duplicating definitions.
+2. **Single source of truth**. Keep each definition with its owner. Link to that definition from the [documentation hub](../README.md) and related documents.
+
+#### Canonical sources
+
+| Question                                   | Consult first                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What is the intended behavior?             | [Product scope](../product/vision.md), [terminology](../product/glossary.md), [requirements and business rules](../product/requirements.md) and the owning [feature specification](../features/) for acceptance criteria                                                                      |
+| What is implemented and verified?          | The feature's `implementation_state`, **Known Gaps**, implementation references and [test evidence](../operations/traceability.md)                                                                                                                                                            |
+| Which architectural boundaries apply?      | This constitution, [system overview](../architecture/overview.md) and [decisions](../architecture/decisions/)                                                                                                                                                                                 |
+| Where do shared rules and components live? | [Domain types and logic](../../packages/shared/src/), [tokens and primitives](../../packages/ui/src/) and [learning components](../../packages/learning-ui/src/)                                                                                                                              |
+| Which contracts apply across clients?      | [Contract catalog](../contracts/README.md), [HTTP API](../contracts/openapi.yaml), [extension messages](../contracts/extension-messages.schema.json) and [preferences](../contracts/preferences.schema.json)                                                                                  |
+| How are schema, RLS and RPCs defined?      | [Migrations](../../supabase/migrations/) define the repository schema. [SQL tests](../../supabase/tests/learning_center.sql) exercise it. Use the [data model](../architecture/data-model.md) for context and verify migration history in the target environment before reporting deployment. |
+| How are changes made and released?         | [Agent instructions](../../AGENTS.md), [workflow](ai-workflow.md), [coding](../standards/coding.md), [testing](../standards/testing.md), [security](../standards/security.md) and [runbook](../operations/runbook.md)                                                                         |
+
+Use direct implementation and test evidence for current behavior. Check [lifecycle and evidence metadata](../standards/coding.md#documentation-metadata) before interpreting a claim as policy. If evidence conflicts with product intent, follow the [conflict register](conflicts.md) and the escalation rule below.
 
 ### 6. Change Management & Documentation Synchronization
 
-1. **Docs-as-Code Atomic Updates**: Any code change that alters an API route, Chrome runtime message, preference key, database table/RPC, or user-visible workflow MUST update the corresponding documentation and [`docs/operations/traceability.md`](operations/traceability.md) in the same session.
+1. **Docs-as-Code Atomic Updates**: Any code change that alters an API route, Chrome runtime message, preference key, database table/RPC, or user-visible workflow MUST update the corresponding documentation and [`docs/operations/traceability.md`](../operations/traceability.md) in the same session.
 2. **Automated Documentation Validation**: `bun scripts/docs/validate-docs.ts` must pass before completing any documentation or feature task.
 
 ### 7. AI Autonomy Boundaries & Conflict Escalation
 
 1. **Safe Autonomous Actions**: AI agents may autonomously fix bugs covered by unambiguous specs, add tests, update documentation to match verified code, and implement planned tasks whose requirements have no open conflicts.
-2. **Mandatory Escalation**: When an AI agent detects a contradiction between two authoritative sources (e.g., `CONFLICT-001`..`CONFLICT-008` in [`docs/operations/conflicts.md`](operations/conflicts.md)) or encounters an unspecified business rule, it must record the conflict and halt the affected behavioral change until a human resolves it.
+2. **Mandatory Escalation**: When an AI agent detects a contradiction between two authoritative sources or encounters an unspecified business rule, it must record the conflict and halt the affected behavioral change until a human resolves it.

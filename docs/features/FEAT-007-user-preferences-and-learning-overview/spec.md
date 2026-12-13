@@ -178,9 +178,9 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 
 ## 19. Known Gaps
 
-- Phase 1 was closed with [`P1-DEBT-02`](../../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) still open: a full two-language audit of all Web and Extension states remains required. Chrome checks covered dynamic Popup, Side Panel practice, word-card, and YouTube controls; language changes preserve learner text and answers. Remaining application-generated errors, empty states, tooltips, accessible names and locale formatting must be inventoried and verified before claiming full coverage.
+- `P1-DEBT-02` — A full two-language audit of all Web and Extension states remains required. Chrome checks covered dynamic Popup, Side Panel practice, word-card, and YouTube controls; language changes preserve learner text and answers. Remaining application-generated errors, empty states, tooltips, accessible names and locale formatting must be inventoried and verified before claiming full coverage.
 - `CONFLICT-003`: the model setting is exposed on Web and synchronized for Extension translation; the Extension does not yet offer its own model control.
 - `CONFLICT-004`: `bilingualParagraphMode` is validated by `sanitizePreferenceSettings` but not wired to webpage rendering.
-- Legacy unscoped `lingora-recall-settings-v1` remains on the device and is not automatically assigned to an account because its owner cannot be verified; new settings use owner-scoped keys.
+- Legacy unscoped `lingora-recall-settings-v1` remains on the device and is not automatically assigned to an account because its owner cannot be verified; new settings use owner-scoped keys. Without Web Locks the UI warns that changes stay local. For concurrent edits to one Deck across devices, the last update received wins.
 
 ## 20. Open Questions

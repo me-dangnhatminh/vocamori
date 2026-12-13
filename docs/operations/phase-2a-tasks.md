@@ -25,4 +25,4 @@ related_docs:
 - [x] **TASK-2A-05 — P08:** Implement durable five-second Undo on Web and Extension and confirmation for Deck deletion (`REQ-029`, `AC-003-08`).
 - [x] **TASK-2A-06 — Verification:** Run the required workspace checks, packaged-Extension browser scenarios, documentation validation and final traceability review. Remaining browser coverage gaps are recorded in `DOC-TRACE-001`.
 
-The SQL count aggregation in `TASK-003-03` remains deferred to Phase 2B. Phase 1 closure debt remains tracked separately in `DOC-STATES-001`.
+The SQL count aggregation in `TASK-003-03` remains deferred to Phase 2B. See [verification history](traceability.md#verification-history) for Phase 1 closure and outstanding work.

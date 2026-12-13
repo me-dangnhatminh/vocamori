@@ -20,7 +20,7 @@ related_docs:
 
 ## 1. Decision Classification
 
-- **Decision Origin**: `explicitly-documented` (`README.md`, `apps/ext/tests/src-architecture.test.ts`, `supabase/migrations/*.sql`)
+- **Decision Origin**: `explicitly-documented` ([security standard](../../standards/security.md), [architecture tests](../../../apps/ext/tests/src-architecture.test.ts), [migrations](../../../supabase/migrations/))
 - **Status**: `verified`
 - **Date Recorded**: 2026-10-27
 

@@ -13,7 +13,6 @@ depends_on:
 related_docs:
   - DOC-PROD-002
   - DOC-PROD-003
-  - DOC-STATES-001
 ---
 
 # `docs/product/vision.md` — Product Vision & Scope
@@ -70,9 +69,9 @@ Lingora operates with two runtime actor states:
 
 ## 4. Known Constraints & Out-of-Scope Functionality (`Observed`)
 
-As explicitly documented in [`README.md`](../../README.md) and [`docs/STATES.md`](../STATES.md):
+See [caption sourcing](../architecture/decisions/ADR-005-user-supplied-youtube-captions.md), [YouTube practice](../features/FEAT-005-youtube-learning-studio-and-captions/spec.md) and [web selection](../features/FEAT-006-web-page-highlighting-and-selection-bubble/spec.md) for implementation details.
 
-- **Out of Scope — Automatic YouTube Caption Downloading**: The web app never downloads or scrapes captions from arbitrary YouTube URLs. Learners must use the bundled NASA lessons, provide their own SRT/VTT/timestamped text, or use the Chrome Extension directly on `youtube.com` where the user has enabled captions in the video player.
-- **Out of Scope — Non-HTTP(S) Surfaces**: Only `http://*/*` and `https://*/*` pages and YouTube videos are supported.
+- **Out of Scope — Automatic YouTube Caption Downloading**: The web app never downloads or scrapes captions from arbitrary YouTube URLs. Learners must use the bundled NASA lessons, provide their own SRT/VTT/timestamped text, or transfer captions already observed by the Extension in the main YouTube player.
+- **Out of Scope — Non-HTTP(S) Surfaces**: Only `http://*/*` and `https://*/*` pages with selectable DOM text and YouTube watch videos in the main player are supported. Browser-internal pages, the Chrome Web Store, previews, miniplayers and Picture-in-Picture are excluded.
 - **Out of Scope — Acoustic Pronunciation Scoring**: Shadowing mode compares speech-to-text transcripts against cue text; it does not evaluate acoustic pronunciation or intonation.
 - **Out of Scope — Legacy Standalone Web Pages**: The old routes `/vocabs`, `/sentences`, and `/decks` were intentionally removed in favor of `/learning/vocab` and `/learning/vocab?tab=sentences`.

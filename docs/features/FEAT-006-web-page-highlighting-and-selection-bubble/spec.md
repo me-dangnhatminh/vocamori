@@ -55,7 +55,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 ## 6. Out of Scope
 
 - Running inside `<iframe>` subframes (`if (window.top !== window) return;` at `web.ts:18`).
-- Full-page or inline bilingual paragraph injection (`bilingualParagraphMode` is in `ALLOWED_PREFERENCE_KEYS` but not implemented in `web.ts`; see [`CONFLICT-004`](../../operations/conflicts.md#conflict-004-bilingualparagraphmode-preference-key-validated-in-shared-schema-but-unimplemented-in-content-scripts)).
+- Full-page or inline bilingual paragraph injection (`bilingualParagraphMode` is in `ALLOWED_PREFERENCE_KEYS` but not implemented in `web.ts`; see [`CONFLICT-004`](../../governance/conflicts.md#conflict-004-bilingualparagraphmode-preference-key-validated-in-shared-schema-but-unimplemented)).
 
 ## 7. Preconditions
 

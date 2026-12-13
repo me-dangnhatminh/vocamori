@@ -67,7 +67,7 @@ Enable learners to capture words and sentences in context from any video or webp
 
 - **`REQ-008`**: Store, list (offset, microsecond cursor, and `?view=terms`), update, and delete saved words normalized via `ensure_lexemes` and `upsert_user_vocabs`. Editing a surface form retains the existing lemma, registers the new form with `ensure_lexemes`, and preserves SRS; changing language or part of speech selects the corresponding lexeme under the same lemma. The existing lexeme and target-language uniqueness rule returns HTTP 409 on collision.
 - **`REQ-009`**: Create, list (with word counts), rename, and delete custom Decks, preserving the immutable `"My words"` default deck.
-- **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. Checking, revealing, and retrying are temporary. The current interface also offers a separate grade submission, which persists a schedule under the behavior recorded in [CONFLICT-021](../../operations/conflicts.md#conflict-021-saved-sentence-review-specification-drift).
+- **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. Checking, revealing, and retrying are temporary. The current interface also offers a separate grade submission, which persists a schedule under the behavior recorded in [CONFLICT-021](../../governance/conflicts.md#conflict-021-saved-sentence-review-specification-drift).
 - **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
@@ -112,7 +112,7 @@ Enable learners to capture words and sentences in context from any video or webp
 
 - **Deleting One Target Language Preserves Another (`vocabulary-sync.test.ts:165`)**: `DELETE /api/words` accepts optional `targetLanguage`, so deleting `"probe"` for `'ja'` does not delete `"probe"` saved for `'vi'`.
 - **Partial Word Edit Preserves SRS (`vocabulary/server.ts:160`)**: `PATCH /api/words/[id]` updates only provided fields (`deck`, `context`, `translation`, `phonetic`, `targetLanguage`, `sourceLanguage`, `lemma`, `partOfSpeech`) and `saved_at`, leaving all SRS columns untouched.
-- The Web edit form exposes the existing surface form, pronunciation and part of speech. Surface-form edits retain the lemma under the decision in [`CONFLICT-012`](../../operations/conflicts.md#conflict-012-editing-a-words-surface-form-and-vocabulary-identity).
+- The Web edit form exposes the existing surface form, pronunciation and part of speech. Surface-form edits retain the lemma under the decision in [`CONFLICT-012`](../../governance/conflicts.md#conflict-012-editing-a-words-surface-form-and-vocabulary-identity).
 
 - **Legacy default deck casing**: The shared deck list and word deck resolver normalize case variants of `"My words"` to its canonical label so the Extension treats them as the protected default.
 

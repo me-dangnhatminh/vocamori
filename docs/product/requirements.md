@@ -42,7 +42,7 @@ This document is the **canonical owner** of all functional requirements (`REQ-XX
 | `REQ-003` | Upon sign-in in the Chrome Extension, the background service worker shall synchronize pending offline words, edits, deletions, sentences, reviews, and preferences, warm the `wordCache`, and broadcast updated highlights to open tabs.                                                                                              | [`FEAT-001`](../features/FEAT-001-auth-and-session/spec.md) | `observed`     | `apps/ext/src/features/auth/background.ts`                                                                    |
 | `REQ-023` | The configured Lingora origin shall link a Web session to the Extension, offer one-click continuation in the opposite direction, coordinate refreshes, preserve different accounts until the user chooses, and propagate linked sign-out, including a session-specific retry when Web reconnects.                                     | [`FEAT-001`](../features/FEAT-001-auth-and-session/spec.md) | `observed`     | `apps/ext/src/features/auth/background.ts`, `apps/web/src/features/learning-center/LearningCenterContext.tsx` |
 
-Phase 1 closed with [`P1-DEBT-01` and `P1-DEBT-03`](../STATES.md#phase-1-closure--quick-wins--trust-repair-2026-10-28) still open for the broader P01 goal: automatic Web recovery after a linked access token expires while the Extension is unavailable, and automated packaged-Extension worker-restart verification.
+See [linked-session recovery and browser coverage](../features/FEAT-001-auth-and-session/spec.md#19-known-gaps) for the remaining Phase 1 work on `REQ-023`.
 
 ### 1.2 Multi-Engine Translation, Dictionary Lookup & Text Analysis (`FEAT-002`)
 

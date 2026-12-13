@@ -15,7 +15,6 @@ depends_on:
 related_docs:
   - FEAT-002
   - FEAT-003
-  - DOC-STATES-001
   - DOC-TRACE-001
 ---
 
@@ -183,9 +182,12 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 19. Known Gaps
 
+- Studio still traverses account pages when loading saved items. Requests are isolated and cancellable. A video-scoped API read remains a performance follow-up.
+- Live acceptance requires two successive native YouTube captions and verification that practice drafts survive the transition. Web microphone testing remains open. See [browser evidence](../../operations/traceability.md#verification-history).
+
 - The catalog URL form and Studio speech fallback are exercised in `scripts/testing/browser/test-phase-2a-browser.ts` against a local Supabase stack; URL parsing also has Node coverage. The Extension player-scope and geometry checks use controlled Chromium fixtures; a final manual comparison against live YouTube remains an installation/acceptance step.
-- Imported transcripts are stored in browser `localStorage` and synced through the authenticated transcript API when available. The API and browser each cap storage at eight tracks. See [CONFLICT-020](../../operations/conflicts.md#conflict-020-transcript-sync-specification-drift) for the lifecycle discrepancy.
-- Importing more than 500 cues or duplicate start times remains subject to [`CONFLICT-011`](../../operations/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan).
+- Imported transcripts are stored in browser `localStorage` and synced through the authenticated transcript API when available. The API and browser each cap storage at eight tracks. See [CONFLICT-020](../../governance/conflicts.md#conflict-020-transcript-sync-specification-drift) for the lifecycle discrepancy.
+- Importing more than 500 cues or duplicate start times remains subject to [`CONFLICT-011`](../../governance/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan).
 
 ## 20. Open Questions
 

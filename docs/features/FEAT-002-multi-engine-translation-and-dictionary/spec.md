@@ -54,7 +54,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 ## 6. Out of Scope
 
 - Non-English monolingual dictionary definitions (`fetchDictionaryEntry` is invoked only when `singleWord && sourceLanguage === "en"` in `apps/ext/src/features/translation/background.ts:249`).
-- Writing fetched Free Dictionary API entries into the PostgreSQL `senses` / `sense_glosses` / `pronunciations` tables (see [`CONFLICT-005`](../../operations/conflicts.md#conflict-005-ontolex-lemon-sense-and-pronunciation-tables-provisioned-in-sql-but-unused-by-dictionary-api)).
+- Writing fetched Free Dictionary API entries into the PostgreSQL `senses` / `sense_glosses` / `pronunciations` tables (see [`CONFLICT-005`](../../governance/conflicts.md#conflict-005-ontolex-lemon-sense--pronunciation-tables-provisioned-in-sql-but-unused-by-dictionary-api)).
 
 ## 7. Preconditions
 
@@ -74,7 +74,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - **Text Length & Pattern Constraints**:
   - `POST /api/translate`: `text` must be `1..2000` NFC-trimmed chars (`translation/server.ts:5`).
   - Extension `translate-caption`: `source` must be `1..2000` chars (`translation/background.ts:323`); cached in memory for 5 minutes (max 300 entries).
-  - Extension `translate-selection`: `text` must be `1..2000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../operations/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-vs-2000-in-api-and-shared-catalog)).
+  - Extension `translate-selection`: `text` must be `1..2000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../governance/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-selection-vs-2000-in-api--shared-catalog)).
   - `POST /api/dictionary`: `word` must match `/^\p{L}[\p{L}\p{M}'’\-]*$/u` and be `1..100` chars (`dictionary/server.ts:3, 18`).
 
 ## 10. Main Flows
@@ -156,6 +156,8 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 - `apps/ext/tests/shared-linguistics.test.ts`
 
 ## 19. Known Gaps
+
+- [Translation](../../../apps/web/src/features/translation/server.ts) and [dictionary lookup](../../../apps/web/src/features/dictionary/server.ts) depend on upstream availability, throttling and response quality. See [rate limiting](../../standards/security.md) and the [production outage policy](../../governance/conflicts.md#conflict-018-rate-limit-store-outage-policy).
 
 - `CONFLICT-005`: OntoLex-Lemon sense/pronunciation tables exist in Postgres but are not populated by `dictionary/server.ts`.
 

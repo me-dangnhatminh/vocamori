@@ -18,16 +18,16 @@ related_docs:
 
 # `docs/operations/runbook.md` — Operations & Deployment Runbook
 
-This runbook consolidates operational procedures from `README.md`, `package.json`, `scripts/`, `apps/web/scripts/`, `apps/ext/scripts/package-extension.ts`, `supabase/config.toml`, and `apps/web/vercel.json`.
+Start with the [local quickstart](../../README.md). See the [workspace scripts](../../package.json), [extension packaging checks](../../apps/ext/scripts/package-extension.ts), [Supabase configuration](../../supabase/config.toml) and [Web build settings](../../apps/web/vercel.json) for the implementation.
 
 ---
 
 ## 1. Prerequisites (`Observed`)
 
-- **Node.js**: `^22.18.0 || >=24.11.0` for the Web Vitest suite and tooling that declares a Node.js runtime (`README.md`).
-- **Package Manager**: `bun@1.4.5` (`package.json` `packageManager` field)
+- **Node.js**: `^22.18.0 || >=24.11.0` for the [Web test suite](../../apps/web/package.json) and Node tooling. See the [CI runtime](../../.github/workflows/ci.yml).
+- Use the Bun version in the [workspace manifest](../../package.json) under `packageManager`.
 - **Docker**: Required for running the local Supabase stack (`scripts/supabase/start-local-supabase.ts`)
-- **Google Chrome**: Version `116+` (`apps/ext/wxt.config.ts` `minimum_chrome_version: "116"`)
+- Check `minimum_chrome_version` in the [extension manifest configuration](../../apps/ext/wxt.config.ts) before loading the extension.
 
 The root [`gulpfile.ts`](../../gulpfile.ts) defines the `check`, `test` and `test:browser:phase2a` workflows. Run `bun run gulp --tasks` to see their steps.
 
@@ -132,7 +132,7 @@ Without a complete Redis configuration, rate limits use bounded in-memory counte
 
 ### 4.3 Vercel Build Configuration
 
-- Set Vercel **Root Directory** to `apps/web` (`README.md`, `infra/vercel/project.json`).
+- Set Vercel **Root Directory** to `apps/web` as defined in the [project configuration](../../infra/vercel/project.json).
 - Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts), which selects the API origin and invokes `bun run package:ext` at the workspace root. That builds the WXT extension, then runs `package-extension.ts` to validate it and generate `artifacts/lingora-extension.zip`. The Next.js download route reads the ZIP at build time and serves it at `/lingora-extension.zip`.
 - Release packaging rejects a non-HTTPS origin in every environment. For local testing, `bun run package:ext --dev` builds the extension and writes a separate archive under `apps/ext/.output/`. The public release archive is generated at build time and is not tracked.
 - Web typography loads the checked-in WOFF2 assets under `apps/web/public/fonts/`. Follow the included SIL Open Font License files when updating them.

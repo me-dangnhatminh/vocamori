@@ -1,60 +1,55 @@
 ---
-id: DOC-README-001
-title: Lingora Documentation Map & Conventions
-type: guide
+id: DOC-INDEX-001
+title: Tài liệu Lingora
+type: index
 status: draft
 owner: architecture-governance
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-13
 implementation_state: existing
 evidence_level: observed
-depends_on:
-  - DOC-INDEX-001
+depends_on: []
 related_docs:
   - DOC-AGENTS-001
-  - DOC-STATES-001
   - DOC-CONST-001
+  - DOC-TRACE-001
 ---
 
-# Bản Đồ Tài Liệu & Quy Ước (Documentation Guide)
+# Tài liệu Lingora
 
-Tệp này (`docs/README.md`) được liên kết trực tiếp từ [`README.md`](../README.md) ở gốc dự án và đóng vai trò cầu nối cho cả lập trình viên lẫn AI Coding Agent vào hệ thống tài liệu chuẩn AI-First của Lingora.
+[Chạy tại máy](../README.md) · [Hướng dẫn cho AI](../AGENTS.md)
 
-> **Điểm khởi đầu chính thức (Primary Entry Point)**: Mọi tác vụ tra cứu kiến trúc, yêu cầu nghiệp vụ, hợp đồng API và quy trình làm việc của AI Agent đều bắt đầu tại **[`docs/INDEX.md`](INDEX.md)** và **[`AGENTS.md`](../AGENTS.md)**.
+## Sản phẩm và tính năng
 
----
+- [Tầm nhìn và phạm vi](product/vision.md) · [Thuật ngữ](product/glossary.md)
+- [Yêu cầu và quy tắc nghiệp vụ](product/requirements.md)
+- [Đặc tả theo tính năng](features/) · [Mẫu đặc tả, kế hoạch và nhiệm vụ](features/_templates/)
+- [Đối chiếu yêu cầu với mã nguồn và kiểm thử](operations/traceability.md)
 
-## 1. Cấu trúc Hệ thống Tài liệu
+Trong mỗi `spec.md`, xem [`implementation_state`](standards/coding.md#implementation-state) để biết mức độ triển khai và **Known Gaps** để biết phần còn thiếu.
 
-| Thư mục / Tệp                                              | Mục đích                                                                                                                                                 | Tài liệu chính                                                          |
-| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| [`AGENTS.md`](../AGENTS.md)                                | Quy tắc bắt buộc cho AI Coding Agent (Mission, DoR/DoD, Ranh giới tự chủ)                                                                                | `DOC-AGENTS-001`                                                        |
-| [`docs/INDEX.md`](INDEX.md)                                | Sổ đăng ký tài liệu trung tâm, ma trận sở hữu nguồn sự thật (Source of Truth)                                                                            | `DOC-INDEX-001`                                                         |
-| [`docs/STATES.md`](STATES.md)                              | Trạng thái triển khai thực tế, giới hạn hiện tại và các hạng mục chưa hoàn tất                                                                           | `DOC-STATES-001`                                                        |
-| [`docs/constitution.md`](constitution.md)                  | Hiến chương kỹ thuật, nguyên tắc bất biến của Monorepo và quản trị AI                                                                                    | `DOC-CONST-001`                                                         |
-| [`docs/product/`](product/vision.md)                       | Tầm nhìn sản phẩm, từ điển thuật ngữ (`glossary.md`) và danh mục yêu cầu (`requirements.md`)                                                             | `DOC-PROD-001`..`003`                                                   |
-| [`docs/architecture/`](architecture/overview.md)           | Kiến trúc tổng thể (`overview.md`), mô hình dữ liệu (`data-model.md`) và các quyết định kiến trúc (`decisions/ADR-*.md`)                                 | `DOC-ARCH-001`..`002`, `ADR-001`..`007`                                 |
-| [`docs/standards/`](standards/coding.md)                   | Tiêu chuẩn lập trình (`coding.md`), kiểm thử (`testing.md`) và bảo mật (`security.md`)                                                                   | `DOC-STD-001`..`003`                                                    |
-| [`docs/contracts/`](contracts/README.md)                   | Hợp đồng giao tiếp máy đọc được: OpenAPI 3.1 (`openapi.yaml`), Extension Messages & Preferences JSON Schema                                              | `DOC-CONTRACT-001`                                                      |
-| [`docs/features/`](INDEX.md#4-feature-specification-index) | Đặc tả chi tiết từng tính năng (`FEAT-001` đến `FEAT-007`) kèm `plan.md`, `tasks.md` và `_templates/`                                                    | `FEAT-001`..`007`                                                       |
-| [`docs/operations/`](operations/runbook.md)                | Sổ tay vận hành (`runbook.md`), quy trình phát triển AI 13 bước (`ai-workflow.md`), truy vết (`traceability.md`) và sổ đăng ký xung đột (`conflicts.md`) | `DOC-OPS-001`, `DOC-WORKFLOW-001`, `DOC-TRACE-001`, `DOC-CONFLICTS-001` |
+## Kiến trúc và tiêu chuẩn
 
----
+- [Tổng quan hệ thống](architecture/overview.md) · [Quyết định kiến trúc](architecture/decisions/)
+- [Mô hình dữ liệu](architecture/data-model.md) · [Migrations](../supabase/migrations/) · [Kiểm thử SQL](../supabase/tests/)
+- [Lập trình](standards/coding.md) · [Kiểm thử](standards/testing.md) · [Bảo mật](standards/security.md)
 
-## 2. Quy ước Phân loại Bằng chứng (Evidence Level)
+## Hợp đồng giao tiếp
 
-Mọi tài liệu trong `docs/` đều phân biệt rõ 3 mức độ bằng chứng trong YAML frontmatter và nội dung:
+- [Danh mục hợp đồng](contracts/README.md) · [HTTP API](contracts/openapi.yaml)
+- [Thông điệp của tiện ích](contracts/extension-messages.schema.json) · [Tùy chọn người dùng](contracts/preferences.schema.json)
 
-1. **`observed` (Quan sát thực tế)**: Được xác nhận trực tiếp từ mã nguồn, tệp cấu hình, migration SQL hoặc bài kiểm thử tự động trong kho mã hiện tại.
-2. **`inferred` (Suy luận hợp lý)**: Được suy ra từ hành vi mã nguồn hoặc cấu trúc dữ liệu nhưng chưa có tài liệu phê duyệt chính thức.
-3. **`proposed` (Đề xuất)**: Quy tắc quản trị mới hoặc đề xuất cải tiến cho tương lai; **không** tự động coi là yêu cầu nghiệp vụ đã được phê duyệt lịch sử.
+## Mã nguồn
 
----
+- [Ứng dụng web](../apps/web/) · [Tiện ích Chrome](../apps/ext/)
+- [Logic dùng chung](../packages/shared/) · [Hệ thống thiết kế](../packages/ui/) · [Giao diện học tập](../packages/learning-ui/)
 
-## 3. Kiểm tra Chất lượng Tài liệu Tự động
+## Quản trị dự án
 
-Chạy lệnh sau từ thư mục gốc để kiểm tra toàn bộ YAML frontmatter, tính duy nhất của ID, trạng thái vòng đời và liên kết nội bộ:
+- [Hiến chương kỹ thuật](governance/constitution.md) · [Nguồn chuẩn theo lĩnh vực](governance/constitution.md#canonical-sources)
+- [Quy trình làm việc với AI](governance/ai-workflow.md) · [Xung đột và quyết định xử lý](governance/conflicts.md)
 
-```sh
-bun scripts/docs/validate-docs.ts
-```
+## Vận hành
+
+- [Phát triển, đóng gói và triển khai](operations/runbook.md)
+- [Các lệnh của workspace](../package.json) · [Kiểm tra tài liệu](../scripts/docs/validate-docs.ts)

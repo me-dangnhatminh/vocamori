@@ -87,3 +87,37 @@ Documented in `packages/ui/README.md` and tested in `packages/ui/tests/ui.test.t
    - All shared UI component classes in `packages/ui/src/styles/components.css` use the `.lg-` prefix (`.lg-btn`, `.lg-card`, `.lg-dialog`, etc.) to prevent class name collisions.
 3. **Accessibility (A11y) Defaults**:
    - Shared UI components use `React.forwardRef`, semantic ARIA attributes (`role="dialog"`, `aria-modal`, `aria-expanded`, `aria-selected`, `aria-current="page"`, `role="status"`, `role="alert"`), Escape key dismissal (`useEscapeKey`), and visible focus rings (`--color-focus-ring`).
+
+## Documentation metadata
+
+Use the [feature templates](../features/_templates/) or the [ADR template](../architecture/decisions/ADR-000-template.md) as examples. Every Markdown document under `docs/` and the root [agent instructions](../../AGENTS.md) carries YAML frontmatter.
+
+- Supply a stable, unique `id`, a descriptive `title`, `type`, accountable `owner`, `version` and `last_reviewed` date (`YYYY-MM-DD`).
+- Record document approval in `status`, delivery in `implementation_state` and the basis for claims in `evidence_level`. Keep gaps and open questions in the owning feature spec.
+- Use document IDs in the `depends_on` and `related_docs` lists. Use `[]` for an empty list. The [validator](../../scripts/docs/validate-docs.ts) builds the ID registry directly from these fields.
+- Make each document reachable from the [documentation hub](../README.md) through relative links. Directory links cover their contents, including new [features](../features/) and [decisions](../architecture/decisions/). Link to the [canonical owner](../governance/constitution.md#canonical-sources) for information that changes independently.
+- Run `bun run check:docs` from the repository root to check metadata, references, links and Markdown heading anchors.
+
+Use `DOC-*` for governance and reference material, `FEAT-*`, `PLAN-*` and `TASKS-*` for feature work and `ADR-*` for decisions. [Requirements](../product/requirements.md) own `REQ-*` and `BR-*`, feature specs own `AC-*`, and the [conflict register](../governance/conflicts.md) owns `CONFLICT-*`.
+
+### Lifecycle status
+
+- **`draft`**: Initial or bootstrap documentation awaiting formal human sign-off. All retrospective specs and governance docs generated during bootstrap default to `draft` unless backed by executable test/migration verification (`verified`).
+- **`in-review`**: Under active review by human maintainers.
+- **`approved`**: Explicitly approved by project maintainers as binding product/engineering policy.
+- **`implemented`**: Code implementation for a planned spec is complete, awaiting final verification.
+- **`verified`**: Backed by both implementation and automated test assertions in the repository.
+- **`superseded`**: Replaced by a newer document or ADR (must note superseding ID).
+
+### Implementation state
+
+- **`existing`**: Fully implemented in current repository code.
+- **`partial`**: Core functionality exists, but specific sub-features or edge cases remain incomplete (see **Known Gaps** in the owning spec).
+- **`planned`**: Specified for future development; not yet implemented.
+- **`unknown`**: Insufficient repository evidence to confirm implementation status.
+
+### Evidence level
+
+- **`observed`**: Directly verified from source code, SQL migrations, configuration, or automated tests.
+- **`inferred`**: Reasonably derived from code structure or naming, but not explicitly stated in existing docs or tests.
+- **`proposed`**: Recommended governance rule, workflow, or future improvement introduced during documentation bootstrap.

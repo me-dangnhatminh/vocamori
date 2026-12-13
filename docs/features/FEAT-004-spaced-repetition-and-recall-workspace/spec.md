@@ -168,4 +168,4 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 ## 20. Open Questions
 
-- None currently recorded for SM-2 parity.
+- Should Active Recall also mask inflected variants? See the [verification history](../../operations/traceability.md#verification-history).

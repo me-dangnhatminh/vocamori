@@ -4,34 +4,47 @@
  * Zero-dependency AI-first documentation governance & structural validator for Lingora.
  *
  * Verifies:
- * 1. Required documentation structure exists (AGENTS.md, CLAUDE.md, README.md, docs/INDEX.md, etc.).
+ * 1. Required documentation structure exists (AGENTS.md, CLAUDE.md, README.md, docs/README.md, etc.).
  * 2. Every Markdown document in docs/ and AGENTS.md has valid YAML frontmatter with required fields.
- * 3. Document IDs are globally unique and registered in docs/INDEX.md.
+ * 3. Frontmatter supplies unique IDs. The documentation hub reaches every governed document.
  * 4. Lifecycle status, implementation_state, and evidence_level use valid enum values.
  * 5. depends_on and related_docs reference valid existing Document IDs.
- * 6. Relative Markdown links resolve to existing files in the repository (allowing build-output directories like apps/ext/dist/).
+ * 6. Relative links and Markdown heading anchors resolve.
  * 7. JSON Schema contracts (extension-messages.schema.json, preferences.schema.json) parse as valid JSON,
  *    and preferences.schema.json matches ALLOWED_PREFERENCE_KEYS in packages/shared/src/preferences/index.ts.
  * 8. OpenAPI contract (openapi.yaml) covers all Next.js /api/** route files in apps/web/src/app/api/.
  * 9. Implementation and test file paths cited across docs/features/** and docs/operations/traceability.md exist on disk.
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve, relative } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, resolve, relative, sep } from 'node:path';
+
+// Workspace scripts use Node types. Bun supplies the Markdown parser at runtime.
+declare const Bun: {
+  markdown: {
+    render(
+      source: string,
+      callbacks: {
+        heading(text: string): string;
+        link(text: string, attributes: { href: string }): string;
+        image(text: string, attributes: { src: string }): string;
+      },
+    ): string;
+  };
+};
 
 const root = resolve(import.meta.dirname, '../..');
 const errors: string[] = [];
-const warnings: string[] = [];
 type Frontmatter = Record<string, string | string[]>;
 
 const REQUIRED_FILES = [
   'AGENTS.md',
   'CLAUDE.md',
   'README.md',
-  'docs/INDEX.md',
   'docs/README.md',
-  'docs/STATES.md',
-  'docs/constitution.md',
+  'docs/governance/constitution.md',
+  'docs/governance/ai-workflow.md',
+  'docs/governance/conflicts.md',
   'docs/product/vision.md',
   'docs/product/glossary.md',
   'docs/product/requirements.md',
@@ -46,8 +59,6 @@ const REQUIRED_FILES = [
   'docs/contracts/extension-messages.schema.json',
   'docs/contracts/preferences.schema.json',
   'docs/operations/runbook.md',
-  'docs/operations/ai-workflow.md',
-  'docs/operations/conflicts.md',
   'docs/operations/traceability.md',
 ];
 
@@ -127,21 +138,27 @@ function parseFrontmatter(content: string, filePath: string): Frontmatter | null
   return meta;
 }
 
-const governedMarkdownFiles = [resolve(root, 'AGENTS.md'), ...collectMarkdownFiles(resolve(root, 'docs'))];
+const governedMarkdownFiles = [resolve(root, 'AGENTS.md'), ...collectMarkdownFiles(resolve(root, 'docs'))].filter(
+  existsSync,
+);
 
 const docsById = new Map<string, string>();
-const metaByFile = new Map<string, { meta: Frontmatter; content: string }>();
+const metaByFile = new Map<string, Frontmatter>();
 
 for (const file of governedMarkdownFiles) {
   const relPath = relative(root, file).replaceAll('\\', '/');
   const content = readFileSync(file, 'utf8');
   const meta = parseFrontmatter(content, relPath);
   if (!meta) continue;
-  metaByFile.set(relPath, { meta, content });
+  metaByFile.set(relPath, meta);
 
   for (const key of REQUIRED_FRONTMATTER_KEYS) {
     if (!(key in meta)) {
       errors.push(`${relPath}: Missing frontmatter field '${key}'`);
+    } else if (key === 'depends_on' || key === 'related_docs') {
+      if (!Array.isArray(meta[key])) errors.push(`${relPath}: '${key}' must be a list of document IDs`);
+    } else if (typeof meta[key] !== 'string' || !meta[key].trim()) {
+      errors.push(`${relPath}: '${key}' must be a non-empty value`);
     }
   }
 
@@ -173,61 +190,102 @@ for (const file of governedMarkdownFiles) {
   }
 }
 
-// Check depends_on and related_docs IDs, and check registration in docs/INDEX.md
-const indexContent = existsSync(resolve(root, 'docs/INDEX.md'))
-  ? readFileSync(resolve(root, 'docs/INDEX.md'), 'utf8')
-  : '';
-
-for (const [relPath, { meta }] of metaByFile.entries()) {
-  if (meta.id && !indexContent.includes(`\`${meta.id}\``)) {
-    errors.push(`${relPath}: Document ID '${meta.id}' is not registered in docs/INDEX.md`);
-  }
-  for (const depId of Array.isArray(meta.depends_on) ? meta.depends_on : []) {
-    if (!docsById.has(depId)) {
-      errors.push(`${relPath}: depends_on references unknown Document ID '${depId}'`);
-    }
-  }
-  for (const relId of Array.isArray(meta.related_docs) ? meta.related_docs : []) {
-    if (!docsById.has(relId)) {
-      errors.push(`${relPath}: related_docs references unknown Document ID '${relId}'`);
+for (const [relPath, meta] of metaByFile) {
+  for (const key of ['depends_on', 'related_docs']) {
+    const ids = meta[key];
+    if (!Array.isArray(ids)) continue;
+    for (const id of ids) {
+      if (!docsById.has(id)) errors.push(`${relPath}: ${key} references unknown Document ID '${id}'`);
     }
   }
 }
 
-// Check relative Markdown links across README.md, CLAUDE.md, AGENTS.md, packages/*/README.md, and docs/**
-const allMarkdownToCheckLinks = [
+// Parse real links (including tables and references) without treating code examples as navigation.
+function readNavigation(file: string) {
+  const anchors = new Set<string>();
+  const links = new Set<string>();
+  const source = readFileSync(file, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+  Bun.markdown.render(source, {
+    heading(text) {
+      // GitHub preserves individual spaces as hyphens and numbers repeated headings.
+      const slug = text
+        .trim()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}_ -]/gu, '')
+        .replaceAll(' ', '-');
+      let anchor = slug;
+      for (let suffix = 1; anchors.has(anchor); suffix++) anchor = `${slug}-${suffix}`;
+      anchors.add(anchor);
+      return text;
+    },
+    link(text, { href }) {
+      links.add(href);
+      return text;
+    },
+    image(text, { src }) {
+      links.add(src);
+      return text;
+    },
+  });
+  return { anchors, links };
+}
+
+const markdownFiles = [
   ...governedMarkdownFiles,
   resolve(root, 'README.md'),
   resolve(root, 'CLAUDE.md'),
   resolve(root, 'packages/shared/README.md'),
   resolve(root, 'packages/ui/README.md'),
-];
+].filter(existsSync);
 
-for (const file of allMarkdownToCheckLinks) {
-  if (!existsSync(file)) continue;
-  const relPath = relative(root, file).replaceAll('\\', '/');
-  const raw = readFileSync(file, 'utf8');
-  const stripped = raw.replace(/```[\s\S]*?```/g, '');
-  const linkRegex = /\[[^\]]+\]\(([^)]+)\)/g;
-  for (const match of stripped.matchAll(linkRegex)) {
-    const rawTarget = match[1].trim();
-    if (
-      !rawTarget ||
-      rawTarget.startsWith('http://') ||
-      rawTarget.startsWith('https://') ||
-      rawTarget.startsWith('mailto:') ||
-      rawTarget.startsWith('#')
-    ) {
+const navigation = new Map(markdownFiles.map((file) => [file, readNavigation(file)]));
+const graph = new Map<string, Set<string>>();
+for (const [file, { links }] of navigation) {
+  const relPath = relative(root, file);
+  const destinations = new Set<string>();
+  graph.set(file, destinations);
+  for (const link of links) {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(link)) continue;
+    const [url, fragment = ''] = link.split('#', 2);
+    let path: string;
+    let anchor: string;
+    try {
+      path = decodeURIComponent(url.split('?')[0]);
+      anchor = decodeURIComponent(fragment);
+    } catch {
+      errors.push(`${relPath}: Invalid URL encoding in '${link}'`);
       continue;
     }
-    const [pathPart] = rawTarget.split('#');
-    if (!pathPart) continue;
-    const resolvedTarget = resolve(dirname(file), pathPart);
-    const relTarget = relative(root, resolvedTarget).replaceAll('\\', '/');
-    if (!existsSync(resolvedTarget) && !GENERATED_BUILD_PATHS.has(relTarget)) {
-      errors.push(`${relPath}: Broken relative link '${rawTarget}' -> ${relTarget}`);
+    const target = path ? resolve(dirname(file), path) : file;
+    const relTarget = relative(root, target).replaceAll('\\', '/');
+    if (!existsSync(target)) {
+      if (!GENERATED_BUILD_PATHS.has(relTarget))
+        errors.push(`${relPath}: Broken relative link '${link}' -> ${relTarget}`);
+      continue;
+    }
+
+    if (statSync(target).isDirectory()) {
+      // A directory link intentionally exposes its whole collection (features, ADRs, etc.).
+      for (const doc of governedMarkdownFiles) {
+        if (doc.startsWith(target + sep)) destinations.add(doc);
+      }
+      continue;
+    }
+    destinations.add(target);
+    const page = navigation.get(target);
+    if (anchor && page && !page.anchors.has(anchor)) {
+      errors.push(`${relPath}: Missing Markdown heading for '${link}'`);
     }
   }
+}
+
+// Set iteration visits newly discovered pages once, even when documents link back to each other.
+const reachable = new Set([resolve(root, 'docs/README.md')]);
+for (const file of reachable) {
+  for (const target of graph.get(file) ?? []) reachable.add(target);
+}
+for (const file of governedMarkdownFiles) {
+  if (!reachable.has(file)) errors.push(`${relative(root, file)}: Unreachable from docs/README.md`);
 }
 
 // Validate JSON Schema files & verify preferences.schema.json against ALLOWED_PREFERENCE_KEYS
@@ -318,8 +376,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `[validate-docs] PASSED: Verified ${governedMarkdownFiles.length} governed Markdown documents (${docsById.size} unique IDs), relative links, JSON schemas, OpenAPI routes, and implementation/test file paths with 0 errors.`,
+  `[validate-docs] PASSED: Verified ${governedMarkdownFiles.length} governed Markdown documents (${docsById.size} unique IDs), navigation, links and anchors, JSON schemas, OpenAPI routes, and implementation/test file paths with 0 errors.`,
 );
-if (warnings.length > 0) {
-  for (const warn of warnings) console.warn(`  [warn] ${warn}`);
-}

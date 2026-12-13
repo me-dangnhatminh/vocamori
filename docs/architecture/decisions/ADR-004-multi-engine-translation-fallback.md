@@ -20,7 +20,7 @@ related_docs:
 
 ## 1. Decision Classification
 
-- **Decision Origin**: `explicitly-documented` (documented in `README.md`, `PopupMarkup.tsx`, and tested in `learning-center-api.test.ts` & `extension.test.ts`)
+- **Decision Origin**: `explicitly-documented` (documented in the [translation spec](../../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md), `PopupMarkup.tsx`, and tested in `learning-center-api.test.ts` & `extension.test.ts`)
 - **Status**: `verified`
 - **Date Recorded**: 2026-10-27
 

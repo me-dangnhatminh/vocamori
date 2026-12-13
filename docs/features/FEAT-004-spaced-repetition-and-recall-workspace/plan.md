@@ -13,7 +13,6 @@ depends_on:
 related_docs:
   - TASKS-004
   - DOC-CONFLICTS-001
-  - DOC-STATES-001
 ---
 
 # PLAN-004: FEAT-004 Remediation Plan
