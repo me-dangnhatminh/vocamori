@@ -16,7 +16,8 @@ import {
   saveContentPreferences,
 } from '../../features/preferences/client';
 import { sendRuntimeMessageWithCallback as sendMessage } from '../../platform/messaging';
-import { openHistory, openPractice, type HistoryCue, type PracticeMode } from './drawers';
+import { openHistory, type HistoryCue, type PracticeMode } from './drawers';
+import { openPractice } from './practice-view';
 import { createPracticePlayback } from './practice-playback';
 import { createPlayerControls, playerButtonStyle } from './player-controls';
 import { createStudyPanel } from './study-panel';
@@ -212,7 +213,11 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     { passive: false },
   );
   drawer.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') event.stopPropagation();
+    // Handle lesson shortcuts before isolating the event from the YouTube player.
+    if (event.key !== 'Escape') {
+      handleShortcut(event);
+      event.stopPropagation();
+    }
   });
 
   function getVideoElement() {
@@ -313,8 +318,9 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     }
     host.style.display = 'flex';
     integrated = controls.mount(activePlayer);
-    hud.hidden = integrated && !toolsOpen && activeDrawerTab === 'none';
     const docked = panel.mount(activePlayer, uiLanguage);
+    panelTools.hidden = integrated || !docked;
+    hud.hidden = (integrated || docked) && !toolsOpen;
     if (host.getAttribute('data-docked') !== String(docked)) {
       host.setAttribute('data-docked', String(docked));
       // ID references only resolve inside the same shadow root.
@@ -364,7 +370,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         // Reconcile missed DOM updates and track delays even on a quiet page.
         if (video !== activeVideo || player.classList.contains('ad-showing')) return;
         playback.tick();
-        if (transcript.length || !liveCue || renderedCaption(player) !== lastSource) scheduleScan();
+        // An unchanged timestamped segment needs no player layout or DOM scan.
+        // The observer still catches native CC updates and control replacement.
+        if (transcript.length) {
+          const line = lineAt(transcript, video.currentTime);
+          if (line?.time !== liveCue?.time || line?.source !== liveCue?.source) scheduleScan();
+        } else if (!liveCue || renderedCaption(player) !== lastSource) scheduleScan();
       },
       listenerOptions,
     );
@@ -372,6 +383,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       'seeking',
       () => {
         listening.onSeek();
+        if (playback.onSeeking()) exerciseView?.suspend();
         externalSeek = true;
         replayRange = true;
         if (transcript.length) scheduleScan();
@@ -594,7 +606,15 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
 
   function closeDrawer() {
-    if (practiceCue && returnTime !== undefined && isCurrentPlayer() && !activeVideo?.ended) seek(returnTime);
+    if (
+      practiceCue &&
+      returnTime !== undefined &&
+      activeVideo &&
+      returnTime > activeVideo.currentTime &&
+      isCurrentPlayer() &&
+      !activeVideo.ended
+    )
+      seek(returnTime);
     returnTime = undefined;
     resetDrawer();
     applySubtitleMode();
@@ -609,12 +629,9 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       closeDrawer();
       return;
     }
-    const opener = activeDrawerTab === 'shadowing' ? btnShadow : btnDictate;
     const prior = practiceCue;
     showDrawer('transcript');
-    if (host.getAttribute('data-docked') === 'true') {
-      historyView?.focusLine(prior);
-    } else if (!opener.hidden) opener.focus?.({ preventScroll: true });
+    historyView?.focusLine(prior);
   }
 
   const drawerOptions = {
@@ -622,6 +639,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     language: () => uiLanguage,
     current: () => liveCue,
     replay: playLine,
+    save: saveLine,
     pause: () => {
       playback.hold();
       getVideoElement()?.pause?.();
@@ -647,6 +665,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     search: historySearch,
     captionState: captions.state,
     enableSubtitles: requestCaptions,
+    toolsOpen: () => toolsOpen,
     transcript: () => ({
       status: automatic.reading() ? ('loading' as const) : transcriptStatus,
       count: transcript.length,
@@ -877,6 +896,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         refreshHudState();
       });
     }
+    drawer.children[0]!.append(panelTools);
     applySubtitleMode();
     refreshHudState();
     if (!liveCue) showCaptionGap();
@@ -970,12 +990,15 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     () => (practiceCue ? backToLesson() : toggleDrawer('transcript')),
     () => activeDrawerTab === 'transcript',
   );
-  const saving = new WeakSet<HistoryCue>();
   let saveFeedback: { cue: HistoryCue; error: string; label: string } | null = null;
-  const btnSaveSentence = makeHudBtn('Save line', 'Save this caption to Sentences', () => {
-    const selected = practiceCue ?? liveCue;
-    if (!selected || selected.saved || saving.has(selected)) return;
-    saving.add(selected);
+  const btnSaveSentence = makeHudBtn('Save line', 'Save this caption to Sentences', () =>
+    saveLine(practiceCue ?? liveCue),
+  );
+  function saveLine(selected: HistoryCue | null) {
+    if (!selected || selected.saved || selected.saveState === 'pending') return;
+    selected.saveState = 'pending';
+    historyView?.();
+    exerciseView?.sync();
     refreshHudState();
     const source = selected.source;
     const sourceLang = sourceLanguage;
@@ -990,12 +1013,14 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       videoId === activeVideoId &&
       player === activePlayer;
     const showResult = (response: { error?: unknown; pending?: unknown }) => {
-      saving.delete(selected);
       if (!stillSameVideo()) return;
-      if (!response.error) {
+      if (response.error) selected.saveState = 'failed';
+      else {
+        delete selected.saveState;
         selected.saved = true;
-        historyView?.();
       }
+      historyView?.();
+      exerciseView?.sync();
       if (selected !== (practiceCue ?? liveCue)) return;
       const error = typeof response.error === 'string' ? response.error : '';
       const feedback = {
@@ -1039,7 +1064,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
           else showResult({ error: 'Translation unavailable' });
         },
       );
-  });
+  }
   const btnStudio = makeHudBtn('Studio', 'Open in Lingora Studio', () => {
     resetCaptureIfNeeded();
     const videoId = activeVideoId;
@@ -1074,10 +1099,23 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     );
   });
 
+  function returnFromTools() {
+    if (integrated) controls.focus();
+    else if (!panelTools.hidden) panelTools.focus?.({ preventScroll: true });
+    else btnTools.focus?.({ preventScroll: true });
+  }
   const btnTools = makeHudBtn('', '', () => {
     toolsOpen = !toolsOpen;
-    if (!toolsOpen && integrated && activeDrawerTab === 'none') controls.focus();
+    if (!toolsOpen) returnFromTools();
     hud.scrollLeft = 0;
+  });
+  const panelTools = document.createElement('button');
+  panelTools.type = 'button';
+  panelTools.className = 'hud-btn panel-tools';
+  panelTools.setAttribute('data-icon', 'tools');
+  panelTools.addEventListener('click', () => {
+    btnTools.click();
+    if (toolsOpen) btnTools.focus({ preventScroll: true });
   });
   btnTools.setAttribute('data-control', 'tools');
   function setLabel(button: HTMLButtonElement, label: string) {
@@ -1096,11 +1134,15 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     const view = toolsOpen ? 'tools' : practiceCue ? 'exercise' : activeDrawerTab === 'transcript' ? 'lesson' : 'watch';
     if (hud.getAttribute('data-view') !== view) {
       hud.setAttribute('data-view', view);
+      historyView?.();
       hud.scrollLeft = 0;
     }
     hud.setAttribute('data-gap', String(!liveCue));
     hud.setAttribute('data-quiet', String(view === 'watch' && !collapsed));
     const controlsTitle = toolsOpen ? (vi ? 'Quay lại' : 'Back') : vi ? 'Tốc độ và phụ đề' : 'Playback and captions';
+    panelTools.title = controlsTitle;
+    panelTools.setAttribute('aria-label', controlsTitle);
+    panelTools.setAttribute('aria-expanded', String(toolsOpen));
     btnTools.title = controlsTitle;
     btnTools.setAttribute('aria-label', controlsTitle);
     btnTools.setAttribute('aria-expanded', String(toolsOpen));
@@ -1114,7 +1156,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     };
     const selected = practiceCue ?? liveCue;
     if (saveFeedback?.cue !== selected) saveFeedback = null;
-    const savingLine = !!selected && saving.has(selected);
+    const savingLine = !!selected && selected.saveState === 'pending';
     btnSaveSentence.disabled = savingLine || !!selected?.saved;
     const saveLabel = saveFeedback
       ? ui(saveFeedback.label)
@@ -1171,7 +1213,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
               : 'Learn',
         vi ? 'Học trực tiếp trên YouTube' : 'Learn on YouTube',
       ],
-      [btnSaveSentence, '', saveFeedback?.error || 'Save this caption to Sentences'],
+      [btnSaveSentence, '', saveFeedback?.error ? 'Save failed' : 'Save this caption to Sentences'],
       [btnStudio, 'Studio', 'Open in Lingora Studio'],
     ] as const) {
       if (label) setLabel(button, ui(label));
@@ -1309,7 +1351,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     return cueHistory.some((line) => !!(line.drafts?.dictation || line.drafts?.shadowing));
   }
   function sourceStatus(vi: boolean) {
-    if (saveFeedback) return ui(saveFeedback.error || saveFeedback.label);
+    if (saveFeedback) return ui(saveFeedback.label);
     if (automatic.busy() || trackRequest || transcriptStatus === 'loading')
       return vi ? 'Đang tìm phụ đề…' : 'Finding captions…';
     if (transcript.length)
@@ -1335,9 +1377,10 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         practicing: !!practiceCue || !!armedMode,
         hasCue: !!selected,
         saved: !!selected?.saved,
-        saving: !!selected && saving.has(selected),
+        saving: !!selected && selected.saveState === 'pending',
         source: !automatic.manual() ? 'auto' : transcriptStatus === 'off' ? 'cc' : 'transcript',
         sourceStatus: sourceStatus(vi),
+        notice: !!saveFeedback || automatic.busy() || !!trackRequest,
         language: sourceLanguage,
         target: targetLanguage,
         mode: subtitleMode,
@@ -1356,6 +1399,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     },
     lesson: () => (activeDrawerTab === 'none' ? showDrawer('transcript') : closeDrawer()),
     replay: replayCurrentCue,
+    neighbor: seekNeighbor,
     save: () => btnSaveSentence.click(),
     mode: selectSubtitleMode,
     rate: (value) => {
@@ -1493,65 +1537,73 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   window.addEventListener?.('orientationchange', scheduleLayout, { ...eventOptions, passive: true });
   window.addEventListener?.('hashchange', scheduleScan, eventOptions);
 
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if (controls.open() || !enabled || collapsed || !activePlayer || host.style.display === 'none') return;
-      const targets = [
-        ...(typeof event.composedPath === 'function' ? event.composedPath() : [event.target]),
-        document.activeElement,
-      ];
-      if (event.key === 'Escape' && toolsOpen && (targets.includes(hud) || targets.includes(drawer))) {
-        event.preventDefault();
-        event.stopPropagation();
-        toolsOpen = false;
-        refreshHudState();
-        updateOverlayLayout();
-        if (hud.hidden) controls.focus();
-        else btnTools.focus?.({ preventScroll: true });
-        return;
-      }
-      if (event.key === 'Escape' && activeDrawerTab !== 'none' && (targets.includes(drawer) || targets.includes(hud))) {
-        event.preventDefault();
-        event.stopPropagation();
-        backToLesson();
-        return;
-      }
-      if (
-        targets.some((target) => {
-          if (!target || typeof target !== 'object') return false;
-          const element = target as HTMLElement;
-          return (
-            element.isContentEditable ||
-            ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) ||
-            Boolean(
-              typeof element.closest === 'function' &&
-              element.closest("input,textarea,select,[contenteditable]:not([contenteditable='false'])"),
-            )
-          );
-        })
-      )
-        return;
-      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented || event.repeat)
-        return;
-      const key = String(event.key || '').toLowerCase();
-      if (key === 'c' && event.isTrusted && !event.shiftKey) {
-        preferNative();
-        return;
-      }
-      if (box.classList.contains('off') && !(key === 's' && (practiceCue || cueHistory.length))) return;
-      if (key === 'a') seekNeighbor(-1);
-      else if (key === 's') replayCurrentCue();
-      else if (key === 'd') seekNeighbor(1);
-      else if (key === 'q') toggleAutoPause();
-      else if (key === 'r') {
-        explicitSeek = false;
-        loopSubtitle = !loopSubtitle;
-        refreshHudState();
-      } else if (key === 'b') cycleSubtitleMode();
-    },
-    eventOptions,
-  );
+  document.addEventListener('keydown', handleShortcut, eventOptions);
+  function handleShortcut(event: KeyboardEvent) {
+    if (
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.defaultPrevented ||
+      controls.open() ||
+      !enabled ||
+      collapsed ||
+      !activePlayer ||
+      host.style.display === 'none'
+    )
+      return;
+    const targets = [
+      ...(typeof event.composedPath === 'function' ? event.composedPath() : [event.target]),
+      document.activeElement,
+    ];
+    if (event.key === 'Escape' && toolsOpen && (targets.includes(hud) || targets.includes(drawer))) {
+      event.preventDefault();
+      event.stopPropagation();
+      toolsOpen = false;
+      refreshHudState();
+      updateOverlayLayout();
+      returnFromTools();
+      return;
+    }
+    if (event.key === 'Escape' && activeDrawerTab !== 'none' && (targets.includes(drawer) || targets.includes(hud))) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!historyView?.dismissSearch()) backToLesson();
+      return;
+    }
+    if (
+      targets.some((target) => {
+        if (!target || typeof target !== 'object') return false;
+        const element = target as HTMLElement;
+        return (
+          element.isContentEditable ||
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) ||
+          Boolean(
+            typeof element.closest === 'function' &&
+            element.closest("input,textarea,select,[contenteditable]:not([contenteditable='false'])"),
+          )
+        );
+      })
+    )
+      return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat) return;
+    const key = String(event.key || '').toLowerCase();
+    if (key === 'c' && event.isTrusted && !event.shiftKey) {
+      preferNative();
+      return;
+    }
+    if (box.classList.contains('off') && !(key === 's' && (practiceCue || cueHistory.length))) return;
+    if (!['a', 's', 'd', 'q', 'r', 'b'].includes(key) || (practiceCue && key !== 's')) return;
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    if (key === 'a') seekNeighbor(-1);
+    else if (key === 's') replayCurrentCue();
+    else if (key === 'd') seekNeighbor(1);
+    else if (key === 'q') toggleAutoPause();
+    else if (key === 'r') {
+      explicitSeek = false;
+      loopSubtitle = !loopSubtitle;
+      refreshHudState();
+    } else if (key === 'b') cycleSubtitleMode();
+  }
 
   const unsubscribeStorage = onStorageChanged((changes, area) => {
     if (area !== 'sync') return;
@@ -1970,7 +2022,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         language: targetLanguage,
         engine: captionEngine,
       },
-      (response, transportError) => {
+      (response) => {
         if (
           historyEntry.request !== currentRequest ||
           translationVersion !== translationGeneration ||
@@ -1981,8 +2033,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         )
           return;
         const translation = typeof response.translation === 'string' ? response.translation : '';
-        const failure =
-          !transportError && typeof response.error === 'string' ? response.error : 'Translation unavailable';
+        const failure = 'Translation unavailable';
         historyEntry.translation = translation || failure;
         historyEntry.translationError = !translation;
         historyView?.();

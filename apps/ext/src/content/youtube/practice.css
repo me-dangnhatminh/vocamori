@@ -1,0 +1,324 @@
+.practice-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--color-study-line-strong);
+  border-radius: 10px;
+  background: var(--color-study-surface);
+  color: var(--color-study-text);
+  font: 14px/1.4 var(--font-fallback);
+  resize: none;
+}
+.practice-input::placeholder {
+  color: var(--color-study-secondary);
+}
+.practice-input-row button {
+  border-radius: 10px;
+  min-width: 78px;
+  font-size: 13px;
+}
+.dictation-row .practice-input,
+.dictation-row .cue-mask {
+  grid-area: 1 / 1;
+  height: auto;
+  min-width: 0;
+  min-height: calc(3lh + 22px);
+  max-height: calc(6lh + 22px);
+  padding: 10px 12px;
+  font:
+    500 17px/1.65 ui-monospace,
+    monospace;
+  letter-spacing: 0.35px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: none;
+}
+.cue-mask {
+  pointer-events: none;
+  user-select: none;
+  border: 1px solid transparent;
+  overflow: hidden;
+  clip-path: inset(4px 1px);
+  color: var(--color-study-accent-hover);
+  z-index: 1;
+}
+.mask-prefix {
+  visibility: hidden;
+}
+.dictation-row .practice-input {
+  caret-color: var(--color-study-accent-hover);
+}
+.practice-result:empty {
+  display: none;
+}
+.diff-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.diff-chip {
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+:host([data-theme='light']) .diff-close {
+  background: var(--primitive-warning-soft);
+  color: var(--primitive-warning);
+}
+:host([data-theme='light']) :is(.diff-wrong, .diff-missing, .diff-extra) {
+  background: var(--color-danger-soft);
+  color: var(--primitive-danger);
+}
+.diff-close {
+  background: #603b19;
+  color: #fde68a;
+}
+.diff-wrong,
+.diff-missing,
+.diff-extra {
+  background: #5b282e;
+  color: #fecaca;
+}
+.turn-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--color-study-accent-hover);
+  order: -6;
+}
+.turn-status::before {
+  content: '';
+  display: block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.turn-status:is([data-phase='limit'], [data-phase='missing'], [data-phase='paused']) {
+  color: var(--color-study-secondary);
+}
+.turn-status:is([data-phase='sample'], [data-phase='search'])::before {
+  width: 14px;
+  height: 13px;
+  border-radius: 0;
+  mask:
+    linear-gradient(#000 0 0) left center / 3px 7px no-repeat,
+    linear-gradient(#000 0 0) center / 3px 13px no-repeat,
+    linear-gradient(#000 0 0) right center / 3px 9px no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-status.counting {
+    position: relative;
+  }
+  .turn-status.counting::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -5px;
+    height: 2px;
+    background: var(--color-study-accent);
+    transform-origin: left;
+    animation: speaking-time var(--turn-duration) linear forwards;
+  }
+  @keyframes speaking-time {
+    to {
+      transform: scaleX(0);
+    }
+  }
+}
+
+.exercise {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px;
+}
+.turn-status {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dictation-prompt {
+  font-size: 14px;
+  color: var(--color-study-secondary);
+}
+.practice-input-row,
+.practice-actions,
+.voice-sample,
+.voice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.dictation-row {
+  align-items: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+.practice-input-row .active,
+.exercise .practice-next.active,
+.exercise .voice-next.active {
+  width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.practice-input-row .active:disabled {
+  background: var(--color-study-hover);
+  color: var(--color-study-secondary);
+  opacity: 1;
+}
+.exercise .practice-actions {
+  gap: 3px;
+}
+.practice-actions .hud-btn:not(.active) {
+  padding-inline: 7px;
+}
+.practice-actions .practice-next {
+  order: -2;
+}
+.practice-actions .practice-slow {
+  order: -1;
+}
+.practice-actions .practice-replay {
+  order: -2;
+}
+.practice-actions .practice-next.active {
+  order: -3;
+}
+.practice-actions .practice-skip {
+  color: var(--color-study-secondary);
+}
+.practice-actions :is(.practice-replay, .practice-slow),
+.voice-sample .hud-btn {
+  color: var(--color-study-accent-hover);
+  font-weight: 600;
+}
+.practice-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.practice-keys {
+  font-size: 12px;
+  color: var(--color-study-secondary);
+  text-align: center;
+}
+.practice-result {
+  display: grid;
+  gap: 8px;
+}
+.practice-result > .cue-trans:first-child {
+  color: var(--color-study-accent-hover);
+  font-weight: 600;
+}
+/* Keep the primary action at the same position after grading. */
+.exercise:not(.speaking) .practice-result {
+  order: 1;
+}
+.practice-keys {
+  order: 2;
+}
+.exercise:not(.speaking) .practice-actions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.exercise .practice-actions .hud-btn {
+  grid-column: span 2;
+  margin: 0;
+  padding-inline: 3px;
+}
+.exercise .practice-actions .practice-next {
+  grid-column: 1/-1;
+}
+.exercise[data-done='false'] .practice-actions :is(.practice-replay, .practice-slow) {
+  grid-column: span 3;
+  background: var(--color-study-hover);
+}
+.practice-result mark {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline 2px var(--color-study-accent);
+  text-underline-offset: 4px;
+  background: none;
+}
+.practice-next.active::after {
+  content: '↵';
+}
+
+.speaking > .cue-orig {
+  font-size: 20px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.speaking .model-translation {
+  font-size: 15px;
+  margin-top: -8px;
+}
+.voice-sample .model-play {
+  order: -1;
+}
+.voice-sample .hud-btn {
+  background: var(--color-study-hover);
+}
+.voice {
+  border-top: 1px solid var(--color-study-line);
+  padding-top: 12px;
+  gap: 5px;
+}
+.voice p {
+  width: 100%;
+  margin: 4px 6px;
+  color: var(--color-study-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  order: 3;
+}
+.voice .voice-record:not([aria-pressed='true']) {
+  background: var(--color-study-accent-soft);
+  color: var(--color-study-accent-hover);
+}
+.voice-record[aria-pressed='true'] {
+  background: var(--primitive-danger);
+  color: var(--primitive-white);
+}
+.voice-auto {
+  justify-self: center;
+}
+.voice-auto[aria-pressed='false'] {
+  color: var(--color-study-secondary);
+}
+:host([data-dock='below']) .exercise {
+  max-width: 660px;
+  margin: auto;
+}
+@container (max-width:360px) {
+  .exercise {
+    gap: 10px;
+    padding: 12px;
+  }
+  .exercise .hud-btn {
+    font-size: 12px;
+  }
+}
+@container (max-height:320px) {
+  .exercise {
+    padding: 8px;
+    gap: 6px;
+  }
+  .exercise .dictation-row :is(.practice-input, .cue-mask) {
+    font-size: 15px;
+    min-height: calc(2lh + 14px);
+    max-height: calc(3lh + 14px);
+    padding: 6px;
+  }
+  .dictation-prompt,
+  .practice-keys {
+    display: none;
+  }
+}

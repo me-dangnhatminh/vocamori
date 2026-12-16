@@ -558,6 +558,9 @@ ${startupLog}`,
   await pressKey(page, 'Escape', 27);
   assert.equal(await page.evaluate(`document.activeElement===${trigger} && ${menu}.hidden`), true);
   await openControls();
+  assert.equal(await page.evaluate(`${menu}.querySelector('.player-source').checkVisibility()`), false);
+  await activateMenuItem('.player-advanced summary');
+  await waitFor(() => page.evaluate(`${menu}.querySelector('.player-source').checkVisibility()`));
   await page.evaluate(`${menu}.querySelector('.player-source').focus()`);
   await pressKey(page, 'End', 35);
   await waitFor(
@@ -596,7 +599,8 @@ ${startupLog}`,
   await activateMenuItem('.player-learn');
   await waitFor(() =>
     page.evaluate(
-      `${menu}.hidden && !${automaticRoot}.querySelector('.hud').hidden && !!${automaticRoot}.querySelector('.drawer').offsetWidth`,
+      `${menu}.hidden && ${automaticRoot}.querySelector('.hud').hidden && !!${automaticRoot}.querySelector('.drawer').offsetWidth
+        && !${automaticRoot}.querySelector('.lesson-stats').offsetWidth && !${automaticRoot}.querySelector('.use-transcript').offsetWidth`,
     ),
   );
   await page.evaluate(`${automaticRoot}.querySelector('.drawer-close').click()`);
@@ -870,7 +874,11 @@ ${startupLog}`,
     ['Hello captured', 1],
     'History keeps focus and its filter across caption gaps',
   );
-  await page.evaluate(`${ytShadow}.querySelector('.history-item:not([hidden]) .hud-btn').click()`);
+  await pressKey(page, 'ArrowDown', 40);
+  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.classList.contains('cue-row')`), true);
+  await pressKey(page, 'Tab', 9);
+  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.dataset.icon`), 'dictate');
+  await pressKey(page, 'Enter', 13);
   assert.equal(await page.evaluate(`${ytShadow}.activeElement?.tagName`), 'TEXTAREA');
   await page.call('Input.insertText', { text: 'Hello cap' });
   assert.deepEqual(
@@ -897,14 +905,34 @@ ${startupLog}`,
     ['Hello captured subtitle', true, true],
     'Dictation pins the selected history line as new captions arrive',
   );
+  const primaryTop = await page.evaluate(
+    `${ytShadow}.querySelector('.dictation-row button').getBoundingClientRect().top`,
+  );
   await pressKey(page, 'Enter', 13);
   await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.practice-result').textContent.includes('100%')`));
+  assert.equal(
+    await page.evaluate(`${ytShadow}.querySelector('.practice-next').getBoundingClientRect().top`),
+    primaryTop,
+    'Checking a short line keeps Next at the same position as Check',
+  );
   await page.evaluate(`${ytShadow}.querySelector('.practice-reveal').click()`);
   assert.equal(await page.evaluate(`${ytShadow}.activeElement?.value`), '');
   await pressKey(page, 'Escape', 27);
-  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.dataset.control`), 'dictate');
+  assert.equal(
+    await page.evaluate(`${ytShadow}.activeElement?.classList.contains('cue-row')`),
+    true,
+    'Escape returns to the selected line so it can be replayed by keyboard',
+  );
   assert.equal(await page.evaluate(`${ytShadow}.querySelector('.cue-badge:not([hidden])').textContent`), '100%');
   assert.equal(await page.evaluate(`${ytShadow}.querySelector('.history-search').value`), 'Hello captured');
+  await pressKey(page, 'Escape', 27);
+  assert.equal(
+    await page.evaluate(
+      `${ytShadow}.activeElement?.classList.contains('find-line') && ${ytShadow}.querySelector('.history-search').hidden`,
+    ),
+    true,
+    'A second Escape leaves search before closing the lesson',
+  );
   await pressKey(page, 'Escape', 27);
   await waitFor(() =>
     page.evaluate('!document.querySelector("#movie_player video").classList.contains("lingora-lesson-video")'),
@@ -989,6 +1017,26 @@ ${startupLog}`,
   await page.call('Emulation.clearDeviceMetricsOverride');
   console.log('PASS: YouTube lesson moves beside and below the video, restores drafts and minimizes to native CC.');
 
+  await setCaption(
+    28,
+    "It's nearly eight o'clock. " + 'The twenty-one flowers are turning toward the light. '.repeat(5),
+  );
+  await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.original').textContent.includes('twenty-one')`));
+  await page.evaluate(`${ytShadow}.querySelector('[data-control=history]').click()`);
+  await waitFor(() => page.evaluate(`!!${panelHost}`));
+  await page.evaluate(`${lesson}.querySelector('.mode-write').click()`);
+  await page.call('Input.insertText', { text: "It's nearly eight o'clock. The twenty-one flowers are turning" });
+  assert.equal(
+    await page.evaluate(`(() => {
+    const input=${lesson}.activeElement, mask=${lesson}.querySelector('.cue-mask');
+    const a=input.getBoundingClientRect(), b=mask.getBoundingClientRect();
+    return b.height>120 && ['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)
+      && mask.querySelector('.mask-remaining').textContent.includes('•');
+  })()`),
+    true,
+    'Multiline dots remain inside the editable textarea',
+  );
+  await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
   await setCaption(30, 'Listen to this');
   await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.original').textContent.includes('Listen to this')`));
   await page.evaluate(`${ytShadow}.querySelector('[data-control=history]').click()`);
@@ -1041,7 +1089,12 @@ ${startupLog}`,
     watch.append(description);
     ${ytShadow}.querySelector('[data-control=history]').click();
   })()`);
+  // There is already retained history. A brief gap must not add another header row.
   const useTranscript = `${lesson}.querySelector('.use-transcript')`;
+  await waitFor(() => page.evaluate(`!!${panelHost} && !!${lesson}.querySelector('.panel-tools')?.offsetWidth`));
+  assert.equal(await page.evaluate(`${useTranscript}.hidden`), true);
+  await page.evaluate(`${lesson}.querySelector('.panel-tools').focus()`);
+  await pressKey(page, 'Enter', 13);
   await waitFor(() => page.evaluate(`!!${panelHost} && !!${useTranscript}?.offsetWidth`));
   await page.evaluate(`${useTranscript}.focus()`);
   await pressKey(page, 'Enter', 13);
@@ -1096,6 +1149,9 @@ ${startupLog}`,
     ),
   );
   const studio = await cdp(studioTarget.webSocketDebuggerUrl);
+  // Focus reconnects Studio to the Extension and can reload the transcript.
+  // Activate the tab before selecting a word, as a learner would.
+  await studio.call('Page.bringToFront');
   await waitFor(() => studio.evaluate('document.body?.innerText.includes("Hello captured subtitle")'));
   const text = await studio.evaluate('document.body.innerText');
   assert.match(text, /Partial captions captured on YouTube/);
@@ -1123,6 +1179,7 @@ ${startupLog}`,
     const button = [...document.querySelectorAll(".transcript-list .lc-lookup-token")].find(button => button.textContent === "Hello");
     if (!button) throw new Error("Studio transcript lookup control unavailable");
     button.scrollIntoView({ block: "nearest", behavior: "instant" });
+    button.focus({ preventScroll: true });
     button.click();
   })()`);
   try {
@@ -1166,7 +1223,7 @@ ${startupLog}`,
     !(await words()).some((entry) => entry.word.toLowerCase() === 'hello'),
     "Changing Studio's Deck does not save a word",
   );
-  await studio.call('Page.bringToFront');
+  assert.equal(await studio.evaluate('document.hasFocus()'), true, 'Studio is active for the keyboard save');
   await studio.evaluate('document.querySelector(".lc-word-popover select").focus()');
   await pressKey(studio, 'Tab', 9);
   assert.equal(await studio.evaluate('document.activeElement.matches(".lc-word-save:focus-visible")'), true);
@@ -1916,14 +1973,18 @@ ${startupLog}`,
     });
   })()`);
   assert.equal(bridgeOwner, session.userId, 'Web bridge must recover the owning session after worker restart');
+  // The worker removes the local operation after the server confirms deletion.
+  // Observe both commits within the same deadline.
+  const pendingDeletions = () =>
+    panel.evaluate('(async()=> (await chrome.storage.local.get("pendingUndoDeletions")).pendingUndoDeletions || [])()');
   await waitFor(
-    async () => !(await words()).some((entry) => entry.id === item.id),
+    async () =>
+      !(await words()).some((entry) => entry.id === item.id) &&
+      !(await pendingDeletions()).some((entry) => entry.id === staged.operation.id),
     12000,
-    'worker timer to commit the recovered Undo operation',
+    'worker timer to commit the recovered Undo operation and clear its local record',
   );
-  const pending = await panel.evaluate(
-    '(async()=> (await chrome.storage.local.get("pendingUndoDeletions")).pendingUndoDeletions || [])()',
-  );
+  const pending = await pendingDeletions();
   assert.equal(
     pending.some((entry) => entry.id === staged.operation.id),
     false,

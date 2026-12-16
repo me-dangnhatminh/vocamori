@@ -31,6 +31,7 @@ interface MenuState {
   saving: boolean;
   source: Source;
   sourceStatus: string;
+  notice: boolean;
   language: string;
   target: string;
   mode: SubtitleLanguageMode;
@@ -46,6 +47,7 @@ interface Actions {
   toggle: () => void;
   lesson: () => void;
   replay: () => void;
+  neighbor: (direction: 1 | -1) => void;
   save: () => void;
   source: (value: Source) => void;
   language: (value: string) => void;
@@ -83,6 +85,9 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     });
     return btn;
   }
+  const advanced = element('details', 'player-advanced');
+  const summary = element('summary', '');
+  advanced.append(summary);
   function setting<T extends string>(id: string, values: readonly T[], change: (value: T) => void) {
     const label = element('label', 'player-option');
     const text = element('span', '');
@@ -94,7 +99,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       return opt;
     });
     label.append(text, select);
-    settings.append(label);
+    (id === 'mode' ? settings : advanced).append(label);
     select.addEventListener('change', (event) => {
       const value = values.find((item) => item === select.value);
       if (!event.isTrusted || !value || !actions.available()) return;
@@ -143,14 +148,11 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
   const language = setting('language', ['en', 'vi'] as const, actions.language);
   const source = setting('source', ['auto', 'cc', 'transcript'] as const, actions.source);
   const mode = setting('mode', SUBTITLE_LANGUAGE_MODES, actions.mode);
-  const speedRow = element('div', 'player-rate');
-  speedRow.setAttribute('role', 'group');
-  const speeds = SUBTITLE_SPEED_OPTIONS.map((rate) => {
-    const item = button('player-speed', () => actions.rate(rate));
-    item.textContent = rate + '×';
-    speedRow.append(item);
-    return item;
-  });
+  const speeds = SUBTITLE_SPEED_OPTIONS.map(String);
+  const speed = setting('speed', speeds, (value) => actions.rate(Number(value)));
+  const rates = Object.fromEntries(speeds.map((value) => [value, value + '×']));
+  const previousLine = button('player-prev', () => actions.neighbor(-1), 'prev');
+  const nextLine = button('player-next', () => actions.neighbor(1), 'next');
   const pause = button('player-pause', actions.pause, 'pause');
   pause.setAttribute('role', 'switch');
   const more = button(
@@ -162,8 +164,9 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     'tools',
   );
   heading.append(name, power);
-  shortcuts.append(learn, replay, save);
-  settings.append(speedRow, pause, more);
+  shortcuts.append(learn, previousLine, replay, nextLine, save);
+  advanced.append(pause, more);
+  settings.append(advanced);
   menu.append(heading, shortcuts, settings, status);
   for (const type of ['click', 'dblclick', 'keydown', 'keyup', 'pointerdown', 'wheel'])
     menu.addEventListener(type, (e) => e.stopPropagation());
@@ -195,7 +198,11 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
         : vi
           ? 'Lưu câu'
           : 'Save line';
-    for (const item of [replay, save]) item.setAttribute('aria-label', item.title);
+    previousLine.hidden = nextLine.hidden = !s.lesson || s.practicing;
+    previousLine.title = vi ? 'Câu trước (A)' : 'Previous line (A)';
+    nextLine.title = vi ? 'Câu sau (D)' : 'Next line (D)';
+    summary.textContent = vi ? 'Ngôn ngữ và phát lại' : 'Language and playback';
+    for (const item of [replay, save, previousLine, nextLine]) item.setAttribute('aria-label', item.title);
     replay.disabled = !s.hasCue;
     save.disabled = !s.hasCue || s.saved || s.saving;
     save.setAttribute('aria-pressed', String(s.saved));
@@ -230,15 +237,19 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       multilingual: vi ? 'Đa ngôn ngữ' : 'Multilingual',
       blur: vi ? 'Làm mờ bản dịch' : 'Blur translation',
     });
-    speedRow.setAttribute('aria-label', vi ? 'Tốc độ phát' : 'Playback speed');
-    speeds.forEach((btn, i) => btn.setAttribute('aria-pressed', String(SUBTITLE_SPEED_OPTIONS[i] === s.rate)));
+    speed(vi ? 'Tốc độ phát' : 'Playback speed', String(s.rate), rates);
     pause.setAttribute('aria-checked', String(s.pause));
     pause.textContent = vi ? 'Tự dừng sau mỗi câu' : 'Pause after each line';
     more.textContent = vi ? 'Thêm công cụ' : 'More tools';
     const message = s.visible ? s.sourceStatus : vi ? 'Đã tắt cho video này' : 'Off for this video';
+    status.hidden = s.hasCue && !s.saving && !s.saved && !s.notice && !advanced.open;
     if (status.textContent !== message) status.textContent = message;
   }
-  return { menu, refresh, focus: () => (settings.hidden ? power : learn).focus({ preventScroll: true }) };
+  advanced.addEventListener('toggle', () => {
+    previous = undefined;
+    if (!menu.hidden) refresh();
+  });
+  return { menu, advanced, refresh, focus: () => (settings.hidden ? power : learn).focus({ preventScroll: true }) };
 }
 
 export function createPlayerControls(root: ShadowRoot, actions: Actions) {
@@ -248,6 +259,7 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
   function close(focus = false) {
     if (!popup || popup.menu.hidden) return;
     popup.menu.hidden = true;
+    popup.advanced.open = false;
     events?.abort();
     trigger?.setAttribute('aria-expanded', 'false');
     if (focus) trigger?.focus({ preventScroll: true });
@@ -276,7 +288,7 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
     document.addEventListener(
       'keydown',
       (event) => {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         close(true);

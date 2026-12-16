@@ -1,9 +1,13 @@
 import tokens from '@lingora/ui/tokens.css?inline';
 import { lucideIcon } from '../../ui/icons';
 import styles from './overlay.css?inline';
+import lessonStyles from './lesson.css?inline';
+import practiceStyles from './practice.css?inline';
 
 const glyphs = {
   search: 'search',
+  close: 'x',
+  check: 'squareCheck',
   play: 'play',
   volume: 'volume2',
   mic: 'mic',
@@ -29,4 +33,4 @@ const icons = Object.entries(glyphs)
       `:is([data-control="${control}"],[data-icon="${control}"])::before{content:"";mask:url("data:image/svg+xml,${encodeURIComponent(lucideIcon(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}") center/contain no-repeat}`,
   )
   .join('');
-export const YOUTUBE_OVERLAY_STYLES = tokens + styles + icons;
+export const YOUTUBE_OVERLAY_STYLES = tokens + styles + lessonStyles + practiceStyles + icons;

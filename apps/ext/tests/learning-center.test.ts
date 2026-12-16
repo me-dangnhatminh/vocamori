@@ -1684,7 +1684,7 @@ test('YouTube saved lines filter and practice exit return to the original viewin
   assert.equal(video.currentTime, 32);
 });
 
-function voiceFixture() {
+function voiceFixture(play?: () => Promise<void>) {
   const script = buildSync({
     stdin: {
       contents: `import {createRecorder} from './src/content/youtube/recorder';globalThis.rec=createRecorder(()=> 'en',()=>{},()=>true)`,
@@ -1716,13 +1716,15 @@ function voiceFixture() {
     navigator: { mediaDevices: devices },
     URL: { createObjectURL: () => 'blob:local', revokeObjectURL: () => revoked++ },
     Blob,
+    Error,
     Audio: class {
       src: string;
       constructor(src: string) {
         this.src = src;
       }
-      async play() {
+      play() {
         played++;
+        return play?.() ?? Promise.resolve();
       }
       pause() {}
     },
@@ -1763,7 +1765,7 @@ function voiceFixture() {
     status,
     compare,
     grant: () => grant({ getTracks: () => [{ stop: () => stops++ }] }),
-    deny: () => deny(new Error('denied')),
+    deny: (error = new Error('denied')) => deny(error),
     expire: () => expire(),
     counts: () => ({ grants, stops, revoked, played }),
   };
@@ -2451,4 +2453,192 @@ test('automatic recovery leaves another visible YouTube panel untouched and acce
   assert.equal(expanded, false);
   setCaption('Late original', 14);
   assert.equal(box.children[0].textContent, 'Late original');
+});
+
+test('scrubbing outside a practice sample pauses without moving its replay point or draft', () => {
+  const { open, video, find, setCaption, at } = practiceFixture('dictation');
+  setCaption('Far into a course', 9000);
+  open();
+  const input = find('practice-input');
+  input.value = 'Far';
+  input.listeners.input();
+  video.currentTime = 10;
+  video.listeners.seeking();
+  assert.equal(video.paused, true);
+  setCaption('', 10);
+  find('practice-replay').listeners.click();
+  assert.equal(video.currentTime, 9000);
+  video.listeners.seeking();
+  video.listeners.seeked();
+  assert.equal(video.paused, false);
+  assert.equal(input.value, 'Far');
+  at(9006.1);
+  assert.equal(video.paused, true);
+});
+
+test('scrubbing cancels the next-line search and an automatic speaking turn', () => {
+  const { open, video, find, setCaption, clock } = practiceFixture('shadowing');
+  open();
+  find('voice-auto').listeners.click();
+  setCaption('Another phrase', 15);
+  const late = clock().callback;
+  video.currentTime = 2;
+  video.listeners.seeking();
+  assert.equal(clock().ms, 0);
+  late();
+  assert.equal(find('voice-auto')['aria-pressed'], 'false');
+  assert.equal(video.paused, true);
+  assert.equal(find('cue-orig').textContent, 'First phrase');
+  find('voice-next').listeners.click();
+  setCaption('', 18);
+  find('voice-next').listeners.click();
+  video.listeners.seeking();
+  assert.equal(video.paused, false);
+  video.currentTime = 1;
+  video.listeners.seeking();
+  assert.equal(video.paused, true);
+  setCaption('Unrelated', 20);
+  assert.equal(find('cue-orig').textContent, 'Another phrase');
+});
+
+test('Shadowing cancellation discards pending permission and an active recording', async () => {
+  const voice = voiceFixture();
+  const cancel = voice.rec.panel.children.find((child) => child.classList.contains('voice-cancel'));
+  assert.equal(cancel.hidden, true);
+  const pending = voice.record.listeners.click({ isTrusted: true });
+  assert.equal(cancel.hidden, false);
+  await voice.record.listeners.click({ isTrusted: true });
+  assert.equal(voice.counts().grants, 1);
+  cancel.listeners.click();
+  voice.grant();
+  await pending;
+  assert.equal(voice.counts().stops, 1);
+  assert.equal(voice.record.disabled, false);
+  const second = voice.record.listeners.click({ isTrusted: true });
+  voice.grant();
+  await second;
+  assert.equal(cancel.hidden, false);
+  cancel.listeners.click();
+  await Promise.resolve();
+  assert.equal(voice.listen.hidden, true);
+  assert.equal(cancel.hidden, true);
+  assert.deepEqual(voice.counts(), { grants: 2, stops: 2, revoked: 0, played: 0 });
+});
+
+test('missing microphone offers text, and a late playback failure cannot replace the next listen', async () => {
+  let reject: (reason: Error) => void;
+  const voice = voiceFixture(() => new Promise<void>((_, failed) => (reject = failed)));
+  const pending = voice.record.listeners.click({ isTrusted: true });
+  voice.deny(Object.assign(new Error('no device'), { name: 'NotFoundError' }));
+  await pending;
+  assert.match(voice.status.textContent, /no microphone/i);
+  assert.equal(voice.compare.hidden, false);
+  const retry = voice.record.listeners.click({ isTrusted: true });
+  voice.grant();
+  await retry;
+  voice.expire();
+  await Promise.resolve();
+  voice.listen.listeners.click();
+  const stale = reject;
+  voice.listen.listeners.click();
+  voice.listen.listeners.click();
+  stale(new Error('stop'));
+  await Promise.resolve();
+  assert.equal(voice.listen.textContent, 'Stop');
+  reject(new Error('cannot play'));
+  await Promise.resolve();
+  assert.match(voice.status.textContent, /cannot play/i);
+  voice.rec.reset();
+  assert.equal(voice.counts().revoked, 1);
+});
+
+test('a retained line can be saved once without replaying it or leaving the current line', () => {
+  const { hud, drawer, video, messages, setCaption, find } = practiceFixture('dictation');
+  setCaption('A different line', 40);
+  hud.children[9].listeners.click();
+  assert.equal(find('use-transcript').hidden, true);
+  const tools = hud.children.find((node) => node['data-control'] === 'tools');
+  tools.listeners.click();
+  assert.equal(find('use-transcript').hidden, false);
+  tools.listeners.click();
+  assert.equal(find('use-transcript').hidden, true);
+  const list = find('history-list');
+  const older = list.children[1];
+  const control = older.children.find((element) => element.classList.contains('line-save'));
+  control.listeners.click();
+  control.listeners.click();
+  const saves = messages.filter((message) => message.type === 'save-caption-sentence');
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].timestampMs, 12000);
+  assert.equal(video.currentTime, 40);
+  assert.equal(control['aria-pressed'], 'true');
+  assert.equal(drawer.classList.contains('off'), false);
+  assert.equal(find('lesson-stats').hidden, true);
+  find('find-line').listeners.click();
+  assert.equal(find('lesson-stats').hidden, false);
+  find('saved-lines').listeners.click();
+  assert.deepEqual(
+    list.children.filter((row) => !row.hidden),
+    [older],
+  );
+  find('find-line').listeners.click();
+  assert.equal(find('history-search').hidden, true);
+  assert.equal(list.children.filter((row) => !row.hidden).length, 2);
+});
+
+test('leaving forward practice keeps the new position and restores the unfinished draft', () => {
+  const { video, find, open, hud, setCaption } = practiceFixture('dictation');
+  open();
+  setCaption('A second line', 15);
+  const input = find('practice-input');
+  input.value = 'Still working';
+  input.listeners.input();
+  find('drawer-close').listeners.click();
+  assert.equal(video.currentTime, 15);
+  hud.children[9].listeners.click();
+  find('history-list').children[1].children[1].listeners.click();
+  assert.equal(find('practice-input').value, 'Still working');
+});
+
+test('Dictation marks the aligned word in context and ignores IME confirmation', () => {
+  const { open, find, documentListeners, drawer } = practiceFixture('dictation');
+  open();
+  const input = find('practice-input');
+  input.value = 'First phase';
+  input.listeners.input();
+  const enter = { key: 'Enter', preventDefault() {} };
+  input.listeners.keydown({ ...enter, keyCode: 229 });
+  input.listeners.keydown({ ...enter, altKey: true });
+  documentListeners.keydown({ key: 'Escape', isComposing: true, target: drawer });
+  assert.equal(find('practice-result').textContent, '');
+  input.listeners.keydown(enter);
+  const corrected = find('practice-result').children.find((node) => node.classList.contains('cue-orig'));
+  assert.equal(corrected.textContent, 'First phrase');
+  assert.equal(corrected.children.find((node) => node.tagName === 'MARK').textContent, 'phrase');
+  assert.equal(input.value, 'First phase');
+});
+
+test('time updates within the same visible transcript segment skip player layout work', async () => {
+  const { video, load, host, messages } = panelFixture([
+    ['0:00', 'First'],
+    ['0:10', 'Second'],
+    ['0:16', 'Third'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  const player = host.parentElement;
+  const measure = player.getBoundingClientRect.bind(player);
+  let reads = 0;
+  player.getBoundingClientRect = () => {
+    reads++;
+    return measure();
+  };
+  for (let i = 0; i < 15; i++) {
+    video.currentTime = 12 + i / 4;
+    video.listeners.timeupdate();
+  }
+  assert.equal(reads, 0);
+  video.currentTime = 16;
+  video.listeners.timeupdate();
+  assert.ok(reads > 0);
+  assert.equal(messages.at(-1).source, 'Third');
 });

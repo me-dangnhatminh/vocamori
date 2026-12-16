@@ -10,6 +10,7 @@ export function createPracticePlayback(
 ) {
   let phase: PracticePhase = 'idle';
   let selected: HistoryCue | undefined;
+  let startTime = 0;
   let deadline = 0;
   let measured = false;
   let frame: number | undefined;
@@ -55,6 +56,7 @@ export function createPracticePlayback(
   function play(next: 'sample' | 'search', start: number, end: number) {
     const player = video();
     if (!player || !available()) return;
+    startTime = start;
     deadline = end;
     setPhase(next);
     const attempt = generation;
@@ -133,6 +135,16 @@ export function createPracticePlayback(
     if (running()) stop('paused');
   }
 
+  // Replay and search also seek. Keep their media-time window intact, but
+  // never run back to the old deadline after the learner scrubs away.
+  function onSeeking() {
+    const player = video();
+    if (!player || !available() || phase === 'idle') return false;
+    if (running() && player.currentTime >= startTime - 0.1 && player.currentTime < deadline) return false;
+    hold();
+    return true;
+  }
+
   return {
     sample,
     extend,
@@ -143,6 +155,7 @@ export function createPracticePlayback(
     reset,
     hold,
     onPlay,
+    onSeeking,
     phase: () => phase,
     ended: () => {
       if (running()) stop('end');
