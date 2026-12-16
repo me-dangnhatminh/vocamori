@@ -34,6 +34,14 @@ The root [`gulpfile.ts`](../../gulpfile.ts) defines the `check`, `test` and `tes
 
 ---
 
+## Orca Mobile on GitHub Codespaces
+
+[The dev container](../../.devcontainer/devcontainer.json) runs the [Orca bootstrap](../../.devcontainer/orca.sh) at each Codespace start. Rebuild an existing container after pulling the configuration. The script verifies the pinned server archive, starts Orca on loopback and registers this checkout. It skips local dev containers.
+
+From the repository root, run `bash .devcontainer/orca.sh pair` once. Approve the matching code in your browser and scan the QR in Orca Mobile or paste the link into Pair. Treat the link as a secret. Keep port 6768 private. Relay requires an Orca sign-in. Agent CLIs have separate sign-ins.
+
+Check with `bash .devcontainer/orca.sh status` and `bash .devcontainer/orca.sh repo list`. The server log and profile live under `~/.local/share/lingora-orca/` outside Git. A rebuild may require pairing again. When GitHub stops the Codespace, restart it from GitHub to reconnect. Running agent processes can be lost on stop.
+
 ## Workspace verification
 
 Run these commands at the workspace root. See the [testing standard](../standards/testing.md) for selecting cases and the [test suite guide](traceability.md#test-suite-guide) for implementation evidence.

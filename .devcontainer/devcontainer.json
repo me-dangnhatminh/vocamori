@@ -1,0 +1,8 @@
+{
+  "name": "Lingora",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "postStartCommand": ["bash", ".devcontainer/orca.sh"],
+  "portsAttributes": {
+    "6768": { "onAutoForward": "ignore" }
+  }
+}
