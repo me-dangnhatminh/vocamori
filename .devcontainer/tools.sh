@@ -23,7 +23,7 @@ if matches "$state/bin"; then exit 0; fi
 cd "$state"
 tmp=$(mktemp -d "$state/tools.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
-npm install --prefix "$tmp" --no-save --no-audit --no-fund --ignore-scripts \
+npm install --fetch-retries=1 --fetch-timeout=60000 --prefix "$tmp" --no-save --no-audit --no-fund --ignore-scripts \
   --package-lock=false --include=optional "@openai/codex@$codex" "@oven/bun-linux-$arch@$bun"
 mkdir "$tmp/bin"
 ln -s "../node_modules/@oven/bun-linux-$arch/bin/bun" "$tmp/bin/bun"

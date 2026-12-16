@@ -36,7 +36,7 @@ The root [`gulpfile.ts`](../../gulpfile.ts) defines the `check`, `test` and `tes
 
 ## Orca Mobile on GitHub Codespaces
 
-At each Codespace start the [bootstrap](../../.devcontainer/orca.sh) checks [Bun and Codex CLI](../../.devcontainer/tools.sh), verifies the Orca archive on install, starts the server on loopback and registers the checkout. Bun follows the root package manager version. Tools are installed under `~/.local/share/lingora-orca` independently of application dependencies. Local dev containers skip the bootstrap.
+At each Codespace start the [lifecycle hook](../../.devcontainer/devcontainer.json) queues a detached worker. The editor can connect while the tools are still installing. The [bootstrap](../../.devcontainer/orca.sh) checks [Bun and Codex CLI](../../.devcontainer/tools.sh), verifies the Orca archive on install, starts the server on loopback and registers the checkout. Bun follows the root package manager version. Tools are installed under `~/.local/share/lingora-orca` independently of application dependencies. Local dev containers skip the bootstrap.
 
 ### Upgrade an existing Codespace
 
@@ -50,7 +50,13 @@ Run `bash .devcontainer/orca.sh pair` from the repository root. Approve the matc
 
 The private directory `/workspaces/.lingora-orca` survives rebuilds of this Codespace outside the Git checkout. Treat it as sensitive. It does not migrate accounts from other machines, preserve the entire home directory or survive Codespace deletion. A changed machine identity may require signing in or pairing again. Stopping the Codespace interrupts agent processes. Restart it from GitHub to reconnect.
 
-For startup errors check `~/.local/share/lingora-orca/server.log`. Run `bash .devcontainer/test-orca.sh` to exercise startup, migration and rebuild with mock CLIs in a temporary directory.
+### Diagnose background startup
+
+Run `bash .devcontainer/orca.sh doctor` to check Node, Bun, Codex, Docker Engine and Compose, unzip, the project Supabase CLI, profile storage and Orca. This command skips installation, migration and server startup. It returns a nonzero exit code if any check fails. Docker and the project dependencies are separate from Orca readiness.
+
+- Follow `tail -n 50 -f ~/.local/share/lingora-orca/startup.log` until Orca reports ready or an error. Check `~/.local/share/lingora-orca/server.log` for server errors. If the lifecycle hook has not run yet, use the Codespaces creation log.
+- The startup lock waits up to 15 seconds. Tool setup and server download have separate limits of 150 and 180 seconds. Each status or repository lookup has a five-second limit. A timeout (exit 124) aborts that attempt. Interactive sign-in remains manual.
+- After resolving a failure, run `bash .devcontainer/orca.sh` for a foreground retry. Run `bash .devcontainer/test-orca.sh` to exercise startup, migration, rebuild, stalled probes and diagnostics with mock CLIs in a temporary directory.
 
 ## Workspace verification
 
