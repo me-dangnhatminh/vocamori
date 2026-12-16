@@ -5,13 +5,14 @@ umask 077
 
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 state="$HOME/.local/share/lingora-orca"
-export ORCA_USER_DATA_PATH="$state/profile"
+export PATH="$state/bin:$PATH"
 version=1.4.311
 install="$state/$version"
 cli="$install/bin/orca-ide"
 mkdir -p "$state"
 exec 9>"$state/start.lock"
-flock -w 120 9
+flock -w 300 9
+bash "$root/.devcontainer/tools.sh" "$state" "$root"
 
 if [[ ! -x $cli ]]; then
   case $(uname -m) in
@@ -29,9 +30,50 @@ if [[ ! -x $cli ]]; then
   tar -xzf "$tmp/server.tgz" --strip-components=1 -C "$tmp/server"
   test -x "$tmp/server/bin/orca-ide"
   mv "$tmp/server" "$install"
+  rm -rf -- "$tmp"
+  trap - EXIT
 fi
 
 ready() { "$cli" status >/dev/null 2>&1; }
+# Keep user data outside the checkout and the disposable container home.
+data=${LINGORA_WORKSPACES_ROOT:-/workspaces}/.lingora-orca
+if [[ -L $data || ( -e $data && ! -O $data ) ]]; then
+  echo "Unexpected profile directory owner or symlink: $data" >&2
+  exit 1
+fi
+mkdir -p "$data"
+chmod 700 "$data"
+# Keep the original path visible to Orca and any stored absolute paths.
+export ORCA_USER_DATA_PATH="$state/profile"
+persistent="$data/profile"
+if [[ -L $persistent || ( -e $persistent && ! -O $persistent ) ]]; then
+  echo "Unexpected persistent profile: $persistent" >&2
+  exit 1
+fi
+if [[ -L $state/profile ]]; then
+  [[ $(readlink "$state/profile") == "$persistent" && -d $persistent ]] || {
+    echo "Invalid profile link: $state/profile" >&2
+    exit 1
+  }
+elif [[ ! -e $state/profile ]]; then
+  mkdir -p "$persistent"
+  ln -s "$persistent" "$state/profile"
+elif ready; then
+  echo "Legacy Orca is running. Stop and reopen this Codespace, then run bash .devcontainer/orca.sh before rebuilding." >&2
+elif [[ -e $persistent || -e $state/profile.before-migration ]]; then
+  echo "Two Orca profiles found. Refusing to overwrite either profile." >&2
+  exit 1
+else
+  # Migrate only the stopped profile of this Codespace, never a live database.
+  staging=$(mktemp -d "$data/migrate.XXXXXX")
+  trap 'rm -rf -- "$staging"' EXIT
+  cp -a "$state/profile" "$staging/profile"
+  mv -T "$staging/profile" "$persistent"
+  rmdir "$staging"
+  trap - EXIT
+  mv -T "$state/profile" "$state/profile.before-migration"
+  ln -s "$persistent" "$state/profile"
+fi
 if ! ready; then
   nohup "$cli" serve --bind 127.0.0.1 --port 6768 --refuse-public \
     --no-pairing --project-root "$root" 9>&- </dev/null >"$state/server.log" 2>&1 &

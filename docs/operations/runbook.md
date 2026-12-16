@@ -36,11 +36,21 @@ The root [`gulpfile.ts`](../../gulpfile.ts) defines the `check`, `test` and `tes
 
 ## Orca Mobile on GitHub Codespaces
 
-[The dev container](../../.devcontainer/devcontainer.json) runs the [Orca bootstrap](../../.devcontainer/orca.sh) at each Codespace start. Rebuild an existing container after pulling the configuration. The script verifies the pinned server archive, starts Orca on loopback and registers this checkout. It skips local dev containers.
+At each Codespace start the [bootstrap](../../.devcontainer/orca.sh) checks [Bun and Codex CLI](../../.devcontainer/tools.sh), verifies the Orca archive on install, starts the server on loopback and registers the checkout. Bun follows the root package manager version. Tools are installed under `~/.local/share/lingora-orca` independently of application dependencies. Local dev containers skip the bootstrap.
 
-From the repository root, run `bash .devcontainer/orca.sh pair` once. Approve the matching code in your browser and scan the QR in Orca Mobile or paste the link into Pair. Treat the link as a secret. Keep port 6768 private. Relay requires an Orca sign-in. Agent CLIs have separate sign-ins.
+### Upgrade an existing Codespace
 
-Check with `bash .devcontainer/orca.sh status` and `bash .devcontainer/orca.sh repo list`. The server log and profile live under `~/.local/share/lingora-orca/` outside Git. A rebuild may require pairing again. When GitHub stops the Codespace, restart it from GitHub to reconnect. Running agent processes can be lost on stop.
+1. Save your work and finish active tasks before stopping the Codespace. If you used the previous setup, **stop and start it once before rebuilding**. In the existing container run `bash .devcontainer/orca.sh` from the updated checkout. The script leaves a live profile alone.
+2. Confirm `readlink ~/.local/share/lingora-orca/profile` prints `/workspaces/.lingora-orca/profile`. The first migration retains a local backup named `profile.before-migration` until rebuild. If migration fails, resolve the error before rebuilding.
+3. Run **Codespaces: Rebuild Container** once to activate the [new configuration](../../.devcontainer/devcontainer.json). New Codespaces use it automatically. Check `bun --version`, `codex --version`, `bash .devcontainer/orca.sh status` and `bash .devcontainer/orca.sh repo list`.
+
+### Connect a phone
+
+Run `bash .devcontainer/orca.sh pair` from the repository root. Approve the matching code in your browser and scan the QR in Orca Mobile or paste the link into Pair. Keep the link secret and port 6768 private. Relay requires an Orca sign-in. To add a Codex account use `bash .devcontainer/orca.sh account add --agent codex`.
+
+The private directory `/workspaces/.lingora-orca` survives rebuilds of this Codespace outside the Git checkout. Treat it as sensitive. It does not migrate accounts from other machines, preserve the entire home directory or survive Codespace deletion. A changed machine identity may require signing in or pairing again. Stopping the Codespace interrupts agent processes. Restart it from GitHub to reconnect.
+
+For startup errors check `~/.local/share/lingora-orca/server.log`. Run `bash .devcontainer/test-orca.sh` to exercise startup, migration and rebuild with mock CLIs in a temporary directory.
 
 ## Workspace verification
 
