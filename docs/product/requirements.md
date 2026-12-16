@@ -52,6 +52,8 @@ Use the [glossary](glossary.md) for terminology and [product vision](vision.md) 
 | `REQ-006` | English lookup tries possible base forms and shows the lemma, phonetics, US and UK audio when available, up to three definitions and up to six synonyms. Learners can distinguish a missing entry from a temporarily unavailable dictionary. Popup tab labels and text glyphs on the Controls tab meet WCAG AA text contrast. The dictionary attribution link has a visible underline. | [`FEAT-002`](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) |
 | `REQ-007` | Each translation includes consistent analysis of the source text. Show word and sentence counts, an estimated CEFR band (A1–A2, B1–B2 or C1–C2), up to five key terms with base forms and grammatical roles, and detected English grammar patterns.                                                                                                                                    | [`FEAT-002`](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md) |
 
+The Popup offers pronunciation from Quick Lookup and saved words. A learner can select a Deck and save the result before reading the definitions (`REQ-006`).
+
 ### Saving and organizing material
 
 | ID        | Learner outcome                                                                                                                                                                                                                                                                                                                                                                                                                                 | Specification                                                        |
@@ -68,6 +70,10 @@ Use the [glossary](glossary.md) for terminology and [product vision](vision.md) 
 
 **Sentence grading under review.** Checking, revealing and retrying an answer are temporary. A separate grade currently sets a stored review time. Previously graded sentences become due at that time. The intended grading policy remains open. [CONFLICT-021](../governance/conflicts.md#conflict-021-saved-sentence-review-specification-drift)
 
+The Extension shelf shows the saved meaning and lets learners start or resume practice for the selected Deck. Popup search covers all loaded words even when only the first batch is visible (`REQ-012`).
+
+An empty Deck offers to add its first word (`REQ-008`).
+
 Word and sentence pagination preserves the timestamp precision in the continuation token. An invalid token returns a validation error. [HTTP contract](../contracts/openapi.yaml)
 
 ### Practice and review
@@ -77,6 +83,10 @@ Word and sentence pagination preserves the timestamp precision in the continuati
 | `REQ-013` | Learners preview the interval for Again, Hard, Good and Easy. Each grade counts once in review history and updates the spaced repetition (SM-2) stage, interval, ease, repetitions, lapses, review time and next due time.                                                                                                                                                          | [`FEAT-004`](../features/FEAT-004-spaced-repetition-and-recall-workspace/spec.md) |
 | `REQ-014` | Web can start a session with all due words across Decks, including entries beyond the first page. Refreshing the library preserves the next card. Quick Learn loads the selected Deck and its saved settings. Learners can combine Flashcard, Active Recall, Dictation and Quick Quiz, [set a session size](#scheduling-and-study-eligibility) and view recent grades for the Deck. | [`FEAT-004`](../features/FEAT-004-spaced-repetition-and-recall-workspace/spec.md) |
 | `REQ-015` | Side Panel Practice fixes the active Deck's eligible due and new words at session start. Learners can use Flashcard, Cloze, Dictation or Reverse Recall and see the predicted review interval for each grade.                                                                                                                                                                       | [`FEAT-004`](../features/FEAT-004-spaced-repetition-and-recall-workspace/spec.md) |
+
+In Web Recall (`REQ-014`), learners can reveal a missing word without entering a guess. Only confirmed reviews advance the session. A retry keeps the same word, grade and mutation ID (`BR-SRS-002`). The summary shows counts for all four grades and the next scheduled review for words rated Again or Hard.
+
+In Side Panel Practice (`REQ-015`), learners can switch modes without losing the current draft, reveal the answer, grade with the keyboard and see a session summary. A failed grade leaves the current card available for retry. A review accepted locally can advance the session while synchronization is pending (`REQ-013`).
 
 ### Watching and practicing with captions
 
@@ -88,6 +98,8 @@ Word and sentence pagination preserves the timestamp precision in the continuati
 | `REQ-025` | On request, the Extension opens Studio at the current video time with a limited excerpt of captions already seen in this session. Studio preserves the existing transcript unless the learner chooses the transferred track.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | [`FEAT-005`](../features/FEAT-005-youtube-learning-studio-and-captions/spec.md) |
 
 **Transcript synchronization under review.** Studio currently supports a browser copy and an account copy when synchronization is available. The two copies can fail independently. The supported cross-device lifecycle remains open. [CONFLICT-020](../governance/conflicts.md#conflict-020-transcript-sync-specification-drift)
+
+On YouTube (`REQ-018`), Learn opens a lesson in the main player. Learners can watch, replay, practice, save and review missed lines without leaving YouTube. Learners can enable CC directly. If playback advances with CC enabled and no lines appear, they can retry the selected track or open YouTube settings to choose the original language. Late lines resume the lesson without discarding history. When no captions have appeared, learners can repeat the last five or ten seconds. Playback settings and the optional Studio transfer live behind a separate control. The lesson uses observed captions and keeps scores only during the current video session. Learners can find a recently observed caption by text or translation, replay it and select it for Dictation or Shadowing. The selected line stays available through gaps. In Dictation, typing replaces dots directly in one editable field. Deleting text restores the dots. The learner can request a first-letter hint, reveal the answer or retry. A reveal alone gives no score. History contains only captions observed in this player session.
 
 ### Reading on the web
 
@@ -105,6 +117,8 @@ See the [highlight scan verification](../operations/product-engineering-audit.md
 | `REQ-021` | Validate and synchronize supported preferences, automatically migrating legacy Book and Desk settings to Decks. Web saves per-Deck Recall settings locally and syncs them to the current account. The Extension synchronizes compatible choices. Language controls remain usable in a narrow Popup, and Web offers retry after a language change fails to sync. | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) |
 | `REQ-022` | Signed-in learners see totals for words, sentences and Decks, counts of due, new and mastered words, mastery percentage, reviews in the last seven days and the 12 most recent learning activities.                                                                                                                                                             | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) |
 | `REQ-024` | Learners can choose English or Vietnamese for the interface independently of the translation language. The browser language supplies the initial choice. Localization coverage is partial.                                                                                                                                                                      | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) |
+
+Home suggests a lesson based on the current account’s overview (`REQ-022`). Both Home and Learning link directly to Decks, video lessons and saved sentences.
 
 ## Business rules
 

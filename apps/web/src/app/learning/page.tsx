@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { ArrowRight, Layers3, Play } from 'lucide-react';
+import { PracticePaths } from '../../features/learning-center/PracticePaths';
 import { useLearningCenter } from '../../features/learning-center/LearningCenterContext';
 import { LearningCenterNav } from '../../features/learning-center/LearningCenterNav';
 import { SessionLoading } from '../../features/learning-center/SessionLoading';
@@ -33,52 +32,7 @@ export default function LearningPage() {
           </p>
         </div>
       </header>
-      <div className="lc-index-cards lc-index-paths">
-        <Link href="/learning/youtube" className="lc-index-card">
-          <Play aria-hidden="true" size={24} />
-          <div>
-            <h2>{copy('Video lessons', 'Bài học qua video')}</h2>
-            <p>
-              {copy(
-                'Follow bilingual captions, replay a line, and try shadowing or dictation.',
-                'Đọc phụ đề song ngữ, nghe lại từng câu rồi thử nói nhại hoặc nghe chép.',
-              )}
-            </p>
-            <p className="lc-path-tip">
-              {copy(
-                'New here? Choose a lesson that already includes captions.',
-                'Mới bắt đầu? Hãy chọn một bài học có sẵn phụ đề.',
-              )}
-            </p>
-            <span>
-              {copy('Choose a video', 'Chọn video')}
-              <ArrowRight aria-hidden="true" size={18} />
-            </span>
-          </div>
-        </Link>
-        <Link href="/learning/vocab" className="lc-index-card">
-          <Layers3 aria-hidden="true" size={24} />
-          <div>
-            <h2>{copy('Vocabulary review', 'Ôn từ vựng')}</h2>
-            <p>
-              {copy(
-                'Pick a deck and try flashcards, recall, dictation, or quizzes.',
-                'Chọn một bộ từ và thử thẻ ghi nhớ, gợi nhớ, nghe chép hoặc trắc nghiệm.',
-              )}
-            </p>
-            <p className="lc-path-tip">
-              {copy(
-                'Each rating helps decide when you see a word again.',
-                'Mỗi lần đánh giá giúp xác định thời điểm bạn nên gặp lại từ đó.',
-              )}
-            </p>
-            <span>
-              {copy('Open vocabulary', 'Mở thư viện từ vựng')}
-              <ArrowRight aria-hidden="true" size={18} />
-            </span>
-          </div>
-        </Link>
-      </div>
+      <PracticePaths language={uiLanguage} />
     </main>
   );
 }

@@ -89,8 +89,10 @@ Help learners retain saved vocabulary through customizable, context-aware practi
    - If `meaning` is missing on a flashcard or quiz choice, the workspace fetches it on demand from `POST /api/translate`.
    - Learner grades `1` (`again`), `2` (`hard`), `3` (`good`), or `4` (`easy`), calling `POST /api/reviews` with a fresh `clientMutationId`.
 2. **Extension Side Panel Practice Flow (`src/ui/sidepanel/practice.tsx`)**:
-   - Opening the `Practice` tab calls `startPractice()` → `selectSidePanelPracticeQueue()`, which snapshots due/new words in the selected deck (excluding `knownWords`).
-   - After revealing or verifying (`flashcard`, `cloze`, `reverse`, `dictation`), `buildGradeBar()` displays the 4 grade buttons with previewed next intervals (`10m`, `1d`, `3d`, `4d`, etc.) and sends `{ type: "review-word", id, word, grade }` to the background worker.
+   - The shelf and Practice tab share the selected Deck and session. [Queue selection](../../../apps/ext/src/features/practice/queue.ts) excludes Known words and takes due and new words, falling back to all eligible words when none are due or new.
+   - Space reveals a flashcard. Enter checks a typed answer. The learner can also reveal the answer directly. The [card](../../../apps/ext/src/ui/sidepanel/PracticeCard.tsx) uses the shared grade controls and interval previews. Keys 1 through 4 rate a revealed card outside editable fields.
+   - The [session controller](../../../apps/ext/src/ui/sidepanel/practice.tsx) sends `review-word` with the session owner, tracks accepted grades and offers another session or a return to the library.
+
 
 ## 11. Alternative Flows
 
@@ -127,6 +129,11 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 - **`AC-004-11` (`observed`)** When a Deck has words beyond the initial account page, Quick Learn requests the selected Deck and builds a session with its saved settings. A learner can reach Setup and Activity using the arrow keys in the Deck tab list.
 
+- **`AC-004-12`** Given an Active Recall card, when the learner reaches the prompt, the answer field receives focus. A blank guess cannot be submitted. Show answer reveals the word and any saved meaning before grading.
+- **`AC-004-13`** Given an unconfirmed Web rating, when the learner retries in the same session, the request reuses the mutation ID and grade. The card and progress stay in place until confirmation. A rejected or deleted word offers a return to the library. On completion, [the session summary](../../../apps/web/src/features/learning-center/StudySummary.tsx) counts confirmed ratings and lists Again and Hard words with the server’s next review time in the learner’s local time zone.
+- **`AC-004-14`** Given a typed Side Panel exercise, switching modes, tabs or UI language preserves the draft for that mode on the current card. Check requires a nonblank answer. Show answer allows self-assessment without a guess. An unavailable meaning still allows revealing the word.
+- **`AC-004-15`** Given a revealed card, one rating can be in flight. A rejected rating retains the card. The summary counts accepted grades and lists Again and Hard words with their next review times when returned. Pending counts describe the worker response at grading time. A late response after an account change cannot populate the new session.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `GET` and `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -140,6 +147,9 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 ## 17. Implementation References
 
+- `apps/ext/src/ui/sidepanel/PracticeCard.tsx`
+- `apps/ext/src/ui/sidepanel/practice.tsx`
+
 - `packages/shared/src/srs/index.ts`
 - `packages/shared/src/practice/index.ts`
 - `apps/web/src/app/api/reviews/route.ts`
@@ -152,6 +162,11 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 ## 18. Test References
 
+- `apps/ext/tests/sidepanel-layout.test.ts`
+- `apps/ext/tests/practice-session.test.ts`
+
+- [Web interaction tests](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx)
+
 - `scripts/testing/browser/test-phase-2a-browser.ts` (shared search and status filter at narrow widths, direct-link custom limit, multiple-mode summary, and failed-translation grading)
 - `packages/shared/tests/shared.test.ts` (Tests 6 & 7; `"active recall masks every matching whole word and CJK occurrence"`)
 - `apps/ext/tests/learning-center.test.ts` (`"active recall masks only the saved whole word in its real context"`, `"recall Deck queue keeps unique IDs, SRS priority, scope and active recall eligibility"`)
@@ -163,6 +178,10 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx` (all-due pagination, preserving the next card on refresh, and ending a filtered list at its own cursor)
 
 ## 19. Known Gaps
+
+Side Panel drafts and results live in memory until the card or session changes. Closing the panel discards them. The summary does not poll for subsequent sync completion.
+
+The Web summary and unconfirmed retry state live in memory for the current session. Leaving or reloading ends that session. Confirmed reviews remain in PostgreSQL.
 
 1. **History scope**: Activity shows up to 30 events for words currently in the selected Deck. Moving a word changes where its history appears; deleting it cascades its review events. Browser integration coverage remains outstanding.
 

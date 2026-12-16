@@ -53,6 +53,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLearningCenter } from './LearningCenterContext';
+import { StudySummary, type StudyResult } from './StudySummary';
 import { SavedSentencesLibrary } from './SavedSentencesLibrary';
 import { loadSavedSentences } from '../vocabulary/load-sentences';
 import { loadSavedWords, loadWordsPage } from '../vocabulary/load-words';
@@ -76,12 +77,16 @@ type Session = {
   scope: { kind: 'deck'; name: string } | { kind: 'all-due' };
   cards: SavedWord[];
   modes: RecallMode[];
-  index: number;
+  results: StudyResult[];
   settings: RecallSettings;
-  correct: number;
 };
 type DeckQuery = { deck: string; q: string; status: string };
-type PendingReview = { wordId: string; grade: Grade; id: string };
+type PendingReview = {
+  wordId: string;
+  grade: Grade;
+  id: string;
+  failure?: 'sign-in' | 'missing' | 'rejected' | 'retry';
+};
 type ReviewEvent = { id: string; wordId: string; word: string; deck: string; grade: Grade; reviewedAt: string };
 
 const languageName = (code?: string) =>
@@ -153,6 +158,7 @@ function RecallDeckWorkspaceContent() {
   const themeLabel = t(uiLanguage, isLightTheme ? 'switchToDarkTheme' : 'switchToLightTheme');
   const undoDeletion = useUndoDeletion();
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
+  const copy = (en: string, vi: string) => (uiLanguage === 'vi' ? vi : en);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [storedWords, setWords] = useState<SavedWord[]>([]);
   const [wordsNextCursor, setWordsNextCursor] = useState<string | null>(null);
@@ -626,7 +632,7 @@ function RecallDeckWorkspaceContent() {
     const focus = target.querySelector<HTMLElement>(target === mainRef.current ? 'h1' : '[aria-selected="true"]');
     focus?.focus({ preventScroll: true });
     (focus || target).scrollIntoView?.({ block: 'start', behavior: 'instant' });
-  }, [view, tab, sideOpen, session?.index]);
+  }, [view, tab, sideOpen, session?.results.length]);
 
   useEffect(() => {
     if (loading || !decks.length || requestedDeckApplied) return;
@@ -670,13 +676,22 @@ function RecallDeckWorkspaceContent() {
       ? typeof settings.limit === 'number' && ![5, 10, 20].includes(settings.limit)
       : !/^\d+$/.test(customLimit) || Number(customLimit) < 1 || Number(customLimit) > 500;
   const selectedModes = settings.modes?.length ? settings.modes : [settings.mode];
-  const card = session?.cards[session.index];
+  const card = session?.cards[session.results.length];
   const current =
     card && !undoDeletion.isPending('words', card.id) ? (words.find((word) => word.id === card.id) ?? card) : null;
-  const activeMode = session?.modes[session.index] || session?.settings.mode;
+  const activeMode = session?.modes[session.results.length] || session?.settings.mode;
   const meaning = current ? meanings[current.id || ''] || current.translation || '' : '';
-  const sessionDone = Boolean(session && session.index >= session.cards.length);
+  const sessionDone = session && session.results.length >= session.cards.length;
   const sessionName = session?.scope.kind === 'deck' ? session.scope.name : t(uiLanguage, 'allDecks');
+
+  function openAddWord(name: string) {
+    setDeckName(name);
+    setFormName('');
+    setFormContext('');
+    setFormTranslation('');
+    setError('');
+    setModal('word');
+  }
 
   function selectDeck(name: string, nextTab: Tab = 'overview') {
     if (pendingReview || busy) return;
@@ -697,7 +712,8 @@ function RecallDeckWorkspaceContent() {
   }
 
   function goLibrary() {
-    if (pendingReview) return;
+    if (pendingReview && !pendingReview.failure) return;
+    setPendingReview(null);
     focusTarget.current = 'main';
     setView('library');
     setLibraryTab('decks');
@@ -768,7 +784,7 @@ function RecallDeckWorkspaceContent() {
     const choice = deckSettings(settingsByDeck, name) || DEFAULT_RECALL_SETTINGS;
     const queue = recallQueue(selected, choice);
     if (!queue.length) {
-      if (view === 'library') selectDeck(name, 'setup');
+      if (view === 'library' || view === 'study') selectDeck(name, 'setup');
       setError('Không có từ phù hợp. Hãy đổi phạm vi hoặc chế độ trong Study Setup.');
       return;
     }
@@ -779,9 +795,8 @@ function RecallDeckWorkspaceContent() {
       scope: { kind: 'deck', name },
       cards: queue,
       modes: assignSessionModes(queue, selected, choice),
-      index: 0,
+      results: [],
       settings: { ...choice },
-      correct: 0,
     });
     setRevealed(false);
     setChecked(false);
@@ -832,9 +847,8 @@ function RecallDeckWorkspaceContent() {
       scope: { kind: 'all-due' },
       cards: queue,
       modes: assignSessionModes(queue, candidates, choice),
-      index: 0,
+      results: [],
       settings: choice,
-      correct: 0,
     });
     setRevealed(false);
     setChecked(false);
@@ -848,9 +862,12 @@ function RecallDeckWorkspaceContent() {
   }
 
   function leaveStudy() {
-    if (pendingReview) return;
+    if (pendingReview && !pendingReview.failure) return;
     if (session?.scope.kind === 'all-due') goLibrary();
     else {
+      setPendingReview(null);
+      setError('');
+      setSession(null);
       focusTarget.current = 'main';
       setView('detail');
     }
@@ -914,7 +931,7 @@ function RecallDeckWorkspaceContent() {
     }
     // The current word changes only when the session advances.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, session?.index, current?.id, activeMode, meaning, meaningError]);
+  }, [view, session?.results.length, current?.id, activeMode, meaning, meaningError]);
 
   useEffect(() => {
     if (view !== 'study' || activeMode !== 'quiz' || !current?.id) return;
@@ -992,31 +1009,42 @@ function RecallDeckWorkspaceContent() {
   }
 
   useEffect(() => {
-    if (view !== 'study' || activeMode !== 'dictation' || !current) return;
+    if (view !== 'study' || !current) return;
     answerInput.current?.focus();
+    if (activeMode !== 'dictation') return;
     speak(current.word, current.sourceLanguage);
     return () => {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     };
     // Playback belongs to the card, not to changes in its answer state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, activeMode, session?.index, current?.id]);
+  }, [view, activeMode, session?.results.length, current?.id]);
 
   async function grade(gradeValue: Grade) {
     if (!current?.id || !session || busy) return;
     if (pendingReview && (pendingReview.wordId !== current.id || pendingReview.grade !== gradeValue)) return;
-    const attempt = pendingReview || { wordId: current.id, grade: gradeValue, id: createUuidV4() };
+    const attempt = { wordId: current.id, grade: gradeValue, id: pendingReview?.id ?? createUuidV4() };
     setPendingReview(attempt);
     setBusy(true);
     setError('');
     try {
       const token = await getAccessToken();
-      if (!token) throw new Error('Sign in again to save this review.');
+      if (!token) {
+        setPendingReview({ ...attempt, failure: 'sign-in' });
+        return;
+      }
       const response = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ wordId: attempt.wordId, grade: attempt.grade, clientMutationId: attempt.id }),
       });
+      if ([400, 401, 404, 409].includes(response.status)) {
+        setPendingReview({
+          ...attempt,
+          failure: response.status === 401 ? 'sign-in' : response.status === 404 ? 'missing' : 'rejected',
+        });
+        return;
+      }
       const result = (await response.json()) as {
         review?: {
           stage: 'new' | 'learning' | 'review' | 'mastered';
@@ -1029,7 +1057,8 @@ function RecallDeckWorkspaceContent() {
         };
         error?: string;
       };
-      if (!response.ok || !result.review) throw new Error(result.error || 'Review unavailable.');
+      if (!response.ok || !result.review || !Number.isFinite(Date.parse(result.review.dueAt)))
+        throw new Error('Review unavailable.');
       const review = result.review;
       setHistoryVersion((value) => value + 1);
       setWords((items) =>
@@ -1055,8 +1084,7 @@ function RecallDeckWorkspaceContent() {
         previous
           ? {
               ...previous,
-              index: previous.index + 1,
-              correct: previous.correct + (gradeValue === 'good' || gradeValue === 'easy' ? 1 : 0),
+              results: [...previous.results, { word: current.word, meaning, grade: gradeValue, dueAt: review.dueAt }],
             }
           : null,
       );
@@ -1066,8 +1094,9 @@ function RecallDeckWorkspaceContent() {
       setMeaningError('');
       setPendingReview(null);
       setQuiz(null);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Review unavailable.');
+    } catch {
+      // A lost response can follow a successful write. Retry the same mutation.
+      setPendingReview({ ...attempt, failure: 'retry' });
     } finally {
       setBusy(false);
     }
@@ -1384,7 +1413,18 @@ function RecallDeckWorkspaceContent() {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (view !== 'study' || !session || modal || event.altKey || event.ctrlKey || event.metaKey || event.isComposing)
+      if (
+        view !== 'study' ||
+        !current ||
+        !session ||
+        pendingReview ||
+        modal ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.isComposing
+      )
         return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement as HTMLElement)?.tagName) && !checked)
         return;
@@ -1393,6 +1433,7 @@ function RecallDeckWorkspaceContent() {
         !['A', 'BUTTON', 'SUMMARY'].includes((document.activeElement as HTMLElement)?.tagName) &&
         activeMode === 'flashcard' &&
         !revealed &&
+        (session.settings.direction !== 'vien' || meaning || meaningError) &&
         !meaningLoading
       ) {
         event.preventDefault();
@@ -1406,7 +1447,7 @@ function RecallDeckWorkspaceContent() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, session, modal, revealed, checked, meaning, meaningLoading, busy, pendingReview]);
+  }, [view, session, current, modal, revealed, checked, meaning, meaningError, meaningLoading, busy, pendingReview]);
 
   const modalRef = useModalFocus(Boolean(modal), busy, () => setModal(null));
 
@@ -1457,7 +1498,10 @@ function RecallDeckWorkspaceContent() {
   function switchCurrentMode(mode: RecallMode) {
     setSession((previous) =>
       previous
-        ? { ...previous, modes: previous.modes.map((value, index) => (index === previous.index ? mode : value)) }
+        ? {
+            ...previous,
+            modes: previous.modes.map((value, index) => (index === previous.results.length ? mode : value)),
+          }
         : previous,
     );
     setQuiz(null);
@@ -1484,7 +1528,7 @@ function RecallDeckWorkspaceContent() {
             onClick={() =>
               view === 'study' ? leaveStudy() : view === 'detail' ? goLibrary() : router.push('/learning')
             }
-            disabled={Boolean(pendingReview)}
+            disabled={Boolean(pendingReview && !pendingReview.failure)}
             aria-label={ui('Quay lại')}
           >
             <ArrowLeft size={19} />
@@ -1592,7 +1636,7 @@ function RecallDeckWorkspaceContent() {
       <div className="rd-workspace">
         <div ref={mainRef} className="rd-main">
           <div className="rd-main-inner">
-            {error && !modal && (
+            {error && !modal && !pendingReview && (
               <div className="rd-alert" role="alert">
                 {ui(error)}
               </div>
@@ -1724,7 +1768,7 @@ function RecallDeckWorkspaceContent() {
                   <div className="rd-panel-head">
                     <div>
                       <h2>{ui('All Decks')}</h2>
-                      <small>{ui('Chọn tên Deck để xem chi tiết.')}</small>
+                      <small>{copy('Choose a deck to see its words.', 'Chọn một bộ từ để xem chi tiết.')}</small>
                     </div>
                     <div className="rd-filters">
                       <Input
@@ -1763,6 +1807,7 @@ function RecallDeckWorkspaceContent() {
                   {shownDecks.length ? (
                     shownDecks.map((deck) => {
                       const counts = wordCounts(words.filter((word) => word.deck === deck.name));
+                      const total = totalDeckWords(deck);
                       return (
                         <div className="rd-deck-row" key={deck.name}>
                           <div className="rd-deck-name">
@@ -1770,7 +1815,10 @@ function RecallDeckWorkspaceContent() {
                               {deck.name}
                             </button>
                             <small>
-                              {totalDeckWords(deck)} {ui('Vocab')}
+                              {total} {ui('Vocab')}
+                              {counts.total < total && (
+                                <span> · {t(uiLanguage, 'recallLoadedProgress', { loaded: counts.total, total })}</span>
+                              )}
                             </small>
                             {sameWord(deck.name, 'My words') && (
                               <span className="rd-deck-badge">
@@ -1791,9 +1839,18 @@ function RecallDeckWorkspaceContent() {
                               type="button"
                               className="rd-button primary small"
                               disabled={busy}
-                              onClick={() => void startStudy(deck.name)}
+                              onClick={() => (total === 0 ? openAddWord(deck.name) : void startStudy(deck.name))}
                             >
-                              <Play size={15} /> {ui('Quick Learn')}
+                              {total === 0 ? (
+                                <>
+                                  <Plus size={15} />
+                                  {copy('Add first word', 'Thêm từ đầu tiên')}
+                                </>
+                              ) : (
+                                <>
+                                  <Play size={15} /> {ui('Quick Learn')}
+                                </>
+                              )}
                             </button>
                             <button
                               type="button"
@@ -1951,9 +2008,18 @@ function RecallDeckWorkspaceContent() {
                         type="button"
                         className="rd-button primary"
                         disabled={busy}
-                        onClick={() => void startStudy(deckName)}
+                        onClick={() => (deckWordCount === 0 ? openAddWord(deckName) : void startStudy(deckName))}
                       >
-                        <Play size={16} /> {ui('Quick Learn')}
+                        {deckWordCount === 0 ? (
+                          <>
+                            <Plus size={16} />
+                            {copy('Add first word', 'Thêm từ đầu tiên')}
+                          </>
+                        ) : (
+                          <>
+                            <Play size={16} /> {ui('Quick Learn')}
+                          </>
+                        )}
                       </button>
                       <button
                         type="button"
@@ -2037,16 +2103,7 @@ function RecallDeckWorkspaceContent() {
                       <h2>{ui('Vocab in this Deck')}</h2>
                       <small>{ui('Tìm kiếm, lọc và nghe từ.')}</small>
                     </div>
-                    <button
-                      type="button"
-                      className="rd-button small"
-                      onClick={() => {
-                        setFormName('');
-                        setFormContext('');
-                        setFormTranslation('');
-                        setModal('word');
-                      }}
-                    >
+                    <button type="button" className="rd-button small" onClick={() => openAddWord(deckName)}>
                       <Plus size={16} /> {ui('Add Vocab')}
                     </button>
                     <div className="rd-filters full">
@@ -2331,38 +2388,21 @@ function RecallDeckWorkspaceContent() {
                   </div>
                 </section>
               </>
-            ) : sessionDone ? (
+            ) : session && sessionDone ? (
               <div className="rd-study-layout">
-                <div className="rd-eyebrow">{ui('SESSION / COMPLETED')}</div>
                 <section className="rd-complete rd-panel">
-                  <div className="rd-complete-icon">
-                    <Check size={36} />
-                  </div>
-                  <h1 tabIndex={-1}>{ui('Session complete')}</h1>
-                  <p>
-                    {ui('Bạn đã hoàn thành')} {session?.cards.length} {ui('Vocab trong')} <strong>{sessionName}</strong>
-                    .
-                  </p>
-                  <div className="rd-done-stats">
-                    <div>
-                      <strong>{session?.cards.length}</strong>
-                      <span>{ui('Vocab reviewed')}</span>
-                    </div>
-                    <div>
-                      <strong>{session?.correct}</strong>
-                      <span>{ui('Good / Easy')}</span>
-                    </div>
-                  </div>
+                  <StudySummary results={session.results} name={sessionName} language={uiLanguage} />
                   <div className="rd-study-actions">
                     <button type="button" className="rd-button" onClick={leaveStudy}>
                       <ArrowLeft size={16} />{' '}
-                      {session?.scope.kind === 'all-due' ? ui('Back to Decks') : ui('Back to Deck')}
+                      {session.scope.kind === 'all-due' ? ui('Back to Decks') : ui('Back to Deck')}
                     </button>
-                    {session?.scope.kind === 'deck' && (
+                    {session.scope.kind === 'deck' && (
                       <button
                         type="button"
                         className="rd-button primary"
-                        onClick={() => startStudy(session.scope.kind === 'deck' ? session.scope.name : '')}
+                        disabled={busy}
+                        onClick={() => void startStudy(sessionName)}
                       >
                         <Play size={16} /> {ui('Quick Learn again')}
                       </button>
@@ -2384,14 +2424,14 @@ function RecallDeckWorkspaceContent() {
                             : ui('Dictation')}
                     </h1>
                     <small role="status">
-                      {ui('Vocab')} {session.index + 1} / {session.cards.length} · {sessionName}
+                      {ui('Vocab')} {session.results.length + 1} / {session.cards.length}
                     </small>
                   </div>
                   <button
                     type="button"
                     className="rd-button small"
                     onClick={leaveStudy}
-                    disabled={Boolean(pendingReview)}
+                    disabled={Boolean(pendingReview && !pendingReview.failure)}
                   >
                     <X size={15} /> {ui('End session')}
                   </button>
@@ -2400,32 +2440,32 @@ function RecallDeckWorkspaceContent() {
                   className="rd-progress"
                   role="progressbar"
                   aria-label={ui('Session progress')}
-                  aria-valuenow={session.index}
+                  aria-valuenow={session.results.length}
                   aria-valuemin={0}
                   aria-valuemax={session.cards.length}
                 >
-                  <span style={{ width: `${(session.index / session.cards.length) * 100}%` }} />
+                  <span style={{ width: `${(session.results.length / session.cards.length) * 100}%` }} />
                 </div>
                 <div className="rd-study-card">
                   <div className="rd-study-cap">
-                    <span>{sessionName}</span>
+                    <span>
+                      <BookOpen size={16} aria-hidden="true" />
+                      {current.deck || sessionName}
+                    </span>
                     <span className={`rd-status ${status(current).toLowerCase()}`}>{ui(status(current))}</span>
                   </div>
                   {activeMode === 'flashcard' ? (
                     <div className="rd-study-center">
-                      <span className="rd-micro">{revealed ? ui('ANSWER / BACK') : ui('QUESTION / FRONT')}</span>
+                      {!revealed && (
+                        <span className="rd-prompt">
+                          {session.settings.direction === 'vien'
+                            ? copy('Which word matches this meaning?', 'Từ nào có nghĩa này?')
+                            : copy('What does this word mean?', 'Từ này có nghĩa là gì?')}
+                        </span>
+                      )}
                       {session.settings.direction === 'vien' && !meaning && !meaningError ? (
-                        <div className="rd-meaning-loading">
-                          {meaningLoading
-                            ? ui('Đang tải nghĩa…')
-                            : meaningError
-                              ? ui(meaningError)
-                              : ui('Đang tải nghĩa…')}
-                          {meaningError && (
-                            <button type="button" className="rd-button small" onClick={() => void loadMeaning(current)}>
-                              {ui('Thử lại')}
-                            </button>
-                          )}
+                        <div className="rd-meaning-loading" role="status">
+                          {ui('Đang tải nghĩa…')}
                         </div>
                       ) : (
                         <>
@@ -2434,7 +2474,7 @@ function RecallDeckWorkspaceContent() {
                           </strong>
                           {revealed ? (
                             <>
-                              <div className="rd-translation">
+                              <div className="rd-translation" role="status">
                                 {session.settings.direction === 'vien'
                                   ? current.word
                                   : meaningLoading
@@ -2477,15 +2517,17 @@ function RecallDeckWorkspaceContent() {
                     </div>
                   ) : activeMode === 'recall' ? (
                     <div className="rd-study-center">
-                      <span className="rd-micro">{ui('ACTIVE RECALL / FILL THE WORD')}</span>
+                      <span className="rd-prompt">{copy('Fill in the missing word', 'Điền từ còn thiếu')}</span>
                       <p className="rd-cloze">{maskWordInContext(current.word, current.context)}</p>
                       <form
                         onSubmit={(event) => {
                           event.preventDefault();
-                          setChecked(true);
+                          if (answer.trim()) setChecked(true);
                         }}
                       >
                         <input
+                          ref={answerInput}
+                          spellCheck={false}
                           className="rd-input rd-answer"
                           aria-label={ui('Missing word')}
                           value={answer}
@@ -2495,7 +2537,7 @@ function RecallDeckWorkspaceContent() {
                           required
                         />
                         {!checked && (
-                          <button type="submit" className="rd-button primary">
+                          <button type="submit" className="rd-button primary" disabled={!answer.trim()}>
                             {ui('Check answer')}
                           </button>
                         )}
@@ -2510,7 +2552,7 @@ function RecallDeckWorkspaceContent() {
                     </div>
                   ) : activeMode === 'quiz' ? (
                     <div className="rd-study-center">
-                      <span className="rd-micro">{ui('QUICK QUIZ / PICK THE MEANING')}</span>
+                      <span className="rd-prompt">{copy('Choose the meaning', 'Chọn nghĩa đúng')}</span>
                       <strong className="rd-study-word">{current.word}</strong>
                       {quizLoading ? (
                         <p className="rd-study-hint">{ui('Đang chuẩn bị đáp án…')}</p>
@@ -2570,7 +2612,7 @@ function RecallDeckWorkspaceContent() {
                     </div>
                   ) : (
                     <div className="rd-study-center">
-                      <span className="rd-micro">{ui('DICTATION / LISTEN & TYPE')}</span>
+                      <span className="rd-prompt">{copy('Listen and type the word', 'Nghe và gõ lại từ')}</span>
                       <button
                         type="button"
                         className="rd-button rd-audio"
@@ -2612,70 +2654,108 @@ function RecallDeckWorkspaceContent() {
                       )}
                     </div>
                   )}
-                  <div className="rd-study-foot">
-                    {activeMode === 'flashcard' ? (
-                      revealed ? (
-                        <span>{ui('Đánh giá mức độ ghi nhớ của bạn.')}</span>
-                      ) : (
-                        <>
-                          <span>{ui('Nhấn để xem nghĩa · Space')}</span>
-                          <button
-                            type="button"
-                            className="rd-button small"
-                            onClick={reveal}
-                            disabled={
-                              Boolean(meaningLoading) ||
-                              (session.settings.direction === 'vien' && !meaning && !meaningError)
-                            }
-                          >
-                            {ui('Reveal answer')}
-                          </button>
-                        </>
-                      )
-                    ) : checked ? (
-                      <span>{ui('Đánh giá mức độ ghi nhớ của bạn.')}</span>
-                    ) : (
-                      <>
-                        <span>{ui('Kiểm tra trước khi chấm mức độ nhớ.')}</span>
-                        {activeMode === 'dictation' && (
-                          <button
-                            type="button"
-                            className="rd-button small"
-                            onClick={() => {
-                              setAnswer('');
-                              setChecked(true);
-                            }}
-                          >
-                            {ui('Show answer')}
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
+                  {checked && activeMode !== 'quiz' && meaning && <p className="rd-answer-meaning">{meaning}</p>}
+                  {canGrade ? (
+                    <div className="rd-study-foot">
+                      {copy('How well did you remember?', 'Bạn nhớ từ này ở mức nào?')}
+                    </div>
+                  ) : activeMode === 'flashcard' ? (
+                    <div className="rd-study-foot">
+                      {!revealed && (
+                        <button
+                          type="button"
+                          className="rd-button primary rd-reveal"
+                          onClick={reveal}
+                          disabled={
+                            Boolean(meaningLoading) ||
+                            (session.settings.direction === 'vien' && !meaning && !meaningError)
+                          }
+                        >
+                          {ui('Reveal answer')}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    activeMode !== 'quiz' && (
+                      <div className="rd-study-foot">
+                        <button
+                          type="button"
+                          className="rd-button"
+                          onClick={() => {
+                            setChecked(true);
+                          }}
+                        >
+                          {ui('Show answer')}
+                        </button>
+                      </div>
+                    )
+                  )}
                 </div>
-                {canGrade && (
+                {pendingReview &&
+                  (!pendingReview.failure ? (
+                    <p className="rd-session-note" role="status">
+                      {copy('Saving review…', 'Đang lưu lượt ôn…')}
+                    </p>
+                  ) : pendingReview.failure !== 'retry' ? (
+                    <div className="rd-review-retry" role="alert">
+                      {pendingReview.failure === 'sign-in'
+                        ? ui('Sign in again to save this review.')
+                        : pendingReview.failure === 'missing'
+                          ? ui('Word not found')
+                          : copy(
+                              'Rating rejected. Reopen your deck to refresh it.',
+                              'Không lưu được đánh giá. Hãy mở lại bộ từ để cập nhật.',
+                            )}
+                      <button type="button" className="rd-button" onClick={goLibrary}>
+                        {ui('Back to Decks')}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="rd-review-retry" role="alert">
+                      <span>
+                        {copy('Could not confirm this rating.', 'Chưa xác nhận được lượt ôn.')}{' '}
+                        <strong>{ui(REVIEW_GRADE_LABELS[pendingReview.grade])}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        autoFocus
+                        className="rd-button primary"
+                        onClick={() => void grade(pendingReview.grade)}
+                      >
+                        {t(uiLanguage, 'tryAgain')}
+                      </button>
+                    </div>
+                  ))}
+                {canGrade && !pendingReview && (
                   <ReviewGradeControls
                     ariaLabel={ui('Rate this review')}
                     className="rd-rating"
+                    buttonClassName={(grade) => `rd-grade-${grade}`}
                     getLabel={(value, position) => `${position}. ${ui(REVIEW_GRADE_LABELS[value])}`}
                     getInterval={(value) => {
                       const interval = reviewInterval(current, value);
-                      return `${interval.value}${interval.unit === 'day' ? 'd' : 'm'}`;
+                      const unit =
+                        interval.unit === 'day'
+                          ? copy(interval.value === 1 ? 'day' : 'days', 'ngày')
+                          : copy('min', 'phút');
+                      return `${interval.value} ${unit}`;
                     }}
-                    isDisabled={(value) => busy || Boolean(pendingReview && pendingReview.grade !== value)}
+                    isDisabled={() => busy}
                     onGrade={(value) => {
                       void grade(value);
                     }}
                   />
                 )}
-                <p className="rd-session-note">
-                  {ui(
-                    activeMode === 'flashcard'
-                      ? ui('Space để lật · 1–4 để đánh giá')
-                      : ui('1–4 để đánh giá sau khi kiểm tra'),
-                  )}{' '}
-                  {ui('· Review lưu vào tài khoản')}
-                </p>
+                {!pendingReview && (canGrade || activeMode === 'flashcard') && (
+                  <p className="rd-session-note">
+                    {canGrade
+                      ? copy(
+                          '1–4 to rate · Each rating schedules your next review.',
+                          'Nhấn 1–4 để đánh giá và lên lịch ôn tiếp theo.',
+                        )
+                      : copy('Press Space to reveal the answer', 'Nhấn phím cách để lật thẻ')}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="rd-empty">{ui('Không tìm thấy từ trong phiên này.')}</div>
@@ -3115,16 +3195,7 @@ function RecallDeckWorkspaceContent() {
                     {partialProgress && <p className="rd-setup-note">{partialProgress}</p>}
                     <hr />
                     <div className="rd-side-actions">
-                      <button
-                        type="button"
-                        className="rd-button"
-                        onClick={() => {
-                          setFormName('');
-                          setFormContext('');
-                          setFormTranslation('');
-                          setModal('word');
-                        }}
-                      >
+                      <button type="button" className="rd-button" onClick={() => openAddWord(deckName)}>
                         <Plus size={16} /> {ui('Add Vocab')}
                       </button>
                       <button
@@ -3245,7 +3316,7 @@ function RecallDeckWorkspaceContent() {
           >
             <div className="rd-modal-head">
               <div>
-                <span className="rd-micro">{ui('DECK WORKSPACE / EDITOR')}</span>
+                <span className="rd-micro">{modal === 'word' ? deckName : ui('DECK WORKSPACE / EDITOR')}</span>
                 <h2 id="rd-modal-title">
                   {modal === 'deck'
                     ? ui('Create Deck')

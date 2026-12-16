@@ -1,3 +1,5 @@
+import { setLessonVideo } from './lesson';
+
 export function watchVideoId(url: string): string {
   try {
     const page = new URL(url);
@@ -10,14 +12,22 @@ export function watchVideoId(url: string): string {
 
 export function mainWatchPlayer(videoId: string): HTMLElement | null {
   if (!videoId || document.pictureInPictureElement) return null;
-  const watch = document.querySelector('ytd-watch-flexy');
+  // YouTube can keep the previous watch tree mounted during SPA navigation.
+  const watch =
+    document.querySelector(`ytd-watch-flexy[video-id="${videoId}"]:not([hidden])`) ??
+    document.querySelector('ytd-watch-flexy');
+  if (watch?.hasAttribute?.('hidden')) return null;
   const watchVideoId = watch?.getAttribute?.('video-id');
   if (watchVideoId && watchVideoId !== videoId) return null;
   const player = watch?.querySelector<HTMLElement>('#movie_player');
-  if (!player || !player.querySelector('video')) return null;
+  if (!player || !mainVideo(player)) return null;
   if (player.classList.contains('ytp-player-minimized') || player.classList.contains('ytp-miniplayer-ui')) return null;
   if (player.closest?.('ytd-miniplayer, #miniplayer, .ytp-player-minimized, .ytp-miniplayer-ui')) return null;
   return player;
+}
+
+export function mainVideo(player: HTMLElement) {
+  return player.querySelector<HTMLVideoElement>('video.html5-main-video') ?? player.querySelector('video');
 }
 
 interface OverlayElements {
@@ -60,23 +70,37 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
 
   host.style.setProperty?.('--lingora-bottom-clearance', `${controlsClearance + 8}px`);
   const drawerOpen = !drawer.classList.contains('off');
-  const captionRatio = drawerOpen ? 0.2 : 0.38;
+  const split = drawerOpen && width >= 800 && availableHeight >= 330;
+  const rail = split ? Math.min(420, Math.max(328, Math.round(width * 0.37))) : 0;
+  host.style.setProperty?.('--lingora-rail', rail + 'px');
+  host.setAttribute('data-split', String(split));
+  const hudHeight = hud.classList.contains('off') ? 0 : hud.getBoundingClientRect?.().height || hud.offsetHeight || 30;
+  const captionLimit =
+    drawerOpen && !split ? availableHeight * (height <= 320 ? 0.26 : 0.2) : height * (height <= 320 ? 0.48 : 0.32);
+  // Leave room for the toolbar, the 6px gap and an 8px inset even with visible player controls.
   host.style.setProperty?.(
     '--lingora-caption-max-height',
-    `${Math.max(28, Math.min(availableHeight * captionRatio, height * (drawerOpen ? 0.2 : 0.32)))}px`,
+    `${Math.max(24, Math.min(captionLimit, availableHeight - hudHeight - 14))}px`,
   );
 
-  const boxHeight = box.classList.contains('off') ? 0 : box.getBoundingClientRect?.().height || box.offsetHeight || 48;
-  const hudHeight = hud.classList.contains('off') ? 0 : hud.getBoundingClientRect?.().height || hud.offsetHeight || 30;
+  const masked = box.classList.contains('masked');
+  const boxHeight =
+    box.classList.contains('off') || masked ? 0 : box.getBoundingClientRect?.().height || box.offsetHeight || 48;
   const drawerGap = boxHeight > 0 && hudHeight > 0 ? 6 : 0;
-  if (boxHeight + hudHeight + drawerGap + 10 > availableHeight) {
+  if (boxHeight + hudHeight + drawerGap + 8 > availableHeight) {
     return false;
   }
 
-  const drawerMaxHeight = Math.max(0, availableHeight - boxHeight - hudHeight - drawerGap - 18);
+  // Reserve a stable two-line strip below the picture across cue changes.
+  setLessonVideo(
+    mainVideo(player),
+    split ? width - rail : 0,
+    height - Math.min(height * 0.42, Math.max(145, controlsClearance + hudHeight + 84)),
+  );
+  const drawerMaxHeight = Math.max(0, availableHeight - boxHeight - hudHeight - drawerGap - 8);
   host.style.setProperty?.(
     '--lingora-drawer-bottom',
-    `${controlsClearance + 8 + hudHeight + boxHeight + drawerGap + 10}px`,
+    `${controlsClearance + 8 + hudHeight + boxHeight + drawerGap + 8}px`,
   );
   host.style.setProperty?.('--lingora-drawer-max-height', `${drawerMaxHeight}px`);
   drawer.style.maxHeight = '';

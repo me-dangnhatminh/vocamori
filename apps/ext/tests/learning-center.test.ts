@@ -901,6 +901,10 @@ class Element {
   get className() {
     return [...this.classes].join(' ');
   }
+  prepend(child) {
+    child.parentElement = this;
+    this.children.unshift(child);
+  }
   append(...children) {
     for (const child of children) {
       if (child && typeof child === 'object') child.parentElement = this;
@@ -1207,4 +1211,396 @@ test('saving a caption reports failure when retry translation is unavailable', (
     false,
   );
   assert.equal(saveButton.textContent, 'Save failed');
+});
+
+test('YouTube History exposes all 30 observed lines, filters without losing search and practices a past cue', () => {
+  const { host, video, setCaption, messages } = startCaptionFixture();
+  const [, box, hud, drawer] = host.shadowRoot.children;
+  for (let i = 1; i <= 31; i++) setCaption('Example ' + i, i * 3);
+  hud.children[9].listeners.click();
+  const [, search, list] = drawer.children;
+  assert.equal(list.children.length, 30);
+  assert.match(list.children[0].textContent, /01:33Example 31/);
+  assert.match(list.children.at(-1).textContent, /00:06Example 2/);
+  search.value = 'example 11';
+  search.listeners.input();
+  setCaption('', 96);
+  assert.equal(box.classList.contains('off'), true);
+  assert.equal(drawer.classList.contains('off'), false);
+  setCaption('New line', 99);
+  assert.equal(drawer.children[1], search);
+  const matches = list.children.filter((row) => !row.hidden);
+  assert.equal(matches.length, 1);
+  const [play, dictate] = matches[0].children;
+  play.listeners.click();
+  assert.equal(video.currentTime, 33);
+  dictate.listeners.click();
+  assert.equal(box.classList.contains('masked'), true);
+  const [prompt, form, score, actions] = drawer.children[1].children;
+  assert.doesNotMatch(prompt.textContent, /Example/);
+  actions.children[2].listeners.click();
+  assert.match(form.children[2].textContent, /E••/);
+  actions.children[3].listeners.click();
+  assert.match(score.textContent, /Example 11/);
+  assert.doesNotMatch(score.textContent, /%/);
+  actions.children[3].listeners.click();
+  assert.equal(score.textContent, '');
+  const input = form.children[0];
+  input.value = 'Example 11';
+  input.listeners.input();
+  input.listeners.keydown({ key: 'Enter', preventDefault() {} });
+  assert.match(score.textContent, /100%/);
+  input.value = 'draft';
+  input.listeners.input();
+  assert.equal(score.textContent, '');
+  hud.children[10].listeners.click();
+  assert.equal(messages.at(-1).timestampMs, 33000);
+  assert.equal(messages.at(-1).sourceText, 'Example 11');
+});
+
+test('YouTube dictation replaces dots inline and leaves only the typed draft in the field', () => {
+  const { host } = startCaptionFixture('The stars begin to shine.');
+  const [, , hud, drawer] = host.shadowRoot.children;
+  hud.children[8].listeners.click();
+  const [prompt, form, , actions] = drawer.children[1].children;
+  const [input, check, mask] = form.children;
+  const suffix = mask.children.at(-1);
+  assert.equal(mask['aria-hidden'], 'true');
+  assert.doesNotMatch(prompt.textContent, /•/);
+  assert.equal(input.placeholder, '');
+  assert.ok(input['aria-label']);
+  assert.equal(suffix.textContent, '••• ••••• ••••• •• •••••.');
+  const type = (draft: string) => {
+    input.value = draft;
+    input.listeners.input();
+    assert.equal(input.value, draft);
+    assert.equal(mask.children[0].textContent, draft);
+    return suffix.textContent;
+  };
+  assert.equal(type('The stars begin'), ' •• •••••.');
+  actions.children[2].listeners.click();
+  assert.equal(suffix.textContent, ' t• •••••.');
+  actions.children[2].listeners.click();
+  assert.equal(type('The sta'), '•• ••••• •• •••••.');
+  assert.equal(type('The starts\nbegin '), '•• •••••.');
+  assert.equal(type('The stars begin to shine.'), '');
+  assert.equal(check.disabled, false);
+  assert.equal(type(''), '••• ••••• ••••• •• •••••.');
+  assert.equal(check.disabled, true);
+  actions.children[3].listeners.click();
+  assert.equal(suffix.textContent, '');
+  actions.children[3].listeners.click();
+  assert.equal(suffix.textContent, '••• ••••• ••••• •• •••••.');
+});
+
+test('YouTube keyboard navigation uses measured times, keeps zero and falls back outside History', () => {
+  const { host, video, setCaption, documentListeners } = startCaptionFixture();
+  const hud = host.shadowRoot.children[2];
+  setCaption('Opening', 0);
+  hud.children[6].listeners.click();
+  assert.equal(hud.children[6]['aria-pressed'], 'true');
+  setCaption('Another', 3);
+  assert.equal(video.currentTime, 0);
+  hud.children[6].listeners.click();
+  setCaption('Another', 3);
+  setCaption('Final', 27);
+  documentListeners.keydown({ key: 'a' });
+  assert.equal(video.currentTime, 12);
+  setCaption('Another', 3);
+  documentListeners.keydown({ key: 'a' });
+  assert.equal(video.currentTime, 0);
+  setCaption('Opening', 0);
+  documentListeners.keydown({ key: 'd' });
+  assert.equal(video.currentTime, 3);
+  setCaption('Final', 27);
+  documentListeners.keydown({ key: 'd' });
+  assert.equal(video.currentTime, 31);
+});
+
+test('a blurred translation can be read by keyboard and becomes hidden again on cue change', () => {
+  const { host, setCaption } = startCaptionFixture('First', { subtitleMode: 'blur' });
+  const translation = host.shadowRoot.children[1].children[1];
+  assert.equal(translation['aria-expanded'], 'false');
+  translation.listeners.keydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+  assert.equal(translation.classList.contains('blurred'), false);
+  setCaption('Second', 16);
+  assert.equal(translation.classList.contains('blurred'), true);
+  translation.listeners.click();
+  assert.equal(translation['aria-expanded'], 'true');
+});
+
+test('the in-player lesson grades, filters misses and advances through observed lines without Studio', () => {
+  const { host, messages, video, setCaption } = startCaptionFixture('Early light');
+  const [, , hud, drawer] = host.shadowRoot.children;
+  setCaption('Evening light', 22);
+  hud.children[9].listeners.click();
+  assert.equal(hud['data-view'], 'lesson');
+  assert.ok(video.classList.contains('lingora-lesson-video'));
+  const search = drawer.children[1];
+  search.value = 'light';
+  search.listeners.input();
+  drawer.children[2].children[1].children[1].listeners.click();
+  const [, form, score, actions] = drawer.children[1].children;
+  form.children[0].value = 'Early';
+  form.listeners.submit({ preventDefault() {} });
+  assert.match(score.textContent, /50%/);
+  assert.equal(actions.children[1].textContent, 'Next line');
+  actions.children[1].listeners.click();
+  assert.equal(form.children[0].value, '');
+  form.children[0].value = 'Evening light';
+  form.listeners.submit({ preventDefault() {} });
+  assert.equal(actions.children[1].textContent, 'Continue watching');
+  actions.children[1].listeners.click();
+  assert.equal(drawer.children[1].value, 'light');
+  const [progress, review] = drawer.children[0].children[2].children;
+  assert.match(progress.textContent, /2 \/ 2/);
+  review.listeners.click();
+  const missed = drawer.children[2].children.filter((row) => !row.hidden);
+  assert.equal(missed.length, 1);
+  assert.match(missed[0].textContent, /Early light/);
+  missed[0].children[1].listeners.click();
+  const retry = drawer.children[1].children[1];
+  retry.children[0].value = 'Early light';
+  retry.listeners.submit({ preventDefault() {} });
+  hud.children[9].listeners.click();
+  assert.equal(drawer.children[0].children[2].children[1].hidden, true);
+  drawer.children[0].children[1].listeners.click();
+  assert.equal(video.classList.contains('lingora-lesson-video'), false);
+  assert.equal(hud['data-view'], 'watch');
+  assert.ok(!messages.some((msg) => msg.type === 'open-caption-studio'));
+});
+
+test('short rolling captions retain their start, ignore ads and preserve the pinned transcript', () => {
+  const { host, video, setCaption, messages } = startCaptionFixture('Today');
+  const [, , hud, drawer] = host.shadowRoot.children;
+  let pauses = 0;
+  video.pause = () => pauses++;
+  hud.children[5].listeners.click();
+  hud.children[9].listeners.click();
+  setCaption('Today we', 12.4);
+  setCaption('Today we explore the stars', 13.2);
+  assert.equal(pauses, 0);
+  const list = drawer.children[2];
+  assert.equal(list.children.length, 1);
+  assert.match(list.children[0].textContent, /00:12Today we explore the stars/);
+  list.children[0].children[1].listeners.click();
+  setCaption('Today we explore the stars together', 14);
+  hud.children[10].listeners.click();
+  assert.equal(messages.at(-1).sourceText, 'Today we explore the stars');
+  assert.equal(messages.at(-1).timestampMs, 12000);
+  const player = host.parentElement;
+  player.classList.add('ad-showing');
+  setCaption('Advertisement', 15);
+  assert.equal(host.style.display, 'none');
+  assert.ok(!video.classList.contains('lingora-lesson-video'));
+  player.classList.remove('ad-showing');
+  setCaption('New speech', 18);
+  hud.children[9].listeners.click();
+  assert.doesNotMatch(drawer.textContent, /Advertisement/);
+  assert.ok(!messages.some((msg) => msg.source === 'Advertisement'));
+});
+
+test('listening without captions loops only the selected passage and stops on seek, CC or close', () => {
+  const { host, video, setCaption, messages } = startCaptionFixture('');
+  const [, , hud, drawer] = host.shadowRoot.children;
+  hud.children[9].listeners.click();
+  const [, , five, ten] = drawer.children[6].children;
+  five.listeners.click();
+  assert.equal(video.currentTime, 7);
+  video.currentTime = 12.1;
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 7);
+  ten.listeners.click();
+  assert.equal(video.currentTime, 2);
+  video.currentTime = 39;
+  video.listeners.seeking();
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 39);
+  five.listeners.click();
+  drawer.children[0].children[1].listeners.click();
+  video.currentTime = 42;
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 42);
+  assert.equal(messages.length, 0);
+  hud.children[9].listeners.click();
+  drawer.children[6].children[2].listeners.click();
+  setCaption('Now speaking', 45);
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 45);
+  assert.equal(drawer.children[6].hidden, true);
+});
+
+test('a long multilingual talk handles rapid changes, reused lines and an hour boundary', () => {
+  const { host, setCaption, video } = startCaptionFixture('第一');
+  const [, , hud, drawer] = host.shadowRoot.children;
+  hud.children[9].listeners.click();
+  setCaption('第一章', 12.3);
+  assert.equal(drawer.children[2].children.length, 1);
+  for (let i = 0; i < 100; i++) setCaption('Speaker ' + i + ' — Déjà vu? こんにちは 🎶', 3600 + i * 0.35);
+  setCaption('A long quotation. '.repeat(60), 3710);
+  const rows = drawer.children[2].children;
+  assert.equal(rows.length, 30);
+  assert.match(rows[0].textContent, /1:01:50A long quotation/);
+  rows[1].children[0].listeners.click();
+  assert.ok(Math.abs(video.currentTime - 3634.65) < 0.01);
+  setCaption('Speaker 99 — Déjà vu? こんにちは 🎶', 3634.65);
+  assert.equal(rows.filter((row) => row.textContent.includes('Speaker 99')).length, 1);
+});
+
+test('Enter advances a past exercise in timestamp order and ignores held keys and IME', () => {
+  const { host, video, setCaption } = startCaptionFixture('Start here');
+  const [, , hud, drawer] = host.shadowRoot.children;
+  setCaption('Next stop', 42);
+  setCaption('Last stop', 105);
+  hud.children[9].listeners.click();
+  drawer.children[2].children[2].children[1].listeners.click();
+  const [, form, result] = drawer.children[1].children;
+  const input = form.children[0];
+  input.value = 'Start here';
+  const enter = { key: 'Enter', preventDefault() {} };
+  input.listeners.keydown({ ...enter, isComposing: true });
+  video.currentTime = 15;
+  input.listeners.keydown({ ...enter, ctrlKey: true });
+  assert.equal(video.currentTime, 12);
+  assert.equal(input.value, 'Start here');
+  assert.equal(result.textContent, '');
+  input.listeners.keydown(enter);
+  assert.match(result.textContent, /100%/);
+  input.listeners.keydown({ ...enter, repeat: true });
+  assert.equal(input.value, 'Start here');
+  input.listeners.keydown(enter);
+  assert.equal(video.currentTime, 42);
+  assert.equal(input.value, '');
+  assert.match(drawer.children[0].textContent, /00:42/);
+});
+
+test('CC is requested from the current YouTube player only after an explicit click', () => {
+  const { host, video, documentListeners } = startCaptionFixture('');
+  const player = host.parentElement;
+  const cc = new Element('button');
+  let clicks = 0;
+  cc.setAttribute('aria-pressed', 'false');
+  Object.assign(cc, {
+    click() {
+      clicks++;
+      cc.setAttribute('aria-pressed', 'true');
+    },
+  });
+  player.querySelector = (selector) =>
+    selector === 'video' ? video : selector === '.ytp-subtitles-button' ? cc : null;
+  documentListeners['yt-player-updated']();
+  const [, , hud, drawer] = host.shadowRoot.children;
+  hud.children[9].listeners.click();
+  const enable = drawer.children[4];
+  assert.equal(clicks, 0);
+  assert.equal(enable.hidden, false);
+  enable.listeners.click();
+  assert.equal(clicks, 1);
+  assert.equal(enable.hidden, true);
+  cc.setAttribute('aria-pressed', 'false');
+  documentListeners['yt-player-updated']();
+  assert.equal(enable.hidden, false);
+});
+
+function captionRecoveryFixture() {
+  const fixture = startCaptionFixture('', { uiLanguage: 'vi' });
+  const { host, video, documentListeners } = fixture;
+  const player = host.parentElement;
+  const cc = new Element('button');
+  const settings = new Element('button');
+  const toggles: string[] = [];
+  cc.setAttribute('aria-pressed', 'true');
+  cc.click = () => {
+    const pressed = String(cc.getAttribute('aria-pressed') !== 'true');
+    toggles.push(pressed);
+    cc.setAttribute('aria-pressed', pressed);
+  };
+  settings.click = () => player.classList.add('ytp-settings-shown');
+  player.querySelector = (selector) => {
+    if (selector === 'video') return video;
+    if (selector === '.ytp-subtitles-button') return cc;
+    if (selector === '.ytp-settings-button') return settings;
+    return null;
+  };
+  documentListeners['yt-player-updated']();
+  const [, box, hud, drawer] = host.shadowRoot.children;
+  const advance = (seconds: number) => {
+    for (let i = 0; i < seconds; i++) {
+      video.currentTime++;
+      video.listeners.timeupdate();
+    }
+  };
+  return { ...fixture, box, hud, drawer, tip: hud.children[12], advance, cc, player, toggles };
+}
+
+test('enabled CC with no lines offers one native retry after playback, then resumes on late DOM text', () => {
+  const { host, hud, drawer, tip, video, player, advance, toggles, box, messages } = captionRecoveryFixture();
+  assert.equal(tip.disabled, true);
+  video.currentTime = 600;
+  video.listeners.timeupdate();
+  advance(7);
+  for (let i = 0; i < 50; i++) video.listeners.timeupdate();
+  assert.equal(tip.disabled, true);
+  advance(1);
+  assert.equal(tip.textContent, 'Thử lại CC');
+  assert.deepEqual(toggles, []);
+  hud.children[9].listeners.click();
+  const [, , , status, retry, settings] = drawer.children;
+  assert.match(status.textContent, /ngôn ngữ gốc/);
+  settings.listeners.click();
+  video.listeners.timeupdate();
+  assert.equal(host.style.display, 'none');
+  player.classList.remove('ytp-settings-shown');
+  video.listeners.timeupdate();
+  assert.equal(host.style.display, 'flex');
+  retry.listeners.click();
+  retry.listeners.click();
+  assert.deepEqual(toggles, ['false', 'true']);
+  assert.equal(retry.hidden, true);
+  assert.equal(player.classList.contains('lingora-captions-active'), false);
+  assert.equal(messages.length, 0);
+  advance(8);
+  assert.equal(retry.hidden, false);
+  let text = 'Original speech';
+  player.querySelectorAll = (selector) => (selector === '.ytp-caption-segment' ? [{ textContent: text }] : []);
+  advance(1);
+  assert.equal(box.children[0].textContent, text);
+  assert.equal(retry.hidden, true);
+  assert.equal(settings.hidden, true);
+  assert.equal(player.classList.contains('lingora-captions-active'), true);
+  text = 'Next line';
+  advance(3);
+  assert.equal(box.children[0].textContent, text);
+  assert.deepEqual(
+    messages.map((m) => m.source),
+    ['Original speech', 'Next line'],
+  );
+});
+
+test('CC actions respect the current player, disabled controls and previously observed lines', () => {
+  const { hud, tip, video, player, cc, advance, setCaption, location, toggles, drawer } = captionRecoveryFixture();
+  setCaption('Retained', 14);
+  cc.setAttribute('aria-pressed', 'false');
+  video.listeners.timeupdate();
+  setCaption('', 15);
+  assert.equal(tip.textContent, 'Bật CC');
+  tip.listeners.click();
+  assert.deepEqual(toggles, ['true']);
+  advance(8);
+  hud.children[9].listeners.click();
+  const retry = drawer.children[4];
+  assert.equal(retry.hidden, false);
+  assert.match(drawer.textContent, /Retained/);
+  cc.setAttribute('aria-disabled', 'true');
+  retry.listeners.click();
+  video.listeners.timeupdate();
+  assert.equal(retry.hidden, true);
+  cc.setAttribute('aria-disabled', 'false');
+  advance(9);
+  player.classList.add('ad-showing');
+  retry.listeners.click();
+  player.classList.remove('ad-showing');
+  location.href = 'https://www.youtube.com/watch?v=zyxwvutsrqp';
+  retry.listeners.click();
+  assert.deepEqual(toggles, ['true']);
 });

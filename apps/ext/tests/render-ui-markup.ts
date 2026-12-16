@@ -11,6 +11,7 @@ const root = resolve(__dirname, '..');
 const components = {
   'popup.html': ['src/ui/popup/PopupMarkup.tsx', 'PopupMarkup'],
   'popup-lookup-result': ['src/ui/popup/PopupLookupResult.tsx', 'PopupLookupResult'],
+  'practice-card': ['src/ui/sidepanel/PracticeCard.tsx', 'PracticeCard'],
   'vocabulary.html': ['src/ui/sidepanel/VocabularyMarkup.tsx', 'VocabularyMarkup'],
 };
 const rendered = new Map();

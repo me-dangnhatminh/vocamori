@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpenCheck, House, Layers3, Moon, Settings, Sun, Video } from 'lucide-react';
+import { BookOpenCheck, House, Layers3, LogOut, Moon, Settings, Sun, Video } from 'lucide-react';
 import { useTheme } from '@lingora/ui';
 import { useLearningCenter } from './LearningCenterContext';
 import { LanguagePicker } from './LanguagePicker';
@@ -84,9 +84,11 @@ export function LearningCenterNav({ skipTo }: { skipTo?: string } = {}) {
           className="lc-nav-signout"
           disabled={signingOut}
           aria-busy={signingOut}
+          aria-label={t(uiLanguage, signingOut ? 'signingOut' : 'signOut')}
           onClick={() => void signOut().then(() => router.replace('/'))}
         >
-          {t(uiLanguage, signingOut ? 'signingOut' : 'signOut')}
+          <LogOut size={17} aria-hidden="true" />
+          <span>{t(uiLanguage, signingOut ? 'signingOut' : 'signOut')}</span>
         </button>
       </div>
     </nav>

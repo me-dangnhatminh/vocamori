@@ -327,7 +327,7 @@ ${startupLog}`,
   <p id="reader-highlight-fixture">Photosynthesis</p><pre id="code-highlight-fixture">Photosynthesis</pre>
   <p id="partial-highlight-fixture">anti<em>Photosynthesis</em></p>
   <p id="bubble-fixture" style="color:white">Exemplary</p></body></html>`;
-  const watchFixture = `<!doctype html><html><head><style>
+  const watchFixture = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
     :root{--color-study-text:magenta;--radius-pill:0px}
     *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#202020;color:#fff;font:14px Arial}
     ytd-watch-flexy{display:block;width:min(960px,calc(100vw - 32px));margin:24px auto}
@@ -336,14 +336,30 @@ ${startupLog}`,
     .ytp-caption-window-container{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:white}
     .ytp-chrome-bottom{position:absolute;left:0;right:0;bottom:0;height:56px;background:#000b;opacity:1}
     .related-preview{width:240px;height:135px;position:relative;margin-top:18px}
-  </style></head><body><ytd-watch-flexy>
+  </style></head><body>
+  <ytd-watch-flexy hidden video-id="stale123456"></ytd-watch-flexy>
+  <ytd-watch-flexy video-id="abcdefghijk">
     <div id="movie_player" class="html5-video-player"><video></video>
-      <div class="ytp-caption-window-container"><span class="ytp-caption-segment">Hello captured subtitle</span></div>
+      <div class="ytp-caption-window-container"><span class="ytp-caption-segment"></span></div>
       <div class="ytp-chrome-bottom"></div>
     </div>
     <div class="related-preview"><video></video><span class="ytp-caption-segment">Adjacent preview caption must be ignored</span></div>
   </ytd-watch-flexy>
-  <script>document.querySelector('#movie_player video').currentTime=12;</script></body></html>`;
+  <script>
+    const player = document.querySelector('#movie_player');
+    const cc = document.createElement('button');
+    cc.className = 'ytp-subtitles-button';
+    cc.setAttribute('aria-pressed', 'false');
+    let switches = 0;
+    cc.onclick = () => {
+      cc.setAttribute('aria-pressed', String(++switches % 2 === 1));
+      if (switches === 3) {
+        player.querySelector('video').currentTime = 12;
+        player.querySelector('.ytp-caption-segment').textContent = 'Hello captured subtitle';
+      }
+    };
+    player.append(cc);
+  </script></body></html>`;
   page.on('Fetch.requestPaused', (event) => {
     if (event.resourceType === 'Document') {
       const body = event.request.url.includes('/watch?') ? watchFixture : homeFixture;
@@ -456,6 +472,29 @@ ${startupLog}`,
   console.log('PASS: Web bubble resolves light and dark shared tokens inside Shadow DOM on a narrow page.');
 
   await page.call('Page.navigate', { url: 'https://www.youtube.com/watch?v=abcdefghijk' });
+  const ccAction =
+    'document.querySelector("#lingora-extension-root")?.shadowRoot.querySelector(".caption-tip:enabled")';
+  await waitFor(() => page.evaluate(`!!${ccAction}`));
+  assert.equal(await page.evaluate('document.querySelector(".ytp-subtitles-button").ariaPressed'), 'false');
+  await page.evaluate(`${ccAction}.click()`);
+  await waitFor(() => page.evaluate('document.querySelector(".ytp-subtitles-button").ariaPressed === "true"'));
+  await page.evaluate(`(async () => {
+    const video = document.querySelector("#movie_player video");
+    for (let i = 0; i <= 9; i++) {
+      video.currentTime = i;
+      video.dispatchEvent(new Event("timeupdate"));
+      await new Promise(requestAnimationFrame);
+    }
+  })()`);
+  await waitFor(() => page.evaluate(`!!${ccAction}`));
+  assert.equal(
+    await page.evaluate('document.querySelector("#movie_player").classList.contains("lingora-captions-active")'),
+    false,
+  );
+  await page.evaluate(`${ccAction}.click()`);
+  await page.evaluate(`document.querySelector("ytd-watch-flexy[hidden]").remove();
+    document.querySelector("ytd-watch-flexy").removeAttribute("video-id");`);
+
   await waitFor(() =>
     page.evaluate(
       'document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot?.textContent.includes("Hello captured subtitle")',
@@ -543,6 +582,7 @@ ${startupLog}`,
   await delay(250);
   await assertPlayerGeometry('theater layout');
 
+  await page.call('Page.bringToFront');
   const fullscreenResult = await page.call('Runtime.evaluate', {
     expression: "document.querySelector('#movie_player').requestFullscreen().then(()=>true).catch(()=>false)",
     awaitPromise: true,
@@ -569,10 +609,35 @@ ${startupLog}`,
     mobile: true,
   });
   await delay(300);
+  assert.equal(await page.evaluate('document.querySelector("#movie_player").clientWidth'), 390);
   await assertPlayerGeometry('narrow player');
+  assert.equal(
+    await page.evaluate(`(() => {
+    const shadow=document.querySelector('#lingora-extension-root').shadowRoot;
+    const hud=shadow.querySelector('.hud'),more=shadow.querySelector('.more-controls');
+    const visible=()=>[...hud.querySelectorAll('[data-control]')].filter(button=>button.offsetWidth>0).map(button=>button.dataset.control);
+    if(visible().sort().join(',')!=='history,replay,save,tools')return false;
+    const tools=hud.querySelector('[data-control=tools]');
+    tools.click();
+    if(!visible().includes('studio')) return false;
+    if(more.hidden) {
+      const fits=hud.scrollWidth<=hud.clientWidth;
+      tools.click();
+      return fits;
+    }
+    more.click();
+    const scrolled=hud.scrollLeft>0;
+    for(let i=0;i<5 && hud.scrollLeft>0;i++)more.click();
+    const returned=scrolled && hud.scrollLeft===0;
+    tools.click();
+    return returned;
+  })()`),
+    true,
+    'The narrow toolbar offers a visible way to reach all controls and return',
+  );
   await page.evaluate(`(() => {
     const host=document.querySelector('#lingora-extension-root'),shadow=host.shadowRoot;
-    [...shadow.querySelectorAll('button')].find(button=>button.textContent.includes('History'))?.click();
+    shadow.querySelector('[data-control=history]').click();
   })()`);
   await delay(100);
   const drawerGeometry = await page.evaluate(`(() => {
@@ -593,6 +658,93 @@ ${startupLog}`,
   console.log(
     'PASS: captions and HUD stay inside normal, theater, fullscreen (when granted), and narrow Chromium player layouts.',
   );
+
+  const ytShadow = 'document.querySelector("#lingora-extension-root").shadowRoot';
+  await page.call('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 850,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await waitFor(() =>
+    page.evaluate('document.querySelector("#lingora-extension-root").getAttribute("data-split")==="true"'),
+  );
+  assert.equal(
+    await page.evaluate(`(() => {
+    const shadow=${ytShadow},player=document.querySelector('#movie_player');
+    const picture=player.querySelector('video').getBoundingClientRect(),panel=shadow.querySelector('.drawer').getBoundingClientRect();
+    return picture.height>200 && picture.width>400 && picture.right<=panel.left && panel.right<=player.getBoundingClientRect().right;
+  })()`),
+    true,
+    'Learning mode fits the picture beside the lesson on the same watch page',
+  );
+  const setCaption = (time: number, text: string) =>
+    page.evaluate(`(() => {
+    document.querySelector('#movie_player video').currentTime=${time};
+    document.querySelector('#movie_player .ytp-caption-segment').textContent=${JSON.stringify(text)};
+  })()`);
+  await page.evaluate(`(() => {
+    const input=${ytShadow}.querySelector('.history-search');
+    input.focus();
+    input.value='Hello captured';
+    input.dispatchEvent(new Event('input'));
+  })()`);
+  await setCaption(19, '');
+  await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.caption').classList.contains('off')`));
+  await setCaption(20, 'A different caption');
+  await waitFor(() =>
+    page.evaluate(`${ytShadow}.querySelector('.original').textContent.includes('A different caption')`),
+  );
+  assert.deepEqual(
+    await page.evaluate(`(() => {
+    const shadow=${ytShadow};
+    return [shadow.activeElement?.value,shadow.querySelectorAll('.history-item:not([hidden])').length];
+  })()`),
+    ['Hello captured', 1],
+    'History keeps focus and its filter across caption gaps',
+  );
+  await page.evaluate(`${ytShadow}.querySelector('.history-item:not([hidden]) .hud-btn').click()`);
+  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.tagName`), 'TEXTAREA');
+  await page.call('Input.insertText', { text: 'Hello cap' });
+  assert.deepEqual(
+    await page.evaluate(`(() => {
+      const shadow=${ytShadow}, input=shadow.activeElement, mask=shadow.querySelector('.cue-mask');
+      const field=input.getBoundingClientRect(), guide=mask.getBoundingClientRect();
+      return [input.value,mask.querySelector('.mask-remaining').textContent,
+        ['top','left','width','height'].every(key=>Math.abs(field[key]-guide[key])<1),
+        shadow.elementFromPoint(guide.x+guide.width/2,guide.y+guide.height/2)===input];
+    })()`),
+    ['Hello cap', '••••• ••••••••', true, true],
+    'The remaining dots share the editable field and clicks reach the native textarea',
+  );
+  await page.call('Input.insertText', { text: 'tured subtitle' });
+  await setCaption(23, 'Keep the previous draft');
+  await waitFor(() =>
+    page.evaluate(`${ytShadow}.querySelector('.original').textContent.includes('Keep the previous draft')`),
+  );
+  assert.deepEqual(
+    await page.evaluate(`(() => {
+    const shadow=${ytShadow};
+    return [shadow.activeElement?.value,!!shadow.querySelector('.caption.masked'),shadow.querySelector('.drawer-head').textContent.includes('00:12')];
+  })()`),
+    ['Hello captured subtitle', true, true],
+    'Dictation pins the selected history line as new captions arrive',
+  );
+  await pressKey(page, 'Enter', 13);
+  await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.practice-result').textContent.includes('100%')`));
+  await page.evaluate(`${ytShadow}.querySelector('.practice-reveal').click()`);
+  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.value`), '');
+  await pressKey(page, 'Escape', 27);
+  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.dataset.control`), 'dictate');
+  assert.equal(await page.evaluate(`${ytShadow}.querySelector('.cue-badge:not([hidden])').textContent`), '100%');
+  assert.equal(await page.evaluate(`${ytShadow}.querySelector('.history-search').value`), 'Hello captured');
+  await pressKey(page, 'Escape', 27);
+  await waitFor(() =>
+    page.evaluate('!document.querySelector("#movie_player video").classList.contains("lingora-lesson-video")'),
+  );
+  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.dataset.control`), 'history');
+  await page.call('Emulation.clearDeviceMetricsOverride');
+  console.log('PASS: History search, pinned Dictation, grading, retry and keyboard focus survive caption changes.');
 
   await page.evaluate(`(() => {
     const oldPlayer=document.querySelector('#movie_player');
@@ -620,7 +772,13 @@ ${startupLog}`,
   console.log('PASS: same-tab video A → B navigation detaches the old overlay and captures only B cues.');
 
   await page.evaluate(
-    'Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()',
+    `(() => {
+      const hud=${ytShadow}.querySelector('.hud');
+      if(hud.dataset.view!=='tools')hud.querySelector('[data-control=tools]').click();
+      const studio=hud.querySelector('[data-control=studio]');
+      if(!studio.offsetWidth)throw new Error('Studio is not reachable in tools');
+      studio.click();
+    })()`,
   );
   const studioTarget = await waitFor(async () =>
     (await targets()).find(
@@ -698,6 +856,7 @@ ${startupLog}`,
     !(await words()).some((entry) => entry.word.toLowerCase() === 'hello'),
     "Changing Studio's Deck does not save a word",
   );
+  await studio.call('Page.bringToFront');
   await studio.evaluate('document.querySelector(".lc-word-popover select").focus()');
   await pressKey(studio, 'Tab', 9);
   assert.equal(await studio.evaluate('document.activeElement.matches(".lc-word-save:focus-visible")'), true);
@@ -710,7 +869,23 @@ ${startupLog}`,
     true,
     'The focused Save button remains inside the popover and visible viewport',
   );
+  await studio.evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))`);
+  assert.equal(await studio.evaluate('document.activeElement.matches(".lc-word-save:enabled")'), true);
   await pressKey(studio, 'Enter', 13);
+  try {
+    await waitFor(
+      () => studio.evaluate('document.querySelector(".lc-word-save")?.dataset.saved === "true"'),
+      30000,
+      'Studio to confirm the keyboard save',
+    );
+  } catch (error) {
+    const state = await studio.evaluate(`(() => {
+      const save=document.querySelector('.lc-word-save');
+      return {focused:document.activeElement.tagName,visible:document.visibilityState,hasFocus:document.hasFocus(),
+      save:save?.textContent,busy:save?.disabled,deck:document.querySelector('.lc-word-popover select')?.value};
+    })()`);
+    throw new Error('Studio save state: ' + JSON.stringify(state), { cause: error });
+  }
   await waitFor(async () =>
     (await words()).some((entry) => entry.word.toLowerCase() === 'hello' && entry.deck === 'Browser deck'),
   );
@@ -718,7 +893,13 @@ ${startupLog}`,
   console.log('PASS: Studio synchronizes the shared Deck selector and saves to it by keyboard at 320px.');
 
   await page.evaluate(
-    'Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()',
+    `(() => {
+      const hud=${ytShadow}.querySelector('.hud');
+      if(hud.dataset.view!=='tools')hud.querySelector('[data-control=tools]').click();
+      const studio=hud.querySelector('[data-control=studio]');
+      if(!studio.offsetWidth)throw new Error('Studio is not reachable in tools');
+      studio.click();
+    })()`,
   );
   const secondStudioTarget = await waitFor(async () =>
     (await targets()).find(
@@ -790,7 +971,13 @@ ${startupLog}`,
   console.log('PASS: a delayed superseded refresh cannot populate another video.');
 
   await page.evaluate(
-    'Array.from(document.querySelector("#lingora-extension-root").shadowRoot.querySelectorAll("button")).find(button=>button.textContent.includes("Studio")).click()',
+    `(() => {
+      const hud=${ytShadow}.querySelector('.hud');
+      if(hud.dataset.view!=='tools')hud.querySelector('[data-control=tools]').click();
+      const studio=hud.querySelector('[data-control=studio]');
+      if(!studio.offsetWidth)throw new Error('Studio is not reachable in tools');
+      studio.click();
+    })()`,
   );
   const expiryTarget = await waitFor(async () =>
     (await targets()).find(
@@ -1294,6 +1481,24 @@ ${startupLog}`,
     )?.[1],
   );
   assert.ok(queueSize > 1, 'Practice should start with a multi-card snapshot');
+  assert.equal(
+    await panel.evaluate('document.querySelector(".rail-nav").getAttribute("aria-orientation")'),
+    'horizontal',
+  );
+  await panel.evaluate('document.querySelector("[data-practice-mode=dictation]").click()');
+  await waitFor(() => panel.evaluate('document.activeElement.matches("#practice-stage input")'));
+  assert.equal(await fitsViewport(panel, ['#practice-stage input', '#practice-stage .quiet-button']), true);
+  await setSearch(panel, '#practice-stage input', 'unfinished 12');
+  await panel.evaluate('document.querySelector("[data-practice-mode=flashcard]").click()');
+  await waitFor(() => panel.evaluate('!!document.querySelector(".srs-word")'));
+  await panel.evaluate('document.querySelector("#tab-btn-vocab").click()');
+  await panel.evaluate('document.querySelector("#practice-start").click()');
+  await panel.evaluate('document.querySelector("[data-practice-mode=dictation]").click()');
+  await waitFor(() => panel.evaluate('document.querySelector("#practice-stage input")?.value === "unfinished 12"'));
+  await panel.evaluate('document.querySelector("#practice-stage .quiet-button").click()');
+  await waitFor(() => panel.evaluate('!!document.querySelector(".srs-feedback")'));
+  await panel.evaluate('document.querySelector("[data-practice-mode=flashcard]").click()');
+  await waitFor(() => panel.evaluate('!!document.querySelector("#practice-stage .srs-reveal-btn")'));
   await panel.evaluate('document.querySelector("#practice-stage .srs-reveal-btn").focus()');
   await pressKey(panel, 'Enter', 13);
   await waitFor(
@@ -1594,7 +1799,11 @@ ${startupLog}`,
     deviceScaleFactor: 1,
     mobile: false,
   });
-  await waitFor(() => studio.evaluate(`!!document.querySelector(${JSON.stringify(recallSearch)})`));
+  await waitFor(() =>
+    studio.evaluate(`location.pathname === '/learning/vocab'
+      && document.querySelector(${JSON.stringify(recallSearch)}) instanceof HTMLInputElement
+      && [...document.querySelectorAll(".rd-deck-name button")].some(button => button.textContent === "Browser deck")`),
+  );
   await setSearch(studio, recallSearch, 'Browser deck');
   await waitFor(() =>
     studio.evaluate(

@@ -203,6 +203,10 @@ class Element {
   get className() {
     return [...this.classes].join(' ');
   }
+  prepend(child) {
+    child.parentElement = this;
+    this.children.unshift(child);
+  }
   append(...children) {
     for (const child of children) {
       if (child && typeof child === 'object') child.parentElement = this;
@@ -2464,4 +2468,23 @@ test('highlight fetches all source terms without loading word details', async ()
   assert.deepEqual(requests, ['http://localhost:3000/api/words?view=terms']);
   assert.equal((await send()).words.length, 1203);
   assert.equal(requests.length, 1, 'fresh term cache should avoid another API call');
+});
+
+test('a late translation completes its searchable History row without changing the live caption', () => {
+  const harness = createYoutubeHarness({ autoTranslate: false, mainCaption: 'First caption' });
+  const host = harness.mainPlayer.children.find((child) => child.id === 'lingora-extension-root');
+  const [, box, hud, drawer] = host.shadowRoot.children;
+  hud.children[9].listeners.click();
+  const [, search, list] = drawer.children;
+  search.value = 'đầu tiên';
+  search.listeners.input();
+  harness.setMainCaption('Second caption');
+  harness.mutate();
+  const [first, second] = harness.callbacks.filter((item) => item.message.type === 'translate-caption');
+  second.callback({ translation: 'Câu tiếp theo' });
+  first.callback({ translation: 'Câu đầu tiên' });
+  assert.equal(box.children[1].textContent, 'Câu tiếp theo');
+  assert.equal(list.children[0].hidden, true);
+  assert.equal(list.children[1].hidden, false);
+  assert.match(list.children[1].textContent, /Câu đầu tiên/);
 });

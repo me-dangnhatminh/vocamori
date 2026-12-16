@@ -129,9 +129,13 @@ test('popup lookup renders its selected Deck and save state with the shared cont
     meaning: 'nghĩa',
     language: 'vi',
     engineLabel: 'Google',
+    audio: { label: 'Nghe', onListen() {} },
     definitions: [{ partOfSpeech: 'noun', definition: 'example', example: '' }],
   };
   const idle = renderUiMarkup('popup-lookup-result', { ...lookup, actions });
+  assert.match(idle, /class="listen-button".*?Nghe<\/button>/);
+  assert.ok(idle.indexOf('ql-save-btn') < idle.indexOf('class="ql-def"'));
+  assert.match(renderUiMarkup('popup.html'), /id="more-saved-words".*?aria-controls="words"/);
   assert.match(idle, /<strong lang="vi">nghĩa<\/strong>/);
   assert.match(idle, /<select[^>]*class="lg-select[^>]*aria-label="Lưu vào Deck"/);
   assert.match(idle, /<option value="Deck A" selected="">Deck A<\/option>/);

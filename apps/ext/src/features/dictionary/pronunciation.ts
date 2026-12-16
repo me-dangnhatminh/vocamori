@@ -3,7 +3,7 @@ import { resolveSpeechLocale, selectPronunciation, type DictionaryResult, type E
 /** Prefer dictionary audio for English, then fall back to the browser voice for the saved language. */
 export function speakPronunciation(
   word: string,
-  result: Pick<DictionaryResult, 'pronunciations'> | null | undefined,
+  result: Partial<Pick<DictionaryResult, 'pronunciations'>> | null | undefined,
   sourceLanguage: string,
   preferred: EnglishAccent,
   unavailable: () => void,

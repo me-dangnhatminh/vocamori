@@ -166,6 +166,9 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-26` (`observed`)** Side Panel vocabulary and Deck summary labels meet WCAG AA text contrast in both themes.
 - **`AC-003-27`** Given the Web Add Vocab or Edit Vocab form, when the learner opens a source or target language list, the selectable options are English and Vietnamese. Saving an unrelated edit to an existing word preserves its recorded language pair.
 
+- **`AC-003-28`** Given an empty Web Deck, when a learner selects Add first word from the library or Deck detail, the word editor opens for that Deck. Saving uses the selected Deck even when the default save destination differs.
+- **`AC-003-29`** Given eligible words, the Side Panel shelf displays the selected Deck’s practice count or a resume action. Selecting a different Deck resets the practice session. The shelf shows the saved meaning, review stage and due badge when applicable. At 320 px the navigation appears above the words. Popup search includes matches beyond the first 50 visible words and Load more appends the next batch.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `/api/words`, `/api/words/{id}`, `/api/decks`, `/api/sentences`, `/api/sentences/{id}` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -177,6 +180,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - `FEAT-001` (Auth & `userClient`)
 
 ## 17. Implementation References
+
+- `apps/ext/src/ui/popup/controller.ts`
 
 - `packages/shared/src/vocabulary/index.ts`
 - `packages/shared/src/utils/index.ts`
@@ -197,6 +202,11 @@ Enable learners to capture words and sentences in context from any video or webp
 - [Deck counts RPC](../../../supabase/migrations/20261123000000_list_decks_with_counts.sql)
 
 ## 18. Test References
+
+- `apps/ext/tests/sidepanel-layout.test.ts`
+- `apps/ext/tests/popup-accessibility.test.ts`
+
+- [Web interaction tests](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx)
 
 - [Landing sample controls](../../../apps/web/src/app/__tests__/page.test.tsx) verify keyboard activation, accessible names and pressed state in both interface languages.
 - [Recall vocabulary forms](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx) cover the English and Vietnamese choices for new words and preservation of saved language codes when editing other fields.

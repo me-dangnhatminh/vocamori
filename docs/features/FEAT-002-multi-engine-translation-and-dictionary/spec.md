@@ -124,6 +124,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - **`AC-002-10` (`observed`)** Dictionary lookup returns an empty entry after confirmed upstream misses. If an upstream failure prevented a definitive result, it returns HTTP 503.
 - **`AC-002-11` (`observed`)** Inactive Popup tab labels and the Controls tab glyphs meet the WCAG AA 4.5:1 text contrast threshold in both themes. The dictionary attribution link is underlined.
 - **`AC-002-12`** Given the Popup language controls or the landing caption example, when the learner opens a language list, the selectable options are English and Vietnamese. A saved Popup language outside this pair remains the current value until the learner chooses a replacement.
+- **`AC-002-13`** Given a Popup lookup, the learner can listen and choose a save destination above the definitions. English playback prefers the configured accent when dictionary audio is available. Saved rows use the browser voice for the saved source language without making another lookup.
 
 ## 15. Related API/Data Contracts
 
@@ -137,6 +138,9 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 
 ## 17. Implementation References
 
+- `apps/ext/src/ui/popup/PopupLookupResult.tsx`
+- `apps/ext/src/ui/popup/controller.ts`
+
 - `packages/shared/src/constants/index.ts`
 - `packages/shared/src/linguistics/index.ts`
 - `apps/web/src/app/api/translate/route.ts`
@@ -149,6 +153,9 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - `apps/ext/src/features/dictionary/background.ts`
 
 ## 18. Test References
+
+- `apps/ext/tests/popup-accessibility.test.ts`
+- `apps/ext/tests/popup-saved-pronunciation.test.ts`
 
 - [Chromium layout check](../../../scripts/testing/browser/test-audit-layout-browser.ts) verifies the inactive Popup tab contrast and dictionary attribution underline.
 - `packages/shared/tests/shared.test.ts` (Tests 2 & 5)

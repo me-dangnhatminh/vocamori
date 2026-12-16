@@ -103,6 +103,112 @@ beforeEach(() => {
 });
 
 describe('Recall Deck workspace', () => {
+  it('saves the first word directly to the selected empty deck', async () => {
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'Add first word' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByRole('textbox', { name: 'Vocab' }), 'journey');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const save = vi
+      .mocked(fetch)
+      .mock.calls.find(([path, options]) => path === '/api/words' && options?.method === 'POST');
+    expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({ word: 'journey', deck: 'Travel' });
+  });
+
+  it('keeps the revealed card on failure and counts only the confirmed retry', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    const attempts: unknown[] = [];
+    vi.mocked(fetch).mockImplementation((path, options) => {
+      if (path !== '/api/reviews' || options?.method !== 'POST') return fallback(path, options);
+      attempts.push(JSON.parse(String(options.body)));
+      if (attempts.length === 1) return respond({ error: 'Review unavailable' }, 503);
+      return respond({
+        review: {
+          stage: 'learning',
+          reps: 0,
+          lapses: 1,
+          easeFactor: 2.3,
+          intervalDays: 0,
+          dueAt: '2026-12-16T15:10:00Z',
+          lastReviewedAt: '2026-12-16T15:00:00Z',
+        },
+      });
+    });
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'Quick Learn' }));
+    await user.keyboard('[Space]');
+    expect(await screen.findByRole('button', { name: '1. Again 10 min' })).toBeEnabled();
+    await user.keyboard('1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm this rating');
+    expect(screen.getByText('xin chào')).toBeVisible();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+    await user.keyboard('3');
+    expect(attempts).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Session complete' })).toHaveFocus();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0]).toMatchObject({ grade: 'again', clientMutationId: expect.any(String) });
+    expect(attempts[1]).toEqual(attempts[0]);
+    expect(screen.getByText('Again').nextElementSibling).toHaveTextContent('1');
+    await user.click(screen.getByText('Words to revisit (1)'));
+    expect(screen.getByText('hello')).toBeVisible();
+    expect(screen.getByText(/Next review/)).toHaveAttribute('datetime', '2026-12-16T15:10:00Z');
+  });
+
+  it('allows returning to the library without retrying a deleted word', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((path, options) =>
+      path === '/api/reviews' && options?.method === 'POST'
+        ? respond({ error: 'Word not found' }, 404)
+        : fallback(path, options),
+    );
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'Quick Learn' }));
+    await user.click(screen.getByRole('button', { name: 'Reveal answer' }));
+    await user.keyboard('2');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Word not found');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to Decks' }));
+    expect(screen.getByRole('heading', { name: 'My Decks' })).toHaveFocus();
+  });
+
+  it('focuses the cloze input, rejects whitespace and allows a reveal without a guess', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((path, options) =>
+      path === '/api/preferences'
+        ? respond({
+            settings: {
+              recallSettings: {
+                'My words': {
+                  mode: 'recall',
+                  modes: ['recall'],
+                  scope: 'all',
+                  order: 'priority',
+                  limit: 10,
+                  direction: 'envi',
+                },
+              },
+            },
+          })
+        : fallback(path, options),
+    );
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'Quick Learn' }));
+    const input = await screen.findByRole('textbox', { name: 'Missing word' });
+    expect(input).toHaveFocus();
+    expect(screen.queryByText('xin chào')).not.toBeInTheDocument();
+    await user.keyboard('   ');
+    expect(screen.getByRole('button', { name: 'Check answer' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+    expect(screen.getByText('Correct answer: hello')).toBeVisible();
+    expect(screen.getByText('xin chào')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Rate this review' })).toBeVisible();
+  });
   it('loads the library and protects the system Deck', async () => {
     render(<RecallDeckWorkspace />);
     expect(await screen.findByRole('heading', { name: 'My Decks' })).toBeInTheDocument();

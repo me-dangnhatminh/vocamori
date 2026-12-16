@@ -36,7 +36,7 @@
 .lc-home-page .lc-nav-brand img,
 .lc-learning-page .lc-nav-brand img,
 .lc-youtube-page .lc-nav-brand img {
-  filter: brightness(0) invert(1);
+  filter: invert(1);
 }
 .lc-nav-link {
   display: inline-flex;

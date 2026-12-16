@@ -103,7 +103,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 2. **Learning Overview Flow (`GET /api/learning/overview` → `/home`)**:
    - `/home` calls `GET /api/learning/overview` with the user's Bearer token.
    - `handleLearningOverviewRequest` executes `account.database.rpc("learning_overview")`.
-   - `/home` renders stat cards (`Saved words`, `Due today`, `New words`, `Saved sentences`, `Decks`), a retention progress bar (`round(masteredCount / wordCount * 100)%`), quick navigation cards, and the 12-item recent activity feed.
+   - `/home` groups six totals (`Saved words`, `Due today`, `New words`, `Saved sentences`, `Decks`, `Mastered`) and renders a retention progress bar (`round(masteredCount / wordCount * 100)%`), quick navigation cards, and the 12-item recent activity feed.
 
 ## 11. Alternative Flows
 
@@ -138,6 +138,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 
 - **`AC-007-10`** Given the Extension Side Panel at 320 px in English or Vietnamese, when the learner opens Engines & Subtitles, the available labels and the current saved subtitle mode fit inside their controls.
 
+- **`AC-007-11`** Given a loaded overview, when Home opens, it offers all-due review if words are due, lesson selection if other words are saved and a video if the vocabulary is empty. While loading or after a failure, lesson selection remains available. [Practice paths](../../../apps/web/src/features/learning-center/PracticePaths.tsx) on Home and Learning include saved sentences, vocabulary and video lessons.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -168,6 +170,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `supabase/migrations/20261123010000_preferences_atomic_merge.sql`
 
 ## 18. Test References
+
+- [Web interaction tests](../../../apps/web/src/app/__tests__/learning.test.tsx)
 
 - The [Chromium layout regression](../../../scripts/testing/browser/test-audit-layout-browser.ts) compares the localized engine and subtitle value widths to the Side Panel controls. The [packaged comparison](../../operations/product-engineering-audit.md#side-panel-labels-at-320-px) measures the native text area and verifies persistence.
 

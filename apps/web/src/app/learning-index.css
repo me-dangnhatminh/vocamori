@@ -1,68 +1,98 @@
 .lc-shell.lc-learner-index {
   min-height: 100dvh;
-  padding: clamp(12px, 3vw, 26px) clamp(12px, 4vw, 56px) 50px;
+  padding: clamp(10px, 2vw, 24px) clamp(12px, 4vw, 56px) 50px;
 }
-.lc-learner-index > :is(nav, header, section, div, dl, p) {
+.lc-shell.lc-learner-index > * {
   width: min(100%, 1152px);
   margin-inline: auto;
 }
 .lc-learner-index > .lc-nav {
-  margin-block: 0 clamp(22px, 5vw, 48px);
+  margin-block: 0 clamp(14px, 2vw, 24px);
 }
 .lc-index-intro {
+  padding-block: clamp(12px, 4vw, 42px);
+}
+.lc-today {
+  background: #115657 url('/assets/study-hills.svg') right bottom / auto 100% no-repeat;
+  border-radius: 22px;
+  overflow: hidden;
+  color: white;
+}
+.lc-today-copy {
+  padding: clamp(20px, 3vw, 36px);
+  background: linear-gradient(90deg, #115657 34%, transparent 62%);
+}
+.lc-today-copy > span {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  padding: clamp(16px, 4vw, 34px);
-  border: 1px solid var(--color-study-line);
-  border-radius: 16px;
-  background: var(--color-study-raised);
+  gap: 9px;
+  align-items: center;
+  color: #b8e7d8;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
-.lc-index-intro > div {
-  max-width: 62ch;
-}
-.lc-index-intro h1 {
-  margin: 0;
-  font-size: clamp(1.9rem, 4.8vw, 3.55rem);
-  line-height: 1.06;
-  letter-spacing: -0.046em;
+.lc-learner-index h1 {
+  margin: 10px 0;
+  font-size: clamp(1.85rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
+.lc-today-copy :is(h1, p) {
+  max-width: 55%;
+}
+.lc-today p,
 .lc-index-intro p {
-  margin: 9px 0 0;
-  color: var(--color-study-secondary);
+  margin: 0;
   font-size: 1rem;
 }
-.lc-learner-index .lc-index-cta {
+.lc-today p {
+  color: #e3f4ee;
+}
+.lc-index-intro p {
+  color: var(--color-study-secondary);
+}
+.lc-index-cta {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 10px 16px;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 10px 18px;
+  min-height: 46px;
+  border-radius: 12px;
+  color: #103d3d;
+  background: #fff6d9;
+  font-size: 0.98rem;
+  font-weight: 650;
 }
-.lc-index-cta svg {
-  flex: none;
+.lc-index-cta:hover {
+  background: #ffdda6;
+}
+.lc-home-page .lc-today .lc-index-cta:focus-visible {
+  outline-color: white;
 }
 .lc-index-stats {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-block: 12px 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-block: 16px 0;
+  padding-block: 16px;
+  border: 1px solid var(--color-study-line);
+  border-radius: 16px;
+  background: var(--color-study-surface);
 }
 .lc-index-stats > div {
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--color-study-line);
-  border-radius: 12px;
-  background: var(--color-study-surface);
+  padding-inline: clamp(10px, 1.4vw, 20px);
+}
+.lc-index-stats > div + div {
+  border-inline-start: 1px solid var(--color-study-line);
 }
 .lc-index-stats dt {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   color: var(--color-study-secondary);
-  font-size: 0.94rem;
+  font-size: 0.92rem;
 }
 .lc-index-stats dt svg {
   flex: none;
@@ -70,96 +100,109 @@
 }
 .lc-index-stats dd {
   margin: 4px 0 0;
-  font-size: clamp(1.45rem, 4vw, 2.15rem);
+  font-size: 1.8rem;
   font-weight: 650;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.lc-index-section {
-  margin-top: 24px;
+.lc-index-stats > div:first-child dd {
+  color: var(--color-study-accent);
 }
-.lc-index-section > h2 {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-  font-weight: 650;
-}
-.lc-index-cards {
+.lc-index-secondary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(16px, 3vw, 36px);
+  margin-top: 28px;
+}
+.lc-learner-index .lc-index-secondary h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.lc-index-cards,
+.lc-history {
+  display: grid;
+  gap: 12px;
+}
+.lc-index-section .lc-index-cards {
+  margin-top: 14px;
 }
 .lc-index-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 10px;
-  padding: clamp(12px, 3vw, 20px);
+  align-items: center;
+  gap: clamp(10px, 1.4vw, 18px);
+  padding: clamp(12px, 1.5vw, 20px);
   border: 1px solid var(--color-study-line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--color-study-surface);
 }
 .lc-index-card:hover {
-  background: var(--color-study-hover);
   border-color: var(--color-study-accent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 6%);
 }
 .lc-index-card :is(h2, h3, p) {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.lc-index-card :is(h2, h3) {
+.lc-index-card h3 {
   font-size: 1.1rem;
   line-height: 1.25;
 }
 .lc-index-card p {
-  margin-top: 6px;
+  margin-top: 5px;
   color: var(--color-study-secondary);
   font-size: 0.94rem;
 }
-.lc-index-card svg {
-  color: var(--color-study-accent);
+.lc-path-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--color-study-light-accent-soft);
+  color: var(--color-study-light-accent);
 }
-.lc-index-card span {
+.lc-index-card:nth-child(2) .lc-path-icon {
+  background: var(--primitive-coral-soft);
+  color: #a2382f;
+}
+.lc-index-card:nth-child(3) .lc-path-icon {
+  background: var(--primitive-lilac-soft);
+  color: #574398;
+}
+.lc-practice-action {
   display: inline-flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   color: var(--color-study-accent);
   font-weight: 650;
 }
-.lc-index-card span svg {
-  flex: none;
-}
 .lc-index-paths {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
 }
 .lc-index-paths .lc-index-card {
-  grid-template-columns: auto minmax(0, 1fr);
-  padding: clamp(14px, 4vw, 32px);
-}
-.lc-index-paths .lc-index-card h2 {
-  font-size: clamp(1.3rem, 3vw, 1.85rem);
-}
-.lc-index-paths .lc-path-tip {
-  margin-top: 12px;
-}
-.lc-index-paths .lc-index-card span {
-  min-height: 44px;
-  margin-top: 12px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lc-index-secondary {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
   align-items: start;
-  gap: 10px;
-  margin-top: 20px;
+  padding: clamp(16px, 2.5vw, 30px);
+}
+.lc-index-paths h2 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.lc-index-paths .lc-practice-action {
+  margin-top: 16px;
 }
 .lc-index-secondary .lc-progress-card,
 .lc-index-secondary .lc-activity {
   margin: 0;
-  padding: clamp(12px, 3vw, 20px);
+  min-width: 0;
+  padding: clamp(16px, 2vw, 22px);
 }
 .lc-index-secondary .lc-activity li strong {
   white-space: normal;
@@ -185,17 +228,80 @@
 .lc-index-error button {
   min-height: 44px;
 }
+@media (max-width: 1000px) {
+  .lc-today {
+    background-size: 58% auto;
+  }
+  .lc-index-stats dt {
+    font-size: 0.83rem;
+  }
+  .lc-index-stats dt svg {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
-  .lc-index-cards:not(.lc-index-paths),
+  .lc-index-paths,
   .lc-index-secondary {
     grid-template-columns: 1fr;
   }
+  .lc-index-paths .lc-index-card {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+  }
+  .lc-index-paths .lc-practice-action {
+    margin: 0;
+    grid-column: 2;
+  }
   .lc-index-stats {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  .lc-index-stats > div:nth-child(4) {
+    border: 0;
+  }
+  .lc-index-stats dt {
+    display: block;
+  }
+  .lc-index-stats dt svg {
+    display: none;
+  }
+  .lc-index-stats dd {
+    font-size: 1.4rem;
+  }
+  .lc-index-stats dt {
+    min-height: 2.8em;
+  }
+  .lc-index-secondary {
+    margin-top: 20px;
   }
 }
-@media (max-width: 520px) {
-  .lc-index-paths {
-    grid-template-columns: 1fr;
+@media (max-width: 560px) {
+  .lc-today {
+    background-size: 260px auto;
+    background-position: right -40px bottom;
+  }
+  .lc-today-copy {
+    background: linear-gradient(180deg, #115657 48%, transparent 90%);
+  }
+  .lc-today-copy :is(h1, p) {
+    max-width: 100%;
+  }
+  .lc-today p {
+    font-size: 0.93rem;
+  }
+  .lc-index-cta {
+    margin-top: 32px;
+    font-size: 0.92rem;
+    padding-inline: 12px;
+  }
+  .lc-path-icon {
+    width: 38px;
+    border-radius: 11px;
+  }
+  .lc-index-card p {
+    font-size: 0.875rem;
+  }
+  .lc-index-card .lc-practice-action svg {
+    width: 16px;
   }
 }

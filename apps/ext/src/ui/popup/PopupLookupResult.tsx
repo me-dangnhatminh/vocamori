@@ -2,12 +2,15 @@ import { LookupDefinition, LookupMeaning } from '@lingora/learning-ui/lookup';
 import { DeckSaveControl, type DeckSaveControlProps } from '@lingora/learning-ui/vocabulary';
 import type { DictionaryDefinition } from '@lingora/shared/linguistics';
 
+import { lucideIcon } from '../icons';
+
 export interface PopupLookupResultProps {
   meaning: string;
   language?: string;
   engineLabel: string;
   phonetic?: string;
   definitions: readonly DictionaryDefinition[];
+  audio?: { label: string; onListen(): void };
   actions?: DeckSaveControlProps;
 }
 
@@ -17,6 +20,7 @@ export function PopupLookupResult({
   engineLabel,
   phonetic,
   definitions,
+  audio,
   actions,
 }: PopupLookupResultProps) {
   return (
@@ -28,10 +32,17 @@ export function PopupLookupResult({
         className="ql-head"
         badgeClassName="plan-badge"
       />
-      {phonetic && <small className="ql-phonetic">{phonetic}</small>}
-      {definitions.map((definition, index) => (
-        <LookupDefinition key={index} definition={definition} className="ql-def" />
-      ))}
+      {(audio || phonetic) && (
+        <div className="ql-sound">
+          {audio && (
+            <button type="button" className="listen-button" onClick={audio.onListen}>
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: lucideIcon('volume2') }} />
+              {audio.label}
+            </button>
+          )}
+          {phonetic && <small className="ql-phonetic">{phonetic}</small>}
+        </div>
+      )}
       {actions && (
         <DeckSaveControl
           {...actions}
@@ -40,6 +51,9 @@ export function PopupLookupResult({
           buttonClassName="ql-save-btn"
         />
       )}
+      {definitions.map((definition, index) => (
+        <LookupDefinition key={index} definition={definition} className="ql-def" />
+      ))}
     </>
   );
 }

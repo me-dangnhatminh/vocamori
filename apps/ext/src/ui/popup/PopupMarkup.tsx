@@ -255,7 +255,7 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
             <input
               id="quick-lookup-input"
               type="search"
-              placeholder="Type a word or phrase to translate…"
+              placeholder="Word or phrase…"
               aria-label="Word or phrase to translate"
               required={true}
               maxLength={100}
@@ -295,6 +295,9 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
           {'Try again'}
         </button>
         <ul id="words"></ul>
+        <button id="more-saved-words" className="btn-secondary" type="button" hidden={true} aria-controls="words">
+          {'Load more words'}
+        </button>
         <p id="empty" className="empty-msg" hidden={true}>
           {'Save a word from a caption or page to see it here.'}
         </p>

@@ -104,3 +104,36 @@ test('sidebar uses consistent, nonempty icons and hides plan badges', () => {
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important\s*;/);
   assert.match(css, /\.text-button:not\(\[hidden\]\)\s*\{\s*display:\s*inline-flex\s*;/);
 });
+
+test('Practice masks repeated words, hides answers until reveal and provides full typed prompts', () => {
+  assert.match(renderUiMarkup('vocabulary.html'), /id="practice-start"[^>]*aria-controls="practice-tab"/);
+  const props = {
+    entry: { word: 'learn', context: 'Learn to learn!', translation: 'học', deck: '<tag>' },
+    index: 1,
+    total: 4,
+    language: 'vi',
+    services: { lookupCache: new Map(), lookupKey: () => 'learn' },
+  };
+  const cloze = renderUiMarkup('practice-card', { ...props, mode: 'cloze' });
+  assert.match(cloze, /_______ to _______!/);
+  assert.match(cloze, /Thẻ 2 trên 4/);
+  assert.match(cloze, /progress max="4" value="1"/);
+  assert.match(cloze, /&lt;tag&gt;/);
+  assert.match(cloze, /type="submit" disabled=""/);
+  assert.match(cloze, /Xem đáp án/);
+  assert.doesNotMatch(cloze, /học<|\blearn\b|srs-grade-btn/i);
+  const dictation = renderUiMarkup('practice-card', { ...props, mode: 'dictation' });
+  assert.doesNotMatch(dictation, /\blearn\b|>học<|srs-grade-btn/i);
+  const reverse = renderUiMarkup('practice-card', { ...props, mode: 'reverse' });
+  assert.match(reverse, /học/);
+  assert.doesNotMatch(reverse, /\blearn\b|srs-grade-btn/i);
+  const missing = renderUiMarkup('practice-card', {
+    ...props,
+    entry: { word: 'learn' },
+    mode: 'reverse',
+    language: 'en',
+  });
+  assert.match(missing, /Load meaning/);
+  assert.match(missing, /Reveal word/);
+  assert.doesNotMatch(missing, /<input|srs-grade-btn/);
+});

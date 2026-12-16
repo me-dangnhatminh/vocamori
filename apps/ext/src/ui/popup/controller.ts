@@ -1,9 +1,13 @@
 import { mountPopupTabs } from './tabs';
 import { renderSavedWordDetails } from './saved';
-import { renderLucideIcons } from '../icons';
+import { speakPronunciation } from '../../features/dictionary/pronunciation';
+import { lucideIcon, renderLucideIcons } from '../icons';
 import {
   TRANSLATION_ENGINE_SHORT_LABELS,
   DEFAULT_DECK_NAME,
+  DEFAULT_PREFERENCES,
+  deckOf,
+  type EnglishAccent,
   errorMessage,
   matchesSavedWordQuery,
   isRecord,
@@ -70,6 +74,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   const empty = qs('#empty');
   const noResults = qs('#no-results');
   const wordSearch = qs('#word-search');
+  const moreWords = qs('#more-saved-words');
   const count = qs('#count');
   const status = qs('#account-status');
   const popupStatus = qs('#popup-status');
@@ -84,9 +89,12 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   const quickLookupInput = qs('#quick-lookup-input');
   const quickLookupHelp = qs('#quick-lookup-help');
   const lookupStatus = qs('#quick-lookup-status');
+  let accent: EnglishAccent = DEFAULT_PREFERENCES.pronunciationAccent;
   let currentEmail: string | null = null;
   let localWordCount = 0;
   let savedItems: SavedWord[] = [];
+  const pageSize = 50;
+  let shown = pageSize;
   let wordsLoaded = false;
   let wordsRevision = 0;
   let accountRevision = 0;
@@ -229,6 +237,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
 
   readPreferencesWithCallback((settings) => {
     if (popupEvents.signal.aborted) return;
+    accent = settings.pronunciationAccent;
     enabled.checked = settings.enabled;
     autoTranslateSelection.checked = settings.autoTranslateSelection;
     savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
@@ -311,6 +320,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     eventOptions,
   );
 
+  if (document.activeElement === document.body) quickLookupInput.focus();
   quickLookupInput.addEventListener('input', resetLookup, eventOptions);
   quickLookupForm.addEventListener(
     'submit',
@@ -347,6 +357,18 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
             engineLabel: TRANSLATION_ENGINE_SHORT_LABELS[res.engine || engine] || ui('Engine'),
             phonetic,
             definitions,
+            audio: {
+              label: t(uiLanguage, 'listen'),
+              onListen: () =>
+                speakPronunciation(
+                  query,
+                  res,
+                  lookupSourceLanguage,
+                  accent,
+                  () => setLookupStatus('Audio unavailable.'),
+                  () => revision === lookupRevision,
+                ),
+            },
             actions: decks && {
               decks,
               deck,
@@ -480,19 +502,39 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     }
   }
 
-  function render(items: SavedWord[]) {
+  function render(items: SavedWord[], append = false) {
     savedItems = items;
     const query = wordSearch.value.trim().toLocaleLowerCase();
     const visibleItems = items.filter((entry) => matchesSavedWordQuery(entry, query));
-    list.replaceChildren();
+    const start = append ? list.childElementCount : 0;
+    if (!append) list.replaceChildren();
+    moreWords.hidden = visibleItems.length <= shown;
     count.textContent = String(items.length);
     empty.hidden = !wordsLoaded || items.length > 0;
     shelfStartLookup.hidden = empty.hidden;
     noResults.hidden = items.length === 0 || visibleItems.length > 0;
-    for (const entry of visibleItems) {
+    for (const entry of visibleItems.slice(start, shown)) {
       const ownerId = savedOwnerId;
       const row = document.createElement('li');
-      const details = renderSavedWordDetails(entry, ui('Saved from a video caption'));
+      const details = renderSavedWordDetails(entry, deckOf(entry));
+      const listen = document.createElement('button');
+      listen.type = 'button';
+      listen.className = 'listen-button';
+      listen.innerHTML = lucideIcon('volume2');
+      listen.setAttribute('aria-label', t(uiLanguage, 'pronunciationFor', { word: entry.word }));
+      listen.title = t(uiLanguage, 'listen');
+      listen.addEventListener('click', () =>
+        speakPronunciation(
+          entry.word,
+          undefined,
+          entry.sourceLanguage || 'en',
+          accent,
+          () => {
+            shelfStatus.textContent = ui('Audio unavailable.');
+          },
+          () => row.isConnected && savedOwnerId === ownerId && !popupEvents.signal.aborted,
+        ),
+      );
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'remove';
@@ -522,12 +564,30 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
           remove.disabled = false;
         }
       });
-      row.append(details, remove);
+      row.append(details, listen, remove);
       list.append(row);
     }
   }
 
-  wordSearch.addEventListener('input', () => render(savedItems), eventOptions);
+  wordSearch.addEventListener(
+    'input',
+    () => {
+      shown = pageSize;
+      render(savedItems);
+      list.scrollTop = 0;
+    },
+    eventOptions,
+  );
+  moreWords.addEventListener(
+    'click',
+    () => {
+      const start = list.childElementCount;
+      shown += pageSize;
+      render(savedItems, true);
+      list.children[start]?.querySelector<HTMLButtonElement>('.listen-button')?.focus();
+    },
+    eventOptions,
+  );
 
   let authBusy = false;
   async function authenticate(action: 'sign-in' | 'sign-up') {
@@ -593,6 +653,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     if (area === 'sync' && changes.activeDeck) syncLookupDeck?.(changes.activeDeck.newValue);
     if (area === 'sync') {
       const settings = changedPreferences(changes);
+      if (settings.pronunciationAccent) accent = settings.pronunciationAccent;
       if (settings.uiLanguage) renderLanguage(settings.uiLanguage);
       if (settings.enabled !== undefined) enabled.checked = settings.enabled;
       if (settings.autoTranslateSelection !== undefined)
@@ -622,6 +683,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
       wordsRevision++;
       wordsLoaded = false;
       savedOwnerId = null;
+      shown = pageSize;
       render([]);
       void send({ type: 'auth-state' })
         .then((result) => {

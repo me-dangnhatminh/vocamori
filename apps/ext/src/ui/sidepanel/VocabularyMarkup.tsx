@@ -6,7 +6,7 @@ import {
   type TranslationEngineId,
 } from '@lingora/shared';
 import { Button, Input, Text } from '@lingora/ui';
-import type { Ref } from 'react';
+import type { Ref, ReactNode } from 'react';
 import { lucideIcon } from '../icons';
 import { initialVocabularyFilters, type VocabularyFilters, type VocabularyScope } from './filters';
 
@@ -30,6 +30,7 @@ const speedLabels = {
   1.5: '1.5x (Rapid)',
 };
 interface VocabularyMarkupProps {
+  stage?: ReactNode;
   filters?: VocabularyFilters;
   searchRef?: Ref<HTMLInputElement>;
   onSearch?: (search: string) => void;
@@ -37,6 +38,7 @@ interface VocabularyMarkupProps {
 }
 
 export function VocabularyMarkup({
+  stage,
   filters = initialVocabularyFilters,
   searchRef,
   onSearch,
@@ -86,6 +88,16 @@ export function VocabularyMarkup({
               </button>{' '}
             </div>
           </header>
+          <button
+            id="practice-start"
+            className="practice-start"
+            type="button"
+            hidden={true}
+            aria-controls="practice-tab"
+          >
+            <span data-lucide="play" aria-hidden="true"></span>
+            <span id="practice-start-label"></span>
+          </button>
           <section className="bento-grid" aria-label="Vocabulary summary">
             <button type="button" id="bento-open-library" className="bento-card" title="View saved words">
               <span className="bento-icon bento-icon-pink" aria-hidden="true">
@@ -310,7 +322,7 @@ export function VocabularyMarkup({
               {'Flashcard'}
             </button>{' '}
             <button type="button" className="mode-chip" data-practice-mode="cloze" aria-pressed="false">
-              {'Cloze Recall'}
+              {'Fill in the word'}
             </button>{' '}
             <button type="button" className="mode-chip" data-practice-mode="dictation" aria-pressed="false">
               {'Audio Dictation'}
@@ -319,7 +331,9 @@ export function VocabularyMarkup({
               {'Reverse Recall'}
             </button>
           </div>
-          <div id="practice-stage" className="practice-stage"></div>
+          <div id="practice-stage" className="practice-stage" data-vocabulary-react>
+            {stage}
+          </div>
         </div>
         <div
           className="tab-panel"

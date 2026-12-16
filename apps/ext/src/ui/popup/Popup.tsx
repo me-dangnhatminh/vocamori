@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import '@lingora/ui/styles.css';
 import '@lingora/learning-ui/styles.css';
+import '../study.css';
 import './styles.css';
 import { mountPopup } from './controller';
 import { PopupLookupResult, type PopupLookupResultProps } from './PopupLookupResult';

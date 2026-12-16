@@ -89,7 +89,7 @@ a:focus-visible {
   border: 1px solid var(--color-border-default);
   border-radius: 6px;
   background: var(--color-bg-surface);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 10px;
   font-weight: 600;
 }
@@ -268,10 +268,43 @@ a:focus-visible {
   color: var(--color-focus);
 }
 
+.ql-sound,
+.listen-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.listen-button {
+  border: 0;
+  border-radius: 9px;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  font-weight: 650;
+  background: var(--color-bg-accent-soft);
+  color: var(--color-action-primary);
+}
+.listen-button .icon {
+  width: 16px;
+  height: 16px;
+}
+.listen-button:hover {
+  background: var(--color-action-primary);
+  color: var(--color-action-on-primary);
+}
+.ql-sound .listen-button {
+  padding-inline: 10px;
+}
 .ql-phonetic {
-  display: block;
-  color: var(--color-text-muted);
-  margin-bottom: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.popup-shell:has(#popup-tab-btn-shelf[aria-selected='true']) .language-section > :not(:first-child) {
+  display: none;
+}
+.popup-shell:has(#popup-tab-btn-shelf[aria-selected='true']) .language-row:first-child {
+  padding-bottom: 0;
+  border: 0;
 }
 
 .ql-def {
@@ -289,7 +322,7 @@ a:focus-visible {
 }
 
 .ql-def span {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .ql-deck-select {
@@ -343,7 +376,7 @@ a:focus-visible {
 }
 
 .language-row span {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 500;
 }
@@ -370,7 +403,7 @@ a:focus-visible {
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
   background: var(--color-bg-page);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 13px;
   transition:
     background 0.15s ease,
@@ -455,7 +488,7 @@ a:focus-visible {
 }
 
 .switch-row small {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 11px;
 }
 
@@ -541,11 +574,11 @@ a:focus-visible {
 
 #word-search::placeholder,
 .account input::placeholder {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 #words {
-  max-height: 170px;
+  max-height: 260px;
   margin: 6px 0 0;
   padding: 0;
   overflow-y: auto;
@@ -556,8 +589,8 @@ a:focus-visible {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 7px 2px;
+  gap: 5px;
+  padding: 9px 3px;
   border-bottom: 1px solid var(--color-border-default);
 }
 
@@ -566,6 +599,7 @@ a:focus-visible {
 }
 
 #words li > div {
+  overflow-wrap: anywhere;
   min-width: 0;
   flex: 1;
 }
@@ -580,7 +614,7 @@ a:focus-visible {
   display: block;
   max-width: 230px;
   overflow: hidden;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -591,7 +625,7 @@ a:focus-visible {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 600;
 }
@@ -605,7 +639,7 @@ a:focus-visible {
 #empty,
 #no-results {
   margin: 8px 0 2px;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 11.5px;
   text-align: center;
 }
@@ -643,14 +677,14 @@ a:focus-visible {
 }
 
 .summary-value {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 12px;
 }
 
 .engine-settings summary::after,
 .account summary::after {
   content: '›';
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 17px;
   line-height: 1;
   transition: transform 0.2s ease;
@@ -676,7 +710,7 @@ a:focus-visible {
 .engine-note,
 .account p {
   margin: 0 0 8px;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -736,7 +770,7 @@ a:focus-visible {
 
 footer {
   padding: 2px 4px 0;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 10.5px;
   text-align: center;
 }
@@ -757,10 +791,12 @@ footer a {
 #words .word-meaning {
   display: block;
   font-size: 12px;
-  color: var(--color-brand, #c25e4b);
+  color: var(--color-action-primary);
   font-weight: 500;
 }
 #words .remove {
+  min-height: 34px;
+  color: var(--color-text-secondary);
   flex-shrink: 0;
 }
 

@@ -881,7 +881,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Browsing controls', 'Điều khiển duyệt web'],
   ['Password (min. 6 chars)', 'Mật khẩu (ít nhất 6 ký tự)'],
   ['Quick translation lookup', 'Tra dịch nhanh'],
-  ['Type a word or phrase to translate…', 'Nhập từ hoặc cụm từ cần dịch…'],
+  ['Word or phrase…', 'Từ hoặc cụm từ…'],
   ['Word or phrase to translate', 'Từ hoặc cụm từ cần dịch'],
   ['Search saved words…', 'Tìm từ đã lưu…'],
   ['Find a saved word', 'Tìm một từ đã lưu'],

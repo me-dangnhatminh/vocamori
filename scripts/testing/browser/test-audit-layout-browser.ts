@@ -22,7 +22,7 @@ const browser = [process.env.CHROME_BIN, '/opt/google/chrome/chrome', '/usr/bin/
 );
 if (!browser) throw new Error('Set CHROME_BIN to an installed Chrome or Chromium executable.');
 const css = (path) => readFileSync(join(root, path), 'utf8');
-const tokens = css('packages/ui/src/styles/tokens.css');
+const tokens = css('packages/ui/src/styles/tokens.css') + css('apps/ext/src/ui/study.css');
 const popup = `<!doctype html><meta charset="utf-8"><style>${tokens}\n${css('apps/ext/src/ui/popup/styles.css')}</style>${renderUiMarkup('popup.html')}`;
 const sidePanel = `<!doctype html><meta charset="utf-8"><style>${tokens}\n${css('apps/ext/src/ui/sidepanel/styles.css')}</style>${renderUiMarkup('vocabulary.html')}`;
 const studio = `<!doctype html><meta charset="utf-8"><style>${css('apps/web/src/styles/global.css')}\n${css('apps/web/src/features/learning-center/youtube-learning.css')}</style>
@@ -143,6 +143,15 @@ async function main() {
       }
     }
     await load(withTheme(sidePanel), 320, 800);
+    await evaluate('document.querySelector("#practice-start").hidden = false');
+    const start = await textContrast('#practice-start', '#practice-start');
+    assert.ok(start.ratio >= 4.5, `${theme} practice button: ${JSON.stringify(start)}`);
+    assert.equal(
+      await evaluate(
+        'document.querySelector(".side-rail").getBoundingClientRect().bottom <= document.querySelector(".panel-content").getBoundingClientRect().top',
+      ),
+      true,
+    );
     const vocabulary = await textContrast('#vocabulary-title', '.bento-card');
     assert.ok(vocabulary.ratio >= 4.5, `${theme} vocabulary count label: ${JSON.stringify(vocabulary)}`);
   }
