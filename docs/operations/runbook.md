@@ -36,7 +36,7 @@ The root [`gulpfile.ts`](../../gulpfile.ts) defines the `check`, `test` and `tes
 
 ## Orca Mobile on GitHub Codespaces
 
-At each Codespace start the [lifecycle hook](../../.devcontainer/devcontainer.json) queues a detached worker. The editor can connect while the tools are still installing. The [bootstrap](../../.devcontainer/orca.sh) checks [Bun and Codex CLI](../../.devcontainer/tools.sh), verifies the Orca archive on install, starts the server on loopback and registers the checkout. Bun follows the root package manager version. Tools are installed under `~/.local/share/lingora-orca` independently of application dependencies. Local dev containers skip the bootstrap.
+At each Codespace start the [lifecycle hook](../../.devcontainer/devcontainer.json) queues a detached worker. The editor can connect while the tools are still installing. The [bootstrap](../../.devcontainer/orca.sh) checks [Node.js 26, Bun and Codex CLI](../../.devcontainer/tools.sh), verifies the Orca archive on install, starts the server on loopback and registers the checkout. Bun follows the root package manager version. Tools are installed under `~/.local/share/lingora-orca` independently of application dependencies. Local dev containers skip the bootstrap.
 
 ### Upgrade an existing Codespace
 
@@ -49,6 +49,14 @@ At each Codespace start the [lifecycle hook](../../.devcontainer/devcontainer.js
 Run `bash .devcontainer/orca.sh pair` from the repository root. Approve the matching code in your browser and scan the QR in Orca Mobile or paste the link into Pair. Keep the link secret and port 6768 private. Relay requires an Orca sign-in. To add a Codex account use `bash .devcontainer/orca.sh account add --agent codex`.
 
 The private directory `/workspaces/.lingora-orca` survives rebuilds of this Codespace outside the Git checkout. Treat it as sensitive. It does not migrate accounts from other machines, preserve the entire home directory or survive Codespace deletion. A changed machine identity may require signing in or pairing again. Stopping the Codespace interrupts agent processes. Restart it from GitHub to reconnect.
+
+### Recover after a container replacement
+
+Keep this profile private to one Codespace. After Orca starts, the bootstrap records the Codespace name and a digest of its lock outside the checkout. On a fresh home it can archive a matching lock only if the recorded PID is absent, the lock is at least five minutes old and port 6768 is unused. Backups stay in `/workspaces/.lingora-orca/lock-backup.*/`.
+
+For a legacy lock without a matching record, confirm the previous container is gone and no other host uses the profile. Inspect the previous PID and exact UTC timestamp in the server log. Run `bash .devcontainer/orca.sh recover <previous-pid> <acquired-at-ISO>` with those values. If the checks fail, keep the lock and investigate. After recovery, verify `bash .devcontainer/orca.sh account list --agent codex` and check authentication separately.
+
+Startup and recovery run `bun install --frozen-lockfile` after Orca starts if the local Supabase CLI is missing. The tool directory takes precedence in new Codespaces terminals. In an existing shell run `export PATH="$HOME/.local/share/lingora-orca/bin:$PATH"` and verify `node -v`.
 
 ### Diagnose background startup
 

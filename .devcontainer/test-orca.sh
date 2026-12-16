@@ -10,6 +10,7 @@ export LINGORA_WORKSPACES_ROOT="$sandbox"
 data="$sandbox/.lingora-orca"
 mkdir -p "$sandbox/.devcontainer"
 cp .devcontainer/tools.sh "$sandbox/.devcontainer/"
+cp .devcontainer/profile-lock.sh "$sandbox/.devcontainer/"
 cp package.json "$sandbox/"
 cp .devcontainer/devcontainer.json "$sandbox/.devcontainer/"
 cp .devcontainer/orca.sh "$sandbox/.devcontainer/"
@@ -17,6 +18,7 @@ cd "$sandbox"
 bootstrap() { bash .devcontainer/orca.sh; }
 fixture() {
   mkdir -p "$state/bin" "$state/1.4.311/bin"
+  printf '#!/bin/bash\nif [[ $1 == --version ]]; then echo v26.15.0; else exec %s "$@"; fi\n' "$(command -v node)" > "$state/bin/node"
   printf '#!/bin/bash\necho %s\n' "$(node -p 'require("./package.json").packageManager.split("@")[1]')" > "$state/bin/bun"
   printf '#!/bin/bash\necho codex-cli 0.178.0\n' > "$state/bin/codex"
   cat > "$state/1.4.311/bin/orca-ide" <<'MOCK'
@@ -85,3 +87,35 @@ grep -q 'Persistent profile: OK' doctor.log
 test ! -e "$state/bin/bun"
 test "$(wc -l < "$HOME/starts")" = 1
 echo "Orca lifecycle checks passed"
+
+export CODESPACE_NAME=fixture ORCA_USER_DATA_PATH="$state/profile"
+lock="$data/profile/orcad.lock"
+printf '{"role":"orcad","pid":99999999,"acquiredAt":"2020-01-01T00:00:00.000Z"}' > "$lock"
+mkdir -p "$sandbox/mock"
+printf '#!/bin/bash\necho -n "$LISTENER"\n' > "$sandbox/mock/ss"
+chmod +x "$sandbox/mock/ss"
+export PATH="$sandbox/mock:$PATH"
+guard() { bash .devcontainer/profile-lock.sh "$@"; }
+guard rebuilt
+test -f "$lock"
+guard remember
+CODESPACE_NAME=another guard rebuilt
+test -f "$lock"
+if LISTENER=busy guard rebuilt; then exit 1; fi
+test -f "$lock"
+echo ' ' >> "$lock"
+guard rebuilt
+test -f "$lock"
+if guard recover 123 2020-01-01T00:00:00.000Z; then exit 1; fi
+test -f "$lock"
+guard remember
+guard rebuilt
+test ! -e "$lock"
+test -f "$data"/lock-backup.*/orcad.lock
+cp "$data"/lock-backup.*/orcad.lock "$lock"
+guard recover 99999999 2020-01-01T00:00:00.000Z
+test ! -e "$lock"
+printf '{"role":"orcad","pid":1,"acquiredAt":"2020-01-01T00:00:00.000Z"}' > "$lock"
+if guard recover 1 2020-01-01T00:00:00.000Z; then exit 1; fi
+test -f "$lock"
+echo "Orca lock checks passed"

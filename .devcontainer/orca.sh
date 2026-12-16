@@ -50,7 +50,7 @@ trap 'rc=$?; echo "Orca failed during $phase (exit $rc)" >&2' ERR
 mkdir -p "$state"
 exec 9>"$state/start.lock"
 flock -w 15 9
-stage "Bun and Codex"
+stage "Node, Bun and Codex"
 timeout -k 5s 150s bash "$root/.devcontainer/tools.sh" "$state" "$root"
 
 if [[ ! -x $cli ]]; then
@@ -96,6 +96,7 @@ mkdir -p "$data"
 chmod 700 "$data"
 # Keep the original path visible to Orca and any stored absolute paths.
 persistent="$data/profile"
+fresh_home=false
 if [[ -L $persistent || ( -e $persistent && ! -O $persistent ) ]]; then
   echo "Unexpected persistent profile: $persistent" >&2
   exit 1
@@ -106,6 +107,7 @@ if [[ -L $state/profile ]]; then
     exit 1
   }
 elif [[ ! -e $state/profile ]]; then
+  fresh_home=true
   mkdir -p "$persistent"
   ln -s "$persistent" "$state/profile"
 elif ready; then
@@ -127,6 +129,11 @@ else
 fi
 stage "server readiness"
 if ! ready; then
+  if [[ ${1:-} == recover ]]; then
+    bash "$root/.devcontainer/profile-lock.sh" "$@"
+  elif $fresh_home; then
+    bash "$root/.devcontainer/profile-lock.sh" rebuilt
+  fi
   nohup "$cli" serve --bind 127.0.0.1 --port 6768 --refuse-public \
     --no-pairing --project-root "$root" 9>&- </dev/null >"$state/server.log" 2>&1 &
   pid=$!
@@ -141,15 +148,21 @@ if ! ready; then
     exit 1
   fi
 fi
+bash "$root/.devcontainer/profile-lock.sh" remember
 stage "repository registration"
 if ! probe repo show --repo "path:$root"; then
   timeout -k 2s 30s "$cli" repo add --path "$root" >/dev/null
+fi
+if [[ ${1:-start} == start || ${1:-start} == recover ]] &&
+   [[ -f $root/bun.lock && ! -x $root/node_modules/.bin/supabase ]]; then
+  stage "workspace dependencies (Orca already running)"
+  (cd "$root" && timeout -k 10s 300s bun install --frozen-lockfile)
 fi
 exec 9>&-
 trap - ERR
 
 case ${1:-start} in
-  start) echo "Orca ready. First connection: bash .devcontainer/orca.sh pair" ;;
+  start|recover) echo "Orca ready. First connection: bash .devcontainer/orca.sh pair" ;;
   pair)
     "$cli" auth login
     "$cli" pair --mobile --relay
