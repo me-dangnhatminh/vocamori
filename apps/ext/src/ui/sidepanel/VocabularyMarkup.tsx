@@ -561,10 +561,10 @@ export function VocabularyMarkup({
                 <h2 id="website-access-title">{'Website access'}</h2>
               </header>
               <p className="subview-desc">
-                {'Control which websites highlight saved words and vocabulary suggestions.'}
+                {'Choose where Lingora can highlight words and translate selections. Blocked sites also disable word cards.'}
               </p>
               <fieldset className="rule-mode">
-                <legend className="subview-section-title">{'Highlight rules'}</legend>
+                <legend className="subview-section-title">{'Reading tools'}</legend>
                 <div className="subview-card">
                   <label className="lingora-radio-row">
                     <span className="lingora-radio-text">

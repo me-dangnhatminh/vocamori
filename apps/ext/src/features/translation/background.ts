@@ -12,6 +12,7 @@ import { API_BASE_URL } from '../../platform/api';
 import { apiRequest } from '../auth/session';
 import { readLocal, STORAGE_KEYS } from '../../platform/storage';
 import { readPreferences } from '../preferences/client';
+import { createSelectionRequests, checkLookupSite } from './selection-requests';
 import { fetchDictionaryEntry } from '../dictionary/background';
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -28,6 +29,7 @@ type TranslationMessage = DataRecord & {
   apiKey?: unknown;
   model?: unknown;
   compare?: unknown;
+  hover?: unknown;
 };
 
 interface DirectTranslateOutput {
@@ -38,19 +40,14 @@ interface DirectTranslateOutput {
   comparisons?: Array<{ engine: string; translation: string; latencyMs: number }>;
 }
 
-async function readDirectProvider(url: URL, errorMessage: string): Promise<unknown> {
-  const response = await fetch(url.toString());
-  if (!response.ok) throw new Error(errorMessage);
-  return response.json();
-}
-
 async function libreDirectTranslate(
   text: string,
   sourceLanguage: string,
   targetLanguage: string,
+  signal?: AbortSignal,
 ): Promise<{ translation: string }> {
   const url = `https://lingva.ml/api/v1/${encodeURIComponent(sourceLanguage)}/${encodeURIComponent(targetLanguage)}/${encodeURIComponent(text)}`;
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error('LibreTranslate/Lingva request failed');
   const data = (await response.json()) as { translation?: string };
   if (!data.translation?.trim()) throw new Error('LibreTranslate returned empty translation');
@@ -63,10 +60,13 @@ async function siliconFlowDirectTranslate(
   targetLanguage: string,
   apiKey?: string,
   model = 'Qwen/Qwen2.5-7B-Instruct',
+  signal?: AbortSignal,
+  context?: string,
 ): Promise<{ translation: string }> {
   if (!apiKey) throw new Error('SiliconFlow API key required');
   const response = await fetch('https://api.siliconflow.cn/v1/chat/completions', {
     method: 'POST',
+    signal,
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
@@ -80,7 +80,12 @@ async function siliconFlowDirectTranslate(
           role: 'system',
           content: `Translate accurately from ${sourceLanguage} to ${targetLanguage}. Output ONLY the translated text.`,
         },
-        { role: 'user', content: text },
+        {
+          role: 'user',
+          content: context
+            ? `Translate only the selected text: ${text}\nSurrounding context for disambiguation only: ${context}`
+            : text,
+        },
       ],
     }),
   });
@@ -100,18 +105,26 @@ async function directFallbackTranslate(
   preferredEngine: string,
   apiKey?: string,
   model?: string,
+  signal?: AbortSignal,
+  context?: string,
 ): Promise<DirectTranslateOutput> {
+  async function readDirectProvider(url: URL, errorMessage: string): Promise<unknown> {
+    const response = await fetch(url.toString(), { signal });
+    if (!response.ok) throw new Error(errorMessage);
+    return response.json();
+  }
   const runners: Record<string, () => Promise<{ translation: string; alternatives?: string[] }>> = {
     google: () => translateWithGoogle(text, sourceLanguage, targetLanguage, readDirectProvider),
-    siliconflow: () => siliconFlowDirectTranslate(text, sourceLanguage, targetLanguage, apiKey, model),
+    siliconflow: () => siliconFlowDirectTranslate(text, sourceLanguage, targetLanguage, apiKey, model, signal, context),
     mymemory: () => translateWithMyMemory(text, sourceLanguage, targetLanguage, readDirectProvider),
-    libretranslate: () => libreDirectTranslate(text, sourceLanguage, targetLanguage),
+    libretranslate: () => libreDirectTranslate(text, sourceLanguage, targetLanguage, signal),
   };
   const order = [
     preferredEngine,
     ...['google', 'mymemory', 'libretranslate'].filter((item) => item !== preferredEngine),
   ];
   for (const name of order) {
+    signal?.throwIfAborted();
     const runner = runners[name];
     if (!runner) continue;
     try {
@@ -133,6 +146,7 @@ async function directFallbackTranslate(
 }
 
 export function createTranslationService() {
+  const requestSelection = createSelectionRequests();
   const cache = new Map<string, { translation: string; engine?: string; cachedAt: number }>();
 
   const preferredModel = async (): Promise<string | undefined> => {
@@ -149,7 +163,14 @@ export function createTranslationService() {
     sourceLanguage: string,
     language: string,
     preferredEngine: unknown = 'google',
-    extra?: { context?: string; apiKey?: string; model?: string; compare?: boolean },
+    extra?: {
+      context?: string;
+      apiKey?: string;
+      model?: string;
+      compare?: boolean;
+      signal?: AbortSignal;
+      ownerId?: string;
+    },
   ): Promise<DataRecord> => {
     const engine = normalizeTranslationEngine(preferredEngine);
     if (sourceLanguage === language) {
@@ -168,18 +189,23 @@ export function createTranslationService() {
           ? await preferredModel()
           : undefined;
     try {
+      extra?.signal?.throwIfAborted();
       let authenticated = false;
       if ((engine === 'siliconflow' || extra?.compare) && !extra?.apiKey) {
-        try {
-          authenticated = Boolean((await readLocal(STORAGE_KEYS.session)).session);
-        } catch {
-          /* Anonymous translation remains available. */
+        if (extra && 'ownerId' in extra) authenticated = Boolean(extra.ownerId);
+        else {
+          try {
+            authenticated = Boolean((await readLocal(STORAGE_KEYS.session)).session);
+          } catch {
+            /* Anonymous translation remains available. */
+          }
         }
       }
       result = await apiRequest<DataRecord>(
         '/api/translate',
         {
           method: 'POST',
+          signal: extra?.signal,
           body: JSON.stringify({
             text: source,
             sourceLanguage,
@@ -193,16 +219,28 @@ export function createTranslationService() {
         },
         authenticated,
         18000,
+        authenticated ? extra?.ownerId : undefined,
       );
     } catch (error) {
+      extra?.signal?.throwIfAborted();
       if (error instanceof TypeError) {
         try {
-          const direct = await directFallbackTranslate(source, sourceLanguage, language, engine, extra?.apiKey, model);
+          const direct = await directFallbackTranslate(
+            source,
+            sourceLanguage,
+            language,
+            engine,
+            extra?.apiKey,
+            model || undefined,
+            extra?.signal,
+            extra?.context,
+          );
           return {
             ...direct,
             analysis: analyzeSourceText(source),
           };
         } catch {
+          extra?.signal?.throwIfAborted();
           const localHint =
             API_BASE_URL === 'http://localhost:3000'
               ? ' Start bun run dev:web or rebuild with EXTENSION_API_ORIGIN.'
@@ -237,7 +275,7 @@ export function createTranslationService() {
 
   const lookupWord = async (message: TranslationMessage, sender: Sender): Promise<DataRecord> => {
     const popup = isPopup(sender.url);
-    if (!popup && !isWebPage(sender.tab?.url)) throw new Error('Unsupported page');
+    if (!popup) await checkLookupSite(sender);
     const word = typeof message.word === 'string' ? message.word.trim().normalize('NFC') : '';
     const sourceLanguage = message.sourceLanguage;
     const language = message.language;
@@ -284,10 +322,10 @@ export function createTranslationService() {
     const sourceLanguage = message.sourceLanguage;
     const language = message.language;
     const engine = normalizeTranslationEngine(message.engine);
-    const context = typeof message.context === 'string' ? message.context.trim().slice(0, 500) : undefined;
+    const context = nearbyContext(message.context, text);
     const apiKey = typeof message.apiKey === 'string' ? message.apiKey.trim() : undefined;
-    const model = typeof message.model === 'string' ? message.model.trim() : undefined;
-    const compare = Boolean(message.compare);
+    const model = normalizeTranslationModel(message.model);
+    const compare = message.compare === true;
 
     if (
       !text ||
@@ -299,31 +337,52 @@ export function createTranslationService() {
     ) {
       throw new Error('Select up to 2,000 characters and check the language settings.');
     }
-    const singleWord = /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(text);
-    const [translationResult, dictionaryResult] = await Promise.allSettled([
-      translateFull(text, sourceLanguage, language, engine, { context, apiKey, model, compare }),
-      singleWord && sourceLanguage === 'en' ? fetchDictionaryEntry(text) : Promise.resolve(null),
-    ]);
-    const entry = dictionaryResult.status === 'fulfilled' ? dictionaryResult.value : null;
-    const txData = translationResult.status === 'fulfilled' ? translationResult.value : null;
-    const translation = txData ? String(txData.translation || '') : '';
-    if (!entry && !translation) {
-      throw translationFailure(translationResult, 'Translation unavailable. Check your connection and try again.');
-    }
-    return {
-      translation,
-      engine: txData?.engine || engine,
-      fallback: Boolean(txData?.fallback),
-      alternatives: txData?.alternatives || [],
-      comparisons: txData?.comparisons || [],
-      analysis: txData?.analysis || analyzeSourceText(text),
-      phonetic: entry?.phonetic || '',
-      pronunciations: entry?.pronunciations || {},
-      definitions: entry?.definitions || [],
-      lemma: entry?.lemma || '',
-      synonyms: entry?.synonyms || [],
-      dictionaryUnavailable: singleWord && sourceLanguage === 'en' ? dictionaryResult.status === 'rejected' : null,
-    };
+    const singleWord = text.length <= 100 && /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(text);
+    const contextual = engine === 'siliconflow' || compare;
+    const engineModel = (saved: string) => model ?? (contextual ? normalizeTranslationModel(saved) : undefined) ?? '';
+    return requestSelection(
+      sender,
+      message.hover === true,
+      ({ model: saved }) =>
+        apiKey || compare ? undefined : [sourceLanguage, language, engine, engineModel(saved), text, context || ''],
+      async ({ model: saved, ownerId }, signal) => {
+        const [translationResult, dictionaryResult] = await Promise.allSettled([
+          translateFull(text, sourceLanguage, language, engine, {
+            context: contextual && (ownerId || apiKey) ? context : undefined,
+            apiKey,
+            model: engineModel(saved),
+            compare,
+            signal,
+            ownerId,
+          }),
+          singleWord && sourceLanguage === 'en' ? fetchDictionaryEntry(text, signal) : Promise.resolve(null),
+        ]);
+        if (signal?.aborted) {
+          if (signal.reason?.name === 'TimeoutError') throw new Error('Lingora API timed out. Try again.');
+          throw new Error('Selection changed');
+        }
+        const entry = dictionaryResult.status === 'fulfilled' ? dictionaryResult.value : null;
+        const txData = translationResult.status === 'fulfilled' ? translationResult.value : null;
+        const translation = txData ? String(txData.translation || '') : '';
+        if (!entry && !translation) {
+          throw translationFailure(translationResult, 'Translation unavailable. Check your connection and try again.');
+        }
+        return {
+          translation,
+          engine: txData?.engine || engine,
+          fallback: Boolean(txData?.fallback),
+          alternatives: txData?.alternatives || [],
+          comparisons: txData?.comparisons || [],
+          analysis: txData?.analysis || analyzeSourceText(text),
+          phonetic: entry?.phonetic || '',
+          pronunciations: entry?.pronunciations || {},
+          definitions: entry?.definitions || [],
+          lemma: entry?.lemma || '',
+          synonyms: entry?.synonyms || [],
+          dictionaryUnavailable: singleWord && sourceLanguage === 'en' ? dictionaryResult.status === 'rejected' : null,
+        };
+      },
+    );
   };
 
   const translateCaption = async (message: TranslationMessage, sender: Sender): Promise<DataRecord> => {
@@ -375,4 +434,14 @@ function isPopup(url: string | undefined): boolean {
 
 function isWebPage(url: string | undefined): boolean {
   return typeof url === 'string' && /^https?:\/\//i.test(url);
+}
+
+// Only send a short window containing the selection to a context-aware provider.
+function nearbyContext(value: unknown, text: string): string | undefined {
+  if (typeof value !== 'string' || !text || text.length >= 400) return;
+  const context = value.slice(0, 2000).trim().normalize('NFC').replace(/\s+/g, ' ');
+  const index = context.indexOf(text);
+  if (index < 0 || context === text) return;
+  const start = Math.max(0, Math.min(index - Math.floor((400 - text.length) / 2), context.length - 400));
+  return context.slice(start, start + 400).trim();
 }

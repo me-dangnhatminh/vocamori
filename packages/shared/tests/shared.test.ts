@@ -557,6 +557,7 @@ test('8. Preferences Validation, Highlight Style & Site Rules', () => {
   for (const key of [
     'enabled',
     'autoTranslateSelection',
+    'instantWordSelection',
     'savedWordHoverTranslation',
     'newWordsEnabled',
     'autoPauseSubtitle',
@@ -629,4 +630,72 @@ test('Undo uses the staged deadline across reload and rejects cancellation at ex
   assert.equal(shared.canUndo(operation, 5999), true);
   assert.equal(shared.canUndo(operation, 6000), false);
   assert.equal(shared.undoSecondsRemaining(operation, 6500), 0);
+});
+
+test('web reading separates words, short vocabulary phrases and clauses within the save limit', () => {
+  assert.equal(shared.selectedWordToken(' “don’t!” '), 'don’t');
+  assert.equal(shared.selectedWordToken('bờ sông'), null);
+  assert.equal(shared.selectedWordToken('C++'), null);
+  assert.equal(shared.selectedWordToken('bank2'), null);
+  for (const word of ['“bank”', 'well-known', 'don’t', 'thành']) {
+    assert.equal(shared.classifySelection(word), 'word', word);
+  }
+  for (const phrase of ['take care of', 'as far as I know', 'a subtle difference', 'put off', 'well-known writer']) {
+    assert.equal(shared.classifySelection(phrase), 'phrase', phrase);
+  }
+  assert.equal(shared.classifySelection('đưa ra quyết định', 'vi'), 'phrase');
+  for (const text of [
+    'I love you',
+    'I am tired',
+    'She’s home',
+    'How are you',
+    'Time is money',
+    'Birds fly.',
+    'We, too',
+  ]) {
+    assert.equal(shared.classifySelection(text), 'sentence', text);
+  }
+  assert.equal(shared.classifySelection('Tôi đang học', 'vi'), 'sentence');
+  assert.equal(shared.classifySelection('a '.repeat(6) + 'test'), 'sentence');
+  assert.equal(shared.classifySelection('x'.repeat(98) + ' y'), 'phrase');
+  assert.equal(shared.classifySelection('x'.repeat(99) + ' y'), 'sentence');
+  assert.equal(shared.classifySelection('x'.repeat(101)), 'sentence');
+});
+
+test('curated reading examples match inflections, retain the selected surface and respect both languages', () => {
+  const context = 'I gave up, then she figured out how to put off the meeting. Never give up!';
+  assert.deepEqual(shared.phrasesInContext(context), ['gave up', 'figured out', 'put off']);
+  const guide = shared.phraseGuide('GAVE  UP', 'vi');
+  assert.equal(guide.lemma, 'give up');
+  assert.equal(guide.label, 'Cụm động từ');
+  assert.match(guide.meaning, /từ bỏ/);
+  assert.match(guide.example, /gave up/);
+  assert.match(guide.exampleTranslation, /bỏ/);
+  assert.equal(shared.phraseGuide('bờ sông'.normalize('NFD'), 'en', 'vi').meaning, 'river bank');
+  assert.equal(shared.phraseGuide('put off', 'vi', 'vi'), undefined);
+  assert.equal(shared.phraseGuide('unknown expression'), undefined);
+  assert.deepEqual(shared.phrasesInContext('output off, give, up and put offside'), []);
+  assert.equal(shared.contextualPhrase('bank', 'On the river bank.'), 'river bank');
+  assert.equal(shared.contextualPhrase('bank', 'Check your bank account.'), 'bank account');
+  assert.equal(shared.contextualPhrase('bank', 'I left the bank and sat by the river bank.'), undefined);
+  assert.equal(shared.contextualPhrase('bờ', 'Trên bờ sông.', 'vi'), 'bờ sông');
+});
+
+test('a phrase is one searchable lexical identity and one recall prompt', () => {
+  const item = {
+    id: '1',
+    deck: 'Phrases',
+    word: 'gave up',
+    lemma: 'give up',
+    partOfSpeech: 'phrase',
+    sourceLanguage: 'en',
+    targetLanguage: 'vi',
+    context: 'She gave up but I never gave up.',
+  };
+  assert.equal(shared.vocabularyIdentity(item), shared.vocabularyIdentity({ ...item, word: 'give up' }));
+  assert.deepEqual(shared.wordsOnPage(['give up', 'gave up'], item.context), ['gave up']);
+  assert.equal(shared.maskWordInContext(item.word, item.context), 'She _____ but I never _____.');
+  assert.deepEqual(shared.assignSessionModes([item], [item], { mode: 'flashcard', modes: ['recall', 'flashcard'] }), [
+    'recall',
+  ]);
 });

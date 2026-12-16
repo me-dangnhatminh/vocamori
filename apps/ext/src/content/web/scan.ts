@@ -1,7 +1,7 @@
 import { CJK_CHAR, escapeRegExp, segmentCaptionTokens, wordsOnPage as matchingWordsOnPage } from '@lingora/shared';
 import { renderHighlight, type HighlightAppearance, type HighlightKind } from '../../features/highlighting/mark';
 
-const EDITING_HOSTS = '[contenteditable=""],[contenteditable="true" i],[contenteditable="plaintext-only" i]';
+export const EDITING_HOSTS = '[contenteditable=""],[contenteditable="true" i],[contenteditable="plaintext-only" i]';
 const HIGHLIGHT_ELEMENTS = 'mark[data-lingora-highlight],mark[data-lingora-new-word]';
 const EXCLUDED_HIGHLIGHT_ANCESTORS = `a,script,style,noscript,textarea,input,select,option,button,code,pre,mark,[data-lingora-highlight],[data-lingora-new-word],${EDITING_HOSTS}`;
 

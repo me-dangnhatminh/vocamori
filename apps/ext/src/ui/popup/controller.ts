@@ -55,7 +55,12 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   const localize = createUiLocalizer(document.body);
   const enabled = qs('#enabled');
   renderLucideIcons();
-  const autoTranslateSelection = qs('#auto-translate-selection');
+  const selectionMode = qs<HTMLSelectElement>('#auto-translate-selection');
+  let autoSelection = false;
+  let instantWords = false;
+  function renderSelectionMode() {
+    selectionMode.value = !autoSelection ? 'manual' : instantWords ? 'instant' : 'smart';
+  }
   const savedWordHoverTranslation = qs('#saved-word-hover-translation');
   const sourceLanguage = qs<HTMLSelectElement>('#source-language');
   const language = qs<HTMLSelectElement>('#language');
@@ -239,7 +244,9 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     if (popupEvents.signal.aborted) return;
     accent = settings.pronunciationAccent;
     enabled.checked = settings.enabled;
-    autoTranslateSelection.checked = settings.autoTranslateSelection;
+    autoSelection = settings.autoTranslateSelection;
+    instantWords = settings.instantWordSelection;
+    renderSelectionMode();
     savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
     renderLanguagePair(settings.sourceLanguage, settings.targetLanguage);
     renderLanguage(settings.uiLanguage);
@@ -249,9 +256,13 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   });
 
   enabled.addEventListener('change', () => savePreference({ enabled: enabled.checked }), eventOptions);
-  autoTranslateSelection.addEventListener(
+  selectionMode.addEventListener(
     'change',
-    () => savePreference({ autoTranslateSelection: autoTranslateSelection.checked }),
+    () => {
+      autoSelection = selectionMode.value !== 'manual';
+      instantWords = selectionMode.value === 'instant';
+      void savePreference({autoTranslateSelection: autoSelection, instantWordSelection: instantWords});
+    },
     eventOptions,
   );
   savedWordHoverTranslation.addEventListener(
@@ -656,8 +667,11 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
       if (settings.pronunciationAccent) accent = settings.pronunciationAccent;
       if (settings.uiLanguage) renderLanguage(settings.uiLanguage);
       if (settings.enabled !== undefined) enabled.checked = settings.enabled;
-      if (settings.autoTranslateSelection !== undefined)
-        autoTranslateSelection.checked = settings.autoTranslateSelection;
+      if (settings.autoTranslateSelection !== undefined || settings.instantWordSelection !== undefined) {
+        autoSelection = settings.autoTranslateSelection ?? autoSelection;
+        instantWords = settings.instantWordSelection ?? instantWords;
+        renderSelectionMode();
+      }
       if (settings.savedWordHoverTranslation !== undefined)
         savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
       const nextSource = settings.sourceLanguage ?? sourceLanguage.value;

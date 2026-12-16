@@ -6,6 +6,7 @@ import type { TextAnalysisSummary } from '../types/index.ts';
 import { escapeRegExp } from '../utils/index.ts';
 
 export * from './dictionary.ts';
+export * from './phrases.ts';
 
 /** Matches Han (Chinese/Kanji), Hiragana, or Katakana characters. */
 export const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;

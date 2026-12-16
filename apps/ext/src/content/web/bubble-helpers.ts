@@ -1,5 +1,11 @@
+import { selectedWordToken } from '@lingora/shared';
+
+export { selectedWordToken };
+
 export function wordIcon(name: string) {
   const paths: Record<string, string> = {
+    pin: '<path d="m16 3 5 5-4 1-4 5 .5 3.5L6.5 10.5 10 11l5-4 1-4ZM9.5 14.5 3 21"/>',
+    more: '<path d="M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2"/>',
     languages: '<path d="m5 8 6 6m-7 0 6-6 2-3H3m5-2v2m5 16 4-9 4 9m-7-2h6"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
@@ -41,15 +47,4 @@ export function usesSentenceCard(text: string) {
 
 export function isSingleWord(text: string) {
   return selectedWordToken(text) !== null;
-}
-
-export function selectedWordToken(text: string) {
-  const matches = [...text.matchAll(/[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*/gu)];
-  if (matches.length !== 1) return null;
-  const match = matches[0]!;
-  const index = match.index ?? 0;
-  const before = text.slice(0, index);
-  const after = text.slice(index + match[0].length);
-  if (!/^[\s\p{P}]*$/u.test(before) || !/^[\s\p{P}]*$/u.test(after)) return null;
-  return match[0];
 }

@@ -726,6 +726,7 @@ test('web selection does not throw when extension context was invalidated', () =
   window.top = window;
 
   runInNewContext(readExtension('web-content.js'), {
+    location: { hostname: 'example.com' },
     window,
     document,
     chrome,
@@ -930,6 +931,7 @@ test('selected word card saves with the heart and toggles known status separatel
   window.top = window;
 
   runInNewContext(readExtension('web-content.js'), {
+    location: { hostname: 'example.com' },
     window,
     document,
     chrome,
@@ -1137,6 +1139,11 @@ test('selected word card saves with the heart and toggles known status separatel
     count,
     'over-limit selections are ignored',
   );
+  const limit = shadow.children.find((child) => child.classList.contains('selection-limit'));
+  assert.match(limit.textContent, /2\.000/, 'over-limit selection explains the limit in the active UI language');
+  selectedText = 'minutes';
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  trigger.listeners.click();
   documentListeners.keydown({ key: 'Escape', defaultPrevented: true });
   assert.equal(bubble.classList.contains('open'), true, 'the page can consume Escape');
   documentListeners.keydown({ key: 'Escape' });
@@ -1228,6 +1235,7 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   const document = {
     documentElement: root,
     body: paragraph,
+    createRange: () => ({ commonAncestorContainer: paragraph, selectNodeContents() {} }),
     createElement: (name) => {
       const element = new Element();
       element.tagName = name;
@@ -1292,6 +1300,7 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   let timerId = 0;
   const deferredSelections = new Map<number, () => void>();
   runInNewContext(readExtension('web-content.js'), {
+    location: { hostname: 'example.com' },
     window,
     document,
     chrome,
@@ -1400,10 +1409,22 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   bubble.querySelector('.close').listeners.click();
   assert.equal(bubble.classList.contains('open'), false, 'the close button should close the card');
 
-  selectedText = 'A subtle difference';
+  selectedText = 'put off';
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   trigger.listeners.click();
-  assert.equal(bubble.classList.contains('long'), true, 'all multiword selections use the sentence card');
+  assert.equal(bubble.classList.contains('phrase-card'), true);
+  assert.equal(bubble.querySelector('.sentence-save'), null);
+  assert.ok(bubble.querySelector('.phrase-kind'));
+  bubble.querySelector('.saved-word-button').listeners.click();
+  assert.equal(messages.at(-1).type, 'save-word');
+  assert.equal(messages.at(-1).item.word, 'put off');
+  assert.equal(messages.at(-1).item.partOfSpeech, 'phrase');
+  bubble.querySelector('.word-detail-button').listeners.click();
+  assert.ok(bubble.querySelector('.phrase-example'));
+  selectedText = 'A subtle difference matters.';
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  trigger.listeners.click();
+  assert.equal(bubble.classList.contains('long'), true, 'a full sentence opens the passage card');
   const translate = bubble.querySelector('.long-tool');
   assert.equal(translate['aria-label'], 'Translate selected text');
   assert.match(translate.innerHTML, /<svg/, 'translation tool has its own SVG icon');
@@ -1412,7 +1433,7 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   saveSentence.onclick();
   const saveRequest = messages.at(-1);
   assert.equal(saveRequest.type, 'save-selection-sentence');
-  assert.equal(saveRequest.sourceText, 'A subtle difference');
+  assert.equal(saveRequest.sourceText, 'A subtle difference matters.');
   assert.equal(saveRequest.translatedText, 'tinh tế');
   assert.equal(
     saveSentence.getAttribute ? saveSentence.getAttribute('aria-pressed') : saveSentence['aria-pressed'],

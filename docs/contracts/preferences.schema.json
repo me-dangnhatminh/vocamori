@@ -8,6 +8,7 @@
   "properties": {
     "enabled": { "type": "boolean" },
     "autoTranslateSelection": { "type": "boolean" },
+    "instantWordSelection": { "type": "boolean" },
     "savedWordHoverTranslation": { "type": "boolean" },
     "sourceLanguage": { "type": "string", "maxLength": 100 },
     "targetLanguage": { "type": "string", "maxLength": 100 },

@@ -1,6 +1,6 @@
 type DragState = { id: number; x: number; y: number; left: number; top: number };
 
-export function makeDraggableCard(card: HTMLElement, viewport: () => { width: number; height: number }) {
+export function makeDraggableCard(card: HTMLElement, viewport: () => { width: number; height: number }, onMove?: () => void) {
   let drag: DragState | null = null;
 
   card.addEventListener('pointerdown', (event) => {
@@ -20,6 +20,7 @@ export function makeDraggableCard(card: HTMLElement, viewport: () => { width: nu
   card.addEventListener('pointermove', (event) => {
     if (!drag || event.pointerId !== drag.id) return;
     const bounds = viewport();
+    onMove?.();
     const { width, height } = card.getBoundingClientRect();
     const maxLeft = Math.max(12, bounds.width - width - 12);
     const maxTop = Math.max(12, bounds.height - height - 12);

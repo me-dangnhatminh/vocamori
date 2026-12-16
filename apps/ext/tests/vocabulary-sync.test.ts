@@ -972,3 +972,82 @@ test('a partially synced review batch keeps the later offline grade visible', as
   assert.equal(storage.pendingReviews.length, 1);
   assert.equal(result.words[0].srs.reps, 2);
 });
+
+test('an offline phrase can be saved, graded and removed by its exact queued identity', async () => {
+  const item = {
+    word: 'gave up',
+    lemma: 'give up',
+    partOfSpeech: 'phrase',
+    translation: 'từ bỏ',
+    context: 'She gave up.',
+    deck: 'Expressions',
+    sourceLanguage: 'en',
+    targetLanguage: 'vi',
+  };
+  const { send, storage } = harness({ session }, async () => {
+    throw new Error('Offline');
+  });
+  const saved = await send({ type: 'save-word', item });
+  assert.equal(saved.pending, true);
+  const queued = storage.savedWords[0];
+  assert.equal(queued.word, item.word);
+  assert.equal(queued.lemma, item.lemma);
+  assert.equal(queued.partOfSpeech, 'phrase');
+  assert.equal(queued.deck, item.deck);
+  const grade = await send({ type: 'review-word', word: item.word, grade: 'good', expectedOwnerId: userId });
+  assert.equal(grade.srs.reps, 1);
+  const deletion = {
+    type: 'delete-word',
+    word: item.word,
+    wordIdentity: 'en\u0000give up\u0000phrase\u0000vi',
+    queueMutationId: queued.queueMutationId,
+  };
+  await send({ ...deletion, wordIdentity: 'en\u0000give up\u0000phrase\u0000ja' });
+  assert.equal(storage.savedWords.length, 1);
+  assert.equal((await send(deletion)).ok, true);
+  assert.equal(storage.savedWords.length, 0);
+});
+
+test('reconnecting sends a whole phrase once and retains its Deck, translation and review identity', async () => {
+  const item = {
+    word: 'made a decision',
+    lemma: 'make a decision',
+    partOfSpeech: 'phrase',
+    translation: 'đưa ra quyết định',
+    context: 'They made a decision.',
+    deck: 'Work',
+    sourceLanguage: 'en',
+    targetLanguage: 'vi',
+  };
+  let online = false;
+  const sent = [];
+  const { send, storage } = harness({ session }, async (path, options) => {
+    if (!online) throw new Error('Offline');
+    if (path === '/api/words' && options.method === 'POST') {
+      sent.push(...JSON.parse(options.body).words);
+      return ok({ saved: 1 });
+    }
+    if (path.startsWith('/api/words?')) return ok({ words: [{ ...item, id: wordId, revision }], nextOffset: null });
+    if (path === '/api/decks') return ok({ decks: [] });
+    if (path === '/api/preferences') return ok({ settings: {} });
+    throw new Error('Unexpected path ' + path);
+  });
+  assert.equal((await send({ type: 'save-word', item })).pending, true);
+  online = true;
+  const result = await send({ type: 'list-words' });
+  assert.equal(sent.length, 1);
+  for (const [key, value] of Object.entries(item)) assert.equal(sent[0][key], value);
+  assert.equal(result.words[0].id, wordId);
+  assert.equal(storage.savedWords.length, 0);
+  online = false;
+  const review = await send({
+    type: 'review-word',
+    word: item.word,
+    id: wordId,
+    grade: 'good',
+    expectedOwnerId: userId,
+  });
+  assert.equal(review.pending, true);
+  assert.equal(storage.pendingReviews[0].wordId, wordId);
+  assert.equal(storage.pendingReviews[0].word, item.word);
+});

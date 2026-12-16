@@ -815,3 +815,11 @@ footer a {
     width: 27px;
   }
 }
+
+#auto-translate-selection {
+  max-width: 47%;
+  min-width: 0;
+  min-height: 34px;
+  padding-inline: 7px;
+  font-size: 12px;
+}

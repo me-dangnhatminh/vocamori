@@ -1375,7 +1375,9 @@ export async function handleVocabulary(message: Message, sender: Sender, expecte
     const id = typeof message.id === 'string' && WORD_ID.test(message.id) ? message.id : undefined;
     if (message.id && !id) throw new Error('Invalid word ID');
     const word = normalizeWord(message.word);
-    if (!word || word.length > 100 || (!id && !SINGLE_WORD.test(word))) throw new Error('Invalid word');
+    // A local save may be a phrase. Its lexical identity and queued mutation
+    // distinguish the exact entry even before the server assigns an ID.
+    if (!word || word.length > 100) throw new Error('Invalid word');
     const revision =
       typeof message.revision === 'string' && WORD_ID.test(message.revision) ? message.revision : undefined;
     const identity = typeof message.wordIdentity === 'string' ? message.wordIdentity : undefined;

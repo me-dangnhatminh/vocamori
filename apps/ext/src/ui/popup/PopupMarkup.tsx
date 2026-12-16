@@ -137,10 +137,14 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
               {'文A'}
             </span>{' '}
             <span className="switch-copy">
-              <strong>{'Auto-translate phrases'}</strong>{' '}
-              <small>{'When on, phrases translate immediately; single words wait for the icon.'}</small>
+              <strong>{'Translate selections'}</strong>
+              <small>{'Select text and press Alt + Shift + T'}</small>
             </span>
-            <input type="checkbox" id="auto-translate-selection" role="switch" />
+            <select id="auto-translate-selection">
+              <option value="manual">{'Manual'}</option>
+              <option value="smart">{'Auto · phrases'}</option>
+              <option value="instant">{'Auto · all text'}</option>
+            </select>
           </label>{' '}
           <label className="switch-row" htmlFor="saved-word-hover-translation">
             <span className="row-icon icon-blue" aria-hidden="true">

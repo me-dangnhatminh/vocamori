@@ -1,0 +1,106 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildSync } from 'esbuild';
+import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { createModuleShim } from '../../../scripts/testing/module-shim';
+
+const { outputFiles } = buildSync({
+  entryPoints: [resolve(import.meta.dirname, '../src/content/web/selection.ts')],
+  bundle: true,
+  write: false,
+  format: 'cjs',
+});
+const loaded = createModuleShim();
+const document = { activeElement: null };
+runInNewContext(outputFiles[0].text, {
+  module: loaded,
+  exports: loaded.exports,
+  Node: { ELEMENT_NODE: 1 },
+  document,
+});
+const { readSelection, nearbyContext, selectionNavigation } = loaded.exports;
+
+function selection(prose: string, selected: string) {
+  const parent = {
+    nodeType: 1,
+    innerText: prose,
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const node = { parentElement: parent, nodeType: 3 };
+  const range = {
+    commonAncestorContainer: parent,
+    startContainer: node,
+    startOffset: prose.lastIndexOf(selected),
+    intersectsNode: () => false,
+    cloneRange: () => ({
+      selectNodeContents() {},
+      setEnd(container, offset) {
+        assert.equal(container, node);
+        assert.equal(offset, prose.lastIndexOf(selected));
+      },
+      toString: () => prose.slice(0, prose.lastIndexOf(selected)),
+    }),
+    getBoundingClientRect: () => ({ left: 140, top: 20, height: 24, width: 45 }),
+  };
+  return {
+    rangeCount: 1,
+    anchorNode: node,
+    focusNode: node,
+    getRangeAt: () => range,
+    toString: () => selected,
+  };
+}
+
+test('selection context uses the chosen occurrence after normalizing whitespace and Unicode', () => {
+  const value = selection('   I left the bank.\n\n   She sat on the river bank.\nNext sentence.', 'bank');
+  const result = readSelection(value);
+  assert.equal(result.text, 'bank');
+  assert.equal(result.context, 'She sat on the river bank.');
+  assert.equal(result.word, true);
+  const vietnamese = readSelection(selection('Cô ngồi trên bờ\t\tsông.', 'bờ\t\tsông'));
+  assert.equal(vietnamese.context, 'Cô ngồi trên bờ sông.');
+  assert.equal(vietnamese.text, 'bờ sông');
+  assert.equal(vietnamese.word, false);
+});
+
+test('a short selection stays inside the bounded context even at the end of a long sentence', () => {
+  const prose = 'Preface. ' + 'word '.repeat(160) + 'river bank. Later.';
+  const context = readSelection(selection(prose, 'bank')).context;
+  assert.ok(context.length <= 400);
+  assert.ok(context.endsWith('river bank.'));
+  assert.equal(nearbyContext('First line. Next line. More.', 'line. Next', 6), 'line. Next');
+  assert.equal(nearbyContext('No match', 'other', -1), 'other');
+  const long = 'x'.repeat(400);
+  assert.equal(readSelection(selection(long, long)).context, '');
+});
+
+test('a native editor, an editable selection endpoint or a range crossing a draft prevents lookup', () => {
+  const value = selection('Read this draft', 'Read');
+  const editor = { nodeType: 1, isContentEditable: true, closest: () => null };
+  try {
+    document.activeElement = { shadowRoot: { activeElement: editor } };
+    assert.equal(readSelection(value), null);
+  } finally {
+    document.activeElement = null;
+  }
+  assert.equal(readSelection({ ...value, anchorNode: editor }), null);
+  assert.equal(readSelection({ ...value, focusNode: editor }), null);
+  const range = value.getRangeAt();
+  range.commonAncestorContainer.querySelectorAll = () => [editor];
+  range.intersectsNode = () => true;
+  assert.equal(readSelection(value), null);
+  range.intersectsNode = () => false;
+  range.commonAncestorContainer.querySelector = () => editor;
+  assert.equal(readSelection(value).context, 'Read', 'a nearby draft is excluded from the context');
+});
+
+test('keyboard lookup ignores shortcuts and text composition, and respects a consumed key event', () => {
+  assert.equal(selectionNavigation({ key: 'ArrowRight', shiftKey: true }), true);
+  assert.equal(selectionNavigation({ key: 'End', shiftKey: true }), true);
+  assert.equal(selectionNavigation({ key: 'T', shiftKey: true }), false);
+  assert.equal(selectionNavigation({ key: 'ArrowLeft', isComposing: true }), false);
+  assert.equal(selectionNavigation({ key: 'ArrowDown', defaultPrevented: true }), false);
+});

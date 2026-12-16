@@ -87,6 +87,7 @@ export interface PreferenceSettings extends UserPreferences {
   captionEngine: TranslationEngineId;
   enabled: boolean;
   autoTranslateSelection: boolean;
+  instantWordSelection: boolean;
   savedWordHoverTranslation: boolean;
   newWordsEnabled: boolean;
   siteMode: SiteMode;
@@ -103,6 +104,7 @@ export interface PreferenceSettings extends UserPreferences {
 export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
   enabled: true,
   autoTranslateSelection: false,
+  instantWordSelection: false,
   savedWordHoverTranslation: true,
   sourceLanguage: 'en',
   targetLanguage: 'vi',
@@ -205,6 +207,7 @@ export function sanitizeRecallSettings(value: unknown): RecallSettingsPatch | nu
 const BOOLEAN_PREFERENCE_KEYS = new Set([
   'enabled',
   'autoTranslateSelection',
+  'instantWordSelection',
   'savedWordHoverTranslation',
   'newWordsEnabled',
   'autoPauseSubtitle',
