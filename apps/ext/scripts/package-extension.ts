@@ -18,7 +18,8 @@ type ExtensionManifest = {
   background?: { service_worker?: string };
   permissions?: string[];
   host_permissions?: string[];
-  action?: { default_popup?: string };
+  icons?: Record<string, string>;
+  action?: { default_popup?: string; default_icon?: string | Record<string, string> };
   side_panel?: { default_path?: string };
   content_scripts?: RuntimeAssets[];
 };
@@ -98,7 +99,11 @@ function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
     'vocabulary.html',
     'lingora-app-icon.png',
     'lingora-logo-horizontal.svg',
+    ...Object.values(manifest.icons ?? {}),
   ]);
+  const actionIcon = manifest.action?.default_icon;
+  if (typeof actionIcon === 'string') required.add(actionIcon);
+  else for (const path of Object.values(actionIcon ?? {})) required.add(path);
   for (const script of manifest.content_scripts ?? []) {
     for (const file of [...(script.js ?? []), ...(script.css ?? [])]) required.add(file);
   }

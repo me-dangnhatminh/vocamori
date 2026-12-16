@@ -77,15 +77,19 @@ Turn normal web reading into an interactive vocabulary-building experience where
   - With no saved setting, `autoTranslateSelection` is `false` and the default highlighting style is `text-color`.
   - The word card groups its save control with the destination Deck picker. A saved word's picker displays its saved Deck when all matching entries share one, or indicates multiple Decks otherwise. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner. An open move picker is dismissed before a delete picker opens, and vice versa.
   - The sentence card toolbar provides save and copy controls; copy reports success or failure through a live status message.
-- **Ignored DOM Elements**: Candidate discovery and highlighting skip text inside links (`a`), as well as `script, style, noscript, textarea, input, select, option, button, [contenteditable='true'], mark, [data-lingora-highlight], [data-lingora-new-word]`. Selection lookup retains its existing exclusions for interactive controls; manually selecting link text remains possible.
+- **Ignored DOM elements.** Candidate discovery and highlighting share an exclusion for links, interactive form controls, scripts and styles, `code` and `pre`, page-owned marks, and editable regions. The editor check covers empty and `plaintext-only` attributes and inherited editing. When a region becomes editable, Lingora removes its own marks from that region and can highlight the text again when editing is disabled. Selection lookup skips editor selections. Learners can still select readable text inside links and code.
 - **Candidate discovery.** Apply the [English suggestion limits and exclusions](../../product/requirements.md#product-constraints) only when `newWordsEnabled` is active and the source language is English. Scan up to 350 eligible text nodes and normalize candidate words to lowercase.
+- **Highlight boundaries.** Match inside eligible text nodes so adjacent paragraphs and excluded code cannot merge a saved term into an unrelated word. Use neighboring inline text to reject partial Latin or symbol terms. For a single CJK character, require a standalone word segment at the specific occurrence. A highlight stays within one text node.
+- **Side Panel highlight preview.** Apply the selected style and color, then measure the composited sample text against the preview background. If contrast is below 4.5:1, the sample uses black or white text and the Side Panel explains the adjustment. Soft uses opaque preview text when it needs the fallback. The picker and saved preference retain the chosen color for webpage highlights. Forced-colors mode uses the browser's system palette.
 - **Lookup Counter Cap (`vocabulary/background.ts:346`)**: `wordLookupCounts` stores integer counts per lowercase word, capped at `500` words (evicting the oldest key when exceeding 500) and syncing to `user_preferences.settings.lookupCounts`.
 
 ## 10. Main Flows
 
 1. **Page Highlighting Flow**:
    - On `startWebContent()`, sends `{ type: "get-highlight-words" }` to background, which returns all saved words and their inflected forms (`?view=terms` cached for 5m/24h in `wordCache.terms`).
-   - `refreshHighlights()` unwraps any old `<mark>` tags, normalizes text nodes, computes `candidateTerms` if `newWordsEnabled`, and runs `highlightTree()` matching `wordsOnPage(vocabulary, text)` (longest terms first, respecting Unicode word boundaries for Latin and direct match for CJK).
+   - `refreshHighlights()` unwraps any old `<mark>` tags, normalizes text nodes, computes `candidateTerms` if `newWordsEnabled`, and calls `highlightTree()`. The scan prefilters terms with `wordsOnPage(vocabulary, text)` and matches longest terms first using the highlight boundary rules above.
+   - The prefilter scans word segments when page text contains CJK and the vocabulary contains single-character CJK terms. It stops once all requested characters are found. The DOM scan resolves unambiguous Latin word edges from neighboring text and applies highlight changes after checking all boundaries.
+   - Each scan reuses its regular expression match buffer and clones a prepared highlight with the chosen style. A match covering a full text node can replace it with the highlight directly. Partial or multiple matches use a fragment to keep the surrounding text together.
    - A `MutationObserver` batches added/changed DOM nodes via `requestAnimationFrame` and highlights them incrementally.
 2. **Word Card & Hover Tip Flow**:
    - Hovering `<mark data-lingora-highlight>` (when `savedWordHoverTranslation === true`) opens `hoverTip` (`renderWordCard`), checking `hoverCache` (max 300 entries) before sending `translate-selection`.
@@ -116,6 +120,16 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - **`AC-006-06` (`observed`)** An open translation card exposes an accessible dialog name and a named close control.
 
+- **`AC-006-07` (`observed`)** Initial or newly inserted text in an editor, code block, inline code or a page-owned mark receives no Lingora highlights. Entering edit mode or moving highlighted text into an editor removes Lingora's marks from the editable content. Selecting and typing in an editor use the page's native behavior.
+
+- **`AC-006-08` (`observed`)** The Side Panel keeps sample text at or above 4.5:1 contrast in light and dark mode for each selectable highlight style. It explains a preview adjustment and retains the original color in the picker and stored preference. Changing the system theme refreshes the preview. At 320 and 368 px, the suggestions switch and appearance choices fit their controls in English and Vietnamese.
+
+- **`AC-006-09` (`observed`)** Initial and inserted reading content highlights an exact saved word when the following block begins without source whitespace. Inline formatting inside a larger Latin word does not create an additional match. A standalone occurrence of a single CJK character does not cause that character to be marked inside another segmented word.
+
+- **`AC-006-10` (`observed`)** The click and hover word cards keep their rendered bounds inside the viewport when a long translation loads. After opening Details with the keyboard, focus moves to Back. Returning to the compact card restores focus to Details. Arrow keys inside the Deck selector keep the card open.
+
+- **`AC-006-11` (`observed`)** At 320 px, a translated passage card keeps all toolbar buttons inside its bounds and the Close button dismisses the card.
+
 ## 15. Related API/Data Contracts
 
 - Extension Messages: `get-highlight-words`, `refresh-highlights`, `open-word-card`, `get-page-vocabulary`, `translate-selection`, `record-word-lookup`, `get-word-lookup-count`, `save-word`, `delete-word`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
@@ -142,12 +156,16 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - `apps/ext/tests/extension-modules.test.ts`
 - `apps/ext/tests/drag-card.test.ts`
 - `apps/ext/tests/highlight-style.test.ts`
-- `scripts/testing/browser/test-phase-2a-browser.ts` (includes Popup overlapping lookup and phonetic formatting scenarios)
+- `scripts/testing/browser/test-phase-2a-browser.ts` covers a plaintext editor selection and ordinary reader lookup, Popup overlapping lookup and phonetic formatting. See the [packaged Chromium audit](../../operations/product-engineering-audit.md#extension-reader-editors-and-code) for reader highlighting and editing mode coverage.
+- The [Side Panel contrast comparison](../../operations/product-engineering-audit.md#side-panel-highlight-preview-contrast) covers all six preview styles, color persistence, live theme changes, forced colors and narrow layout. The cross-surface Chromium suite tests a low-contrast color across a theme switch. The [layout suite](../../../scripts/testing/browser/test-audit-layout-browser.ts) checks that each label stays within its control.
+- The [highlight scan benchmark](../../operations/product-engineering-audit.md#highlight-scan-performance) compares Chromium scan time and checks that the same words are highlighted across hidden elements, line breaks, inline layouts, excluded regions and CJK segments. The [tail latency follow-up](../../operations/product-engineering-audit.md#nested-inline-scan-tail-latency) repeats the original nested-inline case and uses a fixture with varied markup.
+- The [reader card comparison](../../operations/product-engineering-audit.md#reader-word-card-focus-and-viewport-bounds) verifies keyboard focus, Deck arrow keys, long translations and passage toolbar access in the packaged Extension in English and Vietnamese. Extension tests cover keyboard event scope, focus restoration and resize positioning.
 
 ## 19. Known Gaps
 
 - `CONFLICT-004`: `bilingualParagraphMode` exists in `ALLOWED_PREFERENCE_KEYS` but is not implemented in `web.ts`.
+- A saved phrase divided among multiple text nodes by inline markup cannot be wrapped as one highlight.
 - The highlight list contains inflected forms as well as saved surface words, but word-card move/delete candidate lookup matches saved surface words. An inflected form can therefore appear saved while no exact candidate is available. Resolving it requires an owner-scoped form-to-lexeme mapping and an explicit choice when multiple entries match; the card must not guess an identity.
-- Browser verification of the new saved-Deck display, hover focus, link exclusion and long-card positioning remains pending. The word-card fixture covers mutually exclusive move/delete pickers and phonetic slash normalization; it does not establish real browser layout or native select behavior. Chromium can run here with locally supplied runtime libraries.
+- Browser verification of changing a saved word's Deck and keyboard navigation from page text into the hover card remains pending.
 
 ## 20. Open Questions

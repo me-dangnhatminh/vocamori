@@ -646,11 +646,19 @@ test('caption sentence saving uses the YouTube sender URL and validates the cue'
               },
             }
           : {
-              STORAGE_KEYS: { session: 'session', pendingSentences: 'pendingSentences' },
+              STORAGE_KEYS: {
+                session: 'session',
+                pendingSentences: 'pendingSentences',
+                rejectedSyncItems: 'rejectedSyncItems',
+              },
               readLocal: async (query) =>
                 typeof query === 'string'
                   ? { [query]: storage[query] }
-                  : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+                  : Array.isArray(query)
+                    ? Object.fromEntries(query.map((key) => [key, storage[key]]))
+                    : Object.fromEntries(
+                        Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback]),
+                      ),
               writeLocal: async (values) => Object.assign(storage, values),
               withSyncQueueMutation: (operation) => operation(),
             },
@@ -698,11 +706,19 @@ test('selected sentence saving uses the sending tab URL and requires a real tran
               },
             }
           : {
-              STORAGE_KEYS: { session: 'session', pendingSentences: 'pendingSentences' },
+              STORAGE_KEYS: {
+                session: 'session',
+                pendingSentences: 'pendingSentences',
+                rejectedSyncItems: 'rejectedSyncItems',
+              },
               readLocal: async (query) =>
                 typeof query === 'string'
                   ? { [query]: storage[query] }
-                  : Object.fromEntries(Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback])),
+                  : Array.isArray(query)
+                    ? Object.fromEntries(query.map((key) => [key, storage[key]]))
+                    : Object.fromEntries(
+                        Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback]),
+                      ),
               writeLocal: async (values) => Object.assign(storage, values),
               withSyncQueueMutation: (operation) => operation(),
             },
@@ -815,9 +831,11 @@ test('invalid queued sentences are isolated and later sentences still sync', asy
                 readLocal: async (query) =>
                   typeof query === 'string'
                     ? { [query]: storage[query] }
-                    : Object.fromEntries(
-                        Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback]),
-                      ),
+                    : Array.isArray(query)
+                      ? Object.fromEntries(query.map((key) => [key, storage[key]]))
+                      : Object.fromEntries(
+                          Object.entries(query).map(([key, fallback]) => [key, storage[key] ?? fallback]),
+                        ),
                 writeLocal: async (values) => Object.assign(storage, values),
                 withSyncQueueMutation: (operation) => operation(),
               },
@@ -1056,16 +1074,23 @@ test('YouTube shortcuts ignore editable controls in a composed shadow path', () 
   assert.equal(changes.at(-1).autoPauseSubtitle, true);
 });
 
-test('switching a displayed cue to multilingual fetches its second translation', () => {
-  const { host, messages } = startCaptionFixture();
+test('the caption display cycle offers current modes and preserves a saved multilingual preference', () => {
+  const { host, messages, changes, storageListener } = startCaptionFixture();
   const hud = host.shadowRoot.children[2];
   const languageButton = hud.children[4];
-  languageButton.listeners.click();
+  for (const mode of ['original', 'target', 'blur', 'bilingual']) {
+    languageButton.listeners.click();
+    assert.equal(changes.at(-1).subtitleMode, mode);
+  }
+  assert.equal(messages.filter((message) => message.language === 'ja').length, 0);
+  storageListener({ subtitleMode: { newValue: 'multilingual' } }, 'sync');
   assert.equal(
     messages.filter((message) => message.type === 'translate-caption' && message.language === 'ja').length,
     1,
   );
   assert.match(host.shadowRoot.children[1].children[1].textContent, /一緒に学びます/);
+  languageButton.listeners.click();
+  assert.equal(changes.at(-1).subtitleMode, 'bilingual');
 });
 
 test('restoring playback speed does not write it back to storage', () => {

@@ -29,9 +29,10 @@ beforeEach(() => {
       playVideo = vi.fn();
       destroy = vi.fn();
       constructor(
-        _container: HTMLElement,
+        container: HTMLElement,
         options: { videoId: string; playerVars: { origin: string }; events: Events },
       ) {
+        container.append(iframe);
         calls.push({ videoId: options.videoId, origin: options.playerVars.origin });
         events = options.events;
         player = this;
@@ -72,10 +73,11 @@ describe('YouTube player', () => {
     const props = callbacks();
     const view = render(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="en" {...props} />);
     await waitFor(() => expect(calls).toHaveLength(1));
+    expect(view.container.querySelector('div[aria-label]')).toBeNull();
     act(() => events.onReady({ target: player }));
     view.rerender(<YouTubePlayer videoId="dQw4w9WgXcQ" uiLanguage="vi" {...props} />);
     expect(iframe.title).not.toBe('YouTube video player');
-    expect(screen.getByLabelText(iframe.title)).toBeInTheDocument();
+    expect(screen.getByLabelText(iframe.title)).toBe(iframe);
     expect(calls).toHaveLength(1);
   });
 

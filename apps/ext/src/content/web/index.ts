@@ -23,7 +23,7 @@ import {
   saveContentPreferences,
 } from '../../features/preferences/client';
 import { makeDraggableCard } from './drag-card';
-import { clearHighlights, discoverCandidates, highlightTree } from './scan';
+import { clearHighlights, discoverCandidates, highlightTree, isInEditableRegion } from './scan';
 import type { HighlightKind } from '../../features/highlighting/mark';
 import { WEB_BUBBLE_STYLES } from './bubble-styles';
 import { isStagedWord, mountUndoNotices } from '../../ui/undo-notices';
@@ -65,6 +65,7 @@ export function startWebContent({
     hoverTipHovered = false,
     scheduled = false;
   let suppressSelection = false;
+  let selectionLookupTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   const listeners = onDispose ? new AbortController() : null;
   const eventOptions = { signal: listeners?.signal };
@@ -301,6 +302,9 @@ export function startWebContent({
     const message = value as { type?: string; words?: string[]; word?: string; context?: string; rect?: DOMRect };
     if (message?.type === 'refresh-highlights') setTerms(message.words || []);
     if (message?.type === 'open-word-card' && isSingleWord(message.word || '')) {
+      // The caption click's mouseup may have queued a page selection check.
+      cancelSelectionLookup();
+      suppressSelection = false;
       hideHoverTip();
       showBubble(message.word, message.context || message.word, message.rect, true);
       sendResponse({ ok: true });
@@ -314,7 +318,7 @@ export function startWebContent({
     'mouseup',
     (event) => {
       if (event?.composedPath?.().includes(host) === true) return;
-      setTimeout(lookupSelection, 0);
+      scheduleSelectionLookup();
     },
     eventOptions,
   );
@@ -342,10 +346,25 @@ export function startWebContent({
   document.addEventListener(
     'keyup',
     (event) => {
+      if (event.composedPath?.().includes(host)) return;
       if (event.shiftKey || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        setTimeout(lookupSelection, 0);
+        scheduleSelectionLookup();
       }
-      if (event.key === 'Escape') closeBubble();
+    },
+    eventOptions,
+  );
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeBubble();
+    },
+    eventOptions,
+  );
+  window.addEventListener?.(
+    'resize',
+    () => {
+      if (bubble.classList.contains('open')) keepCardInViewport(bubble);
+      if (hoverTip.classList.contains('open')) keepCardInViewport(hoverTip);
     },
     eventOptions,
   );
@@ -368,7 +387,7 @@ export function startWebContent({
   const observer = new MutationObserver((records) => {
     if (!terms.length && !candidateTerms.length) return;
     for (const record of records) {
-      if (record.type === 'characterData') pendingMutationNodes.add(record.target);
+      if (record.type === 'attributes' || record.type === 'characterData') pendingMutationNodes.add(record.target);
       else for (const node of record.addedNodes) pendingMutationNodes.add(node);
     }
     if (scheduled || !pendingMutationNodes.size) return;
@@ -380,12 +399,18 @@ export function startWebContent({
       pendingMutationNodes.clear();
       for (const node of batch) {
         if (node.isConnected === false) continue;
+        if (isInEditableRegion(node)) {
+          if (node.nodeType === Node.ELEMENT_NODE) clearHighlights(node as HTMLElement);
+          continue;
+        }
         renderHighlights(node, terms, 'saved');
         renderHighlights(node, candidateTerms, 'new');
       }
     });
   });
   observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['contenteditable'],
     childList: true,
     characterData: true,
     subtree: true,
@@ -393,6 +418,7 @@ export function startWebContent({
 
   onDispose?.(() => {
     disposed = true;
+    cancelSelectionLookup();
     requestId++;
     hoverRequestId++;
     accountRevision++;
@@ -466,7 +492,19 @@ export function startWebContent({
     }
   }
 
+  function scheduleSelectionLookup() {
+    cancelSelectionLookup();
+    selectionLookupTimer = setTimeout(lookupSelection, 0);
+  }
+
+  function cancelSelectionLookup() {
+    if (selectionLookupTimer === undefined) return;
+    clearTimeout(selectionLookupTimer);
+    selectionLookupTimer = undefined;
+  }
+
   function lookupSelection() {
+    selectionLookupTimer = undefined;
     if (disposed) return;
     if (suppressSelection) {
       suppressSelection = false;
@@ -479,7 +517,11 @@ export function startWebContent({
       return;
     }
     const range = selection.getRangeAt(0);
-    if (selection.anchorNode?.parentElement?.closest("input,textarea,select,[contenteditable='true']")) {
+    if (
+      isInEditableRegion(selection.anchorNode) ||
+      isInEditableRegion(selection.focusNode) ||
+      selection.anchorNode?.parentElement?.closest('input,textarea,select')
+    ) {
       return;
     }
     const contextElement =
@@ -590,7 +632,11 @@ export function startWebContent({
       back.innerHTML = wordIcon('back');
       back.title = t(uiLanguage, 'back');
       back.setAttribute('aria-label', t(uiLanguage, 'back'));
-      back.addEventListener('click', () => renderWordCard(container, word, context, result));
+      back.addEventListener('click', () => {
+        const wasFocused = shadow.activeElement === back;
+        renderWordCard(container, word, context, result);
+        if (wasFocused) container.querySelector('.word-detail-button')?.focus();
+      });
       header.append(back);
     }
     const label = document.createElement('strong');
@@ -944,7 +990,11 @@ export function startWebContent({
       openDetail.className = 'word-detail-button';
       openDetail.innerHTML = `${t(uiLanguage, 'details')} ${wordIcon('arrow')}`;
       openDetail.setAttribute('aria-label', t(uiLanguage, 'detailsFor', { word }));
-      openDetail.addEventListener('click', () => renderWordCard(container, word, context, result, '', false, true));
+      openDetail.addEventListener('click', () => {
+        const wasFocused = shadow.activeElement === openDetail;
+        renderWordCard(container, word, context, result, '', false, true);
+        if (wasFocused) container.querySelector('.word-back')?.focus();
+      });
       footer.append(openDetail);
     }
     const saveStatus = document.createElement('p');
@@ -968,12 +1018,6 @@ export function startWebContent({
         container.dataset.compactTop = container.style.top || '';
       }
       container.classList.add('word-detail-open');
-      const width = Math.min(500, innerWidth - 24);
-      container.style.left =
-        Math.max(12, Math.min(innerWidth - width - 12, Number.parseFloat(container.style.left) || 12)) + 'px';
-      const height = container.getBoundingClientRect?.().height || Math.min(600, innerHeight * 0.85);
-      container.style.top =
-        Math.max(12, Math.min(innerHeight - height - 12, Number.parseFloat(container.style.top) || 12)) + 'px';
     } else if (container.classList.contains('word-detail-open')) {
       container.classList.remove('word-detail-open');
       container.style.left = container.dataset.compactLeft || '';
@@ -981,6 +1025,16 @@ export function startWebContent({
       delete container.dataset.compactLeft;
       delete container.dataset.compactTop;
     }
+    keepCardInViewport(container);
+  }
+
+  function keepCardInViewport(card: HTMLElement) {
+    const rect = card.getBoundingClientRect?.();
+    if (!rect?.width || !rect.height) return;
+    const left = Math.max(12, Math.min(rect.left, innerWidth - rect.width - 12));
+    const top = Math.max(12, Math.min(rect.top, innerHeight - rect.height - 12));
+    if (left !== rect.left) card.style.left = `${left}px`;
+    if (top !== rect.top) card.style.top = `${top}px`;
   }
 
   function renderPronunciation(word: any, result: any, parent: any) {
@@ -1450,6 +1504,7 @@ export function startWebContent({
     status.textContent = shouldTranslate ? ui('Translating…') : ui('Use the translate button above.');
     content.append(source, status);
     bubble.append(content);
+    keepCardInViewport(bubble);
     if (shouldTranslate) translateSelection(text, context, status);
   }
 
@@ -1627,7 +1682,7 @@ export function startWebContent({
             if (save.isConnected === false || translationRequest !== requestId) return;
             if (response?.error) {
               save.disabled = false;
-              if (status) status.textContent = String(response.error);
+              if (status) status.textContent = ui(String(response.error));
               return;
             }
             save.classList.add('active');
@@ -1642,15 +1697,7 @@ export function startWebContent({
         );
       };
     }
-    const rect = bubble.getBoundingClientRect?.();
-    if (rect && Number.isFinite(innerHeight) && innerHeight > 0) {
-      const currentTop = parseFloat(bubble.style.top);
-      const currentLeft = parseFloat(bubble.style.left);
-      if (Number.isFinite(currentTop))
-        bubble.style.top = `${Math.min(currentTop, Math.max(12, innerHeight - rect.height - 12))}px`;
-      if (Number.isFinite(currentLeft) && Number.isFinite(innerWidth))
-        bubble.style.left = `${Math.min(currentLeft, Math.max(12, innerWidth - rect.width - 12))}px`;
-    }
+    keepCardInViewport(bubble);
   }
 
   function refreshLongCardLanguage() {

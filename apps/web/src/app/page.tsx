@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '@lingora/ui';
+import { SELECTABLE_LANGUAGES, isSelectableLanguageCode, type SelectableLanguageCode } from '@lingora/shared/constants';
 import { useLearningCenter } from '../features/learning-center/LearningCenterContext';
 import { useModalFocus } from '../features/learning-center/useModalFocus';
 import { LanguagePicker } from '../features/learning-center/LanguagePicker';
@@ -45,12 +46,9 @@ const words = [
   },
 ];
 
-const translations: Record<string, string> = {
+const translations: Record<SelectableLanguageCode, string> = {
   vi: 'Có một khác biệt tinh tế trong cách họ kể câu chuyện.',
   en: 'There is a subtle difference in the way they tell the story.',
-  ja: '物語の語り方には、微妙な違いがあります。',
-  ko: '이야기를 풀어가는 방식에는 미묘한 차이가 있어요.',
-  fr: 'Il y a une différence subtile dans leur façon de raconter l’histoire.',
 };
 const PREVIEW_STORAGE_KEY = 'lingora-demo-saved-words';
 const EXTENSION_DOWNLOAD = '/lingora-extension.zip';
@@ -73,7 +71,7 @@ export default function LandingPage() {
   const [showTranslation, setShowTranslation] = useState(true);
   const [saved, setSaved] = useState<string[]>([]);
   const [previewReady, setPreviewReady] = useState(false);
-  const [language, setLanguage] = useState('vi');
+  const [language, setLanguage] = useState<SelectableLanguageCode>('vi');
   const [previewNotice, setPreviewNotice] = useState<{ word: string; text: string; where: 'caption' | 'shelf' } | null>(
     null,
   );
@@ -333,12 +331,19 @@ export default function LandingPage() {
           <div className="landing-preview-controls">
             <label>
               {ui('Translate into')}
-              <select value={language} disabled={!showTranslation} onChange={(e) => setLanguage(e.target.value)}>
-                <option value="vi">{ui('Vietnamese')}</option>
-                <option value="en">{ui('English')}</option>
-                <option value="ja">{ui('Japanese')}</option>
-                <option value="ko">{ui('Korean')}</option>
-                <option value="fr">{ui('French')}</option>
+              <select
+                value={language}
+                disabled={!showTranslation}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (isSelectableLanguageCode(value)) setLanguage(value);
+                }}
+              >
+                {SELECTABLE_LANGUAGES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {ui(item.label)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="landing-preview-toggle">
@@ -379,7 +384,9 @@ export default function LandingPage() {
             return (
               <article className="landing-word" key={entry.word}>
                 <div>
-                  <h3 lang="en">{entry.word}</h3>
+                  <h3 id={`sample-word-${entry.word}`} lang="en">
+                    {entry.word}
+                  </h3>
                   <span className="landing-pronunciation">{entry.pronunciation}</span>
                 </div>
                 <p lang="vi">{entry.meaning}</p>
@@ -390,11 +397,13 @@ export default function LandingPage() {
                     className="landing-button"
                     disabled={!previewReady}
                     aria-pressed={isSaved}
-                    aria-label={t(uiLanguage, isSaved ? 'removeFromVocabulary' : 'saveWordFor', { word: entry.word })}
+                    aria-labelledby={`sample-action-${entry.word} sample-word-${entry.word}`}
                     onClick={() => togglePreviewWord(entry.word, 'shelf')}
                   >
                     {isSaved ? <Check aria-hidden="true" size={16} /> : <Plus aria-hidden="true" size={16} />}
-                    {isSaved ? copy('Saved in preview', 'Đã lưu trong bản thử') : copy('Save sample', 'Lưu từ mẫu')}
+                    <span id={`sample-action-${entry.word}`}>
+                      {isSaved ? copy('Saved in preview', 'Đã lưu trong bản thử') : copy('Save sample', 'Lưu từ mẫu')}
+                    </span>
                   </button>
                   {user && isSaved && (
                     <button

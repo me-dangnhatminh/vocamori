@@ -83,6 +83,7 @@
     },
     {
       "title": "SaveCaptionSentenceMessage",
+      "description": "Returns a save error when the pending-sentence queue is full or the initial upload is permanently rejected.",
       "type": "object",
       "required": ["type", "sourceText", "translatedText", "sourceLanguage", "targetLanguage", "timestampMs"],
       "properties": {
@@ -96,6 +97,7 @@
     },
     {
       "title": "SaveSelectionSentenceMessage",
+      "description": "Returns a save error when the pending-sentence queue is full or the initial upload is permanently rejected.",
       "type": "object",
       "required": ["type", "sourceText", "translatedText", "sourceLanguage", "targetLanguage"],
       "properties": {

@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { renderUiMarkup } from '../../../apps/ext/tests/render-ui-markup.ts';
+import { translateFixedUi } from '../../../packages/shared/src/i18n/index.ts';
 
 const root = resolve(import.meta.dirname, '../../..');
 const cache = join(homedir(), '.cache/ms-playwright');
@@ -21,13 +22,28 @@ const browser = [process.env.CHROME_BIN, '/opt/google/chrome/chrome', '/usr/bin/
 );
 if (!browser) throw new Error('Set CHROME_BIN to an installed Chrome or Chromium executable.');
 const css = (path) => readFileSync(join(root, path), 'utf8');
-const popup = `<!doctype html><meta charset="utf-8"><style>${css('apps/ext/src/ui/popup/styles.css')}</style>${renderUiMarkup('popup.html')}`;
+const tokens = css('packages/ui/src/styles/tokens.css');
+const popup = `<!doctype html><meta charset="utf-8"><style>${tokens}\n${css('apps/ext/src/ui/popup/styles.css')}</style>${renderUiMarkup('popup.html')}`;
+const sidePanel = `<!doctype html><meta charset="utf-8"><style>${tokens}\n${css('apps/ext/src/ui/sidepanel/styles.css')}</style>${renderUiMarkup('vocabulary.html')}`;
 const studio = `<!doctype html><meta charset="utf-8"><style>${css('apps/web/src/styles/global.css')}\n${css('apps/web/src/features/learning-center/youtube-learning.css')}</style>
-<main class="lc-youtube-page"><div style="position:absolute;bottom:20px;right:20px"><div class="lc-controls-right"><details class="lc-cue-settings"><summary aria-label="Cài đặt phụ đề"><svg width="18" height="18"></svg></summary><div class="subtitle-config-bar"><div class="config-group"><span class="config-label">Hiển thị phụ đề</span><div class="speed-pills"><button class="speed-pill">Gốc</button><button class="speed-pill">Bản dịch</button><button class="speed-pill">Song ngữ</button><button class="speed-pill">Đa ngôn ngữ</button><button class="speed-pill">Làm mờ</button></div></div><div class="config-group"><span class="config-label">Cỡ chữ</span><div class="speed-pills"><button class="speed-pill">sm</button><button class="speed-pill">md</button><button class="speed-pill">lg</button></div></div><div class="config-group lc-language-controls"><label>Gốc<select><option>English</option></select></label><label>Bản dịch<select><option>Tiếng Việt</option></select></label></div></div></details><details class="yt-mode-picker" open><summary aria-label="Chọn chế độ"><svg width="17" height="17"></svg><svg width="13" height="13"></svg></summary><div class="yt-mode-switcher" role="group">
+<main class="lc-youtube-page"><div class="lc-player-controls is-watch" style="margin-top:240px">
+<div class="lc-video-progress"><input type="range" aria-label="Seek video"></div>
+<div class="lc-controls-row">
+<div class="lc-controls-left" role="group" aria-label="Video playback">
+<button aria-label="Play video"><svg width="18" height="18"></svg></button>
+<button aria-label="Previous caption"><svg width="17" height="17"></svg></button>
+<button aria-label="Next caption"><svg width="17" height="17"></svg></button>
+<button aria-label="Auto-pause after caption" aria-pressed="true"><svg width="17" height="17"></svg></button>
+<span class="lc-control-time">0:00 / 0:00</span>
+</div>
+<div class="lc-controls-right">
+<label class="lc-rate-select"><select aria-label="Playback speed"><option>1×</option></select></label>
+<details class="lc-cue-settings"><summary aria-label="Cài đặt phụ đề"><svg width="18" height="18"></svg></summary><div class="subtitle-config-bar"><div class="config-group"><span class="config-label">Hiển thị phụ đề</span><div class="speed-pills"><button class="speed-pill">Gốc</button><button class="speed-pill">Bản dịch</button><button class="speed-pill">Song ngữ</button><button class="speed-pill">Đa ngôn ngữ</button><button class="speed-pill">Làm mờ</button></div></div><div class="config-group"><span class="config-label">Cỡ chữ</span><div class="speed-pills"><button class="speed-pill">sm</button><button class="speed-pill">md</button><button class="speed-pill">lg</button></div></div><div class="config-group lc-language-controls"><label>Gốc<select><option>English</option></select></label><label>Bản dịch<select><option>Tiếng Việt</option></select></label></div></div></details><details class="yt-mode-picker" open><summary aria-label="Chọn chế độ"><svg width="17" height="17"></svg><span>Video</span><svg width="13" height="13"></svg></summary><div class="yt-mode-switcher" role="group">
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Video</span><small>Theo dõi phụ đề</small></button>
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Nói nhại</span><small>So sánh bản chép lời nói</small></button>
 <button class="yt-mode-btn"><svg width="16" height="16"></svg><span>Nghe chép</span><small>Nghe và viết lại</small></button>
-</div></details></div></div></main>`;
+</div></details></div></div></div>
+<aside><button type="button">Subtitles</button></aside></main>`;
 // A lightweight fixture of the catalog form, with the same classes and stylesheet order as the app.
 const catalog = `<!doctype html><meta charset="utf-8"><style>${css('packages/ui/src/styles/tokens.css')}\n${css('apps/web/src/styles/global.css')}\n${css('apps/web/src/features/learning-center/youtube-learning.css')}\n${css('apps/web/src/styles/web-ui-theme.css')}</style>
 <main class="lc-youtube-page lc-youtube-catalog-page"><form class="lc-catalog-url-form"><label for="catalog-video-url">YouTube URL or video ID</label><div class="lc-catalog-url-controls"><input id="catalog-video-url" type="text" placeholder="Paste a YouTube link or video ID"><button type="submit" class="btn-solid compact-btn">Open video</button></div></form></main>`;
@@ -94,7 +110,64 @@ async function main() {
     }
     throw new Error('Timed out loading layout fixture.');
   }
-  for (const width of [320, 368])
+  async function textContrast(textSelector: string, backgroundSelector: string) {
+    return evaluate(String.raw`(() => {
+      function luminance(color) {
+        const channels = color.match(/\d+/g).slice(0, 3).map((value) => {
+          const channel = Number(value) / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      }
+      const foreground = getComputedStyle(document.querySelector(${JSON.stringify(textSelector)})).color;
+      const background = getComputedStyle(document.querySelector(${JSON.stringify(backgroundSelector)})).backgroundColor;
+      const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+      return { foreground, background, ratio: (light + 0.05) / (dark + 0.05) };
+    })()`);
+  }
+  for (const theme of ['light', 'dark']) {
+    const withTheme = (html: string) => html.replace('<!doctype html>', `<!doctype html><html data-theme="${theme}">`);
+    for (const width of [320, 368]) {
+      await load(withTheme(popup), width, 800);
+      const tabs = await textContrast('.popup-tab:not(.active)', '.popup-tabs');
+      assert.ok(tabs.ratio >= 4.5, `${theme} inactive tabs: ${JSON.stringify(tabs)}`);
+      assert.match(
+        await evaluate(`getComputedStyle(document.querySelector('footer a')).textDecorationLine`),
+        /underline/,
+      );
+      await evaluate(`document.querySelector('#tab-controls').hidden = false`);
+      for (const color of ['red', 'purple', 'blue', 'teal', 'amber']) {
+        const selector = `#tab-controls .row-icon.icon-${color}`;
+        const icon = await textContrast(selector, selector);
+        assert.ok(icon.ratio >= 4.5, `${theme} ${width}px ${color} settings glyph: ${JSON.stringify(icon)}`);
+      }
+    }
+    await load(withTheme(sidePanel), 320, 800);
+    const vocabulary = await textContrast('#vocabulary-title', '.bento-card');
+    assert.ok(vocabulary.ratio >= 4.5, `${theme} vocabulary count label: ${JSON.stringify(vocabulary)}`);
+  }
+  for (const width of [320, 368]) {
+    await load(sidePanel, width, 720);
+    const highlights = await evaluate(`(() => {
+      document.querySelector('[data-panel="vocabulary"]').hidden = true;
+      document.querySelector('[data-panel="settings"]').hidden = false;
+      document.querySelector('#settings-home-view').hidden = true;
+      const view = document.querySelector('#subview-highlights');
+      view.hidden = false;
+      const contains = (container, bounds) => bounds.width > 0 &&
+        bounds.left >= container.left && bounds.right <= container.right;
+      const toggle = view.querySelector('#new-words-enabled');
+      return {
+        toggle: contains(toggle.closest('label').getBoundingClientRect(), toggle.getBoundingClientRect()),
+        clipped: [...view.querySelectorAll('.chip-option')].filter((chip) => {
+          const range = document.createRange();
+          range.selectNodeContents(chip.querySelector('span'));
+          return !contains(chip.getBoundingClientRect(), range.getBoundingClientRect());
+        }).map((chip) => chip.textContent.trim()),
+      };
+    })()`);
+    assert.equal(highlights.toggle, true, `Highlight suggestions switch must fit at ${width}px`);
+    assert.deepEqual(highlights.clipped, [], `Appearance labels must fit at ${width}px`);
     for (const language of ['en', 'vi']) {
       await load(popup, width, 800);
       const boxes = await evaluate(`(() => {
@@ -124,11 +197,42 @@ async function main() {
         `Workspace label must fit its button: ${JSON.stringify(boxes)}`,
       );
     }
+  }
+  await load(sidePanel, 320, 800);
+  const engineOptionLabels: string[] = await evaluate(`(() => {
+    document.querySelector('[data-panel="vocabulary"]').hidden = true;
+    document.querySelector('[data-panel="settings"]').hidden = false;
+    document.querySelector('#settings-home-view').hidden = true;
+    const view = document.querySelector('#subview-engines');
+    view.hidden = false;
+    view.querySelector('[for="panel-subtitle-secondary-language"]').hidden = false;
+    return [...view.querySelectorAll('option')].map(option => option.label);
+  })()`);
+  for (const language of ['en', 'vi'] as const) {
+    const labels = Object.fromEntries(engineOptionLabels.map((label) => [label, translateFixedUi(label, language)]));
+    const clipped = await evaluate(`(async () => {
+      await document.fonts.ready;
+      const labels = ${JSON.stringify(labels)};
+      const canvas = document.createElement('canvas').getContext('2d');
+      return [...document.querySelectorAll('#subview-engines select')].flatMap(select => {
+        const style = getComputedStyle(select);
+        canvas.font = style.font;
+        // Leave space for the native dropdown indicator after the control's padding.
+        const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 24;
+        return [...select.options].map(option => labels[option.label])
+          .filter(label => canvas.measureText(label).width > available)
+          .map(label => ({ select: select.id, label, available }));
+      });
+    })()`);
+    assert.deepEqual(clipped, [], `Engines & Subtitles labels must fit at 320px (${language})`);
+  }
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
     [768, 1024],
+    [390, 844],
     [375, 812],
+    [320, 740],
   ]) {
     await load(studio, width, height);
     const menu = await evaluate(`(() => {
@@ -145,6 +249,30 @@ async function main() {
       menu.buttons.every((button) => button.width >= 180),
       'Mode choices must remain readable',
     );
+    if (width <= 390) {
+      const mobile = await evaluate(`(() => {
+        const selectors = [
+          'button[aria-label="Next caption"]',
+          'button[aria-label="Auto-pause after caption"]',
+          '.lc-cue-settings > summary',
+          '.yt-mode-picker > summary',
+        ];
+        const targets = selectors.map(selector => {
+          const control = document.querySelector(selector);
+          const box = control.getBoundingClientRect();
+          const x = [box.left + 8, (box.left + box.right) / 2, box.right - 8];
+          const y = [box.top + 8, (box.top + box.bottom) / 2, box.bottom - 8];
+          const unobscured = x.every(left => y.every(top => control.contains(document.elementFromPoint(left, top))));
+          return { selector, bottom: box.bottom, unobscured };
+        });
+        return { targets, sidebarTop: document.querySelector('aside button').getBoundingClientRect().top };
+      })()`);
+      assert.ok(
+        mobile.targets.every((target) => target.unobscured && target.bottom <= menu.top) &&
+          menu.bottom <= mobile.sidebarTop,
+        `Open mode menu must fit between the toolbar and sidebar at ${width}×${height}: ${JSON.stringify(mobile)}`,
+      );
+    }
     const settings = await evaluate(`(() => {
       document.querySelector('.yt-mode-picker').open = false;
       document.querySelector('.lc-cue-settings').open = true;
@@ -219,7 +347,7 @@ async function main() {
         );
     }
   }
-  console.log('Chromium layout checks passed for popup languages, YouTube mode menu and catalog form fixtures.');
+  console.log('Chromium layout checks passed for Popup, Side Panel settings, YouTube mode menu and catalog fixtures.');
 }
 main()
   .catch((error) => {

@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SUPPORTED_LANGUAGES, TRANSLATION_ENGINE_CATALOG, t, type UiLanguage } from '@lingora/shared';
+import {
+  getLanguageOptions,
+  isSelectableLanguageCode,
+  TRANSLATION_ENGINE_CATALOG,
+  t,
+  translateFixedUi,
+  type UiLanguage,
+} from '@lingora/shared';
 import { Button, Input, Select, useTheme } from '@lingora/ui';
 import '@lingora/ui/styles.css';
 import './settings.css';
@@ -112,13 +119,19 @@ export default function SettingsPage() {
                   <Select
                     disabled={saving}
                     value={draft.sourceLanguage}
-                    onChange={(event) => change({ sourceLanguage: event.target.value })}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (isSelectableLanguageCode(next)) change({ sourceLanguage: next });
+                    }}
                   >
-                    {SUPPORTED_LANGUAGES.map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.nativeLabel}
-                      </option>
-                    ))}
+                    {getLanguageOptions(draft.sourceLanguage).map((item) => {
+                      const legacy = !isSelectableLanguageCode(item.code);
+                      return (
+                        <option key={item.code} value={item.code} disabled={legacy} hidden={legacy}>
+                          {legacy ? translateFixedUi(item.label, uiLanguage) : item.nativeLabel}
+                        </option>
+                      );
+                    })}
                   </Select>
                 </label>
                 <label>
@@ -126,13 +139,19 @@ export default function SettingsPage() {
                   <Select
                     disabled={saving}
                     value={draft.targetLanguage}
-                    onChange={(event) => change({ targetLanguage: event.target.value })}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (isSelectableLanguageCode(next)) change({ targetLanguage: next });
+                    }}
                   >
-                    {SUPPORTED_LANGUAGES.map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.nativeLabel}
-                      </option>
-                    ))}
+                    {getLanguageOptions(draft.targetLanguage).map((item) => {
+                      const legacy = !isSelectableLanguageCode(item.code);
+                      return (
+                        <option key={item.code} value={item.code} disabled={legacy} hidden={legacy}>
+                          {legacy ? translateFixedUi(item.label, uiLanguage) : item.nativeLabel}
+                        </option>
+                      );
+                    })}
                   </Select>
                 </label>
               </div>

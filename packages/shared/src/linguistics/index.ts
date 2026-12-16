@@ -169,6 +169,24 @@ export interface CaptionSegmentToken {
   isWord: boolean;
 }
 
+const wordSegmenters = new Map<string, Intl.Segmenter>();
+
+function wordSegmenter(text: string, language?: string) {
+  if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return undefined;
+  const locale =
+    language && /^(?:ja|zh|ko)/i.test(language)
+      ? language
+      : /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
+        ? 'ja'
+        : 'zh';
+  let segmenter = wordSegmenters.get(locale);
+  if (!segmenter) {
+    segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
+    if (wordSegmenters.size < 8) wordSegmenters.set(locale, segmenter);
+  }
+  return segmenter;
+}
+
 /**
  * Segment subtitle/caption text into clickable word tokens and non-word separators.
  * Uses `Intl.Segmenter` automatically when CJK characters are present so Japanese/Chinese
@@ -176,14 +194,8 @@ export interface CaptionSegmentToken {
  */
 export function segmentCaptionTokens(text: string, language?: string): CaptionSegmentToken[] {
   if (!text) return [];
-  if (CJK_CHAR.test(text) && typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-    const locale =
-      language && /^(?:ja|zh|ko)/i.test(language)
-        ? language
-        : /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
-          ? 'ja'
-          : 'zh';
-    const segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
+  const segmenter = CJK_CHAR.test(text) ? wordSegmenter(text, language) : undefined;
+  if (segmenter) {
     return Array.from(segmenter.segment(text), (part) => ({
       text: part.segment,
       isWord: Boolean(part.isWordLike),
@@ -198,29 +210,38 @@ export function segmentCaptionTokens(text: string, language?: string): CaptionSe
     }));
 }
 
+function matchingCjkCharacters(terms: readonly string[], text: string): Set<string> {
+  const matched = new Set<string>();
+  const remaining = new Set(terms.filter((word) => word.length === 1 && CJK_CHAR.test(word)));
+  if (!remaining.size || !CJK_CHAR.test(text)) return matched;
+  const segmenter = wordSegmenter(text);
+  if (!segmenter) return matched;
+  for (const { segment, isWordLike } of segmenter.segment(text)) {
+    if (!isWordLike || !remaining.delete(segment)) continue;
+    matched.add(segment);
+    if (!remaining.size) break;
+  }
+  return matched;
+}
+
 /** Filter a list of saved vocabulary terms to those appearing in `text` (supports Latin boundaries, symbols like C++, and CJK segmentation). */
 export function wordsOnPage(terms: readonly string[], text: string): string[] {
-  const tokens = new Set((text.match(/[\p{L}\p{M}\p{N}_]+/gu) || []).map((token) => token.toLocaleLowerCase()));
-  const lowerText = text.toLocaleLowerCase();
-  const locale = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? 'ja' : 'zh';
-  const cjkWords =
-    terms.some((word) => CJK_CHAR.test(word)) && typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
-      ? new Set(
-          [...new Intl.Segmenter(locale, { granularity: 'word' }).segment(text)]
-            .filter((part) => part.isWordLike)
-            .map((part) => part.segment.toLocaleLowerCase()),
-        )
-      : new Set<string>();
-
-  return terms.filter((word) =>
-    CJK_CHAR.test(word)
-      ? word.length === 1
-        ? cjkWords.has(word.toLocaleLowerCase())
-        : lowerText.includes(word.toLocaleLowerCase())
-      : /^[\p{L}\p{M}\p{N}_]+$/u.test(word)
-        ? tokens.has(word.toLocaleLowerCase())
-        : new RegExp(`(^|[^\p{L}\p{M}\p{N}_])${escapeRegExp(word)}(?=$|[^\p{L}\p{M}\p{N}_])`, 'iu').test(text),
-  );
+  if (!terms.length) return [];
+  const cjkCharacters = matchingCjkCharacters(terms, text);
+  let tokens: Set<string> | undefined;
+  let lowerText: string | undefined;
+  return terms.filter((word) => {
+    if (CJK_CHAR.test(word)) {
+      if (word.length === 1) return cjkCharacters.has(word);
+      lowerText ??= text.toLocaleLowerCase();
+      return lowerText.includes(word.toLocaleLowerCase());
+    }
+    if (/^[\p{L}\p{M}\p{N}_]+$/u.test(word)) {
+      tokens ??= new Set((text.match(/[\p{L}\p{M}\p{N}_]+/gu) || []).map((token) => token.toLocaleLowerCase()));
+      return tokens.has(word.toLocaleLowerCase());
+    }
+    return new RegExp(`(^|[^\\p{L}\\p{M}\\p{N}_])${escapeRegExp(word)}(?=$|[^\\p{L}\\p{M}\\p{N}_])`, 'iu').test(text);
+  });
 }
 
 /** Analyze source text for word/sentence count, estimated CEFR level, key terms, and grammar patterns. */

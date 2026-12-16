@@ -53,5 +53,6 @@ Trong mỗi `spec.md`, xem [`implementation_state`](standards/documentation.md#i
 ## Vận hành
 
 - [Phát triển, đóng gói và triển khai](operations/runbook.md)
+- [Kiểm toán kỹ thuật và trải nghiệm sản phẩm](operations/product-engineering-audit.md)
 - [Docs CLI cho AI Agent](operations/docs-cli.md)
 - [Các lệnh của workspace](../package.json) · [Kiểm tra tài liệu](../scripts/docs/validate-docs.ts)

@@ -151,7 +151,7 @@ export function YouTubePlayer({
 
   return (
     <div className="yt-iframe-wrapper">
-      <div ref={container} aria-label={t(uiLanguage, 'youtubePlayerLabel')} />
+      <div ref={container} />
     </div>
   );
 }

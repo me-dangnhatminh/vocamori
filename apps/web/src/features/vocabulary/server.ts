@@ -204,19 +204,20 @@ export async function handleListWordsRequest(request: Request): Promise<Response
     }
     const fields =
       'id,word,context,translation,phonetic,url,saved_at,deck,lexeme_id,target_language_code,review_stage,interval_days,ease_factor,reps,lapses,due_at,last_reviewed_at,mutation_revision';
-    const source =
-      deck || search || (status && status !== 'all')
-        ? account.database.rpc('filter_user_vocabs', {
-            ...(deck ? { p_deck: deck } : {}),
-            ...(search ? { p_search: search } : {}),
-            ...(status ? { p_status: status } : {}),
-          })
-        : account.database.from('vocabs');
+    const needsFilteredSearch = search || (status && status !== 'all');
+    const source = needsFilteredSearch
+      ? account.database.rpc('filter_user_vocabs', {
+          ...(deck ? { p_deck: deck } : {}),
+          ...(search ? { p_search: search } : {}),
+          ...(status ? { p_status: status } : {}),
+        })
+      : account.database.from('vocabs');
     let query = source
       .select(fields)
       .eq('user_id', account.userId)
       .order('saved_at', { ascending: false })
       .order('id', { ascending: true });
+    if (deck && !needsFilteredSearch) query = query.eq('deck', deck);
     if (cursor)
       query = query.or(`saved_at.lt.${cursor.savedAtIso},and(saved_at.eq.${cursor.savedAtIso},id.gt.${cursor.id})`);
     const start = cursor ? 0 : offset;
@@ -350,7 +351,12 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
     const unique = new Map<string, WordInput>();
     for (const item of parsedWords) {
       unique.set(
-        `${item.sourceLanguage}:${item.lemma?.toLowerCase() || item.word.toLowerCase()}:${item.partOfSpeech?.toLowerCase() || 'unknown'}:${item.targetLanguage}`,
+        JSON.stringify([
+          item.sourceLanguage,
+          item.lemma?.toLowerCase() || item.word.toLowerCase(),
+          item.partOfSpeech?.toLowerCase() || 'unknown',
+          item.targetLanguage,
+        ]),
         item,
       );
     }
@@ -362,7 +368,7 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
           const lemma = (item.lemma || item.word).normalize('NFC');
           const partOfSpeech = item.partOfSpeech?.toLowerCase() || 'unknown';
           return [
-            `${languageCode}:${lemma.toLowerCase()}:${partOfSpeech}:${item.word.toLowerCase()}`,
+            JSON.stringify([languageCode, lemma.toLowerCase(), partOfSpeech, item.word.toLowerCase()]),
             {
               languageCode,
               lemma,
@@ -383,7 +389,7 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
     }
     const lexemeIds = new Map(
       ensuredLexemes.map((entry) => [
-        `${entry.language_code}:${entry.lemma_key}:${entry.part_of_speech}`,
+        JSON.stringify([entry.language_code, entry.lemma_key, entry.part_of_speech]),
         entry.lexeme_id,
       ]),
     );
@@ -393,7 +399,7 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
       const partOfSpeech = item.partOfSpeech?.toLowerCase() || 'unknown';
       return {
         user_id: account.userId,
-        lexeme_id: lexemeIds.get(`${sourceLanguage}:${lemmaKey}:${partOfSpeech}`),
+        lexeme_id: lexemeIds.get(JSON.stringify([sourceLanguage, lemmaKey, partOfSpeech])),
         target_language_code: item.targetLanguage || defaults.targetLanguage,
         word: item.word,
         context: item.context,

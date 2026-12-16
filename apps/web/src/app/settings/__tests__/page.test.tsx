@@ -60,6 +60,38 @@ describe('Settings page', () => {
     expect(screen.getByText('learner@example.test')).toBeInTheDocument();
   });
 
+  it('offers English and Vietnamese and preserves saved languages on an engine-only change', async () => {
+    mocks.state.preferences.sourceLanguage = 'ja';
+    mocks.state.preferences.targetLanguage = 'fr';
+    render(<SettingsPage />);
+    const source = screen.getByLabelText<HTMLSelectElement>('Learning language');
+    const target = screen.getByLabelText<HTMLSelectElement>('Translate into');
+    for (const [select, saved] of [
+      [source, 'ja'],
+      [target, 'fr'],
+    ] as const) {
+      expect(select).toHaveValue(saved);
+      expect(select.selectedOptions[0]).toBeDisabled();
+      expect(select.selectedOptions[0]).not.toBeVisible();
+      expect(
+        Array.from(select.options)
+          .filter((option) => !option.disabled && !option.hidden)
+          .map((option) => option.value)
+          .sort(),
+      ).toEqual(['en', 'vi']);
+    }
+
+    await userEvent.selectOptions(screen.getByLabelText('Text translation engine'), 'siliconflow');
+    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(mocks.updatePreferences).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sourceLanguage: 'ja', targetLanguage: 'fr', translationEngine: 'siliconflow' }),
+    );
+
+    await userEvent.selectOptions(source, 'en');
+    expect(source.querySelector('option[value="ja"]')).toBeNull();
+    expect(target).toHaveValue('fr');
+  });
+
   it('saves the selected engines and SiliconFlow model', async () => {
     render(<SettingsPage />);
     await userEvent.selectOptions(screen.getByLabelText('Text translation engine'), 'siliconflow');

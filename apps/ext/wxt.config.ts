@@ -29,9 +29,9 @@ export default defineConfig({
     version: '0.1.0',
     description: 'Learn with bilingual YouTube captions, selected text translation, and a personal vocabulary shelf.',
     icons: {
-      16: 'lingora-app-icon.png',
-      32: 'lingora-app-icon.png',
-      48: 'lingora-app-icon.png',
+      16: 'lingora-app-icon-16.png',
+      32: 'lingora-app-icon-32.png',
+      48: 'lingora-app-icon-48.png',
       128: 'lingora-app-icon.png',
     },
     permissions: ['storage', 'tabs', 'sidePanel'],
@@ -40,7 +40,10 @@ export default defineConfig({
       'https://*/*',
       ...(parsed.host === 'localhost:3000' ? ['http://localhost:3000/*'] : [`${origin}/*`]),
     ],
-    action: { default_title: 'Lingora', default_icon: 'lingora-app-icon.png' },
+    action: {
+      default_title: 'Lingora',
+      default_icon: { 16: 'lingora-app-icon-16.png', 32: 'lingora-app-icon-32.png' },
+    },
     web_accessible_resources: [{ resources: ['lingora-app-icon.png'], matches: ['http://*/*', 'https://*/*'] }],
   },
   vite: () => ({

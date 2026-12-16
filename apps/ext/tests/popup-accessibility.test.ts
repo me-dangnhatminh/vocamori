@@ -74,6 +74,22 @@ test('popup tab panels and sign-in controls have accessible names', () => {
   assert.match(html, /<label for="quick-lookup-input">Word or phrase to translate<\/label>/);
 });
 
+test('extension language pickers offer English and Vietnamese', () => {
+  const popup = renderUiMarkup('popup.html');
+  const sidePanel = renderUiMarkup('vocabulary.html');
+  for (const [markup, id] of [
+    [popup, 'source-language'],
+    [popup, 'language'],
+    [sidePanel, 'panel-subtitle-secondary-language'],
+  ]) {
+    const select = markup.match(new RegExp(`<select id="${id}"[^>]*>(.*?)</select>`))?.[1] || '';
+    const values = [...select.matchAll(/<option value="([^"]+)"/g)].map(([, value]) => value);
+    assert.deepEqual(values.sort(), ['en', 'vi'], `${id} offers the focused language set`);
+  }
+  assert.match(sidePanel, /<option value="multilingual" hidden="" disabled=""/);
+  assert.match(sidePanel, /<label[^>]*for="panel-subtitle-secondary-language"[^>]*hidden=""/);
+});
+
 test('popup tabs support arrow keys, Home and End with roving focus', () => {
   const { tabs, views, root, key } = mountTabsFixture();
   tabs[0].focus();

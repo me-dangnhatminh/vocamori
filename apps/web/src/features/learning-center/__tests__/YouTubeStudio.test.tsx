@@ -1,7 +1,8 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import YouTubeStudio from '../YouTubeStudio';
+import type { YouTubePlayerApi } from '../YouTubePlayer';
 import { saveTranscript, transcriptStorageKey } from '../transcript-storage';
 
 const fixture = vi.hoisted(() => ({
@@ -11,7 +12,14 @@ const fixture = vi.hoisted(() => ({
   getAccessToken: vi.fn(async () => 'studio-test-token'),
   updatePreferences: vi.fn(async (_patch: { activeDeck: string }) => {}),
   prepareWordSave: vi.fn(async () => {}),
-  preferences: { sourceLanguage: 'en', targetLanguage: 'en', subtitleMode: 'original', activeDeck: 'My words' },
+  player: undefined as YouTubePlayerApi | undefined,
+  preferences: {
+    sourceLanguage: 'en',
+    targetLanguage: 'en',
+    subtitleMode: 'original',
+    subtitleSecondaryLanguage: 'ja',
+    activeDeck: 'My words',
+  },
   router: { push: vi.fn(), replace: vi.fn() },
 }));
 
@@ -30,7 +38,17 @@ vi.mock('../LearningCenterContext', () => ({
   }),
 }));
 vi.mock('../LearningCenterMenu', () => ({ LearningCenterMenu: () => null }));
-vi.mock('../YouTubePlayer', () => ({ YouTubePlayer: () => null }));
+vi.mock('../YouTubePlayer', async () => {
+  const { useEffect } = await import('react');
+  return {
+    YouTubePlayer({ onPlayer }: { onPlayer: (player: YouTubePlayerApi) => void }) {
+      useEffect(() => {
+        if (fixture.player) onPlayer(fixture.player);
+      }, [onPlayer]);
+      return null;
+    },
+  };
+});
 vi.mock('../../vocabulary/UndoDeletionProvider', () => ({
   useUndoDeletion: () => ({ isPending: () => false, prepareWordSave: fixture.prepareWordSave }),
 }));
@@ -93,7 +111,12 @@ function storeTrack(cloudSaved?: true) {
 beforeEach(() => {
   localStorage.clear();
   fixture.uiLanguage = 'en';
+  fixture.player = undefined;
   fixture.preferences.activeDeck = 'My words';
+  fixture.preferences.sourceLanguage = 'en';
+  fixture.preferences.targetLanguage = 'en';
+  fixture.preferences.subtitleMode = 'original';
+  fixture.preferences.subtitleSecondaryLanguage = 'ja';
   fixture.prepareWordSave.mockClear();
   fixture.updatePreferences.mockReset();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
@@ -105,6 +128,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -131,6 +155,77 @@ async function openPracticeLookup(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('YouTube Studio', () => {
+  it('keeps a saved translation language while offering only English and Vietnamese as new choices', async () => {
+    fixture.preferences.targetLanguage = 'fr';
+    mockRequests();
+    storeTrack();
+    const user = userEvent.setup();
+    render(<YouTubeStudio />);
+
+    await user.click(await screen.findByLabelText('Subtitle settings'));
+    const translation = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Translation' });
+    const selectable = (select: HTMLSelectElement) =>
+      Array.from(select.options)
+        .filter((option) => !option.hidden && !option.disabled)
+        .map((option) => option.value);
+    expect(translation).toHaveValue('fr');
+    expect(selectable(translation)).toEqual(['vi', 'en']);
+    expect(screen.queryByRole('button', { name: 'Multilingual' })).toBeNull();
+    await user.selectOptions(translation, 'vi');
+    expect(fixture.updatePreferences).toHaveBeenCalledWith({ targetLanguage: 'vi' });
+
+    await user.click(screen.getByRole('tab', { name: 'Sources' }));
+    const importLanguage = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Original language', hidden: true });
+    expect(selectable(importLanguage)).toEqual(['vi', 'en']);
+  });
+
+  it('shows the end of an ended video even when the player returns a stale time, then follows a new seek', async () => {
+    mockRequests();
+    const duration = 135.321;
+    let currentTime = 12.04;
+    let playerState = 2;
+    const seekTo = vi.fn((seconds: number) => {
+      if (seconds === duration) {
+        playerState = 0;
+        return;
+      }
+      playerState = 2;
+      currentTime = seconds;
+    });
+    fixture.player = {
+      getCurrentTime: () => currentTime,
+      getDuration: () => duration,
+      getPlayerState: () => playerState,
+      getPlaybackRate: () => 1,
+      getAvailablePlaybackRates: () => [1],
+      setPlaybackRate: vi.fn(),
+      seekTo,
+      pauseVideo: vi.fn(),
+      playVideo: vi.fn(),
+      destroy: vi.fn(),
+    };
+    vi.useFakeTimers();
+    await act(async () => {
+      render(<YouTubeStudio />);
+    });
+    const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Seek video' });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(slider.valueAsNumber).toBeCloseTo(currentTime, 1);
+    expect(screen.getByText('0:12 / 2:15')).toBeInTheDocument();
+    fireEvent.change(slider, { target: { value: slider.max } });
+    expect(seekTo).toHaveBeenLastCalledWith(duration, true);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(slider.value).toBe(slider.max);
+    expect(slider.max).toBe('135.4');
+    expect(screen.getByText('2:15 / 2:15')).toBeInTheDocument();
+
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(seekTo).toHaveBeenLastCalledWith(0, true);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(slider.value).toBe('0');
+    expect(screen.getByText('0:00 / 2:15')).toBeInTheDocument();
+  });
+
   it('opens the caption editor from the empty player and supports keyboard tab navigation', async () => {
     mockRequests();
     const user = userEvent.setup();

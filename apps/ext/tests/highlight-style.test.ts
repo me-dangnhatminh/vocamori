@@ -50,7 +50,7 @@ test('all highlight modes share the color picker and matching preview/page style
   }
   assert.match(markup, /id="highlight-color"/);
   assert.match(markup, /type="color"/);
-  assert.match(controller, /applyHighlightAppearance\(\$\(['"]#style-preview['"]\), style, color\)/);
+  assert.match(controller, /applyHighlightAppearance\(highlightPreview, style, color\)/);
   assert.doesNotMatch(controller, /highlight-color-row['"]\)\.hidden\s*=/);
 
   const softRule = styles.match(/\[data-style=['"]opacity['"]\]\s*\{([^}]*)\}/)?.[1] || '';

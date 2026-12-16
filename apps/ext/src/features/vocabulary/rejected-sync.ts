@@ -6,6 +6,8 @@ import {
   type Session,
 } from '@lingora/shared';
 import {
+  MAX_PENDING_SENTENCES,
+  SENTENCE_QUEUE_FULL,
   readLocal,
   STORAGE_KEYS,
   withSavedWordsMutation,
@@ -209,13 +211,7 @@ export async function handleRejectedSync(
       // in-flight response cannot remove or quarantine this repaired retry.
       if (record.kind === 'sentence') item.clientMutationId = crypto.randomUUID();
       item.ownerId = owner;
-      if (
-        record.kind === 'sentence' &&
-        queue.some(
-          (entry) => isRecord(entry) && entry.clientMutationId === item.clientMutationId && entry.ownerId === owner,
-        )
-      )
-        throw new Error('Item already queued');
+      if (record.kind === 'sentence' && queue.length >= MAX_PENDING_SENTENCES) throw new Error(SENTENCE_QUEUE_FULL);
       await writeLocal({
         [key]: [...queue, item],
         [STORAGE_KEYS.rejectedSyncItems]: records.filter((entry) => entry.id !== record.id || entry.ownerId !== owner),

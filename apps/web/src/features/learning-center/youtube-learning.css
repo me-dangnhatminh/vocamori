@@ -1249,7 +1249,7 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--color-study-muted);
+  color: var(--color-study-secondary);
   font-size: 11px;
 }
 .lc-youtube-page .lc-transcript-row-actions button:hover:not(:disabled) {
@@ -1816,7 +1816,7 @@
     justify-content: center;
   }
   .lc-youtube-page .lc-controls-right {
-    justify-content: center;
+    align-items: flex-start;
   }
   .lc-youtube-page .is-watch .lc-controls-left button:nth-child(4) {
     display: inline-flex;
@@ -1827,10 +1827,20 @@
     min-height: 40px;
   }
   .lc-youtube-page .lc-controls-right .yt-mode-picker {
-    position: static;
+    width: 44px;
   }
-  .lc-youtube-page .lc-controls-right .lc-cue-settings .subtitle-config-bar,
+  .lc-youtube-page .lc-controls-right .yt-mode-picker > summary {
+    width: 100%;
+  }
   .lc-youtube-page .lc-controls-right .yt-mode-picker .yt-mode-switcher {
+    --mode-menu-width: min(242px, calc(100cqw - 24px));
+    position: static;
+    width: var(--mode-menu-width);
+    max-height: none;
+    margin-block-start: 8px;
+    margin-inline-start: calc(100% - var(--mode-menu-width));
+  }
+  .lc-youtube-page .lc-controls-right .lc-cue-settings .subtitle-config-bar {
     right: 0;
   }
   .lc-youtube-page .lc-video-switcher {

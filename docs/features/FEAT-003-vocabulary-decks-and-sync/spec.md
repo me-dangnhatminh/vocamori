@@ -69,6 +69,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`REQ-009`** exposes [Deck management](../../product/requirements.md#saving-and-organizing-material) in the library. Show the active destination and distinguish the protected Deck when presenting actions.
 - **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. Checking, revealing, and retrying are temporary. The current interface also offers a separate grade submission, which persists a schedule under the behavior recorded in [CONFLICT-021](../../governance/conflicts.md#conflict-021-saved-sentence-review-specification-drift).
 - **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
+- The Extension keeps up to the [pending-sentence capacity](../../../apps/ext/src/platform/storage/index.ts) on the device. A full queue preserves earlier saves and shows why the new save or Inspector retry could not be queued. With an active session, saving can free capacity by synchronizing that account's pending sentences first.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
 - Web Studio and the Extension Popup render the lookup destination and save action with `@lingora/learning-ui` `DeckSaveControl`, which composes `Select` and `Button` from the design system. Each app supplies localized controls and status, handles Deck preferences and retry, and keeps the lookup result scoped to its current request.
@@ -97,6 +98,7 @@ Enable learners to capture words and sentences in context from any video or webp
    - Maps each word to its resolved `lexeme_id` and calls `account.database.rpc("upsert_user_vocabs", { p_rows })`.
 2. **Cursor Pagination (`GET /api/words` & `GET /api/sentences`)**:
    - Returns up to 500 rows ordered by `saved_at DESC, id ASC`.
+   - An exact Deck filter without literal search or a specific review status applies directly to the owner-scoped vocabulary query. Literal search and status filters still use `filter_user_vocabs`.
    - When 500 rows are returned, computes `nextCursor = formatPaginationCursor(last.saved_at, last.id)` (`<iso_timestamp_with_microseconds>|<uuid>`).
    - Subsequent requests pass `?cursor=<nextCursor>`, filtering via `saved_at.lt.<iso>,and(saved_at.eq.<iso>,id.gt.<id>)`.
 3. **Deck Rename & Delete (`PATCH / DELETE /api/decks`)**:
@@ -127,7 +129,11 @@ Enable learners to capture words and sentences in context from any video or webp
 ## 14. Acceptance Criteria
 
 - **`AC-003-01` (`observed`)**: **Given** a 500-word batch submitted to `POST /api/words`, **When** `handleSaveWordsRequest` processes the batch, **Then** it calls `ensure_lexemes` in chunks of at most 250 entries before calling `upsert_user_vocabs`, and if a later chunk fails, no vocab rows are written.
+  - A batch keeps distinct lexical identities separate when a lemma or part of speech contains punctuation, while retaining the surface forms of a shared lexeme.
 - **`AC-003-02` (`observed`)**: **Given** an existing saved word with `saved_at = 2026-10-26` and `reps = 1`, **When** `upsert_user_vocabs` receives a stale sync row for the same `(user_id, lexeme_id, target_language_code)` with `saved_at = 2026-10-25`, **Then** the newer `context`, `translation`, `phonetic`, `deck`, and `reps = 1` are preserved.
+
+**Word and sentence pagination (`observed`).** Both list handlers preserve microseconds and reject timestamps PostgreSQL would reject, such as impossible dates, before querying rows. [Shared parser](../../../packages/shared/src/utils/index.ts)
+
 - **`AC-003-03` (`observed`)**: **Given** a custom deck `"Empty deck"` and `"My words"`, **When** a user attempts to rename or delete `"My words"`, **Then** `/api/decks` returns HTTP `400` `{ error: "Invalid deck name" }`; when deleting `"Empty deck"`, its words move to `"My words"`.
 - **`AC-003-04` (`observed`)**: **Given** a batch of offline queued words or sentences containing one invalid entry (HTTP `400`), **When** `syncPending()` or `syncPendingSentences()` runs, **Then** the invalid item is moved to `rejectedSyncItems` and all valid items finish syncing.
 - **`AC-003-05` (`observed`)**: **Given** a lookup on a supported surface, **When** the learner selects a Deck and saves, **Then** the saved word uses that Deck and the selection becomes `activeDeck`.
@@ -141,8 +147,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-12` (`observed`)**: **Given** selected words in the Extension Side Panel, **When** the learner moves or deletes them, **Then** only selected words visible under the current search, Deck and scope are processed; the existing owner-scoped offline queues and per-word deletion Undo apply, and errors are reported rather than silently discarding remaining selections. Switching to `On page` clears selection mode and does not display selection checkboxes.
 - **`AC-003-16` (`observed`)**: **Given** selected words in the Web or Extension library, **When** the learner requests bulk deletion, **Then** an in-app confirmation is presented before deletion. Web editing dialogs constrain their height and allow their content to scroll.
 - **`AC-003-17` (`observed`)**: **Given** an authenticated user with empty and populated Decks, **When** the Deck list is requested, **Then** counts are aggregated in the database in one owner-scoped RPC, without reading another user's rows.
-- **`AC-003-18` (`observed`)**: **Given** an authenticated vocabulary list request with Deck, literal search or status filters, **When** it is paginated by cursor, **Then** only the user's matching rows are returned; invalid filters are rejected. The Web Recall workspace still loads the complete list for session snapshots and local filters.
-  - Verification on 2026-11-24: the API returned 150 matching fixtures across two pages, but the Web workspace no longer loads a complete snapshot. Its filtered-list cursor fallback remains visible after the filtered pages end; see the failing regression cases in `apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx`.
+- **`AC-003-18` (`observed`)**: **Given** an authenticated vocabulary list request with Deck, literal search or status filters, **When** it is paginated by cursor, **Then** only the user's matching rows are returned and invalid filters are rejected. Web Recall ends the filtered list at its own last page and loads the full matching set when starting a review session. [Recall pagination tests](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx)
 - **`AC-003-19` (`observed`)**: **Given** a saved sentence in Web, **When** the learner starts dictation, **Then** the original sentence is hidden while it is spoken and the learner types an answer; checking displays its accuracy and the original. If speech is unavailable, the learner may reveal the sentence or return to the library. An account change ends the active practice.
 - **`AC-003-13` (`observed`)**: **Given** a Web deletion started for an account, **When** the account changes before the pending operation is staged, **Then** the operation is rejected or rolled back. Deck word counts reflect staged deletions and recover on Undo.
 
@@ -152,6 +157,14 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-20` (`observed`)** If the saved-sentences API is unavailable, the Deck library can load independently. The sentences tab shows a retry and can recover without leaving the page. A previously graded sentence enters the scheduled queue at its stored due time. New sentences can join a practice session and keep their New label until graded.
 
 - **`AC-003-21` (`observed`)** The Side Panel keeps usable cached words visible when a refresh reports a transient sync error. It shows retry feedback, renders large lists incrementally, and searches the full loaded library.
+
+- **`AC-003-22` (`verified`)** Given a full Extension sentence queue, adding a sentence preserves every pending entry, including entries from other accounts. If the active account can synchronize available entries, the new save can proceed. An Inspector retry at capacity keeps the rejected record available for repair later.
+- **`AC-003-23` (`verified`)** A signed-out sentence is assigned to the first account that begins syncing it and retains that owner through interrupted uploads. When the server permanently rejects an initial authenticated save, the user receives an error and can repair the item in the Sync Inspector.
+
+- **`AC-003-24` (`observed`)** When a learner saves or removes a sample word on the landing page, the button’s accessible name starts with its visible label and includes the sample word in the English and Vietnamese interfaces. The button exposes whether the word is saved and supports keyboard activation.
+- **`AC-003-25` (`verified`)** When a Deck spans multiple vocabulary pages, Recall displays its full word total and identifies progress calculated from loaded words. A filtered result does not change the Deck total. A staged deletion of a loaded word reduces the total, Undo restores it, and committing the deletion keeps it reduced once.
+- **`AC-003-26` (`observed`)** Side Panel vocabulary and Deck summary labels meet WCAG AA text contrast in both themes.
+- **`AC-003-27`** Given the Web Add Vocab or Edit Vocab form, when the learner opens a source or target language list, the selectable options are English and Vietnamese. Saving an unrelated edit to an existing word preserves its recorded language pair.
 
 ## 15. Related API/Data Contracts
 
@@ -181,9 +194,13 @@ Enable learners to capture words and sentences in context from any video or webp
 - `supabase/migrations/20261027000000_deck_management.sql`
 - `supabase/migrations/20261028000000_vocab_sync_and_crud.sql`
 - `supabase/migrations/20261030000000_vocab_mutation_revision.sql`
+- [Deck counts RPC](../../../supabase/migrations/20261123000000_list_decks_with_counts.sql)
 
 ## 18. Test References
 
+- [Landing sample controls](../../../apps/web/src/app/__tests__/page.test.tsx) verify keyboard activation, accessible names and pressed state in both interface languages.
+- [Recall vocabulary forms](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx) cover the English and Vietnamese choices for new words and preservation of saved language codes when editing other fields.
+- [Chromium layout check](../../../scripts/testing/browser/test-audit-layout-browser.ts) verifies Side Panel vocabulary label contrast.
 - `apps/ext/tests/web-undo-broadcast.test.ts` verifies restoration reasons and account-scoped delivery between Web tabs.
 - `scripts/testing/browser/test-phase-2a-browser.ts` (authenticated Deck/word actions, Studio and Popup save destination, Popup lookup race and save retry, local Extension queue recovery, and Side Panel search/scope)
 - `apps/web/src/features/learning-center/__tests__/YouTubeStudio.test.tsx` (Studio default Deck and preference sync, retry to the chosen Deck, and stale lookup or save responses)
@@ -195,13 +212,14 @@ Enable learners to capture words and sentences in context from any video or webp
 - `apps/ext/tests/decks-api.test.ts`
 - `apps/ext/tests/learning-center-api.test.ts`
 - `apps/ext/tests/learning-center.test.ts`
+- [Sentence queue tests](../../../apps/ext/tests/rejected-sync-races.test.ts) exercise a full queue, recovery, Inspector repair and owner isolation after interruption.
 - `supabase/tests/learning_center.sql`
 
 ## 19. Known Gaps
 
 - Authenticated local browser regression covers Popup meaning/context, Side Panel speech, the saved-sentence sidebar and pagination, and idle Undo polling; multi-device verification remains open below.
 
-1. **Client-Side Deck Word Counting (`apps/web/src/features/vocabulary/decks-server.ts:11-16`)**: `handleListDecksRequest` pages through all `public.vocabs` rows in chunks of 1,000 in Node.js to count words per deck rather than using a SQL `GROUP BY` or RPC (addressed in [`PLAN-003`](plan.md)).
+1. The [Deck library API](../../../apps/web/src/features/vocabulary/decks-server.ts) counts all words in PostgreSQL. The [Recall Deck detail](../../../apps/web/src/features/learning-center/RecallDeckWorkspace.tsx) labels stage counts and study percentages based on loaded vocabulary when it shows a partial breakdown. Changes on another device appear when the Deck count is fetched again.
 2. **Offline saves across surfaces**: Revision checks protect changes already committed on the server before a staged deletion. They cannot detect an unsynchronized save on another device or surface; if deletion commits before that save reaches the server, the subsequent save can create a new record without the deleted record's SRS history.
 3. **Deletion while a save is unresolved**: An Extension word with an unconfirmed POST cannot be staged for deletion until sync succeeds. If offline, the learner must reconnect and retry; if the item was rejected after an earlier uncertain POST, it must be repaired and retried using the original identity. Clearing it or changing its identity does not reconcile the earlier request, so the old identity remains blocked. This avoids removing the local queue while an earlier save may already have reached the server. A definitive HTTP 400 on the first attempt clears the marker.
 4. **Multi-device verification pending**: Authenticated Side Panel selection and Popup lookup scenarios pass in the local browser smoke. `vocabulary-sync.test.ts` covers offline Deck lists, owner-scoped queued Deck changes, ambiguous edits and an in-flight save in an isolated worker harness; neither replaces authenticated multi-device browser verification.

@@ -31,6 +31,9 @@ export const STORAGE_KEYS = {
   pendingUndoDeletions: 'pendingUndoDeletions',
 } as const;
 
+export const MAX_PENDING_SENTENCES = 500;
+export const SENTENCE_QUEUE_FULL = 'The sentence queue is full. Sign in and sync saved sentences before trying again.';
+
 export interface LocalStorageShape extends Record<string, unknown> {
   session?: Session;
   savedWords?: SavedWord[];

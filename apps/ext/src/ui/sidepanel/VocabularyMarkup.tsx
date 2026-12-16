@@ -1,6 +1,6 @@
 import {
   SUBTITLE_SPEED_OPTIONS,
-  SUPPORTED_LANGUAGES,
+  SELECTABLE_LANGUAGES,
   TRANSLATION_ENGINE_CATALOG,
   translateFixedUi,
   type TranslationEngineId,
@@ -13,16 +13,13 @@ import { initialVocabularyFilters, type VocabularyFilters, type VocabularyScope 
 const scopeLabels = { library: 'Library', page: 'On page', due: 'Due' } as const;
 const vocabularyScopes: VocabularyScope[] = ['library', 'page', 'due'];
 
-const engineLabels: Record<TranslationEngineId, string> = {
-  google: 'Google Translate (Free)',
-  siliconflow: 'SiliconFlow AI (LLM)',
-  mymemory: 'MyMemory (Free)',
-  libretranslate: 'LibreTranslate (Free)',
-  microsoft: 'Microsoft Edge (Free)',
+const compactEngineNames: Partial<Record<TranslationEngineId, string>> = {
+  libretranslate: 'LibreTranslate',
+  microsoft: 'Microsoft Edge',
 };
-const engineOptions = TRANSLATION_ENGINE_CATALOG.map(({ id }) => (
+const engineOptions = TRANSLATION_ENGINE_CATALOG.map(({ id, name }) => (
   <option key={id} value={id}>
-    {engineLabels[id]}
+    {compactEngineNames[id] ?? name}
   </option>
 ));
 const speedLabels = {
@@ -32,11 +29,6 @@ const speedLabels = {
   1.25: '1.25x (Fast)',
   1.5: '1.5x (Rapid)',
 };
-const secondaryLanguageOrder = ['ja', 'ko', 'fr', 'es', 'de', 'zh', 'vi', 'en', 'it', 'pt', 'ru'];
-const secondaryLanguageOptions = [...SUPPORTED_LANGUAGES].sort(
-  (left, right) => secondaryLanguageOrder.indexOf(left.code) - secondaryLanguageOrder.indexOf(right.code),
-);
-
 interface VocabularyMarkupProps {
   filters?: VocabularyFilters;
   searchRef?: Ref<HTMLInputElement>;
@@ -402,9 +394,7 @@ export function VocabularyMarkup({
                 <h2 id="engines-subview-title">{'Engines & Subtitles'}</h2>
               </header>
               <p className="subview-desc">
-                {
-                  'Configure translation engines, YouTube subtitle speed (0.5x–1.5x), and 1-language or multilingual display modes.'
-                }
+                {'Configure translation engines, YouTube playback speed (0.5x–1.5x), and subtitle display.'}
               </p>
               <div className="subview-card">
                 <label className="subview-row" htmlFor="panel-translation-engine">
@@ -428,11 +418,13 @@ export function VocabularyMarkup({
                     <strong>{'Subtitle Language Mode'}</strong>
                   </span>
                   <select id="panel-subtitle-mode" className="subview-select">
-                    <option value="bilingual">{'Song ngữ (2 dòng: Gốc + Dịch)'}</option>
-                    <option value="multilingual">{'Đa ngôn ngữ (3 dòng: Gốc + 2 Ngôn ngữ)'}</option>
-                    <option value="original">{'1 Ngôn ngữ (Chỉ phụ đề gốc)'}</option>
-                    <option value="target">{'1 Ngôn ngữ (Chỉ bản dịch)'}</option>
-                    <option value="blur">{'Blur (Làm mờ dịch để luyện nghe)'}</option>
+                    <option value="bilingual">{'Bilingual (2 lines)'}</option>
+                    <option value="multilingual" hidden disabled>
+                      {'Multilingual (3 lines)'}
+                    </option>
+                    <option value="original">{'Original only'}</option>
+                    <option value="target">{'Translation only'}</option>
+                    <option value="blur">{'Blur translation'}</option>
                   </select>
                 </label>{' '}
                 <label className="subview-row" htmlFor="panel-subtitle-speed">
@@ -447,12 +439,12 @@ export function VocabularyMarkup({
                     ))}
                   </select>
                 </label>{' '}
-                <label className="subview-row" htmlFor="panel-subtitle-secondary-language">
+                <label className="subview-row" htmlFor="panel-subtitle-secondary-language" hidden>
                   <span className="subview-row-left">
                     <strong>{'Additional subtitle language'}</strong>
                   </span>
                   <select id="panel-subtitle-secondary-language" className="subview-select">
-                    {secondaryLanguageOptions.map((item) => (
+                    {SELECTABLE_LANGUAGES.map((item) => (
                       <option key={item.code} value={item.code}>
                         {item.label}
                       </option>
@@ -482,8 +474,10 @@ export function VocabularyMarkup({
                     <span className="menu-icon icon-purple" aria-hidden="true">
                       <span data-lucide="highlighter"></span>
                     </span>{' '}
-                    <strong>{'Suggest new words'}</strong>
-                    <small>Suggestions currently use English words of eight letters or more.</small>
+                    <span className="highlight-settings-copy">
+                      <strong>{'Suggest new words'}</strong>
+                      <small>Suggestions currently use English words of eight letters or more.</small>
+                    </span>
                   </span>
                   <input id="new-words-enabled" type="checkbox" role="switch" />
                 </label>{' '}
@@ -497,7 +491,7 @@ export function VocabularyMarkup({
                   <input id="highlight-color" type="color" defaultValue="#e7853d" />
                 </label>
               </div>
-              <div className="preview-card preview" aria-live="polite">
+              <div className="preview-card preview" id="highlight-preview" aria-live="polite">
                 <span className="eyebrow">{'LIVE PREVIEW'}</span>
                 <p>
                   {' A '}
@@ -506,6 +500,9 @@ export function VocabularyMarkup({
                   </mark>
                   {' change in meaning. '}
                 </p>
+                <small id="highlight-preview-note" hidden={true}>
+                  {'Preview text adjusted for contrast. Your chosen color stays the same.'}
+                </small>
               </div>
               <fieldset className="style-options">
                 <legend className="subview-section-title">{'Appearance style'}</legend>

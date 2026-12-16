@@ -16,7 +16,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Supabase Auth access token verified via userClient(request).
+      description: >
+        Supabase Auth access token verified via userClient(request).
+        Protected operations return 401 for missing or rejected credentials and 503 when verification is temporarily unavailable.
   schemas:
     ErrorResponse:
       type: object
@@ -339,6 +341,7 @@ paths:
         - name: cursor
           in: query
           required: false
+          description: Continuation token from the previous page. The timestamp must be a valid PostgreSQL timestamp with up to six fractional digits.
           schema:
             type: string
         - name: limit
@@ -351,7 +354,7 @@ paths:
             default: 500
         - name: deck
           in: query
-          description: Exact Deck name for the paginated vocabulary view
+          description: Exact case-sensitive Deck name for the owner-scoped paginated vocabulary view
           schema:
             type: string
             minLength: 1
@@ -380,6 +383,7 @@ paths:
     post:
       summary: Save or upsert one or up to 500 vocabulary words
       operationId: handleSaveWordsRequest
+      description: Batch entries are grouped by lexical identity and target language. Distinct identities remain separate when a field contains punctuation.
       security:
         - BearerAuth: []
       responses:
@@ -605,6 +609,7 @@ paths:
         - name: cursor
           in: query
           required: false
+          description: Continuation token from the previous page. The timestamp must be a valid PostgreSQL timestamp with up to six fractional digits.
           schema:
             type: string
       responses:

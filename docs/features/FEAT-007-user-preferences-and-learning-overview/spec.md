@@ -90,6 +90,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
     - `recallSettings`: at most 500 Deck-name entries, each a validated Recall setup or `null` to remove that Deck's setup. Web retains owner-scoped pending changes locally and retries after reconnecting; the server atomically merges each Deck entry so different Deck edits do not replace one another. Extension keeps this Web-only setting out of `chrome.storage.sync` to avoid its per-item quota.
 - **All-or-Nothing Validation (`preferences/index.ts:84`)**: Unknown keys are silently stripped, but if any recognized key has an invalid type or violates bounds, `sanitizePreferenceSettings` returns `null` and `PATCH /api/preferences` returns HTTP `400` `{ error: "Invalid preferences" }`.
 - The Web `/settings` page exposes language, text and caption engines, and `siliconflowModel`. The Web and Extension translation services forward that model for SiliconFlow requests; an explicit Extension request model takes precedence. Caption caches are invalidated or keyed when the model changes. The Extension obtains settings through the existing preference sync.
+- Web and Extension settings use the [language choice policy](../../product/requirements.md#product-constraints). When a saved learning or translation language is outside the selectable pair, its current option is hidden and disabled in the choice list. Preference validation and synchronization use the full supported catalog.
 - **`BR-DECK-002`** applies the [Deck synchronization rule](../../product/requirements.md#vocabulary-and-decks) when `sync_preference_decks()` processes a preference update.
 - **`BR-SRS-001`** supplies the [due and new word definitions](../../product/requirements.md#scheduling-and-study-eligibility) for `dueCount` and `newCount` in `learning_overview()`.
 
@@ -133,6 +134,10 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 
 - **`AC-007-08` (`observed`)** Settings groups interface and learning languages, translation providers, and appearance. If an optimistic interface language change fails to sync, the selected language stays on screen and the learner can retry saving it.
 
+- **`AC-007-09`** Given Web Settings or the Extension Popup, when a learner opens a learning or translation language list, only English and Vietnamese are available for a new selection. Changing another preference retains a saved language outside this pair.
+
+- **`AC-007-10`** Given the Extension Side Panel at 320 px in English or Vietnamese, when the learner opens Engines & Subtitles, the available labels and the current saved subtitle mode fit inside their controls.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -164,6 +169,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 
 ## 18. Test References
 
+- The [Chromium layout regression](../../../scripts/testing/browser/test-audit-layout-browser.ts) compares the localized engine and subtitle value widths to the Side Panel controls. The [packaged comparison](../../operations/product-engineering-audit.md#side-panel-labels-at-320-px) measures the native text area and verifies persistence.
+
 - `scripts/testing/browser/test-audit-layout-browser.ts` (Chromium popup layout using production markup)
 - `packages/shared/tests/shared.test.ts` (Tests 4 & 8)
 - `apps/ext/tests/localize-ui.test.ts` (catalog coverage for fixed UI strings and preservation of learner content)
@@ -174,6 +181,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `apps/ext/tests/recall-settings-sync.test.ts` (account isolation, retries, local unowned legacy preservation and per-Deck deletion)
 - `apps/ext/tests/preferences-owner-race.test.ts` (atomic rejection, restricted content patches, offline account projection, and Web-only Recall settings excluded from Chrome sync quota)
 - `apps/web/src/features/preferences/__tests__/use-preferences.test.ts` (legacy cache, late reads, and optimistic language retry)
+- [Web Settings language controls](../../../apps/web/src/app/settings/__tests__/page.test.tsx) cover the available choices and retention of saved language values during an engine-only update.
 - `supabase/tests/recall_preferences.sql` (atomic per-Deck merge and deletion)
 
 ## 19. Known Gaps

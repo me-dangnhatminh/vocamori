@@ -323,6 +323,9 @@ ${startupLog}`,
     body{margin:0;background:#222}.preview-card{width:min(320px,100%);height:180px;position:relative}
     .preview-card video{width:100%;height:100%}.ytp-caption-window-container{position:absolute;bottom:24px;left:0;right:0}
   </style></head><body><div class="preview-card"><video></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment">Preview card caption must stay native</span></div></div>
+  <div id="editor-fixture" contenteditable="plaintext-only" style="color:white"><span>Editable sentence</span></div>
+  <p id="reader-highlight-fixture">Photosynthesis</p><pre id="code-highlight-fixture">Photosynthesis</pre>
+  <p id="partial-highlight-fixture">anti<em>Photosynthesis</em></p>
   <p id="bubble-fixture" style="color:white">Exemplary</p></body></html>`;
   const watchFixture = `<!doctype html><html><head><style>
     :root{--color-study-text:magenta;--radius-pill:0px}
@@ -353,6 +356,13 @@ ${startupLog}`,
     } else void page.call('Fetch.continueRequest', { requestId: event.requestId });
   });
   await page.call('Fetch.enable', { patterns: [{ urlPattern: 'https://www.youtube.com/*', requestStage: 'Request' }] });
+  const readerWorkerTarget = await waitFor(async () =>
+    (await targets()).find(
+      (target) => target.type === 'service_worker' && target.url === `chrome-extension://${extensionId}/background.js`,
+    ),
+  );
+  const readerWorker = await cdp(readerWorkerTarget.webSocketDebuggerUrl);
+  await readerWorker.evaluate('chrome.storage.sync.set({sourceLanguage: "en", newWordsEnabled: true})');
   await page.call('Page.navigate', { url: 'https://www.youtube.com/' });
   await waitFor(() =>
     page.evaluate('location.hostname === "www.youtube.com" && !!document.querySelector(".preview-card")'),
@@ -370,6 +380,46 @@ ${startupLog}`,
     mobile: false,
   });
   await waitFor(() => page.evaluate('!!document.querySelector("#lingora-web-tools-root")?.shadowRoot'));
+  const bubbleHost = 'document.querySelector("#lingora-web-tools-root").shadowRoot';
+  try {
+    await waitFor(
+      () => page.evaluate('!!document.querySelector("#reader-highlight-fixture [data-lingora-new-word]")'),
+      10000,
+      'the suggested word in the reader fixture',
+    );
+    assert.equal(
+      await page.evaluate('!!document.querySelector("#code-highlight-fixture [data-lingora-new-word]")'),
+      false,
+      'Suggestions must leave code untouched',
+    );
+    assert.equal(
+      await page.evaluate('!!document.querySelector("#partial-highlight-fixture [data-lingora-new-word]")'),
+      false,
+      'Suggestions must leave partial words split by inline formatting untouched',
+    );
+    await page.evaluate(`document.querySelector('#editor-fixture').append(
+      document.querySelector('#reader-highlight-fixture').firstChild
+    )`);
+    await waitFor(() =>
+      page.evaluate(`(() => {
+      const editor = document.querySelector('#editor-fixture');
+      return editor.textContent.includes('Photosynthesis') && !editor.querySelector('[data-lingora-new-word]');
+    })()`),
+    );
+  } finally {
+    await readerWorker.evaluate('chrome.storage.sync.set({newWordsEnabled: false})');
+  }
+  await page.evaluate(`(() => {
+    const editor = document.querySelector('#editor-fixture');
+    getSelection().selectAllChildren(editor);
+    editor.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  })()`);
+  await delay(100);
+  assert.equal(
+    await page.evaluate(`!!${bubbleHost}.querySelector('.selection-trigger.open, .bubble.open')`),
+    false,
+    'Selecting text in a plaintext editor must leave the website editor in control',
+  );
   await page.evaluate(`(() => {
     document.documentElement.dataset.theme = "light";
     const prompt = document.querySelector("#bubble-fixture");
@@ -377,7 +427,6 @@ ${startupLog}`,
     selection.selectAllChildren(prompt);
     prompt.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   })()`);
-  const bubbleHost = 'document.querySelector("#lingora-web-tools-root").shadowRoot';
   await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector(".selection-trigger.open")`));
   await page.evaluate(`${bubbleHost}.querySelector(".selection-trigger").click()`);
   await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector(".bubble.open")`));
@@ -1122,6 +1171,41 @@ ${startupLog}`,
   await waitFor(() => panel.evaluate('document.querySelectorAll("#all-words .word-card").length > 0'));
   assert.equal(await fitsViewport(panel, ['#word-search.lg-input', '.sub-scope-bar']), true);
   await assertFieldThemes(panel, '#word-search');
+  const previousHighlight = await panel.evaluate(
+    'chrome.storage.sync.get({highlightStyle:"text-color",highlightColor:"#e7853d"})',
+  );
+  const setPanelScheme = (value) =>
+    panel.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+  try {
+    await setPanelScheme('light');
+    await panel.evaluate('document.querySelector("#rail-open-highlights").click()');
+    await panel.evaluate('chrome.storage.sync.set({highlightStyle:"text-color",highlightColor:"#ffffff"})');
+    await waitFor(() =>
+      panel.evaluate(`(() => {
+        const sample = document.querySelector('#style-preview');
+        return document.querySelector('#highlight-color').value === '#ffffff' &&
+          !document.querySelector('#highlight-preview-note').hidden &&
+          sample.dataset.previewInk === 'black' && getComputedStyle(sample).color === 'rgb(0, 0, 0)';
+      })()`),
+    );
+    await setPanelScheme('dark');
+    await waitFor(() =>
+      panel.evaluate(`(() => {
+        const sample = document.querySelector('#style-preview');
+        return document.querySelector('#highlight-preview-note').hidden &&
+          !sample.dataset.previewInk && getComputedStyle(sample).color === 'rgb(255, 255, 255)';
+      })()`),
+    );
+    assert.equal(
+      await panel.evaluate('chrome.storage.sync.get("highlightColor").then(p => p.highlightColor)'),
+      '#ffffff',
+    );
+  } finally {
+    await panel.evaluate(`chrome.storage.sync.set(${JSON.stringify(previousHighlight)})`);
+    await panel.call('Emulation.setEmulatedMedia', { features: [] });
+    await panel.evaluate('document.querySelector("#tab-btn-vocab").click()');
+  }
+  console.log('PASS: Side Panel highlight preview adjusts contrast and retains the chosen color across themes.');
   assert.equal(
     await panel.evaluate('document.querySelector("#word-search").getAttribute("aria-label")'),
     'Search saved words',

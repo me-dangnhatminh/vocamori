@@ -2,7 +2,6 @@ import { mountPopupTabs } from './tabs';
 import { renderSavedWordDetails } from './saved';
 import { renderLucideIcons } from '../icons';
 import {
-  DEFAULT_PREFERENCES,
   TRANSLATION_ENGINE_SHORT_LABELS,
   DEFAULT_DECK_NAME,
   errorMessage,
@@ -11,6 +10,7 @@ import {
   libraryDecks,
   resolveSaveDeck,
   formatPhonetic,
+  isSelectableLanguageCode,
   resolveUiLanguage,
   t,
   translateFixedUi,
@@ -28,6 +28,7 @@ import {
   writePreferencePatch,
 } from '../../features/preferences/client';
 import { createUiLocalizer } from '../localize';
+import { selectSavedLanguage } from '../language-select';
 import type { PopupLookupResultProps } from './PopupLookupResult';
 import { mountUndoNotices } from '../undo-notices';
 
@@ -38,8 +39,8 @@ const LOOKUP_SAVE_LABELS = {
   pending: '✓ Saved locally',
 } as const satisfies Record<WordSaveState, string>;
 
-function qs(selector: string): HTMLInputElement {
-  const element = document.querySelector<HTMLInputElement>(selector);
+function qs<T extends HTMLElement = HTMLInputElement>(selector: string): T {
+  const element = document.querySelector<T>(selector);
   if (!element) throw new Error(`Missing popup element: ${selector}`);
   return element;
 }
@@ -52,15 +53,15 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   renderLucideIcons();
   const autoTranslateSelection = qs('#auto-translate-selection');
   const savedWordHoverTranslation = qs('#saved-word-hover-translation');
-  const sourceLanguage = qs('#source-language');
-  const language = qs('#language');
+  const sourceLanguage = qs<HTMLSelectElement>('#source-language');
+  const language = qs<HTMLSelectElement>('#language');
   const interfaceLanguage = qs('#ui-language');
   let uiLanguage: UiLanguage = resolveUiLanguage(
     undefined,
     typeof navigator === 'undefined' ? 'en' : navigator.language,
   );
   const ui = (text: string) => translateFixedUi(text, uiLanguage);
-  const swapLanguages = qs('#swap-languages');
+  const swapLanguages = qs<HTMLButtonElement>('#swap-languages');
   const translationEngine = qs('#translation-engine');
   const captionEngine = qs('#caption-engine');
   const engineSummaryLabel = qs('#engine-summary-label');
@@ -90,8 +91,6 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   let wordsRevision = 0;
   let accountRevision = 0;
   let savedOwnerId: string | null = null;
-  let currentSourceLanguage = DEFAULT_PREFERENCES.sourceLanguage;
-  let currentTargetLanguage = DEFAULT_PREFERENCES.targetLanguage;
   let lookupRevision = 0;
   let lookupStatusLabel: string | null = '';
   let renderActiveLookup: (() => void) | undefined;
@@ -163,14 +162,21 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
       : '';
   }
 
-  function renderLanguage(language: UiLanguage) {
-    uiLanguage = language;
+  function renderLanguagePair(source: string, target: string) {
+    selectSavedLanguage(sourceLanguage, source, ui);
+    selectSavedLanguage(language, target, ui);
+    swapLanguages.disabled = !isSelectableLanguageCode(source) || !isSelectableLanguageCode(target);
+  }
+
+  function renderLanguage(nextLanguage: UiLanguage) {
+    uiLanguage = nextLanguage;
     undoNotices.refreshLabels();
-    interfaceLanguage.value = language;
-    localize(language);
-    qs('#ui-language-label').textContent = t(language, 'language');
-    qs('#import-local-words').textContent = t(language, 'importing');
-    qs('#keep-local-words').textContent = t(language, 'keepLocal');
+    interfaceLanguage.value = nextLanguage;
+    localize(nextLanguage);
+    renderLanguagePair(sourceLanguage.value, language.value);
+    qs('#ui-language-label').textContent = t(nextLanguage, 'language');
+    qs('#import-local-words').textContent = t(nextLanguage, 'importing');
+    qs('#keep-local-words').textContent = t(nextLanguage, 'keepLocal');
     showLocalWords(localWordCount);
     showAccount(currentEmail);
     render(savedItems);
@@ -226,10 +232,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     enabled.checked = settings.enabled;
     autoTranslateSelection.checked = settings.autoTranslateSelection;
     savedWordHoverTranslation.checked = settings.savedWordHoverTranslation;
-    sourceLanguage.value = settings.sourceLanguage;
-    language.value = settings.targetLanguage;
-    currentSourceLanguage = sourceLanguage.value;
-    currentTargetLanguage = language.value;
+    renderLanguagePair(settings.sourceLanguage, settings.targetLanguage);
     renderLanguage(settings.uiLanguage);
     translationEngine.value = settings.translationEngine;
     captionEngine.value = settings.captionEngine;
@@ -247,33 +250,29 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     () => savePreference({ savedWordHoverTranslation: savedWordHoverTranslation.checked }),
     eventOptions,
   );
+  function saveLanguagePair(source: string, target: string) {
+    resetLookup();
+    renderLanguagePair(source, target);
+    void savePreference({ sourceLanguage: source, targetLanguage: target });
+  }
+
   sourceLanguage.addEventListener(
     'change',
     () => {
-      resetLookup();
-      if (sourceLanguage.value === language.value)
-        language.value =
-          currentSourceLanguage !== sourceLanguage.value
-            ? currentSourceLanguage
-            : sourceLanguage.value === 'en'
-              ? 'vi'
-              : 'en';
-      currentSourceLanguage = sourceLanguage.value;
-      currentTargetLanguage = language.value;
-      void savePreference({ sourceLanguage: currentSourceLanguage, targetLanguage: currentTargetLanguage });
+      const source = sourceLanguage.value;
+      if (!isSelectableLanguageCode(source)) return;
+      const target = source === language.value ? (source === 'en' ? 'vi' : 'en') : language.value;
+      saveLanguagePair(source, target);
     },
     eventOptions,
   );
   language.addEventListener(
     'change',
     () => {
-      resetLookup();
-      if (language.value === sourceLanguage.value)
-        sourceLanguage.value =
-          currentTargetLanguage !== language.value ? currentTargetLanguage : language.value === 'en' ? 'vi' : 'en';
-      currentSourceLanguage = sourceLanguage.value;
-      currentTargetLanguage = language.value;
-      void savePreference({ sourceLanguage: currentSourceLanguage, targetLanguage: currentTargetLanguage });
+      const target = language.value;
+      if (!isSelectableLanguageCode(target)) return;
+      const source = target === sourceLanguage.value ? (target === 'en' ? 'vi' : 'en') : sourceLanguage.value;
+      saveLanguagePair(source, target);
     },
     eventOptions,
   );
@@ -287,24 +286,13 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     eventOptions,
   );
 
-  if (swapLanguages) {
-    swapLanguages.addEventListener(
-      'click',
-      () => {
-        resetLookup();
-        const prev = sourceLanguage.value;
-        sourceLanguage.value = language.value;
-        language.value = prev;
-        currentSourceLanguage = sourceLanguage.value;
-        currentTargetLanguage = language.value;
-        savePreference({
-          sourceLanguage: sourceLanguage.value,
-          targetLanguage: language.value,
-        });
-      },
-      eventOptions,
-    );
-  }
+  swapLanguages.addEventListener(
+    'click',
+    () => {
+      if (!swapLanguages.disabled) saveLanguagePair(language.value, sourceLanguage.value);
+    },
+    eventOptions,
+  );
 
   translationEngine.addEventListener(
     'change',
@@ -620,8 +608,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
         nextEngine !== translationEngine.value
       )
         resetLookup();
-      sourceLanguage.value = currentSourceLanguage = nextSource;
-      language.value = currentTargetLanguage = nextTarget;
+      renderLanguagePair(nextSource, nextTarget);
       translationEngine.value = nextEngine;
       if (settings.captionEngine) captionEngine.value = settings.captionEngine;
       updateEngineSummary();

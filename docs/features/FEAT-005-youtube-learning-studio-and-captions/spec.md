@@ -122,10 +122,10 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-02` (`observed`)**: **Given** a user saving a 9th transcript track in `saveTranscript(localStorage, userId, track)`, **When** the 8-slot quota (`MAX_SAVED_TRANSCRIPTS = 8`) is exceeded, **Then** the oldest track for that `userId` is evicted and `{ evictedCount: 1, totalSaved: 8 }` is returned without affecting any other user's saved transcripts.
 - **`AC-005-03` (`observed`)**: **Given** a Japanese or Chinese caption without spaces on YouTube, **When** `segmentCaptionTokens(text, language)` runs, **Then** it uses `Intl.Segmenter` (`granularity: "word"`) to split word tokens into clickable lookup buttons while preserving non-word punctuation as text nodes.
 - **`AC-005-04` (`observed`)**: **Given** a learner in Dictation mode (either in Web Studio or Extension YouTube Drawer), **When** Dictation mode is active and unsubmitted, **Then** both source and translated caption lines are hidden/masked until checked or exited.
-- **`AC-005-05` (`observed`)**: **Given** a playing YouTube video, **When** a caption word is clicked, **Then** the video is paused before the lookup message is sent.
+- **`AC-005-05` (`observed`)**: **Given** a playing YouTube video, **When** a learner activates a caption word, **Then** playback pauses before the shared lookup card opens. A pending page selection check from the same gesture leaves the card open.
 - **`AC-005-06` (`observed`)**: **Given** observed captions on a YouTube watch tab, **When** the learner opens Studio, **Then** the assigned tab receives a partial transcript at the current position, with estimated timings and without replacing an existing track automatically. The handoff is scoped to the tab and account and expires after 15 minutes.
 
-- **`AC-005-07` (`observed`)**: **Given** the Web Studio mode picker at the checked viewport widths, **When** its menu opens, **Then** its three choices are stacked vertically in a readable menu within the viewport.
+- **`AC-005-07` (`observed`)**: **Given** the Web Studio mode picker at the checked viewport widths, **When** its menu opens, **Then** its three choices are stacked vertically in a readable menu. On narrow screens, the menu expands below the toolbar and leaves the playback controls and sidebar reachable. Escape dismisses it and returns focus to the trigger when focus is inside the menu.
 - **`AC-005-08` (`observed`)**: **Given** the Web Studio subtitle settings at the checked desktop and mobile viewports, **When** the menu opens, **Then** it fits within the viewport without horizontal overflow.
 - **`AC-005-09` (`observed`)**: **Given** the YouTube catalog, **When** a learner submits a valid YouTube URL or video ID, **Then** the Studio opens for that video; malformed input displays an error without navigation.
 
@@ -142,6 +142,12 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-18` (`observed`)** The Extension History drawer exposes keyboard-operable caption rows. Escape closes a focused drawer and restores focus to its opener.
 
 - **`AC-005-19` (`observed`)**: **Given** active Dictation or Shadowing in the Extension, **When** playback reaches a caption gap or another cue, **Then** the input, focus, selection and score stay with the original cue. Replay seeks to that cue's observed time, including timestamp zero. The learner can explicitly choose the current caption to start a fresh attempt. Closing, switching practice modes, or navigating away ends the active exercise.
+
+- **`AC-005-20` (`observed`)** Studio assigns the localized player label to the YouTube iframe after initialization. The player’s mounting element has no accessible name. The Copy and Save button labels meet WCAG AA text contrast on the current transcript row.
+
+- **`AC-005-21` (`observed`)** **Given** a focused seek slider, **When** End seeks to the video end and YouTube reports that playback ended, **Then** Studio shows the duration as the elapsed time, moves the slider to its maximum, and updates the active caption. Seeking away or replaying resumes tracking the player's time.
+
+- **`AC-005-22`** Given the [English and Vietnamese language choice policy](../../product/requirements.md#product-constraints), when the learner configures caption or import languages, only those languages can be selected. With both in use there is no third distinct language for a new multilingual configuration. Existing transcript languages and saved multilingual configurations remain usable.
 
 ## 15. Related API/Data Contracts
 
@@ -172,9 +178,12 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 18. Test References
 
-- `scripts/testing/browser/test-audit-layout-browser.ts` (Chromium mode-menu layout at 320, 768, and 1,280 px; style fixture)
+- [YouTube player tests](../../../apps/web/src/features/learning-center/__tests__/YouTubePlayer.test.tsx) verify the localized iframe label and the unlabeled mounting element.
+- [Studio component tests](../../../apps/web/src/features/learning-center/__tests__/YouTubeStudio.test.tsx) cover an ended player that reports its prior playback time, the exact duration seek, and seeking away from the end. The [live Chromium comparison](../../operations/product-engineering-audit.md#studio-seek-slider-end-key) covers native keyboard behavior.
+- `scripts/testing/browser/test-audit-layout-browser.ts` (Chromium style fixture for menu layout at 320, 375, 390, 768, 1,024, and 1,440 px, including hit testing of mobile playback controls)
 - `apps/ext/tests/learning-center.test.ts` (including YouTube shortcuts in editable Shadow DOM paths)
 - `apps/ext/tests/cross-surface.test.ts` (handoff validation and isolation)
+- [Shared word card regression](../../../apps/ext/tests/extension.test.ts) exercises a caption lookup with a queued page selection check.
 - `apps/ext/tests/extension.test.ts` (`"caption translation, saving with context, and caption removal"`, `"YouTube preview cards are ignored and watch captions are scoped to the main player"`, `"late translations cannot cross YouTube video changes, Back navigation, or Studio transfers"`, `"Lingora restores native CC when the main player is too small, minimized, or in Picture-in-Picture"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
 - `scripts/testing/browser/test-phase-2a-browser.ts` (shared Studio Deck controls and packaged Extension preview-card isolation, primary-player anchoring, scoped HUD styles, caption structure, responsive geometry, and video-change isolation)
 - `packages/shared/tests/shared.test.ts` (Tests 5 & 6)
@@ -183,9 +192,9 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 ## 19. Known Gaps
 
 - Studio still traverses account pages when loading saved items. Requests are isolated and cancellable. A video-scoped API read remains a performance follow-up.
-- Live acceptance requires two successive native YouTube captions and verification that practice drafts survive the transition. Web microphone testing remains open. See [browser evidence](../../operations/traceability.md#verification-history).
+- Live Studio playback and controls passed in Chromium with the bundled NASA caption track. Live Extension acceptance still requires two successive native captions and draft-continuity verification. On recheck, YouTube returned HTTP 429 for native caption requests in the Extension and a clean browser profile even with the English track selected. A later Chromium run also received HTTP 429 without a retry deadline. The [local retest and evidence](../../operations/product-engineering-audit.md#extension-live-caption-availability) include the separate passing Dictation and Shadowing fixture. Web microphone testing remains open. See the [live browser evidence](../../operations/product-engineering-audit.md#live-youtube-playback-and-captions).
 
-- The catalog URL form and Studio speech fallback are exercised in `scripts/testing/browser/test-phase-2a-browser.ts` against a local Supabase stack; URL parsing also has Node coverage. The Extension player-scope and geometry checks use controlled Chromium fixtures; a final manual comparison against live YouTube remains an installation/acceptance step.
+- The catalog URL form and Studio speech fallback are exercised in `scripts/testing/browser/test-phase-2a-browser.ts` against a local Supabase stack; URL parsing also has Node coverage. The Extension player-scope and geometry checks use controlled Chromium fixtures. The live comparison verified main-player attachment in the cue-less state.
 - Imported transcripts are stored in browser `localStorage` and synced through the authenticated transcript API when available. The API and browser each cap storage at eight tracks. See [CONFLICT-020](../../governance/conflicts.md#conflict-020-transcript-sync-specification-drift) for the lifecycle discrepancy.
 - Importing more than 500 cues or duplicate start times remains subject to [`CONFLICT-011`](../../governance/conflicts.md#conflict-011-transcript-import-limits-in-remediation-plan).
 

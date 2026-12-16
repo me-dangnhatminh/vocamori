@@ -22,13 +22,7 @@ import { layoutPlayerOverlay, mainWatchPlayer, watchVideoId } from './player';
 import { YOUTUBE_OVERLAY_STYLES } from './overlay-styles';
 
 const SPEEDS: readonly number[] = SUBTITLE_SPEED_OPTIONS;
-const SUBTITLE_MODE_CYCLE: readonly SubtitleLanguageMode[] = [
-  'bilingual',
-  'multilingual',
-  'original',
-  'target',
-  'blur',
-];
+const SUBTITLE_MODE_CYCLE: readonly SubtitleLanguageMode[] = ['bilingual', 'original', 'target', 'blur'];
 
 interface HistoryCue {
   source: string;
@@ -163,6 +157,9 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     lastTranslation = '';
     lastTranslationError = false;
     lastSecondaryTranslation = '';
+    saveSentenceError = '';
+    btnSaveSentence.textContent = ui('☆ Save line');
+    btnSaveSentence.title = ui('Save this caption to Sentences');
     resetDrawer();
     setNativeCaptionsHidden(false);
     layoutObserver?.disconnect();
@@ -573,7 +570,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   const btnLangMode = makeHudBtn(
     '2-Lang',
-    'Cycle 1-Language / Bilingual / Multilingual / Blur mode (B)',
+    'Cycle subtitle display mode (B)',
     cycleSubtitleMode,
     () => subtitleMode !== DEFAULT_PREFERENCES.subtitleMode,
   );
@@ -604,6 +601,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     () => toggleDrawer('transcript'),
     () => activeDrawerTab === 'transcript',
   );
+  let saveSentenceError = '';
   const btnSaveSentence = makeHudBtn('☆ Save line', 'Save this caption to Sentences', () => {
     if (!lastSource) return;
     const source = lastSource;
@@ -620,13 +618,19 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       player === activePlayer;
     const showResult = (response: { error?: unknown; pending?: unknown }) => {
       if (!stillSameVideo()) return;
-      btnSaveSentence.textContent = response.error
+      saveSentenceError = typeof response.error === 'string' ? response.error : '';
+      btnSaveSentence.title = ui(saveSentenceError || 'Save this caption to Sentences');
+      btnSaveSentence.textContent = saveSentenceError
         ? ui('Save failed')
         : response?.pending
           ? ui('✓ Saved locally')
           : ui('✓ Saved');
       setTimeout(() => {
-        if (stillSameVideo()) btnSaveSentence.textContent = ui('☆ Save line');
+        if (stillSameVideo()) {
+          saveSentenceError = '';
+          btnSaveSentence.textContent = ui('☆ Save line');
+          btnSaveSentence.title = ui('Save this caption to Sentences');
+        }
       }, 2500);
     };
     const save = (translation: string) => {
@@ -721,13 +725,13 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       [btnReplay, '↻ S', 'Replay sentence (S)'],
       [btnNext, '⏭ D', 'Next sentence (D)'],
       [btnSpeed, '', 'Cycle subtitle & video playback speed (0.5x – 1.5x)'],
-      [btnLangMode, '', 'Cycle 1-Language / Bilingual / Multilingual / Blur mode (B)'],
+      [btnLangMode, '', 'Cycle subtitle display mode (B)'],
       [btnAutoPause, '⏸ Q', 'Auto-pause after each caption (Q)'],
       [btnLoop, '🔁 R', 'Loop current caption (R)'],
       [btnShadow, '🎙 Shadow', 'Check a shadowing transcript against this cue'],
       [btnDictate, '⌨ Dictate', 'Toggle Dictation listening & typing mode'],
       [btnDrawer, '☰ History', 'Toggle bilingual subtitle history'],
-      [btnSaveSentence, '', 'Save this caption to Sentences'],
+      [btnSaveSentence, '', saveSentenceError || 'Save this caption to Sentences'],
       [btnStudio, '↗ Studio', 'Open in Lingora Studio'],
     ] as const) {
       if (label) button.textContent = ui(label);

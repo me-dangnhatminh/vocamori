@@ -9,7 +9,9 @@ import {
   DEFAULT_DECK_NAME,
   DEFAULT_PREFERENCES,
   SUBTITLE_LANGUAGE_MODES,
-  SUPPORTED_LANGUAGES,
+  SELECTABLE_LANGUAGES,
+  getLanguageOptions,
+  isSelectableLanguageCode,
   translationModel,
   libraryDecks,
   resolveSaveDeck,
@@ -105,6 +107,7 @@ const SUBTITLE_MODE_LABELS: Record<SubtitleLanguageMode, string> = {
   blur: 'Blur',
 };
 const SIDEBAR_TABS = ['subtitles', 'words', 'sentences', 'sources'] as const;
+const SEEK_STEPS_PER_SECOND = 10;
 
 function PracticeModeIcon({ mode }: { mode: PracticeMode }) {
   if (mode === 'watch') return <Video aria-hidden="true" size={15} />;
@@ -200,7 +203,10 @@ function YouTubeLearningPageContent() {
   const [captionFileName, setCaptionFileName] = useState('');
   const [draftRows, setDraftRows] = useState<TranscriptDraftRow[]>([]);
   const [importError, setImportError] = useState('');
-  const [importLanguage, setImportLanguage] = useState(preferences.sourceLanguage);
+  const importLanguageDefault = isSelectableLanguageCode(preferences.sourceLanguage)
+    ? preferences.sourceLanguage
+    : DEFAULT_PREFERENCES.sourceLanguage;
+  const [importLanguage, setImportLanguage] = useState(importLanguageDefault);
   const previewHeading = useRef<HTMLElement>(null);
   const fileReadVersion = useRef(0);
   const [importSourceKind, setImportSourceKind] = useState<TranscriptSourceKind>('paste');
@@ -260,6 +266,17 @@ function YouTubeLearningPageContent() {
   const [sourceLanguage, setSourceLanguage] = useState(DEFAULT_PREFERENCES.sourceLanguage);
   const [targetLanguage, setTargetLanguage] = useState(DEFAULT_PREFERENCES.targetLanguage);
   const [secondaryLanguage, setSecondaryLanguage] = useState(DEFAULT_PREFERENCES.subtitleSecondaryLanguage);
+  const secondaryLanguageOptions = getLanguageOptions(secondaryLanguage).filter(
+    ({ code }) => code === secondaryLanguage || (code !== sourceLanguage && code !== targetLanguage),
+  );
+  function languageOption({ code, label }: ReturnType<typeof getLanguageOptions>[number]) {
+    const isSelectable = isSelectableLanguageCode(code);
+    return (
+      <option key={code} value={code} hidden={!isSelectable} disabled={!isSelectable}>
+        {ui(label)}
+      </option>
+    );
+  }
   const [autoPause, setAutoPause] = useState(DEFAULT_PREFERENCES.autoPauseSubtitle);
   const [loopCue, setLoopCue] = useState(false);
   const [dictationHintCount, setDictationHintCount] = useState(0);
@@ -376,7 +393,7 @@ function YouTubeLearningPageContent() {
   }, [user?.id]);
   useEffect(() => {
     if (!transcriptOrigin) setSourceLanguage(preferences.sourceLanguage);
-    if (!captionInput) setImportLanguage(preferences.sourceLanguage);
+    if (!captionInput) setImportLanguage(importLanguageDefault);
     setTargetLanguage(preferences.targetLanguage);
     setSecondaryLanguage(preferences.subtitleSecondaryLanguage);
     setLanguageMode(preferences.subtitleMode);
@@ -676,19 +693,24 @@ function YouTubeLearningPageContent() {
     if (!player) return;
     setAvailableRates(player.getAvailablePlaybackRates());
     const timer = window.setInterval(() => {
-      const seconds = Math.max(0, player.getCurrentTime());
+      const playerState = player.getPlayerState();
+      const ended = playerState === 0;
       const duration = Math.max(0, player.getDuration());
+      const reportedSeconds = Math.max(0, player.getCurrentTime());
+      // After a seek to the end, YouTube can still report the previous current time.
+      const seconds = ended && duration > 0 ? duration : reportedSeconds;
       const progress = progressRef.current;
       if (progress) {
-        progress.max = String(Math.max(1, duration));
-        progress.value = String(Math.min(seconds, Math.max(1, duration)));
+        const max = Math.max(1, Math.ceil(duration * SEEK_STEPS_PER_SECOND) / SEEK_STEPS_PER_SECOND);
+        progress.max = String(max);
+        progress.value = String(ended && duration > 0 ? max : Math.min(seconds, max));
       }
       if (timeLabelRef.current)
         timeLabelRef.current.textContent = `${formatPlaybackTime(seconds)} / ${formatPlaybackTime(duration)}`;
-      const playing = player.getPlayerState() === 1;
+      const playing = playerState === 1;
       setIsPlaying((current) => (current === playing ? current : playing));
       if (practiceMode === 'shadowing' && (listening || startingRecording)) return;
-      const currentTime = Math.max(0, player.getCurrentTime() * 1000);
+      const currentTime = reportedSeconds * 1000;
       const previous = cues[activeIndexRef.current];
       if (
         previous &&
@@ -705,7 +727,7 @@ function YouTubeLearningPageContent() {
         }
         if (autoPause) player.pauseVideo();
       }
-      const index = cueIndexForStudyTime(cues, currentTime);
+      const index = cueIndexForStudyTime(cues, seconds * 1000);
       if (index !== activeIndexRef.current) {
         activeIndexRef.current = index;
         boundaryHandled.current = '';
@@ -825,11 +847,16 @@ function YouTubeLearningPageContent() {
     active.querySelector<HTMLElement>('button')?.focus();
   }
   useEffect(() => {
-    if (secondaryLanguage === sourceLanguage || secondaryLanguage === targetLanguage) {
-      const fallback = SUPPORTED_LANGUAGES.find((lang) => lang.code !== sourceLanguage && lang.code !== targetLanguage);
+    if (
+      languageMode === 'multilingual' &&
+      (secondaryLanguage === sourceLanguage || secondaryLanguage === targetLanguage)
+    ) {
+      const fallback = SELECTABLE_LANGUAGES.find(
+        (lang) => lang.code !== sourceLanguage && lang.code !== targetLanguage,
+      );
       if (fallback) setSecondaryLanguage(fallback.code);
     }
-  }, [secondaryLanguage, sourceLanguage, targetLanguage]);
+  }, [languageMode, secondaryLanguage, sourceLanguage, targetLanguage]);
   useEffect(() => {
     setTranslations({});
   }, [preferences.captionEngine, preferences.siliconflowModel]);
@@ -1290,9 +1317,12 @@ function YouTubeLearningPageContent() {
     player?.playVideo();
   }
   function seekVideo(seconds: number) {
-    player?.seekTo(seconds, true);
+    if (!player) return;
+    const duration = player.getDuration();
+    const position = duration > 0 ? Math.min(seconds, duration) : seconds;
+    player.seekTo(position, true);
     if (timeLabelRef.current)
-      timeLabelRef.current.textContent = `${formatPlaybackTime(seconds)} / ${formatPlaybackTime(player?.getDuration() || 0)}`;
+      timeLabelRef.current.textContent = `${formatPlaybackTime(position)} / ${formatPlaybackTime(duration)}`;
   }
   function formatPlaybackTime(seconds: number) {
     const value = Math.floor(Math.max(0, seconds));
@@ -1880,7 +1910,7 @@ function YouTubeLearningPageContent() {
                     min={0}
                     max={1}
                     defaultValue={0}
-                    step={0.1}
+                    step={1 / SEEK_STEPS_PER_SECOND}
                     disabled={!player}
                     onChange={(event) => seekVideo(Number(event.target.value))}
                     aria-label={ui('Seek video')}
@@ -2049,7 +2079,9 @@ function YouTubeLearningPageContent() {
                         <div className="config-group">
                           <span className="config-label">{ui('Subtitle display')}</span>
                           <div className="speed-pills">
-                            {SUBTITLE_LANGUAGE_MODES.map((mode) => (
+                            {SUBTITLE_LANGUAGE_MODES.filter(
+                              (mode) => mode !== 'multilingual' || languageMode === 'multilingual',
+                            ).map((mode) => (
                               <button
                                 key={mode}
                                 type="button"
@@ -2098,11 +2130,7 @@ function YouTubeLearningPageContent() {
                                 savePreference({ sourceLanguage: event.target.value });
                               }}
                             >
-                              {SUPPORTED_LANGUAGES.map((lang) => (
-                                <option key={lang.code} value={lang.code}>
-                                  {ui(lang.label)}
-                                </option>
-                              ))}
+                              {getLanguageOptions(sourceLanguage).map(languageOption)}
                             </select>
                           </label>
                           <label>
@@ -2114,11 +2142,7 @@ function YouTubeLearningPageContent() {
                                 savePreference({ targetLanguage: event.target.value });
                               }}
                             >
-                              {SUPPORTED_LANGUAGES.map((lang) => (
-                                <option key={lang.code} value={lang.code}>
-                                  {ui(lang.label)}
-                                </option>
-                              ))}
+                              {getLanguageOptions(targetLanguage).map(languageOption)}
                             </select>
                           </label>
                           {languageMode === 'multilingual' && (
@@ -2126,18 +2150,13 @@ function YouTubeLearningPageContent() {
                               {ui('Additional')}
                               <select
                                 value={secondaryLanguage}
+                                disabled={!secondaryLanguageOptions.some(({ code }) => isSelectableLanguageCode(code))}
                                 onChange={(event) => {
                                   setSecondaryLanguage(event.target.value);
                                   savePreference({ subtitleSecondaryLanguage: event.target.value });
                                 }}
                               >
-                                {SUPPORTED_LANGUAGES.filter(
-                                  (lang) => lang.code !== sourceLanguage && lang.code !== targetLanguage,
-                                ).map((lang) => (
-                                  <option key={lang.code} value={lang.code}>
-                                    {ui(lang.label)}
-                                  </option>
-                                ))}
+                                {secondaryLanguageOptions.map(languageOption)}
                               </select>
                             </label>
                           )}
@@ -2602,11 +2621,7 @@ function YouTubeLearningPageContent() {
                         <label>
                           {ui('Original language')}
                           <select value={importLanguage} onChange={(event) => setImportLanguage(event.target.value)}>
-                            {SUPPORTED_LANGUAGES.map((lang) => (
-                              <option key={lang.code} value={lang.code}>
-                                {ui(lang.label)}
-                              </option>
-                            ))}
+                            {SELECTABLE_LANGUAGES.map(languageOption)}
                           </select>
                         </label>
                         <label htmlFor="studio-transcript-input">

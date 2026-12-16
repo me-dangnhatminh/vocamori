@@ -139,6 +139,16 @@ test('packaging keeps the WXT API origin and runtime assets', () => {
   assert.equal(manifest.background.service_worker, 'background.js');
   assert.equal(manifest.background.type, undefined);
   assert.deepEqual(manifest.permissions, ['storage', 'tabs', 'sidePanel']);
+  assert.deepEqual(Object.keys(manifest.icons), ['16', '32', '48', '128']);
+  for (const icons of [manifest.icons, manifest.action.default_icon]) {
+    for (const [size, path] of Object.entries<string>(icons)) {
+      assert.ok(members.includes(path), path);
+      const png = execFileSync('unzip', ['-p', zipPath, path]);
+      assert.equal(png.toString('ascii', 12, 16), 'IHDR', path);
+      assert.equal(png.readUInt32BE(16), Number(size), path);
+      assert.equal(png.readUInt32BE(20), Number(size), path);
+    }
+  }
   assert.ok(members.includes('background.js'));
   for (const entry of manifest.content_scripts) {
     for (const asset of [...entry.js, ...(entry.css || [])]) assert.ok(members.includes(asset), asset);
@@ -762,7 +772,9 @@ test('selected word card saves with the heart and toggles known status separatel
     remove() {
       if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this);
     }
-    focus() {}
+    focus() {
+      root.children[0].shadowRoot.activeElement = this;
+    }
     attachShadow() {
       this.shadowRoot = new Element();
       return this.shadowRoot;
@@ -970,13 +982,18 @@ test('selected word card saves with the heart and toggles known status separatel
   assert.equal(bubble.querySelector('.hover-sense'), null, 'compact card omits definitions');
   assert.equal(bubble.querySelector('.word-context'), null, 'compact card omits context');
   assert.equal(bubble.querySelector('.translation-label').textContent, 'VI');
-  bubble.querySelector('.word-detail-button').listeners.click();
+  const details = bubble.querySelector('.word-detail-button');
+  details.focus();
+  details.listeners.click();
   assert.equal(bubble.classList.contains('word-detail-open'), true);
   assert.equal(bubble.querySelector('.hover-sense').textContent, 'n.A period of sixty seconds.');
   assert.match(bubble.querySelector('.word-context').textContent, /Take three minutes/);
-  bubble.querySelector('.word-back').listeners.click();
+  const back = bubble.querySelector('.word-back');
+  assert.equal(shadow.activeElement, back, 'opening details moves focus to the back button');
+  back.listeners.click();
   assert.equal(bubble.classList.contains('word-detail-open'), false);
   assert.equal(bubble.querySelector('.hover-sense'), null);
+  assert.equal(shadow.activeElement, bubble.querySelector('.word-detail-button'), 'going back restores focus');
   known = bubble.querySelector('.known-status');
   saved = bubble.querySelector('.saved-word-button');
   const pronunciation = bubble.querySelector('.pronunciation');
@@ -999,6 +1016,8 @@ test('selected word card saves with the heart and toggles known status separatel
   assert.equal(storageChanges.at(-1).knownWords[0], 'minutes');
   assert.equal(known.title, 'Đã biết');
   const deckSelect = bubble.querySelector('.word-deck-select');
+  documentListeners.keyup({ key: 'ArrowRight', composedPath: () => [deckSelect, bubble, shadow, root.children[0]] });
+  assert.equal(bubble.classList.contains('open'), true, 'keyboard interaction inside the card keeps it open');
   deckSelect.value = 'Travel';
   deckSelect.listeners.change();
   assert.equal(
@@ -1114,6 +1133,10 @@ test('selected word card saves with the heart and toggles known status separatel
     count,
     'over-limit selections are ignored',
   );
+  documentListeners.keydown({ key: 'Escape', defaultPrevented: true });
+  assert.equal(bubble.classList.contains('open'), true, 'the page can consume Escape');
+  documentListeners.keydown({ key: 'Escape' });
+  assert.equal(bubble.classList.contains('open'), false, 'unhandled Escape closes the card');
 });
 
 test('manual selection mode shows a Lingora button before opening the lookup card', async () => {
@@ -1219,6 +1242,7 @@ test('manual selection mode shows a Lingora button before opening the lookup car
     },
   };
   const messages = [];
+  let receiveMessage;
   const chrome = {
     storage: {
       sync: { get: (defaults, callback) => callback({ ...defaults, autoTranslateSelection: false }) },
@@ -1226,7 +1250,7 @@ test('manual selection mode shows a Lingora button before opening the lookup car
     },
     runtime: {
       getURL: (path) => `chrome-extension://test/${path}`,
-      onMessage: { addListener: () => {} },
+      onMessage: { addListener: (listener) => (receiveMessage = listener) },
       sendMessage: (message, callback) => {
         messages.push(message);
         if (message.type === 'get-highlight-words') callback({ words: [] });
@@ -1260,6 +1284,9 @@ test('manual selection mode shows a Lingora button before opening the lookup car
       },
     },
   };
+  let deferSelection = false;
+  let timerId = 0;
+  const deferredSelections = new Map<number, () => void>();
   runInNewContext(readExtension('web-content.js'), {
     window,
     document,
@@ -1271,7 +1298,12 @@ test('manual selection mode shows a Lingora button before opening the lookup car
       observe() {}
     },
     requestAnimationFrame: (callback) => callback(),
-    setTimeout: (callback) => callback(),
+    setTimeout: (callback, delay) => {
+      if (!deferSelection || delay !== 0) return callback();
+      deferredSelections.set(++timerId, callback);
+      return timerId;
+    },
+    clearTimeout: (id) => deferredSelections.delete(id),
     innerWidth: 1200,
     innerHeight: 800,
   });
@@ -1306,6 +1338,10 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   bubble.querySelector('.word-detail-button').listeners.click();
   assert.equal(bubble.querySelector('.hover-sense').textContent, 'adj.Not obvious or easy to notice.');
   bubble.querySelector('.word-back').listeners.click();
+  bubble.getBoundingClientRect = () => ({ left: 940, top: 580, width: 380, height: 300 });
+  windowListeners.resize();
+  assert.equal(bubble.style.left, '808px', 'resize keeps the card inside the right margin');
+  assert.equal(bubble.style.top, '488px', 'resize keeps the card inside the bottom margin');
   const mark = {
     textContent: 'subtle',
     parentElement: paragraph,
@@ -1335,6 +1371,24 @@ test('manual selection mode shows a Lingora button before opening the lookup car
 
   documentListeners.mousedown({ composedPath: () => [paragraph, document] });
   assert.equal(bubble.classList.contains('open'), false, 'clicking outside should close the card');
+
+  deferSelection = true;
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  assert.equal(deferredSelections.size, 1);
+  receiveMessage(
+    {
+      type: 'open-word-card',
+      word: 'subtle',
+      context: 'A subtle difference.',
+      rect: { left: 100, top: 100, bottom: 120, width: 50 },
+    },
+    {},
+    () => {},
+  );
+  for (const checkSelection of deferredSelections.values()) checkSelection();
+  deferSelection = false;
+  assert.equal(bubble.classList.contains('open'), true, 'a queued page selection must not dismiss the caption lookup');
+  assert.equal(bubble.querySelector('.hover-word').textContent, 'subtle');
 
   selectedText = 'subtle';
   documentListeners.mouseup({ composedPath: () => [paragraph] });

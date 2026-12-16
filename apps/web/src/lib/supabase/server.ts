@@ -22,7 +22,12 @@ export async function userClient(request: Request) {
   const token = match[1];
   const verifier = authClient();
   const { data, error } = await verifier.auth.getUser(token);
-  if (error || !data.user) return null;
+  if (error) {
+    if (error.status === 400 || error.status === 401 || error.status === 403 || error.status === 404) return null;
+    // Protected handlers return 503 for upstream failures so clients keep their session.
+    throw new Error('Authentication service unavailable');
+  }
+  if (!data.user) return null;
   const { url, key } = configuration();
   const database = createClient<Database>(url, key, {
     global: { headers: { Authorization: `Bearer ${token}` } },

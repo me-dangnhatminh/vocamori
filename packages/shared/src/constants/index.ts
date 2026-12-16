@@ -95,6 +95,23 @@ export const SUPPORTED_LANGUAGES = [
 
 export type SupportedLanguageCode = (typeof SUPPORTED_LANGUAGES)[number]['code'];
 
+export type SelectableLanguageCode = 'en' | 'vi';
+
+export function isSelectableLanguageCode(value: unknown): value is SelectableLanguageCode {
+  return value === 'en' || value === 'vi';
+}
+
+export const SELECTABLE_LANGUAGES = SUPPORTED_LANGUAGES.filter((language) => isSelectableLanguageCode(language.code));
+
+/** Keep the saved value available for display alongside the current choices. */
+export function getLanguageOptions(currentValue?: string): readonly (typeof SUPPORTED_LANGUAGES)[number][] {
+  const saved =
+    currentValue && !isSelectableLanguageCode(currentValue)
+      ? SUPPORTED_LANGUAGES.find((language) => language.code === currentValue)
+      : undefined;
+  return saved ? [saved, ...SELECTABLE_LANGUAGES] : SELECTABLE_LANGUAGES;
+}
+
 export const SUPPORTED_LANGUAGE_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((language) => language.code));
 
 export function isSupportedLanguageCode(value: unknown): value is SupportedLanguageCode {

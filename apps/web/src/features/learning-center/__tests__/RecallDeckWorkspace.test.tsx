@@ -7,6 +7,10 @@ const dependencies = vi.hoisted(() => ({
   getAccessToken: vi.fn(async () => 'token'),
   replace: vi.fn(),
   updatePreferences: vi.fn(async () => {}),
+  pendingWordIds: new Set<string>(),
+  stage: vi.fn(async (_kind: string, id: string) => {
+    dependencies.pendingWordIds.add(id);
+  }),
   user: { id: 'user-1', email: 'learner@example.test' },
   uiLanguage: 'en' as 'en' | 'vi',
   preferences: { activeDeck: 'My words', sourceLanguage: 'en', targetLanguage: 'vi', translationEngine: 'google' },
@@ -25,7 +29,11 @@ vi.mock('../LearningCenterContext', () => ({
   }),
 }));
 vi.mock('../../vocabulary/UndoDeletionProvider', () => ({
-  useUndoDeletion: () => ({ isPending: () => false, stage: vi.fn(), prepareWordSave: vi.fn() }),
+  useUndoDeletion: () => ({
+    isPending: (kind: string, id: string) => kind === 'words' && dependencies.pendingWordIds.has(id),
+    stage: dependencies.stage,
+    prepareWordSave: vi.fn(),
+  }),
 }));
 
 function respond(data: unknown, status = 200) {
@@ -36,6 +44,10 @@ function respond(data: unknown, status = 200) {
 
 beforeEach(() => {
   dependencies.uiLanguage = 'en';
+  dependencies.preferences.sourceLanguage = 'en';
+  dependencies.preferences.targetLanguage = 'vi';
+  dependencies.pendingWordIds.clear();
+  dependencies.stage.mockClear();
   window.history.replaceState(null, '', '/learning/vocab');
   window.localStorage.clear();
   Object.defineProperty(navigator, 'locks', {
@@ -99,6 +111,83 @@ describe('Recall Deck workspace', () => {
     expect(screen.getByRole('button', { name: 'Delete Deck: Travel' })).toBeEnabled();
   });
 
+  it('starts a new vocabulary entry with English and Vietnamese when saved preferences are outside the pair', async () => {
+    dependencies.preferences.sourceLanguage = 'ja';
+    dependencies.preferences.targetLanguage = 'en';
+    render(<RecallDeckWorkspace />);
+    await userEvent.click(await screen.findByRole('button', { name: 'My words' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add Vocab' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const source = dialog.getByRole<HTMLSelectElement>('combobox', { name: 'Source language' });
+    const target = dialog.getByRole<HTMLSelectElement>('combobox', { name: 'Translate to' });
+    expect(source).toHaveValue('vi');
+    expect(target).toHaveValue('en');
+    for (const select of [source, target]) {
+      expect(
+        Array.from(select.options)
+          .map((option) => option.value)
+          .sort(),
+      ).toEqual(['en', 'vi']);
+    }
+    await userEvent.selectOptions(source, 'en');
+    expect(target).toHaveValue('vi');
+  });
+
+  it('keeps the saved language pair when editing unrelated vocabulary fields', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    const word = {
+      id: '11111111-1111-4111-8111-111111111111',
+      word: '猫',
+      translation: 'chat',
+      context: '',
+      deck: 'My words',
+      savedAt: 1,
+      sourceLanguage: 'ja',
+      targetLanguage: 'fr',
+    };
+    vi.mocked(fetch).mockImplementation((input, options) => {
+      const path = String(input);
+      if (path === `/api/words/${word.id}` && options?.method === 'PATCH') return respond({ ok: true, word });
+      if (path.startsWith('/api/words?')) return respond({ words: [word], nextCursor: null });
+      return fallback(input, options);
+    });
+
+    render(<RecallDeckWorkspace />);
+    await userEvent.click(await screen.findByRole('button', { name: 'My words' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit 猫' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const source = dialog.getByRole<HTMLSelectElement>('combobox', { name: 'Source language' });
+    const target = dialog.getByRole<HTMLSelectElement>('combobox', { name: 'Translate to' });
+    for (const [select, saved] of [
+      [source, 'ja'],
+      [target, 'fr'],
+    ] as const) {
+      expect(select).toHaveValue(saved);
+      expect(select.selectedOptions[0]).toBeDisabled();
+      expect(select.selectedOptions[0]).not.toBeVisible();
+    }
+
+    const translation = dialog.getByRole('textbox', { name: /Meaning \/ Translation/ });
+    await userEvent.clear(translation);
+    await userEvent.type(translation, 'le chat');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        `/api/words/${word.id}`,
+        expect.objectContaining({ method: 'PATCH', body: expect.any(String) }),
+      ),
+    );
+    const update = vi
+      .mocked(fetch)
+      .mock.calls.find(([path, options]) => path === `/api/words/${word.id}` && options?.method === 'PATCH');
+    expect(JSON.parse(String(update?.[1]?.body))).toMatchObject({
+      sourceLanguage: 'ja',
+      targetLanguage: 'fr',
+      translation: 'le chat',
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('filters Decks using the search field', async () => {
     render(<RecallDeckWorkspace />);
     await screen.findByRole('button', { name: 'Travel' });
@@ -143,6 +232,69 @@ describe('Recall Deck workspace', () => {
       expect.stringContaining('/api/reviews?limit=30&deck=My+words'),
       expect.any(Object),
     );
+  });
+
+  function mockLargeDeck() {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    const words = ['first word', 'second word', 'matching word'].map((word, index) => ({
+      id: `word-${index}`,
+      word,
+      deck: 'My words',
+      translation: `meaning ${index}`,
+      context: '',
+      savedAt: 100 - index,
+    }));
+    vi.mocked(fetch).mockImplementation((input, options) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/decks') return respond({ decks: [{ name: 'My words', wordCount: 103 }] });
+      if (url.pathname === '/api/words') {
+        return url.searchParams.get('q')
+          ? respond({ words: [words[2]], nextCursor: null })
+          : respond({ words: words.slice(0, 2), nextCursor: 'more-words' });
+      }
+      return fallback(input, options);
+    });
+  }
+
+  it('keeps the Deck total and explains partial progress after a filtered page ends', async () => {
+    mockLargeDeck();
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'My words' }));
+    expect(screen.getByText('103 Vocab')).toBeVisible();
+    expect(within(screen.getByRole('tabpanel')).getByText('103')).toBeVisible();
+    expect(screen.getAllByText(/2 of 103 words loaded/).length).toBeGreaterThan(0);
+
+    await user.type(screen.getByRole('textbox', { name: 'Search vocabulary' }), 'matching');
+    await screen.findByText('matching word');
+    expect(screen.getByText('103 Vocab')).toBeVisible();
+    expect(screen.getAllByText(/3 of 103 words loaded/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Load more words' })).not.toBeInTheDocument();
+  });
+
+  it('adjusts the paginated Deck total through staging, undo, and commit', async () => {
+    mockLargeDeck();
+    const user = userEvent.setup();
+    const { rerender } = render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'My words' }));
+    const deleteButton = () => screen.getByRole('button', { name: 'Delete first word' });
+
+    await user.click(deleteButton());
+    expect(screen.getByText('102 Vocab')).toBeVisible();
+    expect(screen.getAllByText(/1 of 102 words loaded/).length).toBeGreaterThan(0);
+    dependencies.pendingWordIds.clear();
+    rerender(<RecallDeckWorkspace />);
+    expect(screen.getByText('103 Vocab')).toBeVisible();
+
+    await user.click(deleteButton());
+    await act(async () => {
+      dependencies.pendingWordIds.clear();
+      const committed = { owner: dependencies.user.id, kind: 'words', id: 'word-0' };
+      window.dispatchEvent(new CustomEvent('lingora-deletion-committed', { detail: committed }));
+      window.dispatchEvent(new CustomEvent('lingora-deletion-committed', { detail: committed }));
+    });
+    expect(screen.getByText('102 Vocab')).toBeVisible();
+    expect(screen.queryByText('first word')).not.toBeInTheDocument();
   });
 
   it('includes due words from later server pages in the all-due session', async () => {

@@ -1,16 +1,29 @@
 import { apiRequest } from '../auth/session';
-import { STORAGE_KEYS, readLocal, withSyncQueueMutation, writeLocal } from '../../platform/storage';
+import {
+  MAX_PENDING_SENTENCES,
+  SENTENCE_QUEUE_FULL,
+  STORAGE_KEYS,
+  readLocal,
+  withSyncQueueMutation,
+  writeLocal,
+} from '../../platform/storage';
 import { quarantineRejected } from './rejected-sync';
 import {
   isRecord,
   isSupportedLanguageCode,
   type DataRecord,
   type PendingSentence,
+  type RejectedSyncItem,
   type Session,
 } from '@lingora/shared';
 
 const YOUTUBE_WATCH = /^https:\/\/www\.youtube\.com\/watch(?:\?|$)/;
-const MAX_PENDING_SENTENCES = 500;
+
+interface SentenceQueue extends Record<string, unknown> {
+  session?: Session;
+  pendingSentences?: PendingSentence[];
+  rejectedSyncItems?: RejectedSyncItem[];
+}
 
 function sentencePayload(message: DataRecord, sourceUrl: string, timestampMs: number | null) {
   const sourceText = typeof message.sourceText === 'string' ? message.sourceText.trim().normalize('NFC') : '';
@@ -43,14 +56,15 @@ function sentencePayload(message: DataRecord, sourceUrl: string, timestampMs: nu
   };
 }
 
-async function queueSentence(sentence: PendingSentence): Promise<void> {
-  await withSyncQueueMutation(async () => {
-    const { pendingSentences = [] } = await readLocal<{ pendingSentences?: PendingSentence[] }>({
+async function queueSentence(sentence: PendingSentence): Promise<boolean> {
+  return withSyncQueueMutation(async () => {
+    const { pendingSentences = [] } = await readLocal<SentenceQueue>({
       [STORAGE_KEYS.pendingSentences]: [],
     });
     const entries = Array.isArray(pendingSentences) ? pendingSentences : [];
-    const next = [sentence, ...entries.filter((item) => item.clientMutationId !== sentence.clientMutationId)];
-    await writeLocal({ [STORAGE_KEYS.pendingSentences]: next.slice(0, MAX_PENDING_SENTENCES) });
+    if (entries.length >= MAX_PENDING_SENTENCES) return false;
+    await writeLocal({ [STORAGE_KEYS.pendingSentences]: [sentence, ...entries] });
+    return true;
   });
 }
 
@@ -68,19 +82,23 @@ async function removeSyncedSentence(sentence: PendingSentence): Promise<void> {
   });
 }
 
-async function pendingSentencesForSession(session?: Session): Promise<PendingSentence[]> {
-  const { pendingSentences = [] } = await readLocal<{ pendingSentences?: PendingSentence[] }>({
-    [STORAGE_KEYS.pendingSentences]: [],
+export async function syncPendingSentences(expectedOwner?: string): Promise<number> {
+  const snapshot = await withSyncQueueMutation(async () => {
+    const { session, pendingSentences = [] } = await readLocal<SentenceQueue>([
+      STORAGE_KEYS.session,
+      STORAGE_KEYS.pendingSentences,
+    ]);
+    if (!session || (expectedOwner && expectedOwner !== session.userId)) return null;
+    const entries = Array.isArray(pendingSentences) ? pendingSentences : [];
+    // Assign signed-out saves before upload so an interrupted request stays with this account.
+    const claimed = entries.map((item) => (item.ownerId ? item : { ...item, ownerId: session.userId }));
+    if (claimed.some((item, index) => item !== entries[index])) {
+      await writeLocal({ [STORAGE_KEYS.pendingSentences]: claimed });
+    }
+    return { ownerId: session.userId, pending: claimed.filter((item) => item.ownerId === session.userId) };
   });
-  return Array.isArray(pendingSentences)
-    ? pendingSentences.filter((item) => !item.ownerId || item.ownerId === session?.userId)
-    : [];
-}
-
-export async function syncPendingSentences(): Promise<number> {
-  const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
-  if (!session) return 0;
-  const pending = await pendingSentencesForSession(session);
+  if (!snapshot) return 0;
+  const { ownerId, pending } = snapshot;
   let synced = 0;
   for (const sentence of pending) {
     try {
@@ -100,11 +118,11 @@ export async function syncPendingSentences(): Promise<number> {
         },
         true,
         undefined,
-        session.userId,
+        ownerId,
       );
     } catch (error) {
       if (!isRecord(error) || error.status !== 400) throw error;
-      await quarantineRejected('sentence', session.userId, sentence as unknown as DataRecord, 'Invalid sentence');
+      await quarantineRejected('sentence', ownerId, sentence as unknown as DataRecord, 'Invalid sentence');
       continue;
     }
     await removeSyncedSentence(sentence);
@@ -119,25 +137,43 @@ async function saveSentence(
   timestampMs: number | null,
 ): Promise<DataRecord> {
   const payload = sentencePayload(message, pageUrlFromSender(sender), timestampMs);
-  const { session } = await readLocal<{ session?: Session }>(STORAGE_KEYS.session);
+  const { session } = await readLocal<SentenceQueue>(STORAGE_KEYS.session);
   const sentence: PendingSentence = {
     ...payload,
     savedAt: Date.now(),
     ownerId: session?.userId || null,
   };
-  await queueSentence(sentence);
-
-  if (!session) return { saved: true, pending: true };
-  try {
-    await syncPendingSentences();
-    const remaining = await pendingSentencesForSession(session);
-    return {
-      saved: true,
-      pending: remaining.some((item) => item.clientMutationId === sentence.clientMutationId),
-    };
-  } catch {
-    return { saved: true, pending: true };
+  if (!(await queueSentence(sentence))) {
+    if (!session) throw new Error(SENTENCE_QUEUE_FULL);
+    // A signed-in learner may have reconnected with a full queue.
+    await syncPendingSentences(session.userId).catch(() => {});
+    if (!(await queueSentence(sentence))) throw new Error(SENTENCE_QUEUE_FULL);
   }
+  if (!session) return { saved: true, pending: true };
+  await syncPendingSentences(session.userId).catch(() => {});
+  const state = await readLocal<SentenceQueue>([
+    STORAGE_KEYS.session,
+    STORAGE_KEYS.pendingSentences,
+    STORAGE_KEYS.rejectedSyncItems,
+  ]);
+  if (state.session?.userId !== session.userId) throw new Error('Account changed');
+  if (
+    Array.isArray(state.rejectedSyncItems) &&
+    state.rejectedSyncItems.some(
+      (entry) =>
+        entry?.kind === 'sentence' &&
+        entry.ownerId === session.userId &&
+        entry.item?.clientMutationId === sentence.clientMutationId,
+    )
+  ) {
+    throw new Error('This sentence could not be saved. Inspect sync errors to repair it.');
+  }
+  return {
+    saved: true,
+    pending:
+      Array.isArray(state.pendingSentences) &&
+      state.pendingSentences.some((item) => item.clientMutationId === sentence.clientMutationId),
+  };
 }
 
 function pageUrlFromSender(sender: { tab?: { url?: string } }): string {

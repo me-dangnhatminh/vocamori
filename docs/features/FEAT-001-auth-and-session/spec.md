@@ -4,8 +4,8 @@ title: Authentication & Cross-Context Session Management
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.1
-last_reviewed: 2026-12-13
+version: 1.0.2
+last_reviewed: 2026-12-14
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -94,6 +94,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - **Offline Sign-Out**: Web and Extension clear their local sessions even if remote sign-out fails. If the linked Extension is unreachable, Web stores only the non-secret session ID and retries on the next Web page load or focus. The background checks both owner and session ID before clearing; a newer login is retained.
 - **Pending Sign-Out**: Web clears local credentials immediately, disables duplicate sign-out actions and shows a localized pending label while remote revocation or bridge coordination completes. Standalone remote sign-out times out after six seconds.
 - **Transient Auth Service Outage during Refresh**: If `refreshSession` fails with a status other than `400`/`401` (or throws a network error), `/api/auth/session` returns `503 { error: "Authentication service unavailable" }`, and the client keeps its stored session for later retry (`shouldClearStoredSession(503) === false`).
+- **Transient Auth Service Outage during Access Token Verification**: A protected API returns its existing `503` response when Supabase Auth is unavailable or briefly rate-limits verification. The Extension keeps its stored session for retry. A definitive token rejection still returns `401`.
 
 ## 12. Edge Cases
 
@@ -111,6 +112,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - **`AC-001-01` (`observed`)**: **Given** an unauthenticated user submitting an email without `@` or a password shorter than 6 characters to `POST /api/auth/session`, **When** `handleSessionRequest` processes the payload, **Then** it returns HTTP `400` with `{ error: "Enter a valid email and password (at least 6 characters)" }` without calling Supabase Auth.
 - **`AC-001-02` (`observed`)**: **Given** a stored session whose `expiresAt` is within 60 seconds of current time, **When** `sessionNeedsRefresh(session)` or `apiRequest(..., true)` runs, **Then** it requests `{ action: "refresh", refreshToken }` from `POST /api/auth/session` before issuing the protected API request.
 - **`AC-001-03` (`observed`)**: **Given** a refresh request where Supabase Auth is unreachable or returns a `5xx` error, **When** `handleSessionRequest` catches the failure, **Then** it returns HTTP `503` `{ error: "Authentication service unavailable" }` and `shouldClearStoredSession(503)` returns `false` so the client session is not wiped.
+- **`AC-001-10` (`observed`)**: **Given** a protected API request with a bearer token, **When** the Supabase verifier returns a transient error or throttling, **Then** the endpoint returns HTTP `503` so the Extension can retry with the stored session. If verification definitively rejects the token, the endpoint returns HTTP `401`.
 - **`AC-001-04` (`observed`)**: **Given** ownerless words, **When** a user signs in, **Then** the words remain local until that user chooses import; owned queues cannot be imported into a different account.
 - **`AC-001-05` (`observed`)**: **Given** a bridge message from an unrelated origin, a subframe, or another extension, **When** the background receives it, **Then** it rejects the request without exposing a session.
 
@@ -148,6 +150,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - `apps/ext/tests/popup-accessibility.test.ts` checks Popup field labels, tab semantics, roving focus and arrow/Home/End navigation. `apps/ext/tests/modal-focus.test.ts` exercises the shared dialog focus handler; Chromium interaction checks verified Web keyboard opening, initial email focus, password visibility, Escape dismissal, and focus restoration in English and Vietnamese.
 - `apps/ext/tests/learning-center-api.test.ts` (`"auth validates credentials and handles sign-in, sign-up and sign-out"`)
 - `apps/ext/tests/learning-center.test.ts` (`"stored session validation and expiry refresh are deterministic"`, `"auth refresh distinguishes expired tokens from upstream outages"`)
+- [Protected API session verification](../../../apps/web/src/features/auth/__tests__/verification.test.ts) covers definitive rejection and transient or throttled verification at the Decks HTTP route.
+- A production build with a disposable local Supabase account returned `200` for a verified Decks request, `503` during a controlled Auth outage, and `200` when the same token was retried after recovery. Missing and rejected credentials returned `401`.
 - `apps/ext/tests/extension.test.ts` (`"offline words and sentences sync after sign-in without importing another account's queue"`)
 - `apps/ext/tests/auth-bridge.test.ts` (queued sign-out, session replacement races and account isolation)
 - `apps/ext/tests/src-architecture.test.ts` (`"dynamic vocabulary IDs remain asynchronous and the account check stays server-side"`)

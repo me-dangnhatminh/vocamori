@@ -1,12 +1,12 @@
 import {
   DEFAULT_PREFERENCES,
-  SUPPORTED_LANGUAGES,
+  SELECTABLE_LANGUAGES,
   TRANSLATION_ENGINE_CATALOG,
   type TranslationEngineId,
 } from '@lingora/shared';
 import type { ReactNode } from 'react';
 
-const sourceOptions = [...SUPPORTED_LANGUAGES].sort(
+const sourceOptions = [...SELECTABLE_LANGUAGES].sort(
   (left, right) =>
     Number(right.code === DEFAULT_PREFERENCES.sourceLanguage) -
     Number(left.code === DEFAULT_PREFERENCES.sourceLanguage),
@@ -106,7 +106,7 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
         <label className="language-row" htmlFor="language">
           <span>{'Translate to'}</span>
           <select id="language">
-            {SUPPORTED_LANGUAGES.map((item) => (
+            {SELECTABLE_LANGUAGES.map((item) => (
               <option key={item.code} value={item.code}>
                 {item.label}
               </option>

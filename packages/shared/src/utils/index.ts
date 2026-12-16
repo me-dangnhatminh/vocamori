@@ -36,13 +36,21 @@ export function formatPaginationCursor(savedAtIso: string, id: string): string {
 export function parsePaginationCursor(raw: string): { savedAtIso: string; id: string } | null {
   const parts = raw.split('|');
   if (parts.length !== 2) return null;
-  const [savedAtIso, id] = parts;
+  const [savedAtIso = '', id = ''] = parts;
+  const timestamp = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-](\d{2}):\d{2})$/.exec(savedAtIso);
   if (
-    !savedAtIso ||
-    !id ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(savedAtIso) ||
+    !timestamp ||
     !Number.isFinite(Date.parse(savedAtIso)) ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  )
+    return null;
+
+  const [, calendarDate = '', offsetHours = '00'] = timestamp;
+  // Date.parse can normalize impossible dates and accept offsets PostgreSQL rejects.
+  if (
+    calendarDate.startsWith('0000-') ||
+    new Date(`${calendarDate}T00:00:00Z`).getUTCDate() !== Number(calendarDate.slice(-2)) ||
+    Number(offsetHours) > 15
   )
     return null;
   return { savedAtIso, id };

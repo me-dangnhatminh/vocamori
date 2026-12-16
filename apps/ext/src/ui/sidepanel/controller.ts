@@ -8,10 +8,12 @@ import { changedPreferences, readPreferences, writePreferencePatch } from '../..
 import { mountPractice } from './practice';
 import { lookupWord, type WordLookup } from '../../features/dictionary/client';
 import { createUiLocalizer } from '../localize';
+import { selectSavedLanguage } from '../language-select';
 import { mountUndoNotices } from '../undo-notices';
 import { bindVocabularyExport } from '../../features/vocabulary/export';
 import { createStorageQuotaWarning } from './storage-quota';
 import { initialVocabularyFilters, type VocabularyFilters, type VocabularyScope } from './filters';
+import { createHighlightPreviewContrast } from './highlight-preview';
 import {
   errorMessage,
   vocabularyIdentity,
@@ -22,6 +24,7 @@ import {
   DEFAULT_PREFERENCES,
   TRANSLATION_ENGINE_SHORT_LABELS,
   HIGHLIGHT_STYLE_LABELS,
+  isSelectableLanguageCode,
   normalizeDomain,
   siteAllowed as domainAllowed,
   wordKey as key,
@@ -47,11 +50,28 @@ export function mountVocabulary({
   const localize = createUiLocalizer(document.body, '[data-vocabulary-react]');
   const $ = (selector: string): HTMLInputElement =>
     document.querySelector<HTMLInputElement>(selector) as HTMLInputElement;
+  const highlightPreview = $('#style-preview');
+  const highlightPreviewNote = $('#highlight-preview-note');
+  const updatePreviewContrast = createHighlightPreviewContrast(highlightPreview, $('#highlight-preview'));
+  const previewMedia = ['(prefers-color-scheme: dark)', '(forced-colors: active)'].map((query) => matchMedia(query));
+  const previewThemeObserver = new MutationObserver(refreshPreviewContrast);
+  previewThemeObserver.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  for (const media of previewMedia) media.addEventListener('change', refreshPreviewContrast);
+
+  function refreshPreviewContrast() {
+    if (highlightPreview.closest('[hidden]')) return;
+    highlightPreviewNote.hidden = !updatePreviewContrast();
+  }
+
   let settings = {
     ...DEFAULT_PREFERENCES,
     uiLanguage: resolveUiLanguage(undefined, typeof navigator === 'undefined' ? 'en' : navigator.language),
   };
   const ui = (text: string) => translateFixedUi(text, resolveUiLanguage(settings.uiLanguage));
+  const panelSecondary = document.querySelector<HTMLSelectElement>('#panel-subtitle-secondary-language');
+  const secondaryLanguageRow = panelSecondary?.closest('label');
+  const isAvailableSecondaryLanguage = (code: string) =>
+    isSelectableLanguageCode(code) && code !== settings.sourceLanguage && code !== settings.targetLanguage;
   const storageWarning = createStorageQuotaWarning(
     document.querySelector('#storage-quota-warning'),
     chrome.storage.local,
@@ -133,6 +153,7 @@ export function mountVocabulary({
     if (engines) engines.hidden = subviewName !== 'engines';
     highlights.hidden = subviewName !== 'highlights';
     access.hidden = subviewName !== 'access';
+    if (subviewName === 'highlights') refreshPreviewContrast();
     if (focus && subviewName) {
       document.querySelector<HTMLButtonElement>(`#subview-${subviewName} [data-back-settings]`)?.focus();
     }
@@ -531,8 +552,19 @@ export function mountVocabulary({
     if (panelSubSpeed && settings.subtitleSpeed) {
       panelSubSpeed.value = String(settings.subtitleSpeed);
     }
-    const panelSecondary = $('#panel-subtitle-secondary-language');
-    if (panelSecondary) panelSecondary.value = settings.subtitleSecondaryLanguage;
+    if (panelSecondary && secondaryLanguageRow) {
+      secondaryLanguageRow.hidden = settings.subtitleMode !== 'multilingual';
+      if (!secondaryLanguageRow.hidden) {
+        selectSavedLanguage(panelSecondary, settings.subtitleSecondaryLanguage, ui);
+        const options = Array.from(panelSecondary.options);
+        for (const option of options) {
+          const unavailable = !isAvailableSecondaryLanguage(option.value);
+          option.hidden = unavailable;
+          option.disabled = unavailable;
+        }
+        panelSecondary.disabled = options.every((option) => option.disabled);
+      }
+    }
     const menuEngineSummary = $('#menu-engine-summary');
     if (menuEngineSummary) {
       menuEngineSummary.textContent =
@@ -552,7 +584,8 @@ export function mountVocabulary({
     const color = settings.highlightColor;
     $('#highlight-color').value = color;
 
-    applyHighlightAppearance($('#style-preview'), style, color);
+    applyHighlightAppearance(highlightPreview, style, color);
+    refreshPreviewContrast();
 
     const blacklistRules = settings.siteRules?.blacklist || [];
     const whitelistRules = settings.siteRules?.whitelist || [];
@@ -1321,9 +1354,9 @@ export function mountVocabulary({
   }
   const panelSubMode = $('#panel-subtitle-mode');
   if (panelSubMode) {
-    panelSubMode.addEventListener('change', (event) =>
-      saveSettings({ subtitleMode: (event.target as HTMLInputElement).value }),
-    );
+    panelSubMode.addEventListener('change', () => {
+      if (panelSubMode.value !== 'multilingual') void saveSettings({ subtitleMode: panelSubMode.value });
+    });
   }
   const panelSubSpeed = $('#panel-subtitle-speed');
   if (panelSubSpeed) {
@@ -1331,12 +1364,12 @@ export function mountVocabulary({
       saveSettings({ subtitleSpeed: Number((event.target as HTMLInputElement).value) || 1.0 }),
     );
   }
-  const panelSecondary = $('#panel-subtitle-secondary-language');
-  if (panelSecondary) {
-    panelSecondary.addEventListener('change', (event) =>
-      saveSettings({ subtitleSecondaryLanguage: (event.target as HTMLInputElement).value }),
-    );
-  }
+  panelSecondary?.addEventListener('change', () => {
+    const value = panelSecondary.value;
+    if (settings.subtitleMode === 'multilingual' && isAvailableSecondaryLanguage(value)) {
+      void saveSettings({ subtitleSecondaryLanguage: value });
+    }
+  });
   document
     .querySelectorAll<HTMLElement>('input[name="site-mode"]')
     .forEach((input) =>
@@ -1456,6 +1489,8 @@ export function mountVocabulary({
       chrome.tabs.onActivated.removeListener(refreshPageWords);
       chrome.tabs.onUpdated.removeListener(onTabUpdated);
       unsubscribeStorage();
+      previewThemeObserver.disconnect();
+      for (const media of previewMedia) media.removeEventListener('change', refreshPreviewContrast);
       practice.dispose();
       undoNotices.dispose();
     },

@@ -11,8 +11,8 @@ export const metadata: Metadata = {
   title: 'Lingora — Learn from what you watch',
   description: 'Lingora brings bilingual subtitles, word lookup, and a vocabulary shelf to your browser.',
   icons: {
-    icon: '/assets/lingora-app-icon.png',
-    apple: '/assets/lingora-app-icon.png',
+    icon: { url: '/assets/lingora-app-icon.svg', type: 'image/svg+xml' },
+    apple: { url: '/assets/lingora-app-icon.png', sizes: '180x180', type: 'image/png' },
   },
 };
 

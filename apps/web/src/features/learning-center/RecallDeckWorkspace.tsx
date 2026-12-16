@@ -11,6 +11,8 @@ import {
   maskWordInContext,
   createUuidV4,
   formatPhonetic,
+  getLanguageOptions,
+  isSelectableLanguageCode,
   matchesSavedWordQuery,
   recallQueue,
   resolveSpeechLocale,
@@ -158,7 +160,12 @@ function RecallDeckWorkspaceContent() {
   const deckRequest = useRef<AbortController | null>(null);
   const [loadingMoreWords, setLoadingMoreWords] = useState(false);
   const [storedSentences, setSentences] = useState<SavedSentence[]>([]);
-  const words = storedWords.filter((word) => !undoDeletion.isPending('words', word.id));
+  const pendingDeckCounts = new Map<string, number>();
+  const words = storedWords.filter((word) => {
+    if (!undoDeletion.isPending('words', word.id)) return true;
+    pendingDeckCounts.set(word.deck, (pendingDeckCounts.get(word.deck) ?? 0) + 1);
+    return false;
+  });
   const sentences = storedSentences.filter((sentence) => !undoDeletion.isPending('sentences', sentence.id));
   const [libraryTab, setLibraryTab] = useState<'decks' | 'sentences'>('decks');
   const [loading, setLoading] = useState(true);
@@ -175,6 +182,7 @@ function RecallDeckWorkspaceContent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const committedWordIds = useRef(new Set<string>());
   const [wordForNewDeck, setWordForNewDeck] = useState<SavedWord | null>(null);
   const [view, setView] = useState<View>('library');
   const [deckName, setDeckName] = useState('');
@@ -250,16 +258,34 @@ function RecallDeckWorkspaceContent() {
     };
   }, []);
 
+  const adjustDeckWordCount = useCallback((from: string, to?: string) => {
+    if (from === to) return;
+    setDecks((previous) =>
+      previous.map((deck) => {
+        if (deck.name === from) return { ...deck, wordCount: Math.max(0, deck.wordCount - 1) };
+        if (deck.name === to) return { ...deck, wordCount: deck.wordCount + 1 };
+        return deck;
+      }),
+    );
+  }, []);
+
   useEffect(() => {
     const onCommitted = (event: Event) => {
       const detail = (event as CustomEvent<{ owner: string; kind: string; id: string }>).detail;
       if (detail?.owner !== user?.id) return;
-      if (detail.kind === 'words') setWords((items) => items.filter((item) => item.id !== detail.id));
+      if (detail.kind === 'words') {
+        const deletedWord = storedWords.find((word) => word.id === detail.id);
+        if (deletedWord && !committedWordIds.current.has(detail.id)) {
+          committedWordIds.current.add(detail.id);
+          adjustDeckWordCount(deletedWord.deck);
+        }
+        setWords((items) => items.filter((item) => item.id !== detail.id));
+      }
       if (detail.kind === 'sentences') setSentences((items) => items.filter((item) => item.id !== detail.id));
     };
     window.addEventListener('lingora-deletion-committed', onCommitted);
     return () => window.removeEventListener('lingora-deletion-committed', onCommitted);
-  }, [user?.id]);
+  }, [adjustDeckWordCount, storedWords, user?.id]);
 
   useEffect(() => {
     const outside = (event: PointerEvent) => {
@@ -282,8 +308,16 @@ function RecallDeckWorkspaceContent() {
 
   useEffect(() => {
     if (!modal) {
-      setFormSourceLanguage(preferences.sourceLanguage);
-      setFormTargetLanguage(preferences.targetLanguage);
+      const { sourceLanguage, targetLanguage } = preferences;
+      const source = isSelectableLanguageCode(sourceLanguage) ? sourceLanguage : targetLanguage === 'en' ? 'vi' : 'en';
+      const target =
+        isSelectableLanguageCode(targetLanguage) && targetLanguage !== source
+          ? targetLanguage
+          : source === 'en'
+            ? 'vi'
+            : 'en';
+      setFormSourceLanguage(source);
+      setFormTargetLanguage(target);
       autoFillDirty.current = { translation: false, context: false, phonetic: false, partOfSpeech: false };
       setFormPhonetic('');
       setFormPartOfSpeech('');
@@ -611,6 +645,17 @@ function RecallDeckWorkspaceContent() {
   );
   const allCounts = wordCounts(words);
   const deckCounts = wordCounts(selectedWords);
+  function totalDeckWords(deck: Deck) {
+    const loadedCount = visibleDeckCounts.get(deck.name) ?? 0;
+    if (!wordsNextCursor) return loadedCount;
+    return Math.max(loadedCount, deck.wordCount - (pendingDeckCounts.get(deck.name) ?? 0));
+  }
+  const selectedDeck = decks.find((deck) => deck.name === deckName);
+  const deckWordCount = selectedDeck ? totalDeckWords(selectedDeck) : deckCounts.total;
+  const partialProgress =
+    deckCounts.total < deckWordCount
+      ? t(uiLanguage, 'recallLoadedProgress', { loaded: deckCounts.total, total: deckWordCount })
+      : '';
   const settings = deckSettings(settingsByDeck, deckName) || DEFAULT_RECALL_SETTINGS;
   const preview = useMemo(() => recallQueue(selectedWords, settings), [selectedWords, settings]);
   const customLimit =
@@ -1231,6 +1276,7 @@ function RecallDeckWorkspaceContent() {
     const result = (await response.json()) as { word?: SavedWord; error?: string };
     if (!response.ok || !result.word) throw new Error(result.error || ui('Unable to move this word.'));
     const updated = result.word;
+    adjustDeckWordCount(word.deck, updated.deck);
     setWords((previous) => previous.map((item) => (item.id === word.id ? updated : item)));
     setNotice(
       uiLanguage === 'vi'
@@ -1368,7 +1414,7 @@ function RecallDeckWorkspaceContent() {
     .filter((deck) => deck.name.toLocaleLowerCase().includes(deckSearch.toLocaleLowerCase()))
     .sort((a, b) =>
       deckSort === 'words'
-        ? (b.wordCount ?? visibleDeckCounts.get(b.name) ?? 0) - (a.wordCount ?? visibleDeckCounts.get(a.name) ?? 0)
+        ? totalDeckWords(b) - totalDeckWords(a)
         : deckSort === 'due'
           ? words.filter((word) => word.deck === b.name && isWordDue(word)).length -
             words.filter((word) => word.deck === a.name && isWordDue(word)).length
@@ -1724,7 +1770,7 @@ function RecallDeckWorkspaceContent() {
                               {deck.name}
                             </button>
                             <small>
-                              {wordsNextCursor ? (deck.wordCount ?? counts.total) : counts.total} {ui('Vocab')}
+                              {totalDeckWords(deck)} {ui('Vocab')}
                             </small>
                             {sameWord(deck.name, 'My words') && (
                               <span className="rd-deck-badge">
@@ -1869,7 +1915,7 @@ function RecallDeckWorkspaceContent() {
                       <span>{uiLanguage === 'vi' ? 'Đang dùng để lưu từ' : 'Save destination'}</span>
                     )}
                     <span>
-                      {deckCounts.total} {ui('Vocab')}
+                      {deckWordCount} {ui('Vocab')}
                     </span>
                     <span>{ui('Spaced Repetition')}</span>
                     <span>
@@ -1881,6 +1927,7 @@ function RecallDeckWorkspaceContent() {
                       {ui('% đã ôn ít nhất một lần')}
                     </span>
                   </div>
+                  {partialProgress && <p className="rd-setup-note">{partialProgress}</p>}
                   <div className="rd-queue">
                     <div>
                       <span>{ui('New')}</span>
@@ -2741,7 +2788,7 @@ function RecallDeckWorkspaceContent() {
                     </div>
                     <div className="rd-side-row">
                       <span>{ui('Total Vocab')}</span>
-                      <strong>{deckCounts.total}</strong>
+                      <strong>{deckWordCount}</strong>
                     </div>
                     <div className="rd-side-row">
                       <span>{ui('Đến hạn hôm nay')}</span>
@@ -2751,6 +2798,7 @@ function RecallDeckWorkspaceContent() {
                       <span>{ui('Deck đang chọn')}</span>
                       <strong>{deckName}</strong>
                     </div>
+                    {partialProgress && <p className="rd-setup-note">{partialProgress}</p>}
                     <hr />
                     <h3>{ui('Quick actions')}</h3>
                     <div className="rd-side-actions">
@@ -3054,7 +3102,7 @@ function RecallDeckWorkspaceContent() {
                     </div>
                     <div className="rd-side-row">
                       <span>{ui('Vocab')}</span>
-                      <strong>{deckCounts.total}</strong>
+                      <strong>{deckWordCount}</strong>
                     </div>
                     <div className="rd-side-row">
                       <span>{ui('Đã ôn')}</span>
@@ -3064,6 +3112,7 @@ function RecallDeckWorkspaceContent() {
                       <span>{ui('Đến hạn')}</span>
                       <strong>{deckCounts.due + deckCounts.learning}</strong>
                     </div>
+                    {partialProgress && <p className="rd-setup-note">{partialProgress}</p>}
                     <hr />
                     <div className="rd-side-actions">
                       <button
@@ -3247,15 +3296,19 @@ function RecallDeckWorkspaceContent() {
                           value={formSourceLanguage}
                           onChange={(event) => {
                             const next = event.target.value;
-                            if (next === formTargetLanguage) setFormTargetLanguage(formSourceLanguage);
+                            if (!isSelectableLanguageCode(next)) return;
+                            if (next === formTargetLanguage) setFormTargetLanguage(next === 'en' ? 'vi' : 'en');
                             setFormSourceLanguage(next);
                           }}
                         >
-                          {SUPPORTED_LANGUAGES.map((language) => (
-                            <option key={language.code} value={language.code}>
-                              {ui(language.label)}
-                            </option>
-                          ))}
+                          {getLanguageOptions(formSourceLanguage).map((language) => {
+                            const legacy = !isSelectableLanguageCode(language.code);
+                            return (
+                              <option key={language.code} value={language.code} disabled={legacy} hidden={legacy}>
+                                {ui(language.label)}
+                              </option>
+                            );
+                          })}
                         </select>
                       </label>
                       <label>
@@ -3265,15 +3318,19 @@ function RecallDeckWorkspaceContent() {
                           value={formTargetLanguage}
                           onChange={(event) => {
                             const next = event.target.value;
-                            if (next === formSourceLanguage) setFormSourceLanguage(formTargetLanguage);
+                            if (!isSelectableLanguageCode(next)) return;
+                            if (next === formSourceLanguage) setFormSourceLanguage(next === 'en' ? 'vi' : 'en');
                             setFormTargetLanguage(next);
                           }}
                         >
-                          {SUPPORTED_LANGUAGES.map((language) => (
-                            <option key={language.code} value={language.code}>
-                              {ui(language.label)}
-                            </option>
-                          ))}
+                          {getLanguageOptions(formTargetLanguage).map((language) => {
+                            const legacy = !isSelectableLanguageCode(language.code);
+                            return (
+                              <option key={language.code} value={language.code} disabled={legacy} hidden={legacy}>
+                                {ui(language.label)}
+                              </option>
+                            );
+                          })}
                         </select>
                       </label>
                     </div>

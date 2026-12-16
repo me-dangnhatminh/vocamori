@@ -32,6 +32,16 @@ function loadShared(subpath = 'src/index.ts') {
 
 const shared = loadShared('src/index.ts');
 
+test('pagination cursors preserve database precision and require a valid PostgreSQL timestamp', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const savedAtIso = '2024-02-29T12:00:00.123456+05:30';
+  assert.deepEqual(shared.parsePaginationCursor(shared.formatPaginationCursor(savedAtIso, id)), { savedAtIso, id });
+
+  for (const date of ['2026-02-30T12:00:00.123456Z', '2026-02-28T12:00:00+16:00', '0000-01-01T00:00:00Z']) {
+    assert.equal(shared.parsePaginationCursor(shared.formatPaginationCursor(date, id)), null, date);
+  }
+});
+
 test('save destinations include the default and match existing Deck casing and normalization', () => {
   const decks = shared.libraryDecks(['MY WORDS', 'Café', 'Empty deck'], []);
   assert.deepEqual(decks, ['My words', 'Café', 'Empty deck']);
@@ -125,6 +135,23 @@ test('2. Constants & Speech Locales: language catalog, translation engine normal
   assert.equal(shared.isSupportedLanguageCode('vi'), true);
   assert.equal(shared.isSupportedLanguageCode('JA'), true);
   assert.equal(shared.isSupportedLanguageCode('xx'), false);
+  assert.deepEqual(
+    shared.SELECTABLE_LANGUAGES.map(({ code }) => code),
+    ['vi', 'en'],
+  );
+  assert.equal(shared.isSelectableLanguageCode('ja'), false);
+  assert.deepEqual(
+    shared.getLanguageOptions('fr').map(({ code }) => code),
+    ['fr', 'vi', 'en'],
+  );
+  assert.deepEqual(
+    shared.getLanguageOptions('en').map(({ code }) => code),
+    ['vi', 'en'],
+  );
+  assert.deepEqual(
+    shared.getLanguageOptions('xx').map(({ code }) => code),
+    ['vi', 'en'],
+  );
 
   for (const lang of shared.SUPPORTED_LANGUAGES) {
     assert.match(shared.resolveSpeechLocale(lang.code), new RegExp(`^${lang.code}-`, 'i'));
@@ -194,6 +221,10 @@ test('5. Linguistics & CJK Support: lemmatization, page term matching, CJK capti
     '猫',
   ]);
   assert.deepEqual(shared.wordsOnPage(['日本語', '勉強', '本'], '私は日本語を勉強しています'), ['日本語', '勉強']);
+  assert.deepEqual(shared.wordsOnPage(['花', 'book', '本', '花'], '本。 Book. 花。'), ['花', 'book', '本', '花']);
+  assert.deepEqual(shared.wordsOnPage(['book', '本'], 'A book about reading.'), ['book']);
+  assert.deepEqual(shared.wordsOnPage(['C++', 'e-mail'], 'XC++ or C++builder; ée-mail or e-mail42.'), []);
+  assert.deepEqual(shared.wordsOnPage(['C++', 'e-mail'], 'I use C++ and e-mail.'), ['C++', 'e-mail']);
 
   // Caption segmentation (Latin vs CJK)
   const enSegments = shared.segmentCaptionTokens('Hello, world!', 'en');
@@ -490,10 +521,7 @@ test('8. Preferences Validation, Highlight Style & Site Rules', () => {
     assert.equal(shared.translateFixedUi(english, 'vi'), vietnamese);
     assert.equal(shared.translateFixedUi(vietnamese, 'en'), english);
   }
-  assert.equal(
-    shared.translateFixedUi('Song ngữ (2 dòng: Gốc + Dịch)', 'en'),
-    'Bilingual (2 lines: original + translation)',
-  );
+  assert.equal(shared.translateFixedUi('Song ngữ (2 dòng)', 'en'), 'Bilingual (2 lines)');
   assert.equal(shared.translateFixedUi('user-written content', 'vi'), 'user-written content');
   assert.deepEqual(shared.sanitizePreferenceSettings({ uiLanguage: 'vi' }), { uiLanguage: 'vi' });
   assert.equal(shared.sanitizePreferenceSettings({ uiLanguage: 'fr' }), null);

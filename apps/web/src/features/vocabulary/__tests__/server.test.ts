@@ -170,6 +170,45 @@ describe('vocabulary server API handlers', () => {
       expect(database.rpc).not.toHaveBeenCalled();
     });
 
+    it('preserves distinct lexical tuples containing colons in a word batch', async () => {
+      database.rpc.mockImplementation(async (name: string) => {
+        if (name === 'ensure_lexemes') {
+          return {
+            data: [
+              { language_code: 'en', lemma_key: 'a:b', part_of_speech: 'c', lexeme_id: 17 },
+              { language_code: 'en', lemma_key: 'a', part_of_speech: 'b:c', lexeme_id: 18 },
+            ],
+            error: null,
+          };
+        }
+        return { data: 2, error: null };
+      });
+
+      const response = await handleSaveWordsRequest(
+        request('https://lingora.test/api/words', 'POST', {
+          words: [
+            { word: 'form', lemma: 'a:b', partOfSpeech: 'c', translation: 'first' },
+            { word: 'form', lemma: 'a', partOfSpeech: 'b:c', translation: 'second' },
+          ],
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ saved: 2 });
+      expect(database.rpc).toHaveBeenNthCalledWith(1, 'ensure_lexemes', {
+        p_entries: [
+          { languageCode: 'en', lemma: 'a:b', form: 'form', partOfSpeech: 'c' },
+          { languageCode: 'en', lemma: 'a', form: 'form', partOfSpeech: 'b:c' },
+        ],
+      });
+      expect(database.rpc).toHaveBeenNthCalledWith(2, 'upsert_user_vocabs', {
+        p_rows: [
+          expect.objectContaining({ lexeme_id: 17, translation: 'first' }),
+          expect.objectContaining({ lexeme_id: 18, translation: 'second' }),
+        ],
+      });
+    });
+
     it('rejects an empty batch and a batch larger than 500', async () => {
       for (const words of [[], Array.from({ length: 501 }, () => ({ word: 'hello' }))]) {
         const response = await handleSaveWordsRequest(request('https://lingora.test/api/words', 'POST', { words }));
@@ -219,6 +258,7 @@ describe('vocabulary server API handlers', () => {
         'limit=1.5',
         'offset=-1',
         'cursor=bad',
+        `cursor=${encodeURIComponent(`2026-02-30T12:00:00.123456Z|${WORD_ID}`)}`,
         'status=unknown',
         'deck=%20',
       ]) {
@@ -226,6 +266,28 @@ describe('vocabulary server API handlers', () => {
         expect(response.status).toBe(400);
       }
       expect(database.from).not.toHaveBeenCalled();
+    });
+
+    it('paginates the owned Deck directly when there is no search or status filter', async () => {
+      const vocabQuery = queryBuilder({ data: [], error: null });
+      database.from.mockReturnValue(vocabQuery);
+      const cursor = encodeURIComponent(`2026-11-20T10:00:00.123456Z|${WORD_ID}`);
+
+      const response = await handleListWordsRequest(
+        request(`https://lingora.test/api/words?deck=Travel&status=all&limit=10&cursor=${cursor}`),
+      );
+
+      expect(response.status).toBe(200);
+      expect(database.rpc).not.toHaveBeenCalled();
+      expect(database.from).toHaveBeenCalledWith('vocabs');
+      expect(vocabQuery.eq).toHaveBeenCalledWith('user_id', USER_ID);
+      expect(vocabQuery.eq).toHaveBeenCalledWith('deck', 'Travel');
+      expect(vocabQuery.order).toHaveBeenNthCalledWith(1, 'saved_at', { ascending: false });
+      expect(vocabQuery.order).toHaveBeenNthCalledWith(2, 'id', { ascending: true });
+      expect(vocabQuery.or).toHaveBeenCalledWith(
+        `saved_at.lt.2026-11-20T10:00:00.123456Z,and(saved_at.eq.2026-11-20T10:00:00.123456Z,id.gt.${WORD_ID})`,
+      );
+      expect(vocabQuery.range).toHaveBeenCalledWith(0, 9);
     });
 
     it('maps stored vocabulary and lexeme metadata into the public response', async () => {

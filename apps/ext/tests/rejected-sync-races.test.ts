@@ -136,11 +136,11 @@ test('a stale word rejection cannot replace newer content with the same timestam
   assert.equal((h.state.rejectedSyncItems || []).length, 0);
 });
 
-test('concurrent sentence syncs quarantine one logical item once', async () => {
-  const state: Record<string, any> = {
-    session: { userId: 'reader', accessToken: 'token', refreshToken: 'refresh', expiresAt: 1000000 },
-    pendingSentences: [sentence],
-  };
+const readerSession = { userId: 'reader', accessToken: 'token', refreshToken: 'refresh', expiresAt: 1000000 };
+const selection = { sourceText: 'New sentence', translatedText: 'Câu mới', sourceLanguage: 'en', targetLanguage: 'vi' };
+const selectionSender = { tab: { url: 'https://example.com/lesson' } };
+
+function sentenceHarness(state: Record<string, any>, fetch: typeof globalThis.fetch) {
   const area = {
     get: async (keys) =>
       typeof keys === 'string'
@@ -151,11 +151,7 @@ test('concurrent sentence syncs quarantine one logical item once', async () => {
     set: async (values) => Object.assign(state, values),
     remove: async () => {},
   };
-  let release,
-    nextId = 1;
-  const gate = new Promise<any>((resolve) => {
-    release = resolve;
-  });
+  let nextId = 1;
   const module = createModuleShim();
   class FixedDate extends Date {
     static now() {
@@ -172,15 +168,101 @@ test('concurrent sentence syncs quarantine one logical item once', async () => {
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}` },
     setTimeout: () => 0,
     clearTimeout: () => {},
-    fetch: async () => {
-      await gate;
-      return { ok: false, status: 400, json: async () => ({ error: 'Invalid sentence' }) };
-    },
+    fetch,
   });
-  const first = module.exports.syncPendingSentences();
-  const second = module.exports.syncPendingSentences();
+  return module.exports;
+}
+
+function backlog() {
+  return Array.from({ length: 500 }, (_, index) => ({
+    ...sentence,
+    clientMutationId: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`,
+    ownerId: index === 0 ? 'reader' : 'another-reader',
+  }));
+}
+
+test('a full sentence queue preserves every accepted save and rejects the new save', async () => {
+  const pendingSentences = backlog();
+  const state = { pendingSentences };
+  const api = sentenceHarness(state, async () => assert.fail('Signed-out save must stay on the device'));
+
+  await assert.rejects(api.saveSelectionSentence(selection, selectionSender), /sentence queue is full/i);
+  assert.deepEqual(state.pendingSentences, pendingSentences);
+});
+
+test('a full sentence queue can sync and accept a new save after reconnection', async () => {
+  const pendingSentences = backlog();
+  const state = { pendingSentences, session: readerSession };
+  const uploaded: string[] = [];
+  const api = sentenceHarness(state, async (_input, init) => {
+    uploaded.push(JSON.parse(String(init?.body)).sourceText);
+    return Response.json({ sentence: { id: 'saved' } });
+  });
+
+  const result = await api.saveSelectionSentence(selection, selectionSender);
+  assert.equal(result.pending, false);
+  assert.deepEqual(uploaded, [sentence.sourceText, selection.sourceText]);
+  assert.deepEqual(Array.from(state.pendingSentences), pendingSentences.slice(1));
+});
+
+test('a full sentence queue leaves a rejected sentence in the Inspector for later repair', async () => {
+  const h = harness(sentence, 'pendingSentences');
+  await h.api.quarantineRejected('sentence', 'reader', sentence, 'Invalid sentence');
+  const id = h.state.rejectedSyncItems[0].id;
+  const pendingSentences = backlog();
+  h.state.pendingSentences = pendingSentences;
+
+  await assert.rejects(
+    h.api.handleRejectedSync({ type: 'retry-rejected-sync', id }, h.sender),
+    /sentence queue is full/i,
+  );
+  assert.deepEqual(h.state.pendingSentences, pendingSentences);
+  assert.equal(h.state.rejectedSyncItems[0].id, id);
+});
+
+test('a sentence rejected during its initial save is available for repair and reports failure', async () => {
+  const state: Record<string, any> = { session: readerSession, pendingSentences: [] };
+  const api = sentenceHarness(state, async () => Response.json({ error: 'Invalid sentence' }, { status: 400 }));
+
+  await assert.rejects(api.saveSelectionSentence(selection, selectionSender), /inspect sync errors/i);
+  assert.equal(state.pendingSentences.length, 0);
+  assert.equal(state.rejectedSyncItems[0].ownerId, 'reader');
+  assert.equal(state.rejectedSyncItems[0].item.sourceText, selection.sourceText);
+});
+
+test('a signed-out sentence stays with the account that began syncing it after interrupted upload', async () => {
+  const state: Record<string, any> = { pendingSentences: [{ ...sentence, ownerId: null }], session: readerSession };
+  const uploaded: string[] = [];
+  const api = sentenceHarness(state, async (_input, init) => {
+    uploaded.push((init?.headers as Record<string, string>).Authorization);
+    if (uploaded.length === 1) throw new Error('Connection interrupted');
+    return Response.json({ sentence: { id: 'saved' } });
+  });
+
+  await assert.rejects(api.syncPendingSentences(), /connection interrupted/i);
+  assert.equal(state.pendingSentences[0].ownerId, 'reader');
+  state.session = { ...readerSession, userId: 'another-reader', accessToken: 'other-token' };
+  assert.equal(await api.syncPendingSentences(), 0);
+  state.session = readerSession;
+  assert.equal(await api.syncPendingSentences(), 1);
+  assert.deepEqual(uploaded, ['Bearer token', 'Bearer token']);
+  assert.equal(state.pendingSentences.length, 0);
+});
+
+test('concurrent sentence syncs quarantine one logical item once', async () => {
+  const state: Record<string, any> = { session: readerSession, pendingSentences: [sentence] };
+  let release: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const api = sentenceHarness(state, async () => {
+    await gate;
+    return Response.json({ error: 'Invalid sentence' }, { status: 400 });
+  });
+  const first = api.syncPendingSentences();
+  const second = api.syncPendingSentences();
   await new Promise<void>((resolve) => setImmediate(resolve));
-  release();
+  release!();
   await Promise.all([first, second]);
   assert.equal(state.rejectedSyncItems.length, 1);
   assert.equal(state.pendingSentences.length, 0);

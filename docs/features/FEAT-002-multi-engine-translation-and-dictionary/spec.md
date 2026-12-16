@@ -37,7 +37,7 @@ Provides multi-provider neural and LLM text translation (`POST /api/translate`),
 
 ## 3. Goal
 
-Ensure fast, resilient translation and word lookup across 11 languages without requiring end users to configure paid API keys, while supporting context-aware LLM translation (`siliconflow`) when authenticated.
+Ensure fast, resilient translation and word lookup without requiring end users to configure paid API keys. The interface focuses on English and Vietnamese. The translation service accepts the [supported language catalog](../../product/requirements.md#product-constraints) and supports context-aware LLM translation (`siliconflow`) when authenticated.
 
 ## 4. Actors and Permissions
 
@@ -122,6 +122,8 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 - **`AC-002-09` (`observed`)** Web translation provider requests share a 12-second budget that covers response-body reads. A disconnected caller stops the fallback chain. After a failed comparison, only untried providers are considered for fallback.
 - **`AC-002-10` (`observed`)** Dictionary lookup returns an empty entry after confirmed upstream misses. If an upstream failure prevented a definitive result, it returns HTTP 503.
+- **`AC-002-11` (`observed`)** Inactive Popup tab labels and the Controls tab glyphs meet the WCAG AA 4.5:1 text contrast threshold in both themes. The dictionary attribution link is underlined.
+- **`AC-002-12`** Given the Popup language controls or the landing caption example, when the learner opens a language list, the selectable options are English and Vietnamese. A saved Popup language outside this pair remains the current value until the learner chooses a replacement.
 
 ## 15. Related API/Data Contracts
 
@@ -148,6 +150,7 @@ Ensure fast, resilient translation and word lookup across 11 languages without r
 
 ## 18. Test References
 
+- [Chromium layout check](../../../scripts/testing/browser/test-audit-layout-browser.ts) verifies the inactive Popup tab contrast and dictionary attribution underline.
 - `packages/shared/tests/shared.test.ts` (Tests 2 & 5)
 - `apps/ext/tests/learning-center-api.test.ts` (`"anonymous translation cannot consume the server SiliconFlow key"`, `"authenticated translation can use the server SiliconFlow key"`)
 - `apps/ext/tests/learning-center-api.test.ts` (audio route's 120/121 request boundary and a simulated stalled upstream aborted after six seconds)
