@@ -1020,6 +1020,7 @@ function startCaptionFixture(caption = 'We learn together', savedSettings = {}, 
   const window: Record<string, any> = { addEventListener() {} };
   window.top = window;
   const location = { href: 'https://www.youtube.com/watch?v=abcdefghijk' };
+  let timeout = { callback: () => {}, ms: 0 };
   runInNewContext(script, {
     window,
     document,
@@ -1031,7 +1032,13 @@ function startCaptionFixture(caption = 'We learn together', savedSettings = {}, 
       observe() {}
     },
     requestAnimationFrame: (callback) => callback(),
-    setTimeout: () => 0,
+    setTimeout: (callback, ms) => {
+      timeout = { callback, ms };
+      return 1;
+    },
+    clearTimeout: () => {
+      timeout = { callback: () => {}, ms: 0 };
+    },
   });
   const host = player.children.find((child) => child.id === 'lingora-extension-root');
   const setCaption = (text, time) => {
@@ -1039,7 +1046,17 @@ function startCaptionFixture(caption = 'We learn together', savedSettings = {}, 
     video.currentTime = time;
     documentListeners['yt-player-updated']();
   };
-  return { host, messages, changes, video, storageListener, documentListeners, setCaption, location };
+  return {
+    clock: () => timeout,
+    host,
+    messages,
+    changes,
+    video,
+    storageListener,
+    documentListeners,
+    setCaption,
+    location,
+  };
 }
 
 test('YouTube CJK captions split into clickable words and preserve punctuation', () => {
@@ -1474,7 +1491,7 @@ test('Enter advances a past exercise in timestamp order and ignores held keys an
   assert.match(drawer.children[0].textContent, /00:42/);
 });
 
-test('CC is requested from the current YouTube player only after an explicit click', () => {
+test('CC remains manual until the watch identity and media are available', () => {
   const { host, video, documentListeners } = startCaptionFixture('');
   const player = host.parentElement;
   const cc = new Element('button');
@@ -1603,4 +1620,835 @@ test('CC actions respect the current player, disabled controls and previously ob
   location.href = 'https://www.youtube.com/watch?v=zyxwvutsrqp';
   retry.listeners.click();
   assert.deepEqual(toggles, ['true']);
+});
+
+test('unfinished YouTube drafts stay with the line and mode, and slow replay restores the chosen speed', () => {
+  const { host, video, setCaption, changes } = startCaptionFixture('Morning light', { subtitleSpeed: 1.25 });
+  const [, , hud, drawer] = host.shadowRoot.children;
+  let starts = 0;
+  video.play = () => {
+    starts++;
+  };
+  setCaption('Evening light', 21);
+  video.currentTime = 23;
+  hud.children[9].listeners.click();
+  const row = () => drawer.children[2].children[1];
+  row().children[1].listeners.click();
+  assert.equal(starts, 1);
+  assert.equal(video.currentTime, 12);
+  const exercise = () => drawer.children[1].children;
+  const draft = exercise()[1].children[0];
+  draft.value = 'Morning';
+  draft.listeners.input();
+  exercise()[3].children[4].listeners.click();
+  assert.ok(video.playbackRate < 1.25);
+  video.paused = true;
+  video.listeners.pause();
+  assert.equal(video.playbackRate, 1.25);
+  assert.equal(changes.length, 0);
+  hud.children[9].listeners.click();
+  assert.match(row().textContent, /Draft/);
+  row().children[2].listeners.click();
+  assert.equal(exercise()[1].children[0].value, '');
+  hud.children[9].listeners.click();
+  row().children[1].listeners.click();
+  assert.equal(exercise()[1].children[0].value, 'Morning');
+  const form = exercise()[1];
+  form.children[0].value = 'Morning lights';
+  form.listeners.submit({ preventDefault() {} });
+  assert.match(exercise()[2].textContent, /1 of 2 words correct/);
+  assert.match(exercise()[2].textContent, /lights → light/);
+  assert.equal(exercise()[2].children[1].children.length, 1);
+});
+
+test('YouTube saved lines filter and practice exit return to the original viewing position', () => {
+  const { host, video, setCaption, messages } = startCaptionFixture('The first line');
+  const [, , hud, drawer] = host.shadowRoot.children;
+  hud.children[10].listeners.click();
+  hud.children[10].listeners.click();
+  assert.equal(messages.filter((msg) => msg.type === 'save-caption-sentence').length, 1);
+  setCaption('Another line', 30);
+  video.currentTime = 32;
+  hud.children[9].listeners.click();
+  const stats = drawer.children[0].children[2];
+  stats.children[3].listeners.click();
+  const matches = drawer.children[2].children.filter((row) => !row.hidden);
+  assert.equal(matches.length, 1);
+  matches[0].children[1].listeners.click();
+  assert.equal(video.currentTime, 12);
+  const [, form, , actions] = drawer.children[1].children;
+  form.children[0].value = 'The first line';
+  form.listeners.submit({ preventDefault() {} });
+  assert.equal(actions.children[1].textContent, 'Continue watching');
+  actions.children[1].listeners.click();
+  assert.equal(video.currentTime, 32);
+});
+
+function voiceFixture() {
+  const script = buildSync({
+    stdin: {
+      contents: `import {createRecorder} from './src/content/youtube/recorder';globalThis.rec=createRecorder(()=> 'en',()=>{},()=>true)`,
+      resolveDir: resolve(root, 'apps/ext'),
+    },
+    bundle: true,
+    write: false,
+    format: 'iife',
+    platform: 'browser',
+  }).outputFiles[0].text;
+  let grants = 0,
+    stops = 0,
+    revoked = 0,
+    played = 0;
+  let expire: () => void;
+  let grant: (value: unknown) => void;
+  let deny: (error: Error) => void;
+  const devices = {
+    getUserMedia() {
+      grants++;
+      return new Promise((resolve, reject) => {
+        grant = resolve;
+        deny = reject;
+      });
+    },
+  };
+  const context: Record<string, any> = {
+    document: { createElement: (tag) => new Element(tag) },
+    navigator: { mediaDevices: devices },
+    URL: { createObjectURL: () => 'blob:local', revokeObjectURL: () => revoked++ },
+    Blob,
+    Audio: class {
+      src: string;
+      constructor(src: string) {
+        this.src = src;
+      }
+      async play() {
+        played++;
+      }
+      pause() {}
+    },
+    MediaRecorder: class {
+      state = 'inactive';
+      ondataavailable: (event: { data: Blob }) => void;
+      onstop: () => void;
+      stream: unknown;
+      constructor(stream: unknown) {
+        this.stream = stream;
+      }
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        queueMicrotask(() => {
+          this.ondataavailable({ data: new Blob(['audio']) });
+          this.onstop();
+        });
+      }
+    },
+    setTimeout: (fn, ms) => {
+      assert.equal(ms, 30000);
+      expire = fn;
+      return 1;
+    },
+    clearTimeout: () => {},
+  };
+  runInNewContext(script, context);
+  const rec = context.rec;
+  rec.panel.isConnected = true;
+  const [record, listen, status, compare] = rec.panel.children;
+  return {
+    rec,
+    record,
+    listen,
+    status,
+    compare,
+    grant: () => grant({ getTracks: () => [{ stop: () => stops++ }] }),
+    deny: () => deny(new Error('denied')),
+    expire: () => expire(),
+    counts: () => ({ grants, stops, revoked, played }),
+  };
+}
+
+test('Shadowing records only on a trusted action, stops at 30s and releases local playback on exit', async () => {
+  const voice = voiceFixture();
+  await voice.record.listeners.click({ isTrusted: false });
+  assert.equal(voice.counts().grants, 0);
+  const pending = voice.record.listeners.click({ isTrusted: true });
+  voice.grant();
+  await pending;
+  assert.equal(voice.record['aria-pressed'], 'true');
+  voice.expire();
+  await Promise.resolve();
+  assert.equal(voice.listen.hidden, false);
+  voice.listen.listeners.click();
+  voice.rec.reset();
+  assert.deepEqual(voice.counts(), { grants: 1, stops: 1, revoked: 1, played: 1 });
+  assert.equal(voice.listen.hidden, true);
+});
+
+test('Shadowing discards late permission grants, cancels pending audio and offers typed comparison after denial', async () => {
+  const voice = voiceFixture();
+  const pending = voice.record.listeners.click({ isTrusted: true });
+  voice.rec.reset();
+  voice.grant();
+  await pending;
+  assert.equal(voice.counts().stops, 1);
+  assert.equal(voice.record['aria-pressed'], 'false');
+  const denied = voice.record.listeners.click({ isTrusted: true });
+  voice.deny();
+  await denied;
+  assert.match(voice.status.textContent, /microphone access/);
+  assert.equal(voice.compare.hidden, false);
+  const allowed = voice.record.listeners.click({ isTrusted: true });
+  voice.grant();
+  await allowed;
+  voice.rec.interrupt();
+  voice.rec.reset();
+  await Promise.resolve();
+  assert.equal(voice.counts().stops, 2);
+  assert.equal(voice.listen.hidden, true);
+});
+
+function practiceFixture(mode: 'dictation' | 'shadowing', source = 'First phrase') {
+  const fixture = startCaptionFixture(source, { autoPauseSubtitle: false });
+  const { host, video } = fixture;
+  const [, , hud, drawer] = host.shadowRoot.children;
+  video.play = () => {
+    video.paused = false;
+  };
+  video.pause = () => {
+    video.paused = true;
+  };
+  const open = () => hud.children[mode === 'dictation' ? 8 : 7].listeners.click();
+  const at = (time: number) => {
+    video.currentTime = time;
+    video.listeners.timeupdate();
+  };
+  const find = (name: string): any => {
+    function child(e: any): any {
+      return e.classList?.contains(name) ? e : e.children?.map(child).find(Boolean);
+    }
+    return child(drawer);
+  };
+  return { ...fixture, hud, drawer, open, find, at };
+}
+for (const mode of ['dictation', 'shadowing'] as const) {
+  test(mode + ' waits on a rolling boundary and blocks unintended resume until replay', () => {
+    const { open, video, setCaption, find } = practiceFixture(mode);
+    open();
+    setCaption('First phrase continues', 12.7);
+    assert.equal(video.paused, false);
+    setCaption('Second phrase', 14);
+    assert.equal(video.paused, true);
+    video.play();
+    video.listeners.play();
+    assert.equal(video.paused, true);
+    find(mode === 'dictation' ? 'practice-replay' : 'model-play').listeners.click();
+    assert.equal(video.paused, false);
+    setCaption('First phrase', 12.1);
+    setCaption('', 14);
+    assert.equal(video.paused, true);
+  });
+  test(mode + ' stops at a measured gap even when an old line never renders again', () => {
+    const { video, setCaption, hud, at, drawer } = practiceFixture(mode);
+    setCaption('', 14.25);
+    setCaption('Much later', 22);
+    hud.children[9].listeners.click();
+    drawer.children[2].children[1].children[mode === 'dictation' ? 1 : 2].listeners.click();
+    setCaption('', 12.05);
+    at(14.15);
+    assert.equal(video.paused, false);
+    at(14.27);
+    assert.equal(video.paused, true);
+    assert.ok(video.currentTime <= 14.27);
+  });
+  test(mode + ' bounds stale caption playback and allows more audio without leaving the exercise', () => {
+    const { video, find, open, at } = practiceFixture(mode);
+    open();
+    at(18.2);
+    assert.equal(video.paused, true);
+    assert.equal(find('listen-more').hidden, false);
+    find('listen-more').listeners.click();
+    assert.equal(video.paused, false);
+    at(23.4);
+    assert.equal(video.paused, true);
+  });
+}
+test('continuous dictation waits for a new line after a gap without recycling an older one', () => {
+  const { video, setCaption, find, open } = practiceFixture('dictation', 'An earlier line');
+  setCaption('Current phrase', 16);
+  open();
+  const input = find('practice-input');
+  const enter = { key: 'Enter', preventDefault() {} };
+  input.value = 'Current phrase';
+  input.listeners.keydown({ ...enter, ctrlKey: true, shiftKey: true });
+  assert.equal(video.playbackRate, 0.75);
+  setCaption('', 18);
+  assert.equal(video.playbackRate, 1);
+  input.listeners.keydown(enter);
+  input.listeners.keydown(enter);
+  assert.equal(video.paused, false);
+  assert.ok(video.currentTime >= 18);
+  setCaption('Here it is', 19);
+  assert.equal(find('practice-input').value, '');
+  setCaption('The next', 21);
+  assert.equal(video.paused, true);
+  assert.match(find('dictation-prompt').textContent, /3 words/);
+});
+test('a missing next caption stops the search and preserves the attempt on skip', () => {
+  const { video, setCaption, find, open, at } = practiceFixture('dictation');
+  open();
+  const input = find('practice-input');
+  input.value = 'First';
+  input.listeners.input();
+  setCaption('', 13);
+  assert.ok(find('practice-skip'));
+  find('practice-skip').listeners.click();
+  at(21.1);
+  assert.equal(video.paused, true);
+  assert.equal(input.value, 'First');
+  assert.match(find('turn-status').textContent, /no new line/i);
+  find('practice-replay').listeners.click();
+  assert.equal(video.currentTime, 12);
+});
+test('shadowing can advance from the keyboard without a microphone or a grade', () => {
+  const { video, setCaption, find, open } = practiceFixture('shadowing');
+  open();
+  setCaption('Your second sentence', 15);
+  assert.ok(find('voice-next'));
+  assert.equal(find('voice-next').hidden, false);
+  find('voice-next').listeners.click();
+  assert.equal(video.currentTime, 15);
+  assert.equal(video.paused, false);
+  assert.equal(find('cue-orig').textContent, 'Your second sentence');
+  assert.equal(find('practice-result').textContent, '');
+  assert.equal(find('voice-auto')['aria-pressed'], 'false');
+});
+
+test('selecting a mode before the first line supports cancellation and builds the rolling prompt until typing starts', () => {
+  const { find, hud, video, setCaption } = practiceFixture('dictation', '');
+  hud.children[9].listeners.click();
+  find('mode-write').listeners.click();
+  assert.equal(video.paused, false);
+  find('mode-write').listeners.click();
+  video.play();
+  video.listeners.play();
+  assert.equal(video.paused, false);
+  find('mode-write').listeners.click();
+  setCaption('First', 14);
+  setCaption('First phrase', 14.6);
+  const input = find('practice-input');
+  assert.match(find('dictation-prompt').textContent, /2 words/);
+  input.value = 'Fir';
+  input.listeners.input();
+  setCaption('First phrase again', 15);
+  assert.equal(input.value, 'Fir');
+  assert.match(find('dictation-prompt').textContent, /2 words/);
+  setCaption('', 16);
+  assert.equal(video.paused, true);
+  find('mode-speak').listeners.click();
+  assert.equal(find('cue-orig').textContent, 'First phrase');
+  find('mode-watch').listeners.click();
+  assert.equal(video.paused, false);
+  assert.ok(find('history-list'));
+});
+
+test('finishing the final line keeps the ended video stopped instead of restarting it', () => {
+  const { find, open, video } = practiceFixture('shadowing');
+  open();
+  video.currentTime = 16;
+  video.ended = true;
+  video.listeners.ended();
+  assert.match(find('voice-next').textContent, /Finish/);
+  find('voice-next').listeners.click();
+  assert.equal(video.paused, true);
+  assert.equal(video.currentTime, 16);
+});
+
+test('hands-free shadowing waits for the learner, advances once and cancels on exit', () => {
+  const { find, open, video, setCaption, documentListeners, clock } = practiceFixture('shadowing');
+  open();
+  find('voice-auto').listeners.click();
+  setCaption('Second phrase', 15);
+  assert.equal(video.paused, true);
+  assert.ok(clock().ms >= 3000);
+  clock().callback();
+  assert.equal(find('cue-orig').textContent, 'Second phrase');
+  assert.equal(video.paused, false);
+  setCaption('Third phrase', 17);
+  assert.equal(video.paused, true);
+  const late = clock().callback;
+  documentListeners['yt-navigate-start']();
+  assert.equal(clock().ms, 0);
+  late();
+  assert.equal(video.paused, true);
+});
+
+test('a first-line timeout releases normal playback and a subsequent attempt can start again', () => {
+  const { hud, find, at, video, setCaption } = practiceFixture('dictation', '');
+  hud.children[9].listeners.click();
+  find('mode-write').listeners.click();
+  at(20.1);
+  assert.equal(video.paused, true);
+  video.play();
+  video.listeners.play();
+  assert.equal(video.paused, false);
+  setCaption('Finally here', 21);
+  assert.ok(find('history-list'));
+  find('mode-speak').listeners.click();
+  assert.equal(find('cue-orig').textContent, 'Finally here');
+});
+
+test('manual scrolling through the video does not teach a stale end to a retained line', () => {
+  const { open, video, setCaption, find, at } = practiceFixture('dictation');
+  open();
+  video.seeking = true;
+  video.listeners.seeking();
+  setCaption('', 220);
+  video.seeking = false;
+  video.listeners.seeked();
+  assert.equal(video.paused, true);
+  find('practice-replay').listeners.click();
+  at(18.15);
+  assert.equal(video.paused, true);
+});
+
+test('hands-free stops immediately when a learner opens text comparison', () => {
+  const { open, video, setCaption, find, clock } = practiceFixture('shadowing');
+  open();
+  find('voice-auto').listeners.click();
+  setCaption('Next phrase', 15);
+  const late = clock().callback;
+  find('voice-text').listeners.click();
+  assert.equal(clock().ms, 0);
+  late();
+  assert.equal(video.paused, true);
+  assert.equal(find('voice-auto')['aria-pressed'], 'false');
+});
+
+function nativeMenuFixture(labels: string[], selected: string, delayed = true) {
+  const base = captionRecoveryFixture();
+  const { player, cc, hud, advance } = base;
+  const gear = player.querySelector('.ytp-settings-button');
+  const query = player.querySelector.bind(player);
+  const all = player.querySelectorAll.bind(player);
+  const clicks: string[] = [];
+  let menu = 'closed';
+  const item = (label: string, role = 'menuitemradio') => {
+    const row = new Element('div');
+    row.setAttribute('role', role);
+    row.setAttribute('aria-checked', String(label === selected));
+    row.isConnected = true;
+    row.querySelector = (s: string) => (s === '.ytp-menuitem-label' ? { textContent: label } : null);
+    row.click = () => {
+      clicks.push(label);
+      menu = role === 'menuitem' ? 'tracks' : 'home';
+      cc.setAttribute('aria-pressed', 'true');
+    };
+    return row;
+  };
+  const home = [item('Âm thanh', 'menuitem'), item('Phụ đề', 'menuitem')];
+  const tracks = labels.map((label) => item(label));
+  gear.setAttribute('aria-expanded', 'false');
+  gear.click = () => {
+    menu = menu === 'closed' ? 'home' : 'closed';
+    gear.setAttribute('aria-expanded', String(menu !== 'closed'));
+    player.classList.toggle('ytp-settings-shown', menu !== 'closed');
+  };
+  const panel = new Element();
+  panel.querySelectorAll = () => (menu === 'home' ? home : menu === 'tracks' ? tracks : []);
+  player.querySelector = (s: string) => (s === '.ytp-settings-menu' ? panel : query(s));
+  player.querySelectorAll = (s: string) => (s.includes('.ytp-menuitem') ? panel.querySelectorAll() : all(s));
+  if (delayed) advance(9);
+  hud.children[9].listeners.click();
+  return { ...base, gear, clicks, menu: () => menu, tracks };
+}
+
+test('caption recovery selects the learning language on a Vietnamese player instead of translated CC', async () => {
+  const { clicks, menu, drawer, toggles, setCaption, box } = nativeMenuFixture(
+    ['Tắt', 'Tiếng Anh >> Tiếng Việt', 'Tiếng Anh (được tạo tự động)', 'Tiếng Anh', 'Tiếng Việt', 'Dịch tự động'],
+    'Tiếng Việt',
+  );
+  await drawer.children[4].listeners.click();
+  assert.deepEqual(clicks, ['Phụ đề', 'Tiếng Anh']);
+  assert.equal(menu(), 'closed');
+  assert.deepEqual(toggles, []);
+  setCaption('First original', 22);
+  assert.equal(box.children[0].textContent, 'First original');
+  setCaption('Second original', 24);
+  assert.equal(box.children[0].textContent, 'Second original');
+});
+
+test('manual retry of an empty English track chooses the available English automatic track', async () => {
+  const { clicks, drawer, advance, menu } = nativeMenuFixture(
+    ['Off', 'English', 'English (auto-generated)', 'Auto-translate'],
+    'English',
+  );
+  advance(10);
+  assert.deepEqual(clicks, []);
+  await drawer.children[4].listeners.click();
+  assert.deepEqual(clicks, ['Phụ đề', 'English (auto-generated)']);
+  assert.equal(menu(), 'closed');
+});
+
+test('unavailable source language leaves the native chooser open and never clicks a translation', async () => {
+  const { clicks, menu, drawer, toggles } = nativeMenuFixture(
+    ['Tắt', 'Tiếng Việt', 'Tiếng Việt >> Tiếng Anh', 'Dịch tự động'],
+    'Tiếng Việt',
+  );
+  await drawer.children[4].listeners.click();
+  assert.deepEqual(clicks, ['Phụ đề']);
+  assert.equal(menu(), 'tracks');
+  assert.deepEqual(toggles, []);
+});
+
+test('caption repair cancels a pending track change on navigation and ignores a second click', async () => {
+  const { clicks, drawer, location, toggles } = nativeMenuFixture(['Off', 'English', 'Vietnamese'], 'Vietnamese');
+  const retry = drawer.children[4];
+  const pending = retry.listeners.click();
+  retry.listeners.click();
+  location.href = 'https://www.youtube.com/watch?v=zyxwvutsrqp';
+  await pending;
+  assert.ok(!clicks.includes('English'));
+  assert.deepEqual(toggles, []);
+});
+
+test('delayed native CC off transition completes one retry without toggling a new player', async () => {
+  const { advance, cc, clock, tip, toggles } = captionRecoveryFixture();
+  advance(9);
+  cc.click = () => toggles.push(cc.getAttribute('aria-pressed') === 'true' ? 'disable' : 'enable');
+  const pending = tip.listeners.click();
+  assert.deepEqual(toggles, ['disable']);
+  cc.setAttribute('aria-pressed', 'false');
+  clock().callback();
+  await pending;
+  assert.deepEqual(toggles, ['disable', 'enable']);
+});
+
+test('caption replay bridges missing native text only within a measured interval, respecting CC off', () => {
+  const { setCaption, video, cc, box, messages, documentListeners } = captionRecoveryFixture();
+  setCaption('Observed earlier', 14);
+  setCaption('', 17);
+  video.listeners.seeking();
+  setCaption('', 15);
+  assert.equal(box.classList.contains('off'), false);
+  assert.equal(box.children[0].textContent, 'Observed earlier');
+  assert.equal(messages.filter((m) => m.type === 'translate-caption').length, 1);
+  setCaption('', 17);
+  assert.equal(box.classList.contains('off'), true);
+  cc.setAttribute('aria-pressed', 'false');
+  video.listeners.seeking();
+  setCaption('', 15);
+  assert.equal(box.classList.contains('off'), true);
+  documentListeners['yt-navigate-start']();
+  documentListeners['yt-navigate-finish']();
+  cc.setAttribute('aria-pressed', 'true');
+  setCaption('', 15);
+  assert.equal(box.classList.contains('off'), true);
+});
+
+test('a live caption replaces replay text immediately and keeps its own timestamp', () => {
+  const { setCaption, video, box, messages, hud } = captionRecoveryFixture();
+  setCaption('Earlier English', 15);
+  setCaption('', 19);
+  video.listeners.seeking();
+  setCaption('', 16);
+  assert.equal(box.classList.contains('off'), false);
+  setCaption('Corrected line', 16.2);
+  assert.equal(box.children[0].textContent, 'Corrected line');
+  hud.children[10].listeners.click();
+  assert.equal(messages.at(-1).timestampMs, 16200);
+});
+
+function panelFixture(lines: string[][], fixture = captionRecoveryFixture()) {
+  const { player, hud, drawer } = fixture;
+  const watch = new Element('ytd-watch-flexy');
+  watch.setAttribute('video-id', 'abcdefghijk');
+  player.closest = (selector: string) => (selector === 'ytd-watch-flexy' ? watch : null);
+  const panel = new Element('ytd-engagement-panel-section-list-renderer');
+  panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+  panel.querySelectorAll = (selector: string) =>
+    selector.includes('transcript-segment')
+      ? lines.map(([time, source]) => {
+          const row = new Element();
+          row.querySelector = (selector: string) => ({ textContent: selector.includes('Timestamp') ? time : source });
+          return row;
+        })
+      : [];
+  panel.querySelector = () => null;
+  watch.querySelectorAll = (selector: string) => (selector.includes('ytd-engagement-panel') ? [panel] : []);
+  watch.querySelector = () => null;
+  if (!drawer.children.length) hud.children[9].listeners.click();
+  const load = () => drawer.children[0].children.find((node) => node.classList.contains('use-transcript'));
+  return { ...fixture, watch, panel, load };
+}
+
+test('an explicit YouTube transcript follows playback, seeks and repeated lines, never bulk translates', async () => {
+  const { box, load, video, messages, hud, documentListeners, location } = panelFixture([
+    ['0:00', 'First'],
+    ['0:10', 'Same'],
+    ['0:16', 'Same'],
+    ['0:19', 'Last'],
+  ]);
+  assert.equal(messages.length, 0);
+  assert.ok(load());
+  await load().listeners.click({ isTrusted: true });
+  assert.equal(box.children[0].textContent, 'Same');
+  assert.equal(messages.filter((m) => m.type === 'translate-caption').length, 1);
+  video.currentTime = 17;
+  video.listeners.timeupdate();
+  hud.children[10].listeners.click();
+  assert.equal(messages.at(-1).timestampMs, 16000);
+  video.currentTime = 3;
+  video.listeners.seeked();
+  assert.equal(box.children[0].textContent, 'First');
+  documentListeners['yt-navigate-start']();
+  location.href = 'https://www.youtube.com/watch?v=zyxwvutsrqp';
+  documentListeners['yt-navigate-finish']();
+  assert.equal(box.classList.contains('off'), true);
+});
+test('transcript opt-in refuses scripted clicks, hidden rows, stale watch trees and ad playback', async () => {
+  const { load, watch, player, messages } = panelFixture([['0:00', 'Old language']]);
+  assert.ok(load());
+  await load().listeners.click({ isTrusted: false });
+  watch.setAttribute('video-id', 'zyxwvutsrqp');
+  await load().listeners.click({ isTrusted: true });
+  watch.setAttribute('video-id', 'abcdefghijk');
+  player.classList.add('ad-showing');
+  await load().listeners.click({ isTrusted: true });
+  assert.equal(messages.length, 0);
+});
+
+test('transcript recovery rejects a localized translation and a filtered panel without sending text', async () => {
+  const { load, drawer, panel, messages } = panelFixture([
+    ['0:00', 'Khi còn học đại học, tôi học hành chính quốc gia, có nghĩa là tôi phải viết rất nhiều tiểu luận.'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  assert.match(drawer.children[3].textContent, /không phải tiếng Anh/);
+  panel.querySelector = () => ({ value: 'example' });
+  await load().listeners.click({ isTrusted: true });
+  assert.match(drawer.children[3].textContent, /Xóa từ tìm kiếm/);
+  assert.equal(messages.length, 0);
+});
+
+test('mixed timestamps, gaps and hidden transcript rows cannot leak into the lesson', async () => {
+  const { load, video, box, panel, messages } = panelFixture([
+    ['00:60', 'Bad time'],
+    ['00:10', 'Part A'],
+    ['00:10', 'Part B'],
+    ['00:11', 'Hidden'],
+    ['1:00:00', 'Last'],
+  ]);
+  const rows = panel.querySelectorAll('transcript-segment');
+  rows[3].hidden = true;
+  panel.querySelectorAll = () => rows;
+  await load().listeners.click({ isTrusted: true });
+  assert.equal(box.children[0].textContent, 'Part A Part B');
+  video.currentTime = 45;
+  video.listeners.timeupdate();
+  assert.equal(box.classList.contains('off'), true);
+  video.currentTime = 3601;
+  video.listeners.seeked();
+  assert.equal(box.children[0].textContent, 'Last');
+  assert.equal(messages.filter((m) => m.type === 'translate-caption').length, 2);
+});
+
+test('returning to native CC excludes transcript rows from the seek cache', async () => {
+  const { load, video, box, setCaption } = panelFixture([
+    ['00:10', 'Temporary'],
+    ['00:18', 'Future'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  assert.equal(box.children[0].textContent, 'Temporary');
+  await load().listeners.click({ isTrusted: true });
+  video.listeners.seeking();
+  setCaption('', 13);
+  assert.ok(box.classList.contains('off'));
+  setCaption('Native again', 14);
+  assert.equal(box.children[0].textContent, 'Native again');
+});
+
+test('transcript navigation follows adjacent timestamps even after a seek past unseen segments', async () => {
+  const { load, video, hud, box } = panelFixture([
+    ['0:03', 'Intro'],
+    ['0:11', 'Current'],
+    ['0:18', 'Unseen'],
+    ['1:20', 'Later'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  video.currentTime = 81;
+  video.listeners.seeked();
+  assert.equal(box.children[0].textContent, 'Later');
+  hud.children[0].listeners.click();
+  assert.equal(video.currentTime, 18);
+  video.listeners.seeked();
+  assert.equal(box.children[0].textContent, 'Unseen');
+  video.currentTime = 4;
+  video.listeners.seeked();
+  hud.children[2].listeners.click();
+  assert.equal(video.currentTime, 11);
+  video.listeners.seeked();
+  assert.equal(box.children[0].textContent, 'Current');
+});
+
+function automaticFixture(
+  labels = ['Tắt', 'Tiếng Anh', 'Tiếng Anh (được tạo tự động)', 'Tiếng Việt'],
+  current = 'Tiếng Việt',
+) {
+  const native = nativeMenuFixture(labels, current, false);
+  const fixture = panelFixture(
+    [
+      ['0:00', 'First'],
+      ['0:10', 'Recovered'],
+      ['0:18', 'Unseen'],
+    ],
+    native,
+  );
+  const { video, clock, hud } = fixture;
+  hud.children[9].listeners.click();
+  function start() {
+    video.readyState = 4;
+    video.listeners.loadedmetadata();
+  }
+  async function tick(delay: number) {
+    assert.equal(clock().ms, delay);
+    clock().callback();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return { ...fixture, ...native, start, tick };
+}
+
+test('automatic CC selects the direct source once, ignoring translated text and cancelling fallback on live speech', async () => {
+  const { start, tick, clicks, menu, setCaption, box, messages, video, clock } = automaticFixture();
+  start();
+  setCaption('Wrong translation', 12);
+  assert.equal(messages.length, 0);
+  await tick(550);
+  assert.deepEqual(clicks, ['Phụ đề', 'Tiếng Anh']);
+  assert.equal(menu(), 'closed');
+  assert.equal(messages.length, 0);
+  setCaption('Live speech', 13);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(box.children[0].textContent, 'Live speech');
+  for (let i = 0; i < 12; i++) video.listeners.timeupdate();
+  assert.equal(clock().ms, 0);
+  assert.equal(messages.length, 1);
+  assert.equal(clicks.length, 2);
+});
+
+test('without opening Learn, empty CC tries generated speech then the current video transcript only once', async () => {
+  const { start, tick, clicks, box, video, drawer, messages, clock } = automaticFixture();
+  start();
+  await tick(550);
+  await tick(2400);
+  assert.deepEqual(clicks, ['Phụ đề', 'Tiếng Anh', 'Phụ đề', 'Tiếng Anh (được tạo tự động)']);
+  await tick(2000);
+  assert.equal(drawer.children.length, 0);
+  assert.equal(box.children[0].textContent, 'Recovered');
+  assert.equal(messages.length, 1);
+  video.currentTime = 19;
+  video.listeners.seeked();
+  assert.equal(box.children[0].textContent, 'Unseen');
+  assert.equal(clock().ms, 0);
+  assert.equal(clicks.length, 4);
+});
+
+test('automatic selection skips translated-only CC, closes its own menu and never overwrites a manual return to CC', async () => {
+  const { start, tick, clicks, menu, box, hud, load, setCaption, clock } = automaticFixture([
+    'Tắt',
+    'Tiếng Việt',
+    'Tiếng Việt >> Tiếng Anh',
+    'Dịch tự động',
+  ]);
+  start();
+  await tick(550);
+  assert.deepEqual(clicks, ['Phụ đề']);
+  assert.equal(menu(), 'closed');
+  assert.equal(box.children[0].textContent, 'Recovered');
+  hud.children[9].listeners.click();
+  await load().listeners.click({ isTrusted: true });
+  setCaption('', 12);
+  assert.equal(box.classList.contains('off'), true);
+  assert.equal(clock().ms, 0);
+});
+
+test('automated lookup is cancelled on manual CC, navigation, ads and disabled preferences', async () => {
+  for (const cause of ['cc', 'navigate', 'ad', 'disabled']) {
+    const { start, tick, clicks, player, cc, documentListeners, storageListener, messages, clock, video } =
+      automaticFixture();
+    start();
+    await tick(550);
+    if (cause === 'cc') {
+      cc.className = 'ytp-subtitles-button';
+      player.listeners.click({ isTrusted: true, target: { closest: () => cc } });
+    }
+    if (cause === 'navigate') documentListeners['yt-navigate-start']();
+    if (cause === 'ad') {
+      player.classList.add('ad-showing');
+      video.listeners.seeked();
+    }
+    if (cause === 'disabled') storageListener({ enabled: { newValue: false } }, 'sync');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(clock().ms, 0, cause);
+    assert.deepEqual(clicks, ['Phụ đề', 'Tiếng Anh']);
+    assert.equal(messages.length, 0);
+  }
+});
+
+test('automatic recovery checks the language even when the player defaults to translated captions', async () => {
+  const { start, tick, box, panel, messages, load, hud, clock, video } = automaticFixture([
+    'Tắt',
+    'Tiếng Việt',
+    'Tiếng Việt >> Tiếng Anh',
+  ]);
+  const translated = new Element();
+  translated.querySelector = (s: string) => ({
+    textContent: s.includes('Timestamp')
+      ? '0:10'
+      : 'Khi còn học đại học, tôi học hành chính quốc gia, có nghĩa là tôi phải viết rất nhiều tiểu luận.',
+  });
+  panel.querySelectorAll = () => [translated];
+  start();
+  await tick(550);
+  for (let i = 0; i < 8; i++) video.listeners.timeupdate();
+  assert.equal(clock().ms, 0);
+  assert.equal(box.classList.contains('off'), true);
+  assert.equal(messages.length, 0);
+  hud.children[9].listeners.click();
+  assert.equal(load().getAttribute('aria-pressed'), 'false');
+});
+
+test('automatic recovery resumes after an ad and a buffered seek updates before seeked', async () => {
+  const { start, tick, player, clock, video, box } = automaticFixture(['Off', 'English'], 'English');
+  player.classList.add('ad-showing');
+  start();
+  assert.equal(clock().ms, 0);
+  player.classList.remove('ad-showing');
+  video.listeners.timeupdate();
+  await tick(550);
+  await tick(2400);
+  assert.equal(box.children[0].textContent, 'Recovered');
+  video.seeking = true;
+  video.currentTime = 19;
+  video.listeners.seeking();
+  assert.equal(box.children[0].textContent, 'Unseen');
+});
+
+test('automatic recovery leaves another visible YouTube panel untouched and accepts a late original line', async () => {
+  const { start, tick, watch, box, clock, setCaption } = automaticFixture(['Off', 'English'], 'English');
+  const openPanel = new Element();
+  let expanded = false;
+  const expand = new Element();
+  expand.click = () => {
+    expanded = true;
+  };
+  watch.querySelectorAll = () => [];
+  watch.querySelector = (s: string) => (s.includes('ENGAGEMENT_PANEL_VISIBILITY_EXPANDED') ? openPanel : expand);
+  start();
+  await tick(550);
+  await tick(2400);
+  assert.equal(clock().ms, 0);
+  assert.equal(expanded, false);
+  setCaption('Late original', 14);
+  assert.equal(box.children[0].textContent, 'Late original');
 });

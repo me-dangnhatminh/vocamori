@@ -6,6 +6,10 @@ const LUCIDE_ICONS: Record<string, IconNode[]> = {
   pause: [['path', { d: 'M8 5v14M16 5v14' }]],
   history: [['path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4 0v5l3 2' }]],
   bookmark: [['path', { d: 'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' }]],
+  mic: [
+    ['rect', { x: '9', y: '2', width: '6', height: '13', rx: '3' }],
+    ['path', { d: 'M5 10v2a7 7 0 0 0 14 0v-2M12 19v3' }],
+  ],
   audioLines: [['path', { d: 'M2 10v4m4-7v10m4-14v18m4-13v8m4-11v14m4-9v4' }]],
   bookOpen: [
     ['path', { d: 'M12 5v16' }],

@@ -471,6 +471,172 @@ ${startupLog}`,
   await page.call('Emulation.clearDeviceMetricsOverride');
   console.log('PASS: Web bubble resolves light and dark shared tokens inside Shadow DOM on a narrow page.');
 
+  // A ready player with empty CC must recover before the learner opens the lesson.
+  await page.call('Page.navigate', { url: 'https://www.youtube.com/watch?v=abcdefghijk&case=automatic' });
+  const automaticRoot = 'document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot';
+  await waitFor(() => page.evaluate(`!!${automaticRoot}`));
+  await page.evaluate(`(() => {
+    const watch=document.querySelector('ytd-watch-flexy[video-id="abcdefghijk"]');
+    const video=watch.querySelector('#movie_player video');
+    const description=document.createElement('ytd-video-description-transcript-section-renderer');
+    description.innerHTML='<div id="primary-button"><button>Show transcript</button></div>';
+    window.opens=0;
+    description.querySelector('button').onclick=()=>{
+      window.opens++;
+      const panel=document.createElement('ytd-engagement-panel-section-list-renderer');
+      panel.setAttribute('visibility','ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+      panel.innerHTML='<button aria-label="Close"></button><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:10</span><span role="text">First automatic line</span></transcript-segment-view-model><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:17</span><span role="text">Second automatic line</span></transcript-segment-view-model>';
+      panel.querySelector('button').onclick=()=>panel.remove();
+      watch.append(panel);
+    };
+    watch.append(description);
+    // Real media metadata is shared across the page and the MV3 isolated world.
+    const audio=new Uint8Array(44+8000*24);
+    const view=new DataView(audio.buffer);
+    for(const [offset,label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])audio.set(new TextEncoder().encode(label),offset);
+    for(const [offset,value] of [[4,audio.length-8],[16,16],[24,8000],[28,8000],[40,audio.length-44]])view.setUint32(offset,value,true);
+    for(const [offset,value] of [[20,1],[22,1],[32,1],[34,8]])view.setUint16(offset,value,true);
+    audio.fill(128,44);
+    video.onloadedmetadata=()=>video.currentTime=12;
+    video.src=URL.createObjectURL(new Blob([audio],{type:'audio/wav'}));
+  })()`);
+  await waitFor(() =>
+    page.evaluate(`${automaticRoot}?.querySelector('.original')?.textContent==='First automatic line'`),
+  );
+  await page.evaluate(`(()=>{
+    const video=document.querySelector('#movie_player video');
+    video.currentTime=18;
+    video.dispatchEvent(new Event('seeked'));
+  })()`);
+  await waitFor(() =>
+    page.evaluate(`${automaticRoot}?.querySelector('.original')?.textContent==='Second automatic line'`),
+  );
+  assert.deepEqual(
+    await page.evaluate(
+      `[window.opens, !!document.querySelector('ytd-engagement-panel-section-list-renderer'),!!document.querySelector('#lingora-study-panel'),${automaticRoot}.querySelector('.drawer').classList.contains('off')]`,
+    ),
+    [1, false, false, true],
+  );
+  console.log('PASS: Empty CC uses the watch transcript once without opening Learn or leaving a panel open.');
+
+  // Model both current nested controls and the legacy flat bar. Dispatch real
+  // keyboard events so the menu follows the same path as an installed Extension.
+  const trigger = 'document.querySelector("#movie_player .lingora-control")';
+  const menu = `${automaticRoot}.querySelector('.player-menu')`;
+  const openControls = async () => {
+    await page.evaluate(`${trigger}.focus()`);
+    await pressKey(page, 'Enter', 13);
+    await waitFor(() => page.evaluate(`!!${menu}?.offsetWidth`), 5000, 'Lingora player menu');
+  };
+  const activateMenuItem = async (selector: string) => {
+    await page.evaluate(`${menu}.querySelector('${selector}').focus()`);
+    await pressKey(page, 'Enter', 13);
+  };
+  await page.evaluate(`(()=>{
+    const bar=document.querySelector('#movie_player .ytp-chrome-bottom');
+    bar.innerHTML='<div class="ytp-right-controls"><div class="ytp-right-controls-left"><button class="ytp-settings-button">Settings</button></div></div>';
+    const group=bar.querySelector('.ytp-right-controls-left');
+    group.style.cssText='display:flex;height:40px;float:right';
+    const cc=document.querySelector('#movie_player .ytp-subtitles-button');
+    cc.textContent='CC';
+    group.prepend(cc);
+  })()`);
+  await waitFor(() => page.evaluate(`!!${trigger}?.offsetWidth && ${automaticRoot}.querySelector('.hud').hidden`));
+  assert.equal(await page.evaluate(`${trigger}.nextElementSibling.classList.contains('ytp-subtitles-button')`), true);
+  await openControls();
+  assert.deepEqual(
+    await page.evaluate(`(()=>{
+    const box=${menu}.getBoundingClientRect();
+    const player=document.querySelector('#movie_player').getBoundingClientRect();
+    const caption=${automaticRoot}.querySelector('.caption').getBoundingClientRect();
+    const bar=document.querySelector('#movie_player .ytp-chrome-bottom').getBoundingClientRect();
+    return [${trigger}.getAttribute('aria-expanded'),${automaticRoot}.activeElement?.classList.contains('player-learn'),
+      box.right<=player.right && box.top>=player.top && box.bottom<=bar.top,caption.right<=box.left,${menu}.scrollWidth<=${menu}.clientWidth];
+  })()`),
+    ['true', true, true, true, true],
+  );
+  await pressKey(page, 'Escape', 27);
+  assert.equal(await page.evaluate(`document.activeElement===${trigger} && ${menu}.hidden`), true);
+  await openControls();
+  await page.evaluate(`${menu}.querySelector('.player-source').focus()`);
+  await pressKey(page, 'End', 35);
+  await waitFor(
+    () =>
+      page.evaluate(
+        `window.opens===1 && ${menu}.querySelector('.player-source').value==='transcript' && ${automaticRoot}.querySelector('.original').textContent==='Second automatic line'`,
+      ),
+    5000,
+    'pin the existing transcript without reopening YouTube’s panel',
+  );
+  await activateMenuItem('.player-more');
+  await waitFor(() =>
+    page.evaluate(
+      `${menu}.hidden && ${automaticRoot}.activeElement?.dataset.control==='tools' && !!${automaticRoot}.querySelector('.hud').offsetWidth`,
+    ),
+  );
+  await pressKey(page, 'Escape', 27);
+  await waitFor(() =>
+    page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
+  );
+  await openControls();
+  await activateMenuItem('.player-power');
+  await waitFor(() =>
+    page.evaluate(
+      `${trigger}.dataset.off==='true' && !${automaticRoot}.querySelector('.caption').offsetWidth && !document.querySelector('#movie_player').classList.contains('lingora-captions-active')`,
+    ),
+  );
+  await activateMenuItem('.player-power');
+  await waitFor(() =>
+    page.evaluate(`${trigger}.dataset.off==='false' && ${automaticRoot}.querySelector('.caption').offsetWidth>0`),
+  );
+  assert.deepEqual(await page.evaluate(`[window.opens,${menu}.querySelector('.player-source').value]`), [
+    1,
+    'transcript',
+  ]);
+  await activateMenuItem('.player-learn');
+  await waitFor(() =>
+    page.evaluate(
+      `${menu}.hidden && !${automaticRoot}.querySelector('.hud').hidden && !!${automaticRoot}.querySelector('.drawer').offsetWidth`,
+    ),
+  );
+  await page.evaluate(`${automaticRoot}.querySelector('.drawer-close').click()`);
+  await waitFor(() =>
+    page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
+  );
+  await openControls();
+  await page.evaluate('document.querySelector(".ytp-settings-button").focus()');
+  assert.equal(await page.evaluate(`${menu}.hidden`), true);
+  await page.evaluate(
+    `document.querySelector('.ytp-right-controls').innerHTML='<button class="ytp-settings-button">Settings</button>'`,
+  );
+  await waitFor(() => page.evaluate(`${trigger}?.nextElementSibling?.classList.contains('ytp-settings-button')`));
+  assert.equal(await page.evaluate('document.querySelectorAll(".lingora-control").length'), 1);
+  await page.evaluate(`(()=>{
+    const bar=document.querySelector('.ytp-right-controls');
+    window.firstTrigger=${trigger};
+    bar.replaceWith(bar.cloneNode(true));
+  })()`);
+  await waitFor(() =>
+    page.evaluate(
+      `document.querySelectorAll('.lingora-control').length===1 && window.firstTrigger===${trigger} && !!${trigger}?.offsetHeight`,
+    ),
+  );
+  await openControls();
+  await pressKey(page, 'Escape', 27);
+  await page.evaluate('document.querySelector("#movie_player").style.width="460px"');
+  await waitFor(() => page.evaluate(`!${trigger} && !!${automaticRoot}.querySelector('.hud').offsetWidth`));
+  await page.evaluate('document.querySelector("#movie_player").style.width=""');
+  await waitFor(() => page.evaluate(`!!${trigger} && ${automaticRoot}.querySelector('.hud').hidden`));
+  await page.evaluate('document.querySelector("#movie_player").classList.add("ad-showing")');
+  await waitFor(() => page.evaluate(`!${trigger}`));
+  await page.evaluate('document.querySelector("#movie_player").classList.remove("ad-showing")');
+  await waitFor(() => page.evaluate(`!!${trigger}`));
+  await page.evaluate('document.dispatchEvent(new Event("yt-navigate-start"))');
+  await waitFor(() => page.evaluate(`!${trigger}`));
+  console.log(
+    'PASS: Lingora player control handles keyboard, caption clearance, native CC, Learn, narrow layout, bar replacement, ads and navigation.',
+  );
+
   await page.call('Page.navigate', { url: 'https://www.youtube.com/watch?v=abcdefghijk' });
   const ccAction =
     'document.querySelector("#lingora-extension-root")?.shadowRoot.querySelector(".caption-tip:enabled")';
@@ -684,6 +850,7 @@ ${startupLog}`,
     document.querySelector('#movie_player .ytp-caption-segment').textContent=${JSON.stringify(text)};
   })()`);
   await page.evaluate(`(() => {
+    ${ytShadow}.querySelector('.find-line').click();
     const input=${ytShadow}.querySelector('.history-search');
     input.focus();
     input.value='Hello captured';
@@ -745,6 +912,149 @@ ${startupLog}`,
   assert.equal(await page.evaluate(`${ytShadow}.activeElement?.dataset.control`), 'history');
   await page.call('Emulation.clearDeviceMetricsOverride');
   console.log('PASS: History search, pinned Dictation, grading, retry and keyboard focus survive caption changes.');
+
+  // Add the optional watch-page slots after verifying the in-player fallback.
+  await page.call('Emulation.setDeviceMetricsOverride', {
+    width: 1380,
+    height: 860,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  const panelHost = 'document.querySelector("#lingora-study-panel")';
+  const lesson = panelHost + '.shadowRoot';
+  await page.evaluate(`(() => {
+    const watch=document.querySelector('ytd-watch-flexy');
+    watch.style.margin='20px';
+    const secondary=document.createElement('div');
+    secondary.id='secondary';
+    secondary.style.cssText='position:absolute;left:1000px;top:20px;width:360px';
+    const below=document.createElement('div');
+    below.id='below';
+    watch.append(secondary,below);
+    ${ytShadow}.querySelector('[data-control=history]').click();
+  })()`);
+  await waitFor(() => page.evaluate(`${panelHost}?.parentElement.id==='secondary'`));
+  assert.equal(
+    await page.evaluate(`(() => {
+    const player=document.querySelector('#movie_player'), frame=player.getBoundingClientRect();
+    return !player.querySelector('video').classList.contains('lingora-lesson-video') &&
+      frame.right <= ${panelHost}.getBoundingClientRect().left &&
+      ${lesson}.querySelector('.history-item:not([hidden]) .hud-btn').offsetWidth > 0;
+  })()`),
+    true,
+    'The side panel leaves the picture at its original size',
+  );
+  await page.evaluate(`${lesson}.querySelector('.history-item:not([hidden]) .hud-btn').click()`);
+  await page.call('Input.insertText', { text: 'persistent draft' });
+  await page.evaluate(`${lesson}.activeElement.setSelectionRange(3, 7)`);
+  await page.call('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 720,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.evaluate(
+    `document.querySelector('#secondary').hidden=true;document.documentElement.setAttribute('dark','');`,
+  );
+  await waitFor(() => page.evaluate(`${panelHost}?.parentElement.id==='below' && ${panelHost}.dataset.theme==='dark'`));
+  assert.deepEqual(
+    await page.evaluate(`(() => {
+    const drawer=${lesson}.querySelector('.drawer');
+    const input=${lesson}.activeElement;
+    return [input?.value, input?.selectionStart, input?.selectionEnd, drawer.scrollWidth<=drawer.clientWidth,
+      drawer.getBoundingClientRect().top>=document.querySelector('#movie_player').getBoundingClientRect().bottom,
+      ${ytShadow}.querySelector('[data-control=history]').hasAttribute('aria-controls')];
+  })()`),
+    ['persistent draft', 3, 7, true, true, false],
+    'Narrow layout moves the exercise below the picture without losing focus',
+  );
+  await page.evaluate(`${lesson}.querySelector('.back-lines').click()`);
+  await page.evaluate(`${lesson}.querySelector('.history-item:not([hidden]) .hud-btn').click()`);
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.value`), 'persistent draft');
+  await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
+  assert.equal(await page.evaluate(`!!${panelHost}`), false);
+  await page.evaluate(`(() => {
+    const shadow=${ytShadow};
+    shadow.querySelector('[data-control=tools]').click();
+    shadow.querySelectorAll('.extra-tool')[1].click();
+  })()`);
+  assert.equal(
+    await page.evaluate(`!${ytShadow}.querySelector('.caption').offsetWidth &&
+    !document.querySelector('#movie_player').classList.contains('lingora-captions-active') &&
+    ${ytShadow}.querySelector('.restore').offsetWidth > 0`),
+    true,
+    'Minimizing restores native CC',
+  );
+  await page.evaluate(`${ytShadow}.querySelector('.restore').click()`);
+  await page.call('Emulation.clearDeviceMetricsOverride');
+  console.log('PASS: YouTube lesson moves beside and below the video, restores drafts and minimizes to native CC.');
+
+  await setCaption(30, 'Listen to this');
+  await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.original').textContent.includes('Listen to this')`));
+  await page.evaluate(`${ytShadow}.querySelector('[data-control=history]').click()`);
+  await waitFor(() => page.evaluate(`!!${panelHost}`));
+  await page.evaluate(`(() => {
+    const panel=${lesson};
+    if (!panel.querySelector('.history-search').hidden) panel.querySelector('.find-line').click();
+    panel.querySelector('.mode-write').click();
+  })()`);
+  const phaseIs = (phase: string) =>
+    page.evaluate(`${lesson}.querySelector('.turn-status')?.dataset.phase === '${phase}'`);
+  await page.call('Input.insertText', { text: 'Listen to this' });
+  await setCaption(32, '');
+  await waitFor(() => phaseIs('turn'));
+  await pressKey(page, 'Enter', 13);
+  await pressKey(page, 'Enter', 13);
+  await waitFor(() => phaseIs('search'));
+  await setCaption(33, 'Now say this');
+  await waitFor(() => phaseIs('sample'));
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.value`), '');
+  await setCaption(35, 'My next line');
+  await waitFor(() => phaseIs('turn'));
+  await page.evaluate(`${lesson}.querySelector('.mode-speak').click()`);
+  assert.equal(await page.evaluate(`${lesson}.querySelector('.exercise > .cue-orig').textContent`), 'Now say this');
+  assert.equal(await page.evaluate(`${lesson}.activeElement.classList.contains('voice-next')`), true);
+  await pressKey(page, 'Enter', 13);
+  await waitFor(() => page.evaluate(`${lesson}.querySelector('.exercise > .cue-orig').textContent==='My next line'`));
+  await setCaption(42, 'My next line');
+  await page.evaluate(`document.querySelector('#movie_player video').dispatchEvent(new Event('timeupdate'))`);
+  await waitFor(() => phaseIs('limit'));
+  assert.equal(await page.evaluate(`${lesson}.querySelector('.listen-more').hidden`), false);
+  await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
+  console.log(
+    'PASS: Dictation crosses a silent gap, Shadowing advances by Enter and a stalled line has a bounded stop.',
+  );
+
+  // Drive the same visible transcript UI via a real keyboard activation.
+  await setCaption(42, '');
+  await page.evaluate(`(() => {
+    const watch=document.querySelector('ytd-watch-flexy');
+    watch.setAttribute('video-id','abcdefghijk');
+    const description=document.createElement('ytd-video-description-transcript-section-renderer');
+    description.innerHTML='<div id="primary-button"><button>Show transcript</button></div>';
+    const transcript=document.createElement('ytd-engagement-panel-section-list-renderer');
+    transcript.innerHTML='<transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:40</span><span role="text">Recovered speech</span></transcript-segment-view-model><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:46</span><span role="text">Next recovered line</span></transcript-segment-view-model>';
+    description.querySelector('button').onclick=()=>{
+      transcript.setAttribute('visibility','ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+      watch.append(transcript);
+    };
+    watch.append(description);
+    ${ytShadow}.querySelector('[data-control=history]').click();
+  })()`);
+  const useTranscript = `${lesson}.querySelector('.use-transcript')`;
+  await waitFor(() => page.evaluate(`!!${panelHost} && !!${useTranscript}?.offsetWidth`));
+  await page.evaluate(`${useTranscript}.focus()`);
+  await pressKey(page, 'Enter', 13);
+  await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.original').textContent==='Recovered speech'`));
+  assert.equal(await page.evaluate(`${useTranscript}.getAttribute('aria-pressed')`), 'true');
+  await page.evaluate(`(() => {
+    const video=document.querySelector('#movie_player video');
+    video.currentTime=47;
+    video.dispatchEvent(new Event('seeked'));
+  })()`);
+  await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.original').textContent==='Next recovered line'`));
+  await page.evaluate(`document.querySelector('ytd-watch-flexy').removeAttribute('video-id')`);
+  console.log('PASS: Explicit transcript activation recovers the current line and follows seeks with empty CC.');
 
   await page.evaluate(`(() => {
     const oldPlayer=document.querySelector('#movie_player');

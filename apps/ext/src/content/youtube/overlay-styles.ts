@@ -3,6 +3,12 @@ import { lucideIcon } from '../../ui/icons';
 import styles from './overlay.css?inline';
 
 const glyphs = {
+  search: 'search',
+  play: 'play',
+  volume: 'volume2',
+  mic: 'mic',
+  stop: 'square',
+  back: 'chevronLeft',
   prev: 'chevronLeft',
   replay: 'rotateCcw',
   next: 'chevronRight',

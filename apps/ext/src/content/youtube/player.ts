@@ -35,9 +35,10 @@ interface OverlayElements {
   box: HTMLElement;
   hud: HTMLElement;
   drawer: HTMLElement;
+  docked: boolean;
 }
 
-export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawer }: OverlayElements): boolean {
+export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawer, docked }: OverlayElements): boolean {
   const rect = player.getBoundingClientRect?.();
   const width = rect?.width || 0;
   const height = rect?.height || 0;
@@ -50,15 +51,19 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
   if (controls?.getBoundingClientRect) {
     const controlsRect = controls.getBoundingClientRect();
     let visible = controlsRect.height > 0 && controlsRect.top < rect.bottom && controlsRect.bottom > rect.top;
-    try {
-      const computed = getComputedStyle(controls);
-      visible =
-        visible &&
-        computed.display !== 'none' &&
-        computed.visibility !== 'hidden' &&
-        Number(computed.opacity || 1) > 0.05;
-    } catch {
-      /* use measured geometry when computed styles are unavailable */
+    // The button stays in YouTube's layout when the bar fades. Keep its hit area
+    // clear even on the first pointer movement that wakes the controls.
+    if (!hud.hidden) {
+      try {
+        const computed = getComputedStyle(controls);
+        visible =
+          visible &&
+          computed.display !== 'none' &&
+          computed.visibility !== 'hidden' &&
+          Number(computed.opacity || 1) > 0.05;
+      } catch {
+        /* use measured geometry when computed styles are unavailable */
+      }
     }
     if (visible) controlsClearance = Math.max(8, Math.min(height * 0.35, rect.bottom - controlsRect.top + 8));
   }
@@ -69,12 +74,13 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
   }
 
   host.style.setProperty?.('--lingora-bottom-clearance', `${controlsClearance + 8}px`);
-  const drawerOpen = !drawer.classList.contains('off');
+  const drawerOpen = !docked && !drawer.classList.contains('off');
   const split = drawerOpen && width >= 800 && availableHeight >= 330;
   const rail = split ? Math.min(420, Math.max(328, Math.round(width * 0.37))) : 0;
   host.style.setProperty?.('--lingora-rail', rail + 'px');
   host.setAttribute('data-split', String(split));
-  const hudHeight = hud.classList.contains('off') ? 0 : hud.getBoundingClientRect?.().height || hud.offsetHeight || 30;
+  const hudHeight =
+    hud.hidden || hud.classList.contains('off') ? 0 : hud.getBoundingClientRect?.().height || hud.offsetHeight || 30;
   const captionLimit =
     drawerOpen && !split ? availableHeight * (height <= 320 ? 0.26 : 0.2) : height * (height <= 320 ? 0.48 : 0.32);
   // Leave room for the toolbar, the 6px gap and an 8px inset even with visible player controls.
@@ -85,7 +91,9 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
 
   const masked = box.classList.contains('masked');
   const boxHeight =
-    box.classList.contains('off') || masked ? 0 : box.getBoundingClientRect?.().height || box.offsetHeight || 48;
+    host.getAttribute('data-collapsed') === 'true' || box.classList.contains('off') || masked
+      ? 0
+      : box.getBoundingClientRect?.().height || box.offsetHeight || 48;
   const drawerGap = boxHeight > 0 && hudHeight > 0 ? 6 : 0;
   if (boxHeight + hudHeight + drawerGap + 8 > availableHeight) {
     return false;

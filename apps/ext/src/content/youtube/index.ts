@@ -17,6 +17,18 @@ import {
 } from '../../features/preferences/client';
 import { sendRuntimeMessageWithCallback as sendMessage } from '../../platform/messaging';
 import { openHistory, openPractice, type HistoryCue, type PracticeMode } from './drawers';
+import { createPracticePlayback } from './practice-playback';
+import { createPlayerControls, playerButtonStyle } from './player-controls';
+import { createStudyPanel } from './study-panel';
+import { chooseCaptionTrack, toggleCaptions, type TrackResult } from './caption-tracks';
+import {
+  adjacentLine,
+  lineAt,
+  readWatchTranscript,
+  type TranscriptLine,
+  type TranscriptStatus,
+} from './watch-transcript';
+import { createAutomaticCaptions } from './automatic-captions';
 import { createCaptionMonitor, renderedCaption, subtitleButton } from './captions';
 import { layoutPlayerOverlay, mainVideo, mainWatchPlayer, watchVideoId } from './player';
 import { createListeningLoop, growsCaption, lessonVideoStyle, setLessonVideo } from './lesson';
@@ -53,9 +65,31 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   let loopSubtitle = false;
   let activeDrawerTab: 'none' | 'shadowing' | 'dictation' | 'transcript' = 'none';
   let toolsOpen = false;
-  let practiceReplay = false;
-  const historySearch = { query: '', review: false };
+  let freshLine: HistoryCue | undefined;
+  let armedMode: PracticeMode | undefined;
+  let externalSeek = false;
+  let returnTime: number | undefined;
+  const historySearch = { query: '', review: false, saved: false };
+  let collapsed = false;
+  let preferredLanguages = { sourceLanguage, targetLanguage };
+  let integrated = false;
+  let highCaptions = false;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let slowReplay = false;
   const captions = createCaptionMonitor();
+  const automatic = createAutomaticCaptions();
+  let transcript: TranscriptLine[] = [];
+  let transcriptStatus: TranscriptStatus = 'off';
+  let transcriptRequest = 0;
+  let replayRange = false;
+  function forgetTranscript() {
+    transcriptRequest++;
+    transcript = [];
+    transcriptStatus = 'off';
+    replayRange = false;
+  }
+  let trackRequest: symbol | undefined;
+  let trackResult: TrackResult | undefined;
   let practiceCue: HistoryCue | null = null;
   let liveCue: HistoryCue | null = null;
   let historyView: ReturnType<typeof openHistory> | undefined;
@@ -91,8 +125,11 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     const key = `${currentVideoId()}:${sourceLanguage}`;
     if (captureKey === key) return;
     captureKey = key;
+    automatic.stop();
+    forgetTranscript();
     historySearch.query = '';
     historySearch.review = false;
+    historySearch.saved = false;
     toolsOpen = false;
     liveCue = null;
     capturedCues.length = 0;
@@ -136,13 +173,24 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     translated.style.fontSize = `${selected[1]}px`;
   }
 
-  // The lesson and the watch toolbar share the player-bound host.
+  // The toolbar stays in the player even when the lesson moves beside it.
   const hud = document.createElement('div');
   hud.className = 'hud off';
 
   const drawer = document.createElement('aside');
   drawer.className = 'drawer off';
   drawer.id = 'lingora-caption-drawer';
+  const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES);
+  function wakeControls() {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    hud.setAttribute('data-idle', 'false');
+    idleTimer = undefined;
+    if (!activeVideo || activeVideo.paused || !window.setTimeout) return;
+    idleTimer = setTimeout(() => {
+      idleTimer = undefined;
+      if (!activeVideo?.paused) hud.setAttribute('data-idle', 'true');
+    }, 2300);
+  }
   drawer.classList.add('off');
   drawer.setAttribute('role', 'region');
   hud.setAttribute('role', 'group');
@@ -173,6 +221,21 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   const listening = createListeningLoop(getVideoElement, () => historyView?.());
 
+  const playback = createPracticePlayback(
+    getVideoElement,
+    () => !!activePlayer && !navigationPending && !disposed && !activePlayer.classList.contains('ad-showing'),
+    (phase) => {
+      if (phase !== 'sample') finishSlowReplay();
+      if (phase !== 'idle') exerciseView?.onPhase(phase);
+      if (armedMode) {
+        if (phase !== 'search') {
+          armedMode = undefined;
+          applySubtitleMode();
+        }
+        historyView?.();
+      }
+    },
+  );
   function setNativeCaptionsHidden(hidden: boolean) {
     if (!activePlayer) return;
     if (activePlayer.classList.contains('lingora-captions-active') !== hidden) {
@@ -182,6 +245,20 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   function detachActivePlayer() {
     playerGeneration++;
+    controls.detach();
+    integrated = false;
+    ({ sourceLanguage, targetLanguage } = preferredLanguages);
+    automatic.stop();
+    forgetTranscript();
+    trackRequest = undefined;
+    trackResult = undefined;
+    externalSeek = false;
+    returnTime = undefined;
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = undefined;
+    collapsed = false;
+    host.setAttribute('data-collapsed', 'false');
+    panel.restore();
     captions.reset();
     captureKey = '';
     cueHistory.length = 0;
@@ -214,6 +291,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   function setHostVisible(visible: boolean) {
     host.style.display = visible ? 'flex' : 'none';
     if (!visible) {
+      controls.detach();
+      integrated = false;
+      panel.setVisible(false);
+      if (activePlayer?.classList.contains('ad-showing')) playback.interrupted();
+      else playback.hold();
+      exerciseView?.suspend();
       setLessonVideo(activeVideo);
       setNativeCaptionsHidden(false);
     }
@@ -229,12 +312,25 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       return false;
     }
     host.style.display = 'flex';
-    if (!layoutPlayerOverlay(activePlayer, { host, box, hud, drawer })) {
+    integrated = controls.mount(activePlayer);
+    hud.hidden = integrated && !toolsOpen && activeDrawerTab === 'none';
+    const docked = panel.mount(activePlayer, uiLanguage);
+    if (host.getAttribute('data-docked') !== String(docked)) {
+      host.setAttribute('data-docked', String(docked));
+      // ID references only resolve inside the same shadow root.
+      for (const button of [btnShadow, btnDictate, btnDrawer]) {
+        if (docked) button.removeAttribute('aria-controls');
+        else button.setAttribute('aria-controls', drawer.id);
+      }
+    }
+    btnPosition.hidden = activeDrawerTab !== 'none' && !docked;
+    if (!layoutPlayerOverlay(activePlayer, { host, box, hud, drawer, docked })) {
       setHostVisible(false);
       return false;
     }
+    panel.setVisible(true);
     updateToolbarScroll();
-    setNativeCaptionsHidden(!box.classList.contains('off'));
+    setNativeCaptionsHidden(!collapsed && !box.classList.contains('off'));
     return true;
   }
 
@@ -267,11 +363,72 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         listening.onTime();
         // Reconcile missed DOM updates and track delays even on a quiet page.
         if (video !== activeVideo || player.classList.contains('ad-showing')) return;
-        if (!liveCue || renderedCaption(player) !== lastSource) scheduleScan();
+        playback.tick();
+        if (transcript.length || !liveCue || renderedCaption(player) !== lastSource) scheduleScan();
       },
       listenerOptions,
     );
-    video.addEventListener('seeking', listening.onSeek, listenerOptions);
+    video.addEventListener(
+      'seeking',
+      () => {
+        listening.onSeek();
+        externalSeek = true;
+        replayRange = true;
+        if (transcript.length) scheduleScan();
+      },
+      listenerOptions,
+    );
+    video.addEventListener('loadedmetadata', scheduleScan, listenerOptions);
+    video.addEventListener('seeked', scheduleScan, listenerOptions);
+    player.addEventListener(
+      'click',
+      (event) => {
+        if (!event.isTrusted || player !== activePlayer) return;
+        const control = (event.target as Element)?.closest?.(
+          '.ytp-subtitles-button, .ytp-settings-button, .ytp-menuitem[role=menuitemradio]',
+        );
+        if (!control) return;
+        if (control.classList.contains('ytp-settings-button')) {
+          if (automatic.busy()) automatic.stop(true);
+          return;
+        }
+        if (
+          control.classList.contains('ytp-subtitles-button') ||
+          control
+            .closest('.ytp-panel')
+            ?.querySelector('.ytp-menuitem-label')
+            ?.textContent?.normalize('NFC')
+            .match(/^(Off|Tắt)$/iu)
+        ) {
+          preferNative();
+        }
+      },
+      { ...listenerOptions, capture: true },
+    );
+    video.addEventListener('ended', playback.ended, listenerOptions);
+    video.addEventListener(
+      'pause',
+      () => {
+        if (video.paused) {
+          finishSlowReplay();
+          if (!video.ended) playback.interrupted();
+        }
+        wakeControls();
+      },
+      listenerOptions,
+    );
+    video.addEventListener(
+      'play',
+      () => {
+        if (!video.paused && host.style.display !== 'none') playback.onPlay();
+        wakeControls();
+      },
+      listenerOptions,
+    );
+    player.addEventListener('pointermove', wakeControls, listenerOptions);
+    player.addEventListener('pointerdown', wakeControls, listenerOptions);
+    player.addEventListener('focusin', wakeControls, listenerOptions);
+    wakeControls();
     player.addEventListener('mousemove', scheduleLayout, listenerOptions);
     player.addEventListener('pointermove', scheduleLayout, listenerOptions);
     player.addEventListener('mouseenter', scheduleLayout, listenerOptions);
@@ -291,6 +448,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   function applyPlaybackSpeed(rate: number, persist = false) {
     if (!SPEEDS.includes(rate)) return;
+    slowReplay = false;
     subtitleSpeed = rate;
     const video = getVideoElement();
     if (video) {
@@ -301,20 +459,47 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     if (persist) void saveContentPreferences({ subtitleSpeed: rate }).catch(() => {});
   }
 
+  function finishSlowReplay() {
+    if (slowReplay) applyPlaybackSpeed(subtitleSpeed);
+  }
+
+  function playLine(cue: HistoryCue, slow = false) {
+    exerciseView?.interrupt();
+    finishSlowReplay();
+    if (!practiceCue) return seek(cue.time, true);
+    explicitSeek = liveCue !== cue;
+    loopSubtitle = false;
+    playback.sample(cue, liveCue);
+    if (slow && activeVideo) {
+      slowReplay = true;
+      activeVideo.playbackRate = Math.max(0.5, subtitleSpeed * 0.75);
+    }
+  }
+
   function seek(time: number, play = false) {
     const video = getVideoElement();
     if (!video) return;
-    practiceReplay = !!practiceCue && play && practiceCue.time === time;
+    playback.hold();
     explicitSeek = !liveCue || time !== liveCue.time;
     if (explicitSeek) loopSubtitle = false;
     refreshHudState();
     video.currentTime = Math.max(0, time);
-    if (play) void video.play?.()?.catch(() => {});
+    if (play)
+      void video.play?.()?.catch(() => {
+        if (video === activeVideo && video.paused) {
+          finishSlowReplay();
+        }
+      });
   }
 
   function seekNeighbor(direction: 1 | -1) {
     const video = getVideoElement();
     if (!video) return;
+    if (transcript.length) {
+      const target = adjacentLine(transcript, video.currentTime, direction);
+      if (target) seek(target.time);
+      return;
+    }
     const anchor = liveCue?.time ?? video.currentTime;
     let nearest: number | undefined;
     for (const { time } of cueHistory) {
@@ -326,7 +511,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   function replayCurrentCue() {
     const cue = practiceCue ?? liveCue ?? cueHistory.at(-1);
-    if (cue) seek(cue.time, true);
+    if (cue) playLine(cue);
   }
 
   function updateBlur() {
@@ -365,7 +550,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   function applySubtitleMode() {
     setClassFlag(original, 'hidden-line', subtitleMode === 'target' || activeDrawerTab === 'dictation');
     updateBlur();
-    setClassFlag(box, 'masked', activeDrawerTab === 'dictation');
+    setClassFlag(box, 'masked', !!practiceCue || armedMode === 'dictation');
     setClassFlag(translated, 'hidden-line', subtitleMode === 'original' || activeDrawerTab === 'dictation');
     updateTranslatedDisplay();
     if (subtitleMode === 'multilingual' && lastSource) requestSecondaryTranslation(requestId, lastSource);
@@ -382,12 +567,24 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     updateBlur();
   }
 
+  function leaveExercise() {
+    if (transcriptStatus === 'loading') forgetTranscript();
+    if (armedMode || practiceCue) playback.hold();
+    playback.reset();
+    freshLine = undefined;
+    armedMode = undefined;
+    finishSlowReplay();
+    exerciseView?.dispose();
+    exerciseView = undefined;
+  }
+
   function resetDrawer() {
+    leaveExercise();
     listening.stop();
     const hadOpenDrawer = activeDrawerTab !== 'none';
     toolsOpen = false;
-    practiceReplay = false;
     activeDrawerTab = 'none';
+    returnTime = undefined;
     practiceCue = null;
     historyView = undefined;
     exerciseView = undefined;
@@ -397,11 +594,14 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
 
   function closeDrawer() {
+    if (practiceCue && returnTime !== undefined && isCurrentPlayer() && !activeVideo?.ended) seek(returnTime);
+    returnTime = undefined;
     resetDrawer();
     applySubtitleMode();
     if (!lastSource) showCaptionGap();
     updateOverlayLayout();
-    btnDrawer.focus?.({ preventScroll: true });
+    if (integrated && !controls.open()) controls.focus();
+    else if (!integrated) btnDrawer.focus?.({ preventScroll: true });
   }
 
   function backToLesson() {
@@ -410,29 +610,68 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       return;
     }
     const opener = activeDrawerTab === 'shadowing' ? btnShadow : btnDictate;
+    const prior = practiceCue;
     showDrawer('transcript');
-    if (!opener.hidden) opener.focus?.({ preventScroll: true });
+    if (host.getAttribute('data-docked') === 'true') {
+      historyView?.focusLine(prior);
+    } else if (!opener.hidden) opener.focus?.({ preventScroll: true });
   }
 
   const drawerOptions = {
     drawer,
     language: () => uiLanguage,
     current: () => liveCue,
-    replay: (cue: HistoryCue) => seek(cue.time, true),
+    replay: playLine,
+    pause: () => {
+      playback.hold();
+      getVideoElement()?.pause?.();
+    },
+    phase: playback.phase,
+    more: playback.extend,
+    armed: () => armedMode,
+    start: startPractice,
+    searchNext: (cue: HistoryCue, found: (line: HistoryCue) => void) => {
+      exerciseView?.interrupt();
+      explicitSeek = false;
+      playback.search(cue, found);
+    },
+    cancelSearch: () => {
+      const first = !!armedMode;
+      playback.hold();
+      if (first) playback.reset();
+    },
+    back: backToLesson,
     close: closeDrawer,
     listening,
     history: cueHistory,
     search: historySearch,
     captionState: captions.state,
     enableSubtitles: requestCaptions,
+    transcript: () => ({
+      status: automatic.reading() ? ('loading' as const) : transcriptStatus,
+      count: transcript.length,
+    }),
+    useTranscript,
+    track: () => ({
+      language: sourceLanguage,
+      busy: !!trackRequest || (automatic.busy() && !automatic.reading()),
+      result: trackResult,
+    }),
     settings: () => activePlayer?.querySelector<HTMLButtonElement>('.ytp-settings-button') ?? null,
     openSettings: () => {
       if (!isCurrentPlayer()) return;
+      automatic.stop(true);
       const settings = drawerOptions.settings();
       if (settings && settings.getAttribute('aria-expanded') !== 'true') settings.click();
     },
     resume: () => {
+      const position =
+        practiceCue && returnTime !== undefined && returnTime > (getVideoElement()?.currentTime ?? 0)
+          ? returnTime
+          : undefined;
       backToLesson();
+      if (position !== undefined) seek(position);
+      if (getVideoElement()?.ended) return;
       void getVideoElement()
         ?.play?.()
         ?.catch(() => {});
@@ -452,26 +691,171 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     );
   }
 
-  function requestCaptions() {
-    if (!activePlayer || !isCurrentPlayer()) return;
-    const cc = subtitleButton(activePlayer);
-    if (!cc) return;
-    // A retry asks YouTube to reload its selected track, once, on a user click.
-    // Never send a blind second toggle if the switch didn't actually turn off.
-    if (captions.state() === 'delayed' && cc.getAttribute('aria-pressed') === 'true' && !renderedCaption(activePlayer))
-      cc.click();
-    if (isCurrentPlayer() && subtitleButton(activePlayer) === cc && cc.getAttribute('aria-pressed') === 'false') {
-      captions.reset();
-      cc.click();
-    }
+  function preferNative() {
+    automatic.stop(true);
+    forgetTranscript();
+    explicitSeek = true;
+    captions.reset();
+    historyView?.();
     scheduleScan();
+  }
+
+  function applyTranscript(status: TranscriptStatus, lines: TranscriptLine[]) {
+    transcript = lines;
+    transcriptStatus = status;
+    if (lines.length) {
+      listening.stop();
+      explicitSeek = true;
+      replayRange = false;
+      captions.reset();
+    }
+  }
+
+  function autoSelect(player: HTMLElement, video: HTMLVideoElement) {
+    if (
+      automatic.manual() ||
+      automatic.busy() ||
+      transcript.length ||
+      practiceCue ||
+      collapsed ||
+      document.hidden ||
+      !(video.readyState >= 1) ||
+      video.ended
+    )
+      return;
+    const delayed = captions.state() === 'delayed';
+    if (!automatic.idle() && !delayed) return;
+    const watch = player.closest<HTMLElement>('ytd-watch-flexy');
+    const id = activeVideoId;
+    if (!watch || watch.getAttribute('video-id') !== id || player.classList.contains('ytp-settings-shown')) return;
+    const language = sourceLanguage;
+    const current = () =>
+      !document.hidden &&
+      !collapsed &&
+      isCurrentPlayer() &&
+      activePlayer === player &&
+      activeVideo === video &&
+      sourceLanguage === language &&
+      player.closest('ytd-watch-flexy') === watch &&
+      watch.getAttribute('video-id') === id;
+    void automatic.start(
+      {
+        player,
+        watch,
+        video,
+        language,
+        current,
+        update: () => {
+          historyView?.();
+          scheduleScan();
+        },
+        finish: applyTranscript,
+      },
+      delayed,
+    );
+  }
+
+  function useTranscript(event: MouseEvent) {
+    if (!event.isTrusted || !isCurrentPlayer() || trackRequest || activeDrawerTab !== 'transcript') return;
+    if (automatic.reading() || transcriptStatus === 'loading' || transcript.length) return preferNative();
+    return loadTranscript(true);
+  }
+  async function loadTranscript(fromLesson: boolean) {
+    automatic.stop(true);
+    const player = activePlayer!;
+    const watch = player.closest<HTMLElement>('ytd-watch-flexy');
+    const id = activeVideoId;
+    if (!watch || watch.getAttribute('video-id') !== id) {
+      transcriptStatus = 'unavailable';
+      historyView?.();
+      return;
+    }
+    const request = ++transcriptRequest;
+    const valid = () =>
+      request === transcriptRequest &&
+      isCurrentPlayer() &&
+      activePlayer === player &&
+      player.closest('ytd-watch-flexy') === watch &&
+      watch.getAttribute('video-id') === id &&
+      (!fromLesson || activeDrawerTab === 'transcript');
+    transcriptStatus = 'loading';
+    const duration = activeVideo!.duration;
+    historyView?.();
+    try {
+      const result = await readWatchTranscript(watch, duration, sourceLanguage, valid);
+      if (!valid()) return;
+      applyTranscript(result.status, result.lines);
+    } catch {
+      if (valid()) transcriptStatus = 'unavailable';
+    } finally {
+      if (request === transcriptRequest) {
+        if (transcriptStatus === 'loading') forgetTranscript();
+        historyView?.();
+        scheduleScan();
+      }
+    }
+  }
+
+  async function requestCaptions() {
+    const player = activePlayer;
+    if (trackRequest || transcriptStatus === 'loading' || !player || !isCurrentPlayer()) return;
+    automatic.stop(true);
+    forgetTranscript();
+    const cc = subtitleButton(player);
+    if (!cc) return;
+    const language = sourceLanguage;
+    const token = Symbol();
+    trackRequest = token;
+    historyView?.();
+    const valid = () =>
+      trackRequest === token &&
+      player === activePlayer &&
+      sourceLanguage === language &&
+      isCurrentPlayer() &&
+      subtitleButton(player) === cc;
+    const retry = captions.state() === 'delayed' && !renderedCaption(player);
+    const gear = drawerOptions.settings();
+    try {
+      if (gear?.getAttribute('aria-expanded') != null && !gear.disabled) {
+        const result = await chooseCaptionTrack(player, gear, language, retry, valid);
+        if (!valid() || result === 'cancelled') return;
+        trackResult = result;
+        if (result !== 'current') {
+          if (result !== 'manual') captions.reset();
+          return;
+        }
+      }
+      const toggled = toggleCaptions(cc, retry, valid);
+      if ((typeof toggled === 'boolean' ? toggled : await toggled) && valid()) captions.reset();
+    } finally {
+      if (trackRequest === token) {
+        trackRequest = undefined;
+        historyView?.();
+        scheduleScan();
+      }
+    }
+  }
+
+  function startPractice(mode: PracticeMode) {
+    if (armedMode === mode && playback.phase() === 'search') {
+      drawerOptions.cancelSearch();
+      return;
+    }
+    const candidate = practiceCue ?? liveCue ?? cueHistory.at(-1);
+    if (candidate) return showDrawer(mode, candidate);
+    listening.stop();
+    armedMode = mode;
+    applySubtitleMode();
+    playback.search(undefined, (line) => showDrawer(mode, line));
   }
 
   function showDrawer(tab: PracticeMode | 'transcript', cue = liveCue ?? practiceCue) {
     if (tab !== 'transcript' && !cue) return;
-    const fromHistory = activeDrawerTab === 'transcript';
+    leaveExercise();
+    listening.stop();
+    collapsed = false;
+    host.setAttribute('data-collapsed', 'false');
     toolsOpen = false;
-    practiceReplay = false;
     activeDrawerTab = tab;
     historyView = undefined;
     exerciseView = undefined;
@@ -479,15 +863,17 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     drawer.scrollTop = 0;
     if (tab === 'transcript') {
       practiceCue = null;
+      returnTime = undefined;
       historyView = openHistory(drawerOptions, showDrawer);
     } else if (cue) {
+      returnTime ??= getVideoElement()?.currentTime;
       getVideoElement()?.pause?.();
       practiceCue = cue;
-      if (fromHistory && cue !== liveCue) seek(cue.time);
+
       exerciseView = openPractice(drawerOptions, tab, cue, (selected) => {
         practiceCue = selected;
         getVideoElement()?.pause?.();
-        if (selected !== liveCue) seek(selected.time);
+        playLine(selected);
         refreshHudState();
       });
     }
@@ -496,6 +882,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     if (!liveCue) showCaptionGap();
     else updateOverlayLayout();
     exerciseView?.showInput();
+    if (cue && tab !== 'transcript') playLine(cue);
   }
   function toggleDrawer(tab: PracticeMode | 'transcript') {
     if (activeDrawerTab === tab) closeDrawer();
@@ -531,8 +918,13 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   );
   function cycleSubtitleMode() {
     const index = SUBTITLE_MODE_CYCLE.indexOf(subtitleMode);
+    selectSubtitleMode(
+      SUBTITLE_MODE_CYCLE[(index + 1) % SUBTITLE_MODE_CYCLE.length] ?? DEFAULT_PREFERENCES.subtitleMode,
+    );
+  }
+  function selectSubtitleMode(mode: SubtitleLanguageMode) {
     translationRevealed = false;
-    subtitleMode = SUBTITLE_MODE_CYCLE[(index + 1) % SUBTITLE_MODE_CYCLE.length] ?? DEFAULT_PREFERENCES.subtitleMode;
+    subtitleMode = mode;
     applySubtitleMode();
     refreshHudState();
     void saveContentPreferences({ subtitleMode }).catch(() => {});
@@ -582,7 +974,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   let saveFeedback: { cue: HistoryCue; error: string; label: string } | null = null;
   const btnSaveSentence = makeHudBtn('Save line', 'Save this caption to Sentences', () => {
     const selected = practiceCue ?? liveCue;
-    if (!selected || saving.has(selected)) return;
+    if (!selected || selected.saved || saving.has(selected)) return;
     saving.add(selected);
     refreshHudState();
     const source = selected.source;
@@ -684,6 +1076,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   const btnTools = makeHudBtn('', '', () => {
     toolsOpen = !toolsOpen;
+    if (!toolsOpen && integrated && activeDrawerTab === 'none') controls.focus();
     hud.scrollLeft = 0;
   });
   btnTools.setAttribute('data-control', 'tools');
@@ -693,12 +1086,20 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   function refreshHudState() {
     const vi = uiLanguage === 'vi';
+    controls.refresh();
+    btnPosition.textContent = vi ? 'Phụ đề phía trên' : 'Captions on top';
+    btnPosition.setAttribute('aria-pressed', String(highCaptions));
+    btnCollapse.hidden = activeDrawerTab !== 'none';
+    btnCollapse.textContent = vi ? 'Thu gọn' : 'Minimize';
+    btnRestore.title = vi ? 'Hiện Lingora' : 'Show Lingora';
+    btnRestore.setAttribute('aria-label', btnRestore.title);
     const view = toolsOpen ? 'tools' : practiceCue ? 'exercise' : activeDrawerTab === 'transcript' ? 'lesson' : 'watch';
     if (hud.getAttribute('data-view') !== view) {
       hud.setAttribute('data-view', view);
       hud.scrollLeft = 0;
     }
     hud.setAttribute('data-gap', String(!liveCue));
+    hud.setAttribute('data-quiet', String(view === 'watch' && !collapsed));
     const controlsTitle = toolsOpen ? (vi ? 'Quay lại' : 'Back') : vi ? 'Tốc độ và phụ đề' : 'Playback and captions';
     btnTools.title = controlsTitle;
     btnTools.setAttribute('aria-label', controlsTitle);
@@ -713,9 +1114,18 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     };
     const selected = practiceCue ?? liveCue;
     if (saveFeedback?.cue !== selected) saveFeedback = null;
-    btnSaveSentence.disabled = !!selected && saving.has(selected);
-    const saveLabel = saveFeedback ? ui(saveFeedback.label) : uiLanguage === 'vi' ? 'Lưu câu' : 'Save line';
-    setLabel(btnSaveSentence, btnSaveSentence.disabled ? ui('Saving…') : saveLabel);
+    const savingLine = !!selected && saving.has(selected);
+    btnSaveSentence.disabled = savingLine || !!selected?.saved;
+    const saveLabel = saveFeedback
+      ? ui(saveFeedback.label)
+      : selected?.saved
+        ? vi
+          ? 'Đã lưu'
+          : 'Saved'
+        : uiLanguage === 'vi'
+          ? 'Lưu câu'
+          : 'Save line';
+    setLabel(btnSaveSentence, savingLine ? ui('Saving…') : saveLabel);
     btnSaveSentence.setAttribute('aria-live', 'polite');
     hud.setAttribute('aria-label', uiLanguage === 'vi' ? 'Học cùng phụ đề' : 'Caption practice');
     btnAutoPause.setAttribute('aria-pressed', String(autoPauseSubtitle));
@@ -734,7 +1144,6 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       [btnDictate, 'dictation'],
       [btnDrawer, 'transcript'],
     ] as const) {
-      button.setAttribute('aria-controls', drawer.id);
       button.setAttribute('aria-expanded', String(activeDrawerTab === panel));
     }
     for (const [button, label, title] of [
@@ -804,6 +1213,34 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   });
   hud.addEventListener('scroll', updateToolbarScroll, { passive: true });
 
+  const btnPosition = makeHudBtn('', '', () => {
+    highCaptions = !highCaptions;
+    host.setAttribute('data-high', String(highCaptions));
+  });
+  const btnCollapse = makeHudBtn('', '', () => {
+    collapsed = true;
+    if (automatic.busy()) automatic.stop();
+    // Let a manual request finish closing the panel it opened. Scanning and
+    // translation remain suspended until the learner restores the overlay.
+    trackRequest = undefined;
+    toolsOpen = false;
+    loopSubtitle = false;
+    host.setAttribute('data-collapsed', 'true');
+    if (integrated && !controls.open()) controls.focus();
+    else if (!integrated) btnRestore.focus?.({ preventScroll: true });
+  });
+  const btnRestore = makeHudBtn('', '', () => {
+    collapsed = false;
+    host.setAttribute('data-collapsed', 'false');
+    wakeControls();
+    if (integrated && !controls.open()) controls.focus();
+    else if (!integrated) btnDrawer.focus?.({ preventScroll: true });
+    scheduleScan();
+  });
+  btnRestore.className = 'hud-btn restore';
+  btnRestore.setAttribute('data-icon', 'history');
+  btnPosition.classList.add('extra-tool');
+  btnCollapse.classList.add('extra-tool');
   const captionTip = document.createElement('button');
   captionTip.type = 'button';
   captionTip.addEventListener('click', requestCaptions);
@@ -825,6 +1262,9 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     captionTip,
     btnTools,
     moreControls,
+    btnPosition,
+    btnCollapse,
+    btnRestore,
   );
   const captionControls = [
     btnPrev,
@@ -865,8 +1305,105 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     button.setAttribute('aria-keyshortcuts', shortcut);
   shadow.append(style, box, hud, drawer);
 
+  function hasDraft() {
+    return cueHistory.some((line) => !!(line.drafts?.dictation || line.drafts?.shadowing));
+  }
+  function sourceStatus(vi: boolean) {
+    if (saveFeedback) return ui(saveFeedback.error || saveFeedback.label);
+    if (automatic.busy() || trackRequest || transcriptStatus === 'loading')
+      return vi ? 'Đang tìm phụ đề…' : 'Finding captions…';
+    if (transcript.length)
+      return vi ? `Bản chép lời · ${transcript.length} đoạn` : `Transcript · ${transcript.length} segments`;
+    if (liveCue) return 'YouTube CC · ' + sourceLanguage.toUpperCase();
+    if (transcriptStatus === 'language') return vi ? 'Phụ đề khác ngôn ngữ đang học' : 'Caption language mismatch';
+    if (transcriptStatus === 'unavailable' || captions.state() === 'unavailable')
+      return vi ? 'Chưa có phụ đề' : 'Captions unavailable';
+    if (captions.state() === 'off') return vi ? 'CC đang tắt' : 'CC is off';
+    return vi ? 'Đang chờ lời thoại' : 'Waiting for speech';
+  }
+
+  const controls = createPlayerControls(shadow, {
+    available: isCurrentPlayer,
+    triggerState: () => ({ vi: uiLanguage === 'vi', visible: !collapsed }),
+    state: () => {
+      const selected = practiceCue ?? liveCue;
+      const vi = uiLanguage === 'vi';
+      return {
+        vi,
+        visible: !collapsed,
+        lesson: activeDrawerTab !== 'none',
+        practicing: !!practiceCue || !!armedMode,
+        hasCue: !!selected,
+        saved: !!selected?.saved,
+        saving: !!selected && saving.has(selected),
+        source: !automatic.manual() ? 'auto' : transcriptStatus === 'off' ? 'cc' : 'transcript',
+        sourceStatus: sourceStatus(vi),
+        language: sourceLanguage,
+        target: targetLanguage,
+        mode: subtitleMode,
+        rate: subtitleSpeed,
+        pause: autoPauseSubtitle,
+        hasDraft: hasDraft(),
+      };
+    },
+    toggle: () => {
+      if (collapsed) btnRestore.click();
+      else {
+        if (activeDrawerTab !== 'none') closeDrawer();
+        trackRequest = undefined;
+        btnCollapse.click();
+      }
+    },
+    lesson: () => (activeDrawerTab === 'none' ? showDrawer('transcript') : closeDrawer()),
+    replay: replayCurrentCue,
+    save: () => btnSaveSentence.click(),
+    mode: selectSubtitleMode,
+    rate: (value) => {
+      applyPlaybackSpeed(value, true);
+      refreshHudState();
+    },
+    pause: toggleAutoPause,
+    more: () => {
+      toolsOpen = true;
+      refreshHudState();
+      updateOverlayLayout();
+      btnTools.focus({ preventScroll: true });
+    },
+    language: (value) => {
+      if (practiceCue || armedMode || hasDraft() || value === sourceLanguage) return;
+      captions.reset();
+      saveFeedback = null;
+      sourceLanguage = value;
+      targetLanguage = value === 'en' ? 'vi' : 'en';
+      trackRequest = undefined;
+      trackResult = undefined;
+      resetCaptureIfNeeded();
+      scheduleScan();
+    },
+    source: (choice) => {
+      if (practiceCue || armedMode) return;
+      // Pin the transcript already selected by Auto without reopening YouTube's panel.
+      if (choice === 'transcript' && transcript.length) {
+        automatic.stop(true);
+        historyView?.();
+        return;
+      }
+      trackRequest = undefined;
+      trackResult = undefined;
+      forgetTranscript();
+      captions.reset();
+      explicitSeek = true;
+      if (choice === 'auto') automatic.stop();
+      else if (choice === 'transcript') void loadTranscript(false);
+      else void requestCaptions();
+      historyView?.();
+      scheduleScan();
+    },
+  });
+
   const nativeStyle = document.createElement('style');
   nativeStyle.textContent =
+    playerButtonStyle +
     lessonVideoStyle +
     '.lingora-captions-active .ytp-caption-window-container{opacity:0!important;visibility:hidden!important}';
   document.documentElement.append(nativeStyle);
@@ -883,6 +1420,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       subtitleMode,
       autoPauseSubtitle,
     } = settings);
+    preferredLanguages = { sourceLanguage, targetLanguage };
     host.lang = uiLanguage;
     applyPlaybackSpeed(settings.subtitleSpeed);
     applyFontSize(settings.subtitleFontSize);
@@ -895,7 +1433,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['class', 'video-id', 'aria-pressed', 'disabled', 'aria-disabled', 'hidden'],
+      attributeFilter: ['class', 'video-id', 'theater', 'dark', 'aria-pressed', 'disabled', 'aria-disabled', 'hidden'],
     });
   });
 
@@ -927,7 +1465,26 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     eventOptions,
   );
   document.addEventListener('pageshow', scheduleScan, eventOptions);
-  document.addEventListener('visibilitychange', scheduleScan, eventOptions);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) {
+        if (automatic.busy()) automatic.stop();
+        playback.hold();
+        exerciseView?.suspend();
+      }
+      scheduleScan();
+    },
+    eventOptions,
+  );
+  window.addEventListener(
+    'pagehide',
+    () => {
+      playback.hold();
+      exerciseView?.suspend();
+    },
+    eventOptions,
+  );
   document.addEventListener('fullscreenchange', scheduleScan, eventOptions);
   document.addEventListener('enterpictureinpicture', scheduleScan, { ...eventOptions, capture: true });
   document.addEventListener('leavepictureinpicture', scheduleScan, { ...eventOptions, capture: true });
@@ -939,7 +1496,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   document.addEventListener(
     'keydown',
     (event) => {
-      if (!enabled || !activePlayer || host.style.display === 'none') return;
+      if (controls.open() || !enabled || collapsed || !activePlayer || host.style.display === 'none') return;
       const targets = [
         ...(typeof event.composedPath === 'function' ? event.composedPath() : [event.target]),
         document.activeElement,
@@ -950,7 +1507,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         toolsOpen = false;
         refreshHudState();
         updateOverlayLayout();
-        btnTools.focus?.({ preventScroll: true });
+        if (hud.hidden) controls.focus();
+        else btnTools.focus?.({ preventScroll: true });
         return;
       }
       if (event.key === 'Escape' && activeDrawerTab !== 'none' && (targets.includes(drawer) || targets.includes(hud))) {
@@ -977,6 +1535,10 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented || event.repeat)
         return;
       const key = String(event.key || '').toLowerCase();
+      if (key === 'c' && event.isTrusted && !event.shiftKey) {
+        preferNative();
+        return;
+      }
       if (box.classList.contains('off') && !(key === 's' && (practiceCue || cueHistory.length))) return;
       if (key === 'a') seekNeighbor(-1);
       else if (key === 's') replayCurrentCue();
@@ -1013,8 +1575,17 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     );
     const mustRescan = Boolean(changes.enabled || mustTranslate);
     enabled = settings.enabled ?? enabled;
-    sourceLanguage = settings.sourceLanguage ?? sourceLanguage;
-    targetLanguage = settings.targetLanguage ?? targetLanguage;
+    if (settings.sourceLanguage || settings.targetLanguage) {
+      preferredLanguages = {
+        sourceLanguage: settings.sourceLanguage ?? preferredLanguages.sourceLanguage,
+        targetLanguage: settings.targetLanguage ?? preferredLanguages.targetLanguage,
+      };
+      sourceLanguage = preferredLanguages.sourceLanguage;
+      targetLanguage = preferredLanguages.targetLanguage;
+      trackRequest = undefined;
+      trackResult = undefined;
+    }
+
     if (settings.subtitleSecondaryLanguage) {
       secondaryLanguage = settings.subtitleSecondaryLanguage;
       lastSecondaryTranslation = '';
@@ -1114,29 +1685,38 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   function showCaptionGap() {
     box.classList.add('off');
     const state = captions.state();
-    const actionable = state === 'off' || state === 'delayed';
-    captionTip.hidden = activeDrawerTab !== 'none' || (!!cueHistory.length && !actionable);
+    const actionable = !automatic.busy() && !transcript.length && (state === 'off' || state === 'delayed');
+
+    captionTip.hidden = !!transcript.length || activeDrawerTab !== 'none' || (!!cueHistory.length && !actionable);
     if (!captionTip.hidden) {
       const vi = uiLanguage === 'vi';
       captionTip.disabled = !actionable;
       captionTip.className = actionable ? 'caption-tip hud-btn' : 'caption-tip';
       setLabel(
         captionTip,
-        state === 'off'
+        automatic.busy()
           ? vi
-            ? 'Bật CC'
-            : 'Turn on CC'
-          : state === 'delayed'
+            ? 'Đang tìm phụ đề gốc…'
+            : 'Finding original captions…'
+          : transcriptStatus === 'language'
             ? vi
-              ? 'Thử lại CC'
-              : 'Retry CC'
-            : state === 'unavailable'
+              ? 'Chưa có phụ đề đúng ngôn ngữ'
+              : 'No matching captions'
+            : state === 'off'
               ? vi
-                ? 'Chưa có CC'
-                : 'CC unavailable'
-              : vi
-                ? 'Đang chờ lời thoại'
-                : 'Waiting for speech',
+                ? 'Bật CC'
+                : 'Turn on CC'
+              : state === 'delayed'
+                ? vi
+                  ? 'Thử lại CC'
+                  : 'Retry CC'
+                : state === 'unavailable'
+                  ? vi
+                    ? 'Chưa có CC'
+                    : 'CC unavailable'
+                  : vi
+                    ? 'Đang chờ lời thoại'
+                    : 'Waiting for speech',
       );
     }
     captionControls.forEach((button) => {
@@ -1185,28 +1765,74 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     attachToPlayer(player, video, videoId);
     resetCaptureIfNeeded();
     if (player.classList.contains('ad-showing')) {
+      if (automatic.busy()) automatic.stop();
+      if (transcriptStatus === 'loading') forgetTranscript();
+      finishSlowReplay();
       listening.stop();
       captions.reset();
-      practiceReplay = false;
+      playback.interrupted();
       setHostVisible(false);
       return;
     }
-    if (video.playbackRate !== subtitleSpeed) applyPlaybackSpeed(subtitleSpeed);
+    if (collapsed) {
+      updateOverlayLayout();
+      return;
+    }
+    if (!slowReplay && video.playbackRate !== subtitleSpeed) applyPlaybackSpeed(subtitleSpeed);
 
     const cc = subtitleButton(player);
-    const source = cc?.getAttribute('aria-pressed') === 'false' ? '' : renderedCaption(player);
+    autoSelect(player, video);
+    const native = automatic.native(cc?.getAttribute('aria-pressed') === 'false' ? '' : renderedCaption(player));
+    if (native && transcriptStatus !== 'off' && !automatic.manual() && !practiceCue) {
+      forgetTranscript();
+      explicitSeek = true;
+      historyView?.();
+    }
+    // Replay only intervals previously observed in this player. Never infer a line from a CC toggle.
+    if (native || cc?.getAttribute('aria-pressed') !== 'true') replayRange = false;
+    const timed = transcript.length
+      ? lineAt(transcript, video.currentTime)
+      : replayRange
+        ? cueHistory.findLast(
+            (line) =>
+              !line.fromTranscript &&
+              line.end !== undefined &&
+              line.time <= video.currentTime &&
+              video.currentTime < line.end &&
+              line.end - line.time <= 30,
+          )
+        : undefined;
+    const source = timed?.source ?? (transcript.length ? '' : native);
     const changed = captions.observe(cc, source, video);
+    const extending = !timed && !explicitSeek && growsCaption(liveCue, source, video.currentTime);
+    const same =
+      source === lastSource &&
+      (!source || !!liveCue?.fromTranscript === !!transcript.length) &&
+      (!timed || timed.time === liveCue?.time);
+    const moved = externalSeek || video.seeking;
+    if (!video.seeking) externalSeek = false;
+    if (!same) {
+      if (
+        liveCue &&
+        !moved &&
+        !explicitSeek &&
+        !extending &&
+        liveCue.end === undefined &&
+        video.currentTime > liveCue.time &&
+        captions.state() !== 'off'
+      ) {
+        liveCue.end = video.currentTime;
+      }
+      playback.observe(source, extending);
+    }
+    playback.tick();
 
     if (!source) {
       if (captions.state() === 'off') {
-        practiceReplay = false;
         loopSubtitle = false;
-      } else if (lastSource && practiceReplay && !explicitSeek) {
-        video.pause?.();
-        practiceReplay = false;
-      } else if (lastSource && !explicitSeek) {
+      } else if (!practiceCue && !armedMode && lastSource && !explicitSeek) {
         if (loopSubtitle) video.currentTime = currentCueStart;
-        else if (autoPauseSubtitle) video.pause?.();
+        else if (!collapsed && autoPauseSubtitle) video.pause?.();
       }
       if (lastSource) requestId++;
       lastSource = '';
@@ -1222,28 +1848,25 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       showCaptionGap();
       return;
     }
-    if (source === lastSource) {
+    if (same) {
       updateOverlayLayout();
       return;
     }
 
     listening.stop();
-    const extending = !explicitSeek && growsCaption(liveCue, source, video.currentTime);
-    if (lastSource && !explicitSeek && !extending && practiceReplay) {
-      video.pause?.();
-      practiceReplay = false;
-    } else if (lastSource && !explicitSeek && !extending) {
+    if (!practiceCue && !armedMode && lastSource && !explicitSeek && !extending) {
       if (loopSubtitle) {
         video.currentTime = currentCueStart;
         return;
       }
-      if (autoPauseSubtitle && typeof video.pause === 'function') video.pause();
+      if (!collapsed && autoPauseSubtitle && typeof video.pause === 'function') video.pause();
     }
-    if (!extending && typeof video.currentTime === 'number') currentCueStart = video.currentTime;
+    if (!extending && typeof video.currentTime === 'number') currentCueStart = timed?.time ?? video.currentTime;
 
     explicitSeek = false;
     translationRevealed = false;
     lastSource = source;
+
     captionTip.hidden = true;
     box.scrollTop = 0;
     captionControls.forEach((button) => {
@@ -1271,13 +1894,40 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       cueHistory.at(-1) === liveCue &&
       practiceCue !== liveCue &&
       liveCue.score === undefined &&
-      !liveCue.saved
+      !liveCue.saved &&
+      !liveCue.drafts?.dictation &&
+      !liveCue.drafts?.shadowing
     )
       cueHistory.pop();
-    const repeated = cueHistory.find((line) => line.source === source && Math.abs(line.time - currentCueStart) < 0.5);
+    // Only automatically discovered lines can grow, and only up to the learner's first action.
+    if (
+      extending &&
+      liveCue &&
+      liveCue === freshLine &&
+      liveCue === practiceCue &&
+      playback.phase() === 'sample' &&
+      !liveCue.saved &&
+      exerciseView?.canGrow()
+    ) {
+      liveCue.source = source;
+      liveCue.translation = '…';
+      exerciseView.refreshPrompt();
+    }
+    const repeated = cueHistory.find(
+      (line) =>
+        !!line.fromTranscript === !!transcript.length &&
+        line.source === source &&
+        Math.abs(line.time - currentCueStart) < 0.5,
+    );
     if (repeated) cueHistory.splice(cueHistory.indexOf(repeated), 1);
-    const historyEntry: HistoryCue = repeated ?? { source, translation: '…', time: currentCueStart };
+    const historyEntry: HistoryCue = repeated ?? {
+      source,
+      translation: '…',
+      time: currentCueStart,
+      fromTranscript: !!transcript.length,
+    };
     if (repeated) currentCueStart = repeated.time;
+    if (timed?.end !== undefined) historyEntry.end = timed.end;
     liveCue = historyEntry;
     refreshHudState();
     cueHistory.push(historyEntry);
@@ -1300,6 +1950,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         capturedCharacters += source.length;
       } else captureTruncated = true;
     } else if (source.length > 1000) captureTruncated = true;
+    if (playback.phase() === 'search' && !extending && playback.found(historyEntry)) freshLine = historyEntry;
     historyView?.();
     exerciseView?.sync();
     if (repeated && !repeated.translationError && repeated.translation && repeated.translation !== '…') {
