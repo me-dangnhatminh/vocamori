@@ -14,7 +14,7 @@ import {
   sanitizePreferenceSettings,
   type DataRecord,
   type Session,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 
 export interface PreferencesResult extends DataRecord {
   settings?: DataRecord;

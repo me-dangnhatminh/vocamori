@@ -18,7 +18,7 @@ import {
   resolveSaveDeck,
   formatPhonetic,
   selectPronunciation,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import type {
   DictionaryResult,
   DictationEvaluationResult,
@@ -27,10 +27,10 @@ import type {
   SavedWord,
   ShadowingEvaluationResult,
   SubtitleLanguageMode,
-} from '@lingora/shared';
-import { DeckSaveControl } from '@lingora/learning-ui/vocabulary';
-import { LookupMeaning, LookupDefinition } from '@lingora/learning-ui/lookup';
-import '@lingora/ui/styles.css';
+} from '@vocamori/shared';
+import { DeckSaveControl } from '@vocamori/learning-ui/vocabulary';
+import { LookupMeaning, LookupDefinition } from '@vocamori/learning-ui/lookup';
+import '@vocamori/ui/styles.css';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -94,7 +94,7 @@ import { useShadowingRecorder } from './use-shadowing-recorder';
 import { loadSavedSentences } from '../vocabulary/load-sentences';
 import { lookupDictionary } from '../dictionary/client';
 import { loadSavedWords } from '../vocabulary/load-words';
-import { t, translateFixedUi } from '@lingora/shared/i18n';
+import { t, translateFixedUi } from '@vocamori/shared/i18n';
 
 type PracticeMode = 'watch' | 'shadowing' | 'dictation';
 type SidebarTab = 'subtitles' | 'words' | 'sentences' | 'sources';
@@ -383,16 +383,16 @@ function YouTubeLearningPageContent() {
       if (detail.kind === 'words') setSavedVideoWords((items) => items.filter((item) => item.id !== detail.id));
       if (detail.kind === 'sentences') setSavedVideoSentences((items) => items.filter((item) => item.id !== detail.id));
     };
-    window.addEventListener('lingora-deletion-committed', committed);
-    return () => window.removeEventListener('lingora-deletion-committed', committed);
+    window.addEventListener('vocamori-deletion-committed', committed);
+    return () => window.removeEventListener('vocamori-deletion-committed', committed);
   }, [user?.id]);
   useEffect(() => {
     const onRestored = (event: Event) => {
       const detail = (event as CustomEvent<{ owner: string; kind: string }>).detail;
       if (detail?.owner && detail.owner === user?.id && detail.kind === 'words') setWordsRevision((value) => value + 1);
     };
-    window.addEventListener('lingora-deletion-superseded', onRestored);
-    return () => window.removeEventListener('lingora-deletion-superseded', onRestored);
+    window.addEventListener('vocamori-deletion-superseded', onRestored);
+    return () => window.removeEventListener('vocamori-deletion-superseded', onRestored);
   }, [user?.id]);
   useEffect(() => {
     if (!transcriptOrigin) setSourceLanguage(preferences.sourceLanguage);

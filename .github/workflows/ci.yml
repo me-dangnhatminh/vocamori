@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verify Lingora
+    name: Verify VocaMori
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -32,7 +32,7 @@ jobs:
         env:
           VERCEL: '1'
           VERCEL_ENV: production
-          VERCEL_PROJECT_PRODUCTION_URL: lingora.example.invalid
+          VERCEL_PROJECT_PRODUCTION_URL: vocamori.example.invalid
       - name: Verify migrations on local Supabase
         run: |
           bun run --bun supabase db start

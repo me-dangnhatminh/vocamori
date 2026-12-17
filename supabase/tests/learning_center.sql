@@ -17,9 +17,9 @@ begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
     values
       (owner_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-        'lingora-owner-probe@example.invalid', '', now(), now()),
+        'vocamori-owner-probe@example.invalid', '', now(), now()),
       (outsider_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-        'lingora-outsider-probe@example.invalid', '', now(), now());
+        'vocamori-outsider-probe@example.invalid', '', now(), now());
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
   insert into public.vocabs (user_id, word, context, url)
     values (owner_id, 'probe', 'A probe sentence.', '') returning id, mutation_revision into word_id, original_revision;

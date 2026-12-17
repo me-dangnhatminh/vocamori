@@ -1,5 +1,5 @@
 import { authClient } from '../../lib/supabase/server';
-import type { Session } from '@lingora/shared';
+import type { Session } from '@vocamori/shared';
 
 export async function handleSessionRequest(request: Request): Promise<Response> {
   let body: unknown;

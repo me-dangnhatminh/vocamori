@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/utils — Pure Type Guards, Error Formatting & String Utilities
+ * @vocamori/shared/utils — Pure Type Guards, Error Formatting & String Utilities
  */
 
 import type { DataRecord } from '../types/index.ts';

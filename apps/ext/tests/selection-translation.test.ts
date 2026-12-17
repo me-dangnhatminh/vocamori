@@ -12,7 +12,7 @@ const bundle = buildSync({
   format: 'cjs',
   platform: 'browser',
   target: 'chrome116',
-  define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' },
+  define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
 }).outputFiles[0].text;
 
 const tab = { id: 9, url: 'https://news.reader.test/' };
@@ -210,7 +210,7 @@ test('superseding a direct fallback stops both provider chains before trying ano
   });
   const { select, calls } = fixture((url, init, body) => {
     if (body.text === 'next selection') return ok({ translation: 'ok' });
-    if (url.startsWith('https://lingora.test/')) throw new TypeError('Offline');
+    if (url.startsWith('https://vocamori.test/')) throw new TypeError('Offline');
     if (++count === 2) started();
     return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
   });

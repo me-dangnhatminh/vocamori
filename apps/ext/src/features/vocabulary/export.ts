@@ -1,4 +1,4 @@
-import { deckOf, type SavedWord } from '@lingora/shared';
+import { deckOf, type SavedWord } from '@vocamori/shared';
 
 /** Bind the Side Panel download to the current library, rather than a stale snapshot. */
 export function bindVocabularyExport(
@@ -36,7 +36,7 @@ export function bindVocabularyExport(
     try {
       const link = document.createElement('a');
       link.href = url;
-      link.download = `lingora-vocabulary-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `vocamori-vocabulary-${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
     } finally {
       URL.revokeObjectURL(url);

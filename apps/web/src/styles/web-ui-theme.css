@@ -36,7 +36,7 @@
 .lc-home-page .lc-nav-brand img,
 .lc-learning-page .lc-nav-brand img,
 .lc-youtube-page .lc-nav-brand img {
-  filter: invert(1);
+  color-scheme: dark;
 }
 .lc-nav-link {
   display: inline-flex;
@@ -769,7 +769,7 @@
   color-scheme: light;
 }
 :root[data-theme='light'] :is(.lc-home-page, .lc-learning-page, .lc-youtube-page) .lc-nav-brand img {
-  filter: none;
+  color-scheme: light;
 }
 :root[data-theme='light'] .lc-home-page .lc-home-feature,
 :root[data-theme='light'] :is(.lc-learning-path-video, .lc-learning-path-vocab) {

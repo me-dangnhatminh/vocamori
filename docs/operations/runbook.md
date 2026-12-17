@@ -1,6 +1,6 @@
 ---
 id: DOC-OPS-001
-title: Lingora Operations, Local Development & Deployment Runbook
+title: VocaMori Operations, Local Development & Deployment Runbook
 type: runbook
 status: draft
 owner: operations
@@ -70,15 +70,15 @@ Run `bash .devcontainer/orca.sh doctor` to check Node, Bun, Codex, Docker Engine
 
 Run these commands at the workspace root. See the [testing standard](../standards/testing.md) for selecting cases and the [test suite guide](traceability.md#test-suite-guide) for implementation evidence.
 
-| Command                                       | Scope                                                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `bun run check:docs`                          | Documentation structure, metadata, references, links and anchors                      |
-| `bun run typecheck`                           | Test and browser script types, then workspace source types                            |
-| `bun run check`                               | Documentation, Vercel configuration and type checks                                   |
-| `bun run test`                                | Documentation tooling tests, Extension build and workspace suites including packaging |
-| `bun run --filter @lingora/web test:coverage` | Coverage for the configured Web components                                            |
+| Command                                        | Scope                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `bun run check:docs`                           | Documentation structure, metadata, references, links and anchors                      |
+| `bun run typecheck`                            | Test and browser script types, then workspace source types                            |
+| `bun run check`                                | Documentation, Vercel configuration and type checks                                   |
+| `bun run test`                                 | Documentation tooling tests, Extension build and workspace suites including packaging |
+| `bun run --filter @vocamori/web test:coverage` | Coverage for the configured Web components                                            |
 
-For a focused run, use `bun run --filter @lingora/shared test`, `bun run --filter @lingora/ui test`, `bun run --filter @lingora/web test` or `bun run --filter @lingora/extension test`. Build the Extension first with `bun run build:ext` for tests that inspect its output.
+For a focused run, use `bun run --filter @vocamori/shared test`, `bun run --filter @vocamori/ui test`, `bun run --filter @vocamori/web test` or `bun run --filter @vocamori/extension test`. Build the Extension first with `bun run build:ext` for tests that inspect its output.
 
 For schema or RPC changes, run the transactional PostgreSQL suite separately after starting the local stack and applying the migrations. It rolls back its fixtures.
 
@@ -214,14 +214,15 @@ The [HTTPS test](../../scripts/testing/browser/test-https-release.ts) uses a tem
 
 ### 4.2 One-Time Connections
 
-1. In Vercel, reuse the Git-linked Lingora project or select the intended team and project when restoring it. Set **Production Branch** to `main` in Vercel Environments. [`infra/vercel/project.json`](../../infra/vercel/project.json) holds the desired project settings, including the root directory, access to the workspace and system variables, and the setting that lets changes limited to the extension trigger a build.
+1. In Vercel, reuse the Git-linked VocaMori project or select the intended team and project when restoring it. Set **Production Branch** to `main` in Vercel Environments. [`infra/vercel/project.json`](../../infra/vercel/project.json) holds the desired project settings, including the root directory, access to the workspace and system variables, and the setting that lets changes limited to the extension trigger a build.
 2. Open the Marketplace database in Supabase Studio. Compare its migration history with `main` before enabling automatic deployment. In **Project Settings → Integrations → GitHub**, authorize the repository, set **Working directory** to `.`, and enable **Deploy to production** for `main`. Leave automatic Supabase branching off unless you set up separate preview databases. The cloud integration applies migration files. Local Auth, ports, and seed settings in `supabase/config.toml` stay local.
-3. Use `Verify Lingora` as a required status check for `main` when repository rules are available. Review the check and the Vercel Preview before merging. CI uses no production credentials.
+3. Use `Verify VocaMori` as a required status check for `main` when repository rules are available. Review the check and the Vercel Preview before merging. CI uses no production credentials.
 
 ### 4.3 Vercel Build Configuration
 
 - Set Vercel **Root Directory** to `apps/web` as defined in the [project configuration](../../infra/vercel/project.json).
-- Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts), which selects the API origin and invokes `bun run package:ext` at the workspace root. That builds the WXT extension, then runs `package-extension.ts` to validate it and generate `artifacts/lingora-extension.zip`. The Next.js download route reads the ZIP at build time and serves it at `/lingora-extension.zip`.
+- Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts), which selects the API origin and invokes `bun run package:ext` at the workspace root. That builds the WXT extension, then runs `package-extension.ts` to validate it and generate `artifacts/vocamori-extension.zip`. The Next.js download route reads the ZIP at build time and serves it at `/vocamori-extension.zip`. The [Next.js redirect](../../apps/web/next.config.ts) preserves the previous download URL.
+- The VocaMori rename keeps existing Git and Vercel project identifiers, Supabase project and Docker names, Codespace profile paths, schema IDs and rate limit keys. Keep the current Web origin and Extension ID to retain access to browser data. Existing `lingora` storage keys, session locks, transfer fragments and bridge channels remain compatible with previously installed clients. If branch protection requires the previous CI job, update the required check to `Verify VocaMori`.
 - Release packaging rejects a non-HTTPS origin in every environment. For local testing, `bun run package:ext --dev` builds the extension and writes a separate archive under `apps/ext/.output/`. The public release archive is generated at build time and is not tracked.
 - Web typography loads the checked-in WOFF2 assets under `apps/web/public/fonts/`. Follow the included SIL Open Font License files when updating them.
 - CSP is report-only. Validate all routes, Next.js hydration and the YouTube player on a Vercel preview before enforcing it; update the bootstrap hash when the inline theme script changes.
@@ -245,19 +246,19 @@ If Vercel reports `Resource provisioning failed`, inspect the deployment timelin
 
 - For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
 - For [vocabulary deletion protection](../architecture/data-model.md#4-database-triggers--security-definer-rpcs-observed), test the migration and client upgrade together on a disposable environment first. Existing RPC signatures remain valid. An older client cannot confirm a new save after deletion and may leave the queue blocked. Check that an upgraded client can inspect the draft, synchronize unrelated saves and explicitly save again. Never clear an unresolved queue as part of the upgrade. No marker exists for deletions made before the migration.
-- Check that Vercel shows the expected commit as `READY`, the production homepage and `/lingora-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
+- Check that Vercel shows the expected commit as `READY`, the production homepage and `/vocamori-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
 - To roll back the app, revert the app PR or use Vercel rollback. Correct database changes with a new forward migration. A web rollback leaves applied migrations in place.
-- The web `prebuild` uses [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts) to select the origin before WXT and `package-extension.ts` validate and generate `artifacts/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production requires either `EXTENSION_API_ORIGIN` or `VERCEL_PROJECT_PRODUCTION_URL`. The Preview archive is for testing with that deployment's access restrictions. Use `bun run package:ext --dev` for a separate local archive.
+- The web `prebuild` uses [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts) to select the origin before WXT and `package-extension.ts` validate and generate `artifacts/vocamori-extension.zip`. The ZIP is a build artifact ignored by Git. Production requires either `EXTENSION_API_ORIGIN` or `VERCEL_PROJECT_PRODUCTION_URL`. The Preview archive is for testing with that deployment's access restrictions. Use `bun run package:ext --dev` for a separate local archive.
 - CSP is report-only. Validate routes, hydration, and the YouTube player on a Vercel Preview before enforcing it. Update the bootstrap hash when the inline theme script changes.
 
 ---
 
 ## 5. Troubleshooting Common Operational Errors
 
-| Symptom / Error Message                                                                                          | Root Cause                                                                                                                                       | Resolution                                                                                                                         |
-| :--------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| `Local Supabase is not running. Start it with bun run supabase:start`                                            | `scripts/supabase/write-local-supabase-env.ts` could not get JSON output from `supabase status`.                                                 | Start Docker and run `bun run supabase:start`, then retry `bun run dev:web`.                                                       |
-| `Docker network lingora-supabase-local exists without the required localhost-only binding`                       | Existing Docker network `lingora-supabase-local` was created without `host_binding_ipv4=127.0.0.1`.                                              | Run `bun run supabase:stop`, remove the network (`docker network rm lingora-supabase-local`), and re-run `bun run supabase:start`. |
-| `WXT build API origin differs from packaging origin; rebuild the extension`                                      | `package-extension.ts` was invoked with a different `EXTENSION_API_ORIGIN` than was present during `bun run build:ext`.                          | Run `bun run package:ext` to build and package with the same environment.                                                          |
-| `Refusing to package possible credentials in <file>`                                                             | An environment variable matching `SECRET\|TOKEN\|PASSWORD\|PRIVATE_KEY\|SERVICE_ROLE` (`>= 16` chars) has a value that appears in a build asset. | Inspect environment variables and ensure no secret values are embedded into public assets or Vite `define` strings.                |
-| `Cannot reach Lingora API at http://localhost:3000. Start bun run dev:web or rebuild with EXTENSION_API_ORIGIN.` | Extension could not connect to `/api/translate` AND direct browser fallback also failed.                                                         | Ensure `bun run dev:web` is running locally or rebuild the extension with your deployed `EXTENSION_API_ORIGIN`.                    |
+| Symptom / Error Message                                                                                           | Root Cause                                                                                                                                       | Resolution                                                                                                                         |
+| :---------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| `Local Supabase is not running. Start it with bun run supabase:start`                                             | `scripts/supabase/write-local-supabase-env.ts` could not get JSON output from `supabase status`.                                                 | Start Docker and run `bun run supabase:start`, then retry `bun run dev:web`.                                                       |
+| `Docker network lingora-supabase-local exists without the required localhost-only binding`                        | Existing Docker network `lingora-supabase-local` was created without `host_binding_ipv4=127.0.0.1`.                                              | Run `bun run supabase:stop`, remove the network (`docker network rm lingora-supabase-local`), and re-run `bun run supabase:start`. |
+| `WXT build API origin differs from packaging origin; rebuild the extension`                                       | `package-extension.ts` was invoked with a different `EXTENSION_API_ORIGIN` than was present during `bun run build:ext`.                          | Run `bun run package:ext` to build and package with the same environment.                                                          |
+| `Refusing to package possible credentials in <file>`                                                              | An environment variable matching `SECRET\|TOKEN\|PASSWORD\|PRIVATE_KEY\|SERVICE_ROLE` (`>= 16` chars) has a value that appears in a build asset. | Inspect environment variables and ensure no secret values are embedded into public assets or Vite `define` strings.                |
+| `Cannot reach VocaMori API at http://localhost:3000. Start bun run dev:web or rebuild with EXTENSION_API_ORIGIN.` | Extension could not connect to `/api/translate` AND direct browser fallback also failed.                                                         | Ensure `bun run dev:web` is running locally or rebuild the extension with your deployed `EXTENSION_API_ORIGIN`.                    |

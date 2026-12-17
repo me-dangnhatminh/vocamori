@@ -1,6 +1,6 @@
 ---
 id: DOC-ARCH-002
-title: Lingora Database Schema, RLS, Triggers, RPCs & Client Storage Model
+title: VocaMori Database Schema, RLS, Triggers, RPCs & Client Storage Model
 type: data-model
 status: draft
 owner: backend
@@ -22,7 +22,7 @@ related_docs:
 
 # `docs/architecture/data-model.md` — Data Model & Storage Architecture
 
-This document is the canonical reference for Lingora's PostgreSQL 17 database schema (`supabase/migrations/*.sql`, `apps/web/src/types/database.ts`) and browser client storage (`window.localStorage`, `window.sessionStorage`, `chrome.storage.local`, and `chrome.storage.sync`).
+This document is the canonical reference for VocaMori's PostgreSQL 17 database schema (`supabase/migrations/*.sql`, `apps/web/src/types/database.ts`) and browser client storage (`window.localStorage`, `window.sessionStorage`, `chrome.storage.local`, and `chrome.storage.sync`).
 
 ---
 

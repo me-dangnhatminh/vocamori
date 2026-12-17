@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/srs — SM-2 Spaced Repetition Scheduling, Due Checking & Active Recall Queue
+ * @vocamori/shared/srs — SM-2 Spaced Repetition Scheduling, Due Checking & Active Recall Queue
  */
 
 import { isRecord } from '../utils/index.ts';

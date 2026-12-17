@@ -10,13 +10,13 @@ import {
   type ReviewGrade,
   type SavedSentence,
   type WordReviewStats,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { ChevronLeft, ChevronRight, ExternalLink, Headphones, Play, Search, Trash2, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useReviewClock } from './useReviewClock';
 import { useLearningCenter } from './LearningCenterContext';
-import { t, translateFixedUi } from '@lingora/shared/i18n';
+import { t, translateFixedUi } from '@vocamori/shared/i18n';
 import { extractYouTubeVideoId } from './youtube';
 
 const GRADES: readonly ReviewGrade[] = ['again', 'hard', 'good', 'easy'];

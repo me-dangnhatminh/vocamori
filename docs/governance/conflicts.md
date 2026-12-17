@@ -1,6 +1,6 @@
 ---
 id: DOC-CONFLICTS-001
-title: Lingora Source-of-Truth Conflict & Discrepancy Register
+title: VocaMori Source-of-Truth Conflict & Discrepancy Register
 type: conflict-register
 status: draft
 owner: architecture-governance
@@ -21,7 +21,7 @@ related_docs:
 
 # Conflict & Discrepancy Register
 
-This register tracks all verified discrepancies, implementation drifts, and unresolved ambiguities discovered across the Lingora codebase during repository analysis (Phase 1 & Phase 7).
+This register tracks all verified discrepancies, implementation drifts, and unresolved ambiguities discovered across the VocaMori codebase during repository analysis (Phase 1 & Phase 7).
 
 > **AI Agent Rule**: When implementing or modifying code touched by an `open` conflict below, **do not silently pick one side**. Follow the **Agent Guardrail** specified for that conflict or escalate to the user for resolution.
 
@@ -49,7 +49,7 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 | [`CONFLICT-003`](#conflict-003-siliconflowmodel-preference-key-validated-in-shared-schema-enhanced-set-but-absent-from-ui)      | **Low**      | Incomplete Wiring (`Shared` vs `UI`)                           | Web settings now exposes the model and both Web and Extension forward the synchronized value.                                                                                | `resolved` | `FEAT-007` / `DOC-CONTRACT-001` |
 | [`CONFLICT-004`](#conflict-004-bilingualparagraphmode-preference-key-validated-in-shared-schema-but-unimplemented)              | **Low**      | Unimplemented Preference (`Shared` vs `Extension`)             | `ALLOWED_PREFERENCE_KEYS` allows `"bilingualParagraphMode"`, but no content script or web view reads or acts on this setting.                                                | `open`     | `FEAT-006` / `FEAT-007`         |
 | [`CONFLICT-005`](#conflict-005-ontolex-lemon-sense--pronunciation-tables-provisioned-in-sql-but-unused-by-dictionary-api)       | **Low**      | Schema vs Runtime Drift (`SQL` vs `Server`)                    | Migration V2 creates 6 OntoLex-Lemon sense/pronunciation/example tables, but `dictionary/server.ts` queries `api.dictionaryapi.dev` live without reading or populating them. | `open`     | `DOC-ARCH-002` / `FEAT-002`     |
-| [`CONFLICT-006`](#conflict-006-lingoraui-react-component-library-is-tested-in-isolation-but-bypassed-by-app-views)              | **Low**      | Architectural Drift (`@lingora/ui` vs `apps/*`)                | Shared primitives now cover the scoped lookup and filtering controls across both apps. Other app-owned views still use custom controls.                                      | `open`     | `DOC-ARCH-001` / `DOC-STD-001`  |
+| [`CONFLICT-006`](#conflict-006-vocamoriui-react-component-library-is-tested-in-isolation-but-bypassed-by-app-views)             | **Low**      | Architectural Drift (`@vocamori/ui` vs `apps/*`)               | Shared primitives now cover the scoped lookup and filtering controls across both apps. Other app-owned views still use custom controls.                                      | `open`     | `DOC-ARCH-001` / `DOC-STD-001`  |
 | [`CONFLICT-007`](#conflict-007-readmemd-migration-count-and-missing-docs-links-resolved)                                        | **Resolved** | Stale Documentation (`README.md` vs Repo)                      | `README.md` previously stated _"Schema mới có hai phiên bản"_ (omitting migrations 3 and 4) and linked to missing documentation.                                             | `resolved` | `DOC-INDEX-001`                 |
 | [`CONFLICT-008`](#conflict-008-gitnexus-skills-reference-gitnexus-runner-absent-in-clean-checkout-resolved)                     | **Info**     | Tooling Environment Gap (`.agents/skills/` vs Repo)            | `.agents/skills/gitnexus-*/SKILL.md` instruct agents to run `node .gitnexus/run.cjs` or MCP tools, which are gitignored/absent in a clean checkout.                          | `resolved` | `DOC-AGENTS-001`                |
 
@@ -201,10 +201,10 @@ This register tracks all verified discrepancies, implementation drifts, and unre
 
 ---
 
-### `CONFLICT-006`: `@lingora/ui` React Component Library Is Tested in Isolation but Bypassed by App Views
+### `CONFLICT-006`: `@vocamori/ui` React Component Library Is Tested in Isolation but Bypassed by App Views
 
 - **Classification**: Architectural Drift (`Observed`)
-- **Observed adoption**: Web Studio and Popup share `DeckSaveControl` and lookup presentation in `packages/learning-ui`. Web and Extension use the same Undo notices. Recall and the Side Panel use generic `@lingora/ui` search, filter and empty-state primitives. Shadow roots load the shared tokens and their scoped styles.
+- **Observed adoption**: Web Studio and Popup share `DeckSaveControl` and lookup presentation in `packages/learning-ui`. Web and Extension use the same Undo notices. Recall and the Side Panel use generic `@vocamori/ui` search, filter and empty-state primitives. Shadow roots load the shared tokens and their scoped styles.
 - **Canonical Owner**: `DOC-ARCH-001` / `DOC-STD-001`. See the [UI standard](../standards/ui.md#component-composition) for component review guidance.
 - **Remaining drift and impact**: Other app-owned controls, such as Recall's Deck rename/delete dialogs and the Popup settings selects, still use local markup. Shared component changes reach the views that import the corresponding component.
 - **Implementation boundary**: React props carry data, presentation state, labels, and callbacks. Each app owns its APIs, preferences, and storage. The content scripts own the site/player integration.

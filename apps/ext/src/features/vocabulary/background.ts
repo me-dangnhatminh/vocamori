@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../platform/api';
 import { isExtensionPanel, isWebPage } from '../../platform/messaging/sender';
 import { broadcastTabMessage } from '../../platform/messaging';
 import { apiRequest } from '../auth/session';
@@ -17,7 +18,7 @@ import {
   type Session,
   type SrsRecord,
   type WordCache,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import {
   STORAGE_KEYS,
   readLocal,
@@ -979,7 +980,7 @@ export async function handleVocabulary(message: Message, sender: Sender, expecte
           ? sender.tab.url
           : typeof item.url === 'string'
             ? item.url
-            : 'https://lingora.app',
+            : API_BASE_URL,
       savedAt: Date.now(),
       deck,
       ...(typeof item.sourceLanguage === 'string' ? { sourceLanguage: item.sourceLanguage } : {}),

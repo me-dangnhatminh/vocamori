@@ -99,7 +99,7 @@ test('recall preference patches validate each deck and permit explicit deletion'
 
 test('1. Architecture & Subpath Exports: zero external dependencies, zero circular imports, all subpaths loadable', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(sharedRoot, 'package.json'), 'utf8'));
-  assert.equal(pkg.name, '@lingora/shared');
+  assert.equal(pkg.name, '@vocamori/shared');
   assert.equal(pkg.sideEffects, false);
   assert.equal(pkg.dependencies, undefined, 'Should have zero runtime dependencies');
 

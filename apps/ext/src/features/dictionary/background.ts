@@ -1,4 +1,4 @@
-import { deriveLemmaCandidates, parseDictionaryEntry, type DataRecord, type DictionaryResult } from '@lingora/shared';
+import { deriveLemmaCandidates, parseDictionaryEntry, type DataRecord, type DictionaryResult } from '@vocamori/shared';
 import { API_BASE_URL, requestApiJson } from '../../platform/api';
 
 async function fetchDirectDictionaryApi(word: string, signal?: AbortSignal): Promise<DataRecord | null> {

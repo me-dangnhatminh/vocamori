@@ -1,6 +1,6 @@
 ---
 id: DOC-ARCH-001
-title: Lingora System Architecture, Module Boundaries & Data Flows
+title: VocaMori System Architecture, Module Boundaries & Data Flows
 type: architecture
 status: draft
 owner: architecture-governance
@@ -23,13 +23,13 @@ related_docs:
 
 # `docs/architecture/overview.md` — System Architecture Overview
 
-This document describes the architecture observed in the `lingora-workspace` repository (`package.json`, `bun.lock`, `tsconfig.base.json`, `apps/*`, `packages/*`, and `supabase/`).
+This document describes the architecture observed in the `vocamori-workspace` repository (`package.json`, `bun.lock`, `tsconfig.base.json`, `apps/*`, `packages/*`, and `supabase/`).
 
 ---
 
 ## 1. High-Level System Topology (`Observed`)
 
-Lingora is a **Bun monorepo** (`bun@1.4.5`) comprising two runtime applications (`apps/web`, `apps/ext`), three internal shared packages (`packages/shared`, `packages/ui`, `packages/learning-ui`), and a Supabase PostgreSQL 17 backend (`supabase/`).
+VocaMori is a **Bun monorepo** (`bun@1.4.5`) comprising two runtime applications (`apps/web`, `apps/ext`), three internal shared packages (`packages/shared`, `packages/ui`, `packages/learning-ui`), and a Supabase PostgreSQL 17 backend (`supabase/`).
 
 ```mermaid
 graph TD
@@ -52,9 +52,9 @@ graph TD
   end
 
   subgraph "Shared Workspace Packages"
-    PKG_SHARED["@lingora/shared<br/>Pure TS Domain Library (Zero Deps)"]
-    PKG_UI["@lingora/ui<br/>CSS Tokens, Brand SVGs & React 19 Primitives"]
-    PKG_LEARNING_UI["@lingora/learning-ui<br/>Deck save, lookup, Undo and review grades"]
+    PKG_SHARED["@vocamori/shared<br/>Pure TS Domain Library (Zero Deps)"]
+    PKG_UI["@vocamori/ui<br/>CSS Tokens, Brand SVGs & React 19 Primitives"]
+    PKG_LEARNING_UI["@vocamori/learning-ui<br/>Deck save, lookup, Undo and review grades"]
   end
 
   subgraph "Data & External Integrations"
@@ -67,7 +67,7 @@ graph TD
   EXT_CS_WEB <-->|"chrome.runtime.sendMessage"| EXT_BG
   EXT_UI <-->|"chrome.runtime.sendMessage"| EXT_BG
   EXT_BG <--> CHROME_STORE
-  EXT_BG -->|"HTTPS Fetch (__LINGORA_API_ORIGIN__)"| NEXT_API
+  EXT_BG -->|"HTTPS Fetch (__VOCAMORI_API_ORIGIN__)"| NEXT_API
   EXT_BG -.->|"Direct Fallback on Network TypeError"| EXT_PROVIDERS
   WEB_UI -->|"Fetch (/api/** + Bearer JWT)"| NEXT_API
   NEXT_API --> RATE_LIMIT
@@ -98,13 +98,13 @@ graph TD
 
 Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/src-architecture.test.ts` (see [`ADR-001`](decisions/ADR-001-workspace-boundaries.md)):
 
-| Workspace Package      | Path                    | Responsibility                                                                                                                                                                                                                                                            | Allowed Workspace Imports                                                                                                       | Prohibited Imports                                                                                     |
-| :--------------------- | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------- |
-| `@lingora/shared`      | `packages/shared/`      | Pure TypeScript domain models, constants, Unicode/cursor utilities, deck migration, English/CJK linguistics, Shadowing/Dictation token alignment, SM-2 SRS calculations, and preference validation.                                                                       | None (internal relative imports only)                                                                                           | Any external npm runtime dependency, `chrome`, `next`, `react`, `react-dom`, DOM globals, `@lingora/*` |
-| `@lingora/ui`          | `packages/ui/`          | CSS design tokens (`tokens.css`), component styles (`components.css` with `.lg-*` prefix), SVG brand assets (`Logo`), UI hooks, and React 19 primitives.                                                                                                                  | `react`, `react-dom` (peer dependencies)                                                                                        | `@lingora/web`, `@lingora/extension`, `@lingora/shared`, external CSS-in-JS                            |
-| `@lingora/learning-ui` | `packages/learning-ui/` | Product React presentation for lookup, Deck selection, Undo and review grading.                                                                                                                                                                                           | `@lingora/shared`, `@lingora/ui`, `react` (peer)                                                                                | Application code, browser transport and persistence                                                    |
-| `@lingora/web`         | `apps/web/`             | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`).                                                                                              | `@lingora/shared`, `@lingora/ui`, `@lingora/learning-ui`, `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@lingora/extension`                                                                                   |
-| `@lingora/extension`   | `apps/ext/`             | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/platform/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@lingora/shared`, `@lingora/ui`, `@lingora/learning-ui`, `react`, `react-dom`, `wxt`                                           | `@lingora/web`, raw `.js` files in `src/`                                                              |
+| Workspace Package       | Path                    | Responsibility                                                                                                                                                                                                                                                            | Allowed Workspace Imports                                                                                                          | Prohibited Imports                                                                                      |
+| :---------------------- | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| `@vocamori/shared`      | `packages/shared/`      | Pure TypeScript domain models, constants, Unicode/cursor utilities, deck migration, English/CJK linguistics, Shadowing/Dictation token alignment, SM-2 SRS calculations, and preference validation.                                                                       | None (internal relative imports only)                                                                                              | Any external npm runtime dependency, `chrome`, `next`, `react`, `react-dom`, DOM globals, `@vocamori/*` |
+| `@vocamori/ui`          | `packages/ui/`          | CSS design tokens (`tokens.css`), component styles (`components.css` with `.lg-*` prefix), SVG brand assets (`Logo`), UI hooks, and React 19 primitives.                                                                                                                  | `react`, `react-dom` (peer dependencies)                                                                                           | `@vocamori/web`, `@vocamori/extension`, `@vocamori/shared`, external CSS-in-JS                          |
+| `@vocamori/learning-ui` | `packages/learning-ui/` | Product React presentation for lookup, Deck selection, Undo and review grading.                                                                                                                                                                                           | `@vocamori/shared`, `@vocamori/ui`, `react` (peer)                                                                                 | Application code, browser transport and persistence                                                     |
+| `@vocamori/web`         | `apps/web/`             | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`).                                                                                              | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@vocamori/extension`                                                                                   |
+| `@vocamori/extension`   | `apps/ext/`             | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/platform/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `react`, `react-dom`, `wxt`                                           | `@vocamori/web`, raw `.js` files in `src/`                                                              |
 
 ---
 
@@ -120,8 +120,8 @@ Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/sr
 ### 3.1 `apps/web` (Next.js 15 Application)
 
 - **App Router Pages (`apps/web/src/app/`)**:
-  - `layout.tsx`: Loads `@lingora/ui/tokens.css`, global styles, theme initialization script (`lingora-theme` in `localStorage`), and wraps the app in `<LearningCenterProvider>` and the durable deletion coordinator.
-  - `page.tsx`: Public landing page with interactive caption/word-shelf preview (`lingora-demo-saved-words` in `localStorage`), extension download link (`/lingora-extension.zip`), and authentication modal. `/settings` lets signed-in users configure language, translation engines, SiliconFlow model and local appearance.
+  - `layout.tsx`: Loads `@vocamori/ui/tokens.css`, global styles, theme initialization script (`lingora-theme` in `localStorage`), and wraps the app in `<LearningCenterProvider>` and the durable deletion coordinator.
+  - `page.tsx`: Public landing page with interactive caption/word-shelf preview (`lingora-demo-saved-words` in `localStorage`), extension download link (`/vocamori-extension.zip`), and authentication modal. `/settings` lets signed-in users configure language, translation engines, SiliconFlow model and local appearance.
   - `home/page.tsx`: Authenticated dashboard calling `GET /api/learning/overview`.
   - `learning/page.tsx`: Hub to choose between YouTube Studio and Vocabulary Review.
   - `learning/vocab/page.tsx`: Renders `<RecallDeckWorkspace />` (Deck Library, Deck Detail, Study Session, and Saved Sentences tab).
@@ -151,7 +151,7 @@ Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/sr
 - `src/platform/{messaging,storage,api}/` contains Chrome transport, storage access and HTTP transport. Auth owns token refresh and the trusted bridge. Vocabulary owns word requests, queues, Decks, sentence capture and deferred deletion. Practice owns the Side Panel queue policy. Highlighting owns the highlight renderer and preview styles.
 - Web Studio and Popup use the same Deck/save and lookup presentation. The injected card uses shared Deck and pronunciation rules in its native Shadow DOM. Web and the Extension mount the same Undo notice in their own lifecycle, with IndexedDB and worker persistence respectively. Recall and Side Panel practice use the same review-grade controls.
 - **Content Script Isolation**:
-  - Both `content/web/index.ts` (`#lingora-web-tools-root`) and `content/youtube/index.ts` (`#lingora-extension-root`) attach an open Shadow DOM (`attachShadow({ mode: "open" })`) with `:host { all: initial }` so page styles never leak into extension UI and extension styles (other than `<mark data-lingora-*>` and `.ytp-caption-window-container` opacity) never break host pages.
+  - Both `content/web/index.ts` (`#vocamori-web-tools-root`) and `content/youtube/index.ts` (`#vocamori-extension-root`) attach an open Shadow DOM (`attachShadow({ mode: "open" })`) with `:host { all: initial }` so page styles never leak into extension UI and extension styles (other than `<mark data-vocamori-*>` and `.ytp-caption-window-container` opacity) never break host pages.
 
 ---
 
@@ -224,12 +224,12 @@ sequenceDiagram
 
 1. **Extension Build (`bun run build:ext`)**:
    - Runs `wxt build -b chrome --mv3` inside `apps/ext`.
-   - Injects `__LINGORA_API_ORIGIN__` (`process.env.EXTENSION_API_ORIGIN`, `https://${process.env.VERCEL_URL}`, or `http://localhost:3000`) via Vite `define` and into `manifest.json` `host_permissions` (`apps/ext/wxt.config.ts`).
+   - Injects `__VOCAMORI_API_ORIGIN__` (`process.env.EXTENSION_API_ORIGIN`, `https://${process.env.VERCEL_URL}`, or `http://localhost:3000`) via Vite `define` and into `manifest.json` `host_permissions` (`apps/ext/wxt.config.ts`).
 2. **Extension Packaging (`bun run package:ext`)**:
    - Delegates to the `package` script in `apps/ext`, which runs its WXT `build` script before `bun scripts/package-extension.ts`.
-   - Validates `apps/ext/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `artifacts/lingora-extension.zip`.
+   - Validates `apps/ext/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `artifacts/vocamori-extension.zip`.
 3. **Web Prebuild & Vercel Deployment (`bun run build:web`)**:
    - `apps/web/package.json` defines `"prebuild": "bun scripts/package-web-extension.ts"`.
-   - The Web `prebuild` writes `artifacts/lingora-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/lingora-extension.zip`.
+   - The Web `prebuild` writes `artifacts/vocamori-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/vocamori-extension.zip`.
    - Release packaging rejects non-HTTPS origins in every environment. A separate `--dev` archive supports localhost; Vercel builds still reject it.
    - The Chrome manifest carries a numeric update version and a user-visible product version. Packaging checks both against the Extension package. See [release numbers](../operations/runbook.md#release-numbers).

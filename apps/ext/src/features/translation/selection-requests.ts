@@ -1,4 +1,4 @@
-import { DEFAULT_PREFERENCES, isRecord, normalizeDomain, siteAllowed, type DataRecord } from '@lingora/shared';
+import { DEFAULT_PREFERENCES, isRecord, normalizeDomain, siteAllowed, type DataRecord } from '@vocamori/shared';
 import { onStorageChanged, readLocal, readSync, STORAGE_KEYS } from '../../platform/storage';
 
 const CACHE_SIZE = 100;

@@ -211,7 +211,7 @@ async function freePort() {
 
 async function launchChrome() {
   const port = await freePort();
-  const profile = mkdtempSync(join(tmpdir(), 'lingora-phase2a-chrome-'));
+  const profile = mkdtempSync(join(tmpdir(), 'vocamori-phase2a-chrome-'));
   const chrome = spawn(
     findChrome(),
     [
@@ -596,9 +596,9 @@ ${startupLog}`,
   );
   await delay(250);
   assert.equal(
-    await page.evaluate('!!document.querySelector("#lingora-extension-root")'),
+    await page.evaluate('!!document.querySelector("#vocamori-extension-root")'),
     false,
-    'YouTube home preview captions must not mount Lingora',
+    'YouTube home preview captions must not mount VocaMori',
   );
   await page.call('Emulation.setDeviceMetricsOverride', {
     width: 320,
@@ -606,21 +606,21 @@ ${startupLog}`,
     deviceScaleFactor: 1,
     mobile: false,
   });
-  await waitFor(() => page.evaluate('!!document.querySelector("#lingora-web-tools-root")?.shadowRoot'));
-  const bubbleHost = 'document.querySelector("#lingora-web-tools-root").shadowRoot';
+  await waitFor(() => page.evaluate('!!document.querySelector("#vocamori-web-tools-root")?.shadowRoot'));
+  const bubbleHost = 'document.querySelector("#vocamori-web-tools-root").shadowRoot';
   try {
     await waitFor(
-      () => page.evaluate('!!document.querySelector("#reader-highlight-fixture [data-lingora-new-word]")'),
+      () => page.evaluate('!!document.querySelector("#reader-highlight-fixture [data-vocamori-new-word]")'),
       10000,
       'the suggested word in the reader fixture',
     );
     assert.equal(
-      await page.evaluate('!!document.querySelector("#code-highlight-fixture [data-lingora-new-word]")'),
+      await page.evaluate('!!document.querySelector("#code-highlight-fixture [data-vocamori-new-word]")'),
       false,
       'Suggestions must leave code untouched',
     );
     assert.equal(
-      await page.evaluate('!!document.querySelector("#partial-highlight-fixture [data-lingora-new-word]")'),
+      await page.evaluate('!!document.querySelector("#partial-highlight-fixture [data-vocamori-new-word]")'),
       false,
       'Suggestions must leave partial words split by inline formatting untouched',
     );
@@ -630,7 +630,7 @@ ${startupLog}`,
     await waitFor(() =>
       page.evaluate(`(() => {
       const editor = document.querySelector('#editor-fixture');
-      return editor.textContent.includes('Photosynthesis') && !editor.querySelector('[data-lingora-new-word]');
+      return editor.textContent.includes('Photosynthesis') && !editor.querySelector('[data-vocamori-new-word]');
     })()`),
     );
   } finally {
@@ -677,14 +677,14 @@ ${startupLog}`,
   assert.equal(
     await page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--color-bg-surface").trim()'),
     'magenta',
-    'Lingora tokens must stay scoped to its own Shadow DOM',
+    'VocaMori tokens must stay scoped to its own Shadow DOM',
   );
   await page.call('Emulation.clearDeviceMetricsOverride');
   console.log('PASS: Web bubble resolves light and dark shared tokens inside Shadow DOM on a narrow page.');
 
   // A ready player with empty CC must recover before the learner opens the lesson.
   await page.call('Page.navigate', { url: 'https://www.youtube.com/watch?v=abcdefghijk&case=automatic' });
-  const automaticRoot = 'document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot';
+  const automaticRoot = 'document.querySelector("#movie_player #vocamori-extension-root")?.shadowRoot';
   await waitFor(() => page.evaluate(`!!${automaticRoot}`));
   await page.evaluate(`(() => {
     const watch=document.querySelector('ytd-watch-flexy[video-id="abcdefghijk"]');
@@ -724,7 +724,7 @@ ${startupLog}`,
   );
   assert.deepEqual(
     await page.evaluate(
-      `[window.opens, !!document.querySelector('ytd-engagement-panel-section-list-renderer'),!!document.querySelector('#lingora-study-panel'),${automaticRoot}.querySelector('.drawer').classList.contains('off')]`,
+      `[window.opens, !!document.querySelector('ytd-engagement-panel-section-list-renderer'),!!document.querySelector('#vocamori-study-panel'),${automaticRoot}.querySelector('.drawer').classList.contains('off')]`,
     ),
     [1, false, false, true],
   );
@@ -732,12 +732,12 @@ ${startupLog}`,
 
   // Model both current nested controls and the legacy flat bar. Dispatch real
   // keyboard events so the menu follows the same path as an installed Extension.
-  const trigger = 'document.querySelector("#movie_player .lingora-control")';
+  const trigger = 'document.querySelector("#movie_player .vocamori-control")';
   const menu = `${automaticRoot}.querySelector('.player-menu')`;
   const openControls = async () => {
     await page.evaluate(`${trigger}.focus()`);
     await pressKey(page, 'Enter', 13);
-    await waitFor(() => page.evaluate(`!!${menu}?.offsetWidth`), 5000, 'Lingora player menu');
+    await waitFor(() => page.evaluate(`!!${menu}?.offsetWidth`), 5000, 'VocaMori player menu');
   };
   const activateMenuItem = async (selector: string) => {
     await page.evaluate(`${menu}.querySelector('${selector}').focus()`);
@@ -796,7 +796,7 @@ ${startupLog}`,
   await activateMenuItem('.player-power');
   await waitFor(() =>
     page.evaluate(
-      `${trigger}.dataset.off==='true' && !${automaticRoot}.querySelector('.caption').offsetWidth && !document.querySelector('#movie_player').classList.contains('lingora-captions-active')`,
+      `${trigger}.dataset.off==='true' && !${automaticRoot}.querySelector('.caption').offsetWidth && !document.querySelector('#movie_player').classList.contains('vocamori-captions-active')`,
     ),
   );
   await activateMenuItem('.player-power');
@@ -855,7 +855,7 @@ ${startupLog}`,
     `document.querySelector('.ytp-right-controls').innerHTML='<button class="ytp-settings-button">Settings</button>'`,
   );
   await waitFor(() => page.evaluate(`${trigger}?.nextElementSibling?.classList.contains('ytp-settings-button')`));
-  assert.equal(await page.evaluate('document.querySelectorAll(".lingora-control").length'), 1);
+  assert.equal(await page.evaluate('document.querySelectorAll(".vocamori-control").length'), 1);
   await page.evaluate(`(()=>{
     const bar=document.querySelector('.ytp-right-controls');
     window.firstTrigger=${trigger};
@@ -863,7 +863,7 @@ ${startupLog}`,
   })()`);
   await waitFor(() =>
     page.evaluate(
-      `document.querySelectorAll('.lingora-control').length===1 && window.firstTrigger===${trigger} && !!${trigger}?.offsetHeight`,
+      `document.querySelectorAll('.vocamori-control').length===1 && window.firstTrigger===${trigger} && !!${trigger}?.offsetHeight`,
     ),
   );
   await openControls();
@@ -879,12 +879,12 @@ ${startupLog}`,
   await page.evaluate('document.dispatchEvent(new Event("yt-navigate-start"))');
   await waitFor(() => page.evaluate(`!${trigger}`));
   console.log(
-    'PASS: Lingora player control handles keyboard, caption clearance, native CC, Learn, narrow layout, bar replacement, ads and navigation.',
+    'PASS: VocaMori player control handles keyboard, caption clearance, native CC, Learn, narrow layout, bar replacement, ads and navigation.',
   );
 
   await page.call('Page.navigate', { url: 'https://www.youtube.com/watch?v=abcdefghijk' });
   const ccAction =
-    'document.querySelector("#lingora-extension-root")?.shadowRoot.querySelector(".caption-tip:enabled")';
+    'document.querySelector("#vocamori-extension-root")?.shadowRoot.querySelector(".caption-tip:enabled")';
   await waitFor(() => page.evaluate(`!!${ccAction}`));
   assert.equal(await page.evaluate('document.querySelector(".ytp-subtitles-button").ariaPressed'), 'false');
   await page.evaluate(`${ccAction}.click()`);
@@ -899,7 +899,7 @@ ${startupLog}`,
   })()`);
   await waitFor(() => page.evaluate(`!!${ccAction}`));
   assert.equal(
-    await page.evaluate('document.querySelector("#movie_player").classList.contains("lingora-captions-active")'),
+    await page.evaluate('document.querySelector("#movie_player").classList.contains("vocamori-captions-active")'),
     false,
   );
   await page.evaluate(`${ccAction}.click()`);
@@ -908,22 +908,22 @@ ${startupLog}`,
 
   await waitFor(() =>
     page.evaluate(
-      'document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot?.textContent.includes("Hello captured subtitle")',
+      'document.querySelector("#movie_player #vocamori-extension-root")?.shadowRoot?.textContent.includes("Hello captured subtitle")',
     ),
   );
   assert.equal(
-    await page.evaluate('document.querySelector("#lingora-extension-root").parentElement.id'),
+    await page.evaluate('document.querySelector("#vocamori-extension-root").parentElement.id'),
     'movie_player',
     'the Shadow DOM host must be attached to the main player',
   );
   const scopedCaptionText = await page.evaluate(
-    'document.querySelector("#lingora-extension-root").shadowRoot.textContent',
+    'document.querySelector("#vocamori-extension-root").shadowRoot.textContent',
   );
   assert.match(scopedCaptionText, /Hello captured subtitle/);
   assert.doesNotMatch(scopedCaptionText, /Preview card caption|Adjacent preview caption/);
   assert.deepEqual(
     await page.evaluate(`(() => {
-    const shadow = document.querySelector("#lingora-extension-root").shadowRoot;
+    const shadow = document.querySelector("#vocamori-extension-root").shadowRoot;
     const caption = shadow.children[1];
     const button = shadow.querySelector(".hud-btn:not(.active)");
     const styles = getComputedStyle(button);
@@ -938,7 +938,7 @@ ${startupLog}`,
 
   const assertPlayerGeometry = async (label) => {
     const geometry = await page.evaluate(`(() => {
-      const player=document.querySelector('#movie_player'),host=player.querySelector('#lingora-extension-root');
+      const player=document.querySelector('#movie_player'),host=player.querySelector('#vocamori-extension-root');
       const shadow=host.shadowRoot,caption=shadow.querySelector('.caption'),hud=shadow.querySelector('.hud');
       const controls=player.querySelector('.ytp-chrome-bottom');
       const rect=element=>{const r=element.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
@@ -964,7 +964,7 @@ ${startupLog}`,
     assert.equal(
       geometry.nativeHidden,
       true,
-      `${label}: native CC should be hidden only while Lingora captions are visible`,
+      `${label}: native CC should be hidden only while VocaMori captions are visible`,
     );
   };
   await assertPlayerGeometry('normal player');
@@ -972,13 +972,13 @@ ${startupLog}`,
     const player=document.querySelector('#movie_player');
     const node=player.querySelector('.ytp-caption-segment');
     node.textContent=${JSON.stringify('A deliberately long bilingual subtitle sentence for responsive layout testing. '.repeat(7).trim())};
-    const translation=document.querySelector('#lingora-extension-root').shadowRoot.querySelector('.translation');
+    const translation=document.querySelector('#vocamori-extension-root').shadowRoot.querySelector('.translation');
     translation.textContent=${JSON.stringify('Một câu phụ đề song ngữ rất dài để kiểm tra khả năng tự xuống dòng và giới hạn chiều cao trong khung video. '.repeat(5).trim())};
   })()`);
   await delay(250);
   await assertPlayerGeometry('long bilingual caption');
   const longCaptionHeight = await page.evaluate(
-    'document.querySelector("#lingora-extension-root").shadowRoot.querySelector(".caption").getBoundingClientRect().height',
+    'document.querySelector("#vocamori-extension-root").shadowRoot.querySelector(".caption").getBoundingClientRect().height',
   );
   const normalPlayerHeight = await page.evaluate(
     'document.querySelector("#movie_player").getBoundingClientRect().height',
@@ -1024,7 +1024,7 @@ ${startupLog}`,
   await assertPlayerGeometry('narrow player');
   assert.equal(
     await page.evaluate(`(() => {
-    const shadow=document.querySelector('#lingora-extension-root').shadowRoot;
+    const shadow=document.querySelector('#vocamori-extension-root').shadowRoot;
     const hud=shadow.querySelector('.hud'),more=shadow.querySelector('.more-controls');
     const visible=()=>[...hud.querySelectorAll('[data-control]')].filter(button=>button.offsetWidth>0).map(button=>button.dataset.control);
     if(visible().sort().join(',')!=='history,replay,save,tools')return false;
@@ -1047,12 +1047,12 @@ ${startupLog}`,
     'The narrow toolbar offers a visible way to reach all controls and return',
   );
   await page.evaluate(`(() => {
-    const host=document.querySelector('#lingora-extension-root'),shadow=host.shadowRoot;
+    const host=document.querySelector('#vocamori-extension-root'),shadow=host.shadowRoot;
     shadow.querySelector('[data-control=history]').click();
   })()`);
   await delay(100);
   const drawerGeometry = await page.evaluate(`(() => {
-    const player=document.querySelector('#movie_player'),shadow=document.querySelector('#lingora-extension-root').shadowRoot;
+    const player=document.querySelector('#movie_player'),shadow=document.querySelector('#vocamori-extension-root').shadowRoot;
     const drawer=shadow.querySelector('.drawer'),caption=shadow.querySelector('.caption');
     const p=player.getBoundingClientRect(),d=drawer.getBoundingClientRect(),c=caption.getBoundingClientRect();
     return {visible:getComputedStyle(drawer).display!=='none',playerTop:p.top,playerBottom:p.bottom,drawerTop:d.top,drawerBottom:d.bottom,captionTop:c.top,overflow:getComputedStyle(drawer).overflowY};
@@ -1070,7 +1070,7 @@ ${startupLog}`,
     'PASS: captions and HUD stay inside normal, theater, fullscreen (when granted), and narrow Chromium player layouts.',
   );
 
-  const ytShadow = 'document.querySelector("#lingora-extension-root").shadowRoot';
+  const ytShadow = 'document.querySelector("#vocamori-extension-root").shadowRoot';
   await page.call('Emulation.setDeviceMetricsOverride', {
     width: 1280,
     height: 850,
@@ -1078,7 +1078,7 @@ ${startupLog}`,
     mobile: false,
   });
   await waitFor(() =>
-    page.evaluate('document.querySelector("#lingora-extension-root").getAttribute("data-split")==="true"'),
+    page.evaluate('document.querySelector("#vocamori-extension-root").getAttribute("data-split")==="true"'),
   );
   assert.equal(
     await page.evaluate(`(() => {
@@ -1176,7 +1176,7 @@ ${startupLog}`,
   );
   await pressKey(page, 'Escape', 27);
   await waitFor(() =>
-    page.evaluate('!document.querySelector("#movie_player video").classList.contains("lingora-lesson-video")'),
+    page.evaluate('!document.querySelector("#movie_player video").classList.contains("vocamori-lesson-video")'),
   );
   assert.equal(await page.evaluate(`${ytShadow}.activeElement?.dataset.control`), 'history');
   await page.call('Emulation.clearDeviceMetricsOverride');
@@ -1189,7 +1189,7 @@ ${startupLog}`,
     deviceScaleFactor: 1,
     mobile: false,
   });
-  const panelHost = 'document.querySelector("#lingora-study-panel")';
+  const panelHost = 'document.querySelector("#vocamori-study-panel")';
   const lesson = panelHost + '.shadowRoot';
   await page.evaluate(`(() => {
     const watch=document.querySelector('ytd-watch-flexy');
@@ -1206,7 +1206,7 @@ ${startupLog}`,
   assert.equal(
     await page.evaluate(`(() => {
     const player=document.querySelector('#movie_player'), frame=player.getBoundingClientRect();
-    return !player.querySelector('video').classList.contains('lingora-lesson-video') &&
+    return !player.querySelector('video').classList.contains('vocamori-lesson-video') &&
       frame.right <= ${panelHost}.getBoundingClientRect().left &&
       ${lesson}.querySelector('.history-item:not([hidden]) .hud-btn').offsetWidth > 0;
   })()`),
@@ -1249,7 +1249,7 @@ ${startupLog}`,
   })()`);
   assert.equal(
     await page.evaluate(`!${ytShadow}.querySelector('.caption').offsetWidth &&
-    !document.querySelector('#movie_player').classList.contains('lingora-captions-active') &&
+    !document.querySelector('#movie_player').classList.contains('vocamori-captions-active') &&
     ${ytShadow}.querySelector('.restore').offsetWidth > 0`),
     true,
     'Minimizing restores native CC',
@@ -1362,11 +1362,11 @@ ${startupLog}`,
   })()`);
   await waitFor(() =>
     page.evaluate(
-      'document.querySelector("#movie_player #lingora-extension-root")?.shadowRoot?.textContent.includes("Video B: Hello captured subtitle")',
+      'document.querySelector("#movie_player #vocamori-extension-root")?.shadowRoot?.textContent.includes("Video B: Hello captured subtitle")',
     ),
   );
   const videoBOverlay = await page.evaluate(`(() => {
-    const player=document.querySelector('#movie_player'),host=player.querySelector('#lingora-extension-root');
+    const player=document.querySelector('#movie_player'),host=player.querySelector('#vocamori-extension-root');
     return {parent:host.parentElement.id,text:host.shadowRoot.textContent,nativeHidden:getComputedStyle(player.querySelector('.ytp-caption-window-container')).visibility==='hidden'};
   })()`);
   assert.equal(videoBOverlay.parent, 'movie_player');
@@ -1560,7 +1560,7 @@ ${startupLog}`,
       }
       return original(input, options);
     };
-    window.dispatchEvent(new CustomEvent('lingora-deletion-superseded', {detail:{owner:${JSON.stringify(session.userId)},kind:'words'}}));
+    window.dispatchEvent(new CustomEvent('vocamori-deletion-superseded', {detail:{owner:${JSON.stringify(session.userId)},kind:'words'}}));
   })()`);
   await waitFor(() => secondStudio.evaluate('window.oldVideoRefreshStarted'));
   await secondStudio.evaluate(
@@ -1967,7 +1967,7 @@ ${startupLog}`,
   await waitFor(
     () =>
       page.evaluate(
-        `[...document.querySelectorAll('mark[data-lingora-highlight]')].some(m=>m.textContent.toLowerCase()==='exemplary')`,
+        `[...document.querySelectorAll('mark[data-vocamori-highlight]')].some(m=>m.textContent.toLowerCase()==='exemplary')`,
       ),
     6000,
     'saved term highlighted on the page',
@@ -2064,7 +2064,7 @@ ${startupLog}`,
   await waitFor(
     () =>
       page.evaluate(`(() => {
-    const undo = ${bubbleHost}.querySelector(".lingora-undo-toast .lingora-undo-btn");
+    const undo = ${bubbleHost}.querySelector(".vocamori-undo-toast .vocamori-undo-btn");
     if (!undo) return false;
     undo.focus();
     return ${bubbleHost}.activeElement === undo;
@@ -2316,12 +2316,12 @@ ${startupLog}`,
   const firstStage = await stage();
   assert.ok(firstStage.operation?.id);
   await waitFor(
-    () => panel.evaluate('!!document.querySelector(".lingora-undo-toast .lingora-undo-btn")'),
+    () => panel.evaluate('!!document.querySelector(".vocamori-undo-toast .vocamori-undo-btn")'),
     3500,
     'the Side Panel Undo action',
   );
   await panel.call('Page.bringToFront');
-  await panel.evaluate('document.querySelector(".lingora-undo-toast .lingora-undo-btn").focus()');
+  await panel.evaluate('document.querySelector(".vocamori-undo-toast .vocamori-undo-btn").focus()');
   await pressKey(panel, 'Enter', 13);
   await waitFor(() =>
     panel.evaluate('(async()=> (await chrome.runtime.sendMessage({type:"list-pending-undo"})).items?.length === 0)()'),
@@ -2624,7 +2624,7 @@ ${startupLog}`,
     () =>
       studio.evaluate(`(() => {
     if (performance.timeOrigin === ${previousDocument}) return false;
-    const button = document.querySelector(".lingora-undo-toast .lingora-undo-btn");
+    const button = document.querySelector(".vocamori-undo-toast .vocamori-undo-btn");
     if (!button) return false;
     button.click();
     return true;
@@ -2958,7 +2958,7 @@ ${startupLog}`,
   await studio.evaluate(`document.querySelector(${JSON.stringify(webConflictDelete)}).click()`);
   await waitFor(() =>
     studio.evaluate(
-      `[...document.querySelectorAll('.lingora-undo-toast')].some(toast => toast.textContent.includes(${JSON.stringify(webConflictWord)}))`,
+      `[...document.querySelectorAll('.vocamori-undo-toast')].some(toast => toast.textContent.includes(${JSON.stringify(webConflictWord)}))`,
     ),
   );
   const savedFromExtension = await panel.evaluate(
@@ -3055,7 +3055,7 @@ ${startupLog}`,
     () =>
       studio.evaluate(`(() => {
     if (performance.timeOrigin === ${preSentenceReload}) return false;
-    const button = document.querySelector(".lingora-undo-toast .lingora-undo-btn");
+    const button = document.querySelector(".vocamori-undo-toast .vocamori-undo-btn");
     if (!button) return false;
     button.click();
     return true;
@@ -3180,7 +3180,7 @@ ${startupLog}`,
       }
       return original(input, options);
     };
-    window.dispatchEvent(new CustomEvent('lingora-deletion-superseded', {detail:{owner:${JSON.stringify(session.userId)},kind:'words'}}));
+    window.dispatchEvent(new CustomEvent('vocamori-deletion-superseded', {detail:{owner:${JSON.stringify(session.userId)},kind:'words'}}));
   })()`);
   await waitFor(() => guard.evaluate('window.oldAccountRefreshStarted'));
   await guard.evaluate(

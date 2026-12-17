@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/vocabulary — Deck Normalization, Word Identity & Legacy Migration
+ * @vocamori/shared/vocabulary — Deck Normalization, Word Identity & Legacy Migration
  */
 
 import { DEFAULT_DECK_NAME } from '../constants/index.ts';

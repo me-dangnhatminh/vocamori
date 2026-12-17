@@ -1,5 +1,5 @@
 import '../src/features/highlighting/highlight.css';
-import undoCss from '@lingora/learning-ui/undo.css?inline';
+import undoCss from '@vocamori/learning-ui/undo.css?inline';
 import { startWebContent } from '../src/content/web';
 import { startAuthBridge } from '../src/features/auth/bridge';
 

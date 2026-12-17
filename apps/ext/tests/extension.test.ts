@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import { buildSync } from 'esbuild';
@@ -29,7 +29,7 @@ function readExtension(name) {
         platform: 'browser',
         target: 'chrome116',
         loader: { '.css': 'text' },
-        define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
+        define: { __VOCAMORI_API_ORIGIN__: '"http://localhost:3000"' },
       });
       fixtures.set(name, outputFiles[0].text);
     }
@@ -48,7 +48,7 @@ function readExtension(name) {
   return readFileSync(`${root}/${name}`, 'utf8');
 }
 
-test('Lingora branding and supplied assets are used on product surfaces', () => {
+test('VocaMori branding and supplied assets are used on product surfaces', () => {
   const manifest = JSON.parse(readExtension('manifest.json'));
   const popup = readExtension('popup.html');
   const vocabulary = readExtension('vocabulary.html');
@@ -57,30 +57,38 @@ test('Lingora branding and supplied assets are used on product surfaces', () => 
   const layout = readFileSync(`${__dirname}/../../web/src/app/layout.tsx`, 'utf8');
   const packageScript = readFileSync(`${__dirname}/../scripts/package-extension.ts`, 'utf8');
 
-  assert.match(manifest.name, /^Lingora/);
-  assert.equal(manifest.action.default_title, 'Lingora');
-  assert.match(popup, /<title>Lingora<\/title>/);
-  assert.match(popup, /src="lingora-logo-horizontal\.svg"/);
+  assert.match(manifest.name, /^VocaMori/);
+  assert.equal(manifest.action.default_title, 'VocaMori');
+  assert.match(popup, /<title>VocaMori<\/title>/);
+  assert.match(popup, /src="vocamori-logo-horizontal\.svg"/);
   assert.match(vocabulary, /data-panel="vocabulary"/);
   assert.match(vocabulary, /data-panel="settings"/);
   assert.match(vocabulary, /class="side-rail top-nav"/);
-  assert.match(webContent, /document\.createTextNode\(['"]Lingora['"]\)/);
-  assert.match(page, /lingora-extension\.zip/);
-  assert.match(page, /aria-label=\{ui\(['"]Lingora home['"]\)\}/);
-  assert.match(layout, /Lingora — Learn from what you watch/);
-  assert.match(packageScript, /lingora-extension\.zip/);
+  assert.match(webContent, /document\.createTextNode\(['"]VocaMori['"]\)/);
+  assert.match(page, /vocamori-extension\.zip/);
+  assert.match(page, /aria-label=\{ui\(['"]VocaMori home['"]\)\}/);
+  assert.match(layout, /VocaMori — Grow your vocabulary naturally/);
+  assert.match(packageScript, /vocamori-extension\.zip/);
 
-  for (const path of [
-    '../public/lingora-app-icon.png',
-    '../public/lingora-app-icon.svg',
-    '../public/lingora-logo-horizontal.svg',
-    '../public/lingora-logo-stacked-with-tagline.svg',
-    '../../web/public/assets/lingora-app-icon.png',
-    '../../web/public/assets/lingora-app-icon.svg',
-    '../../web/public/assets/lingora-logo-horizontal.svg',
-    '../../web/public/assets/lingora-logo-stacked-with-tagline.svg',
-  ])
-    assert.equal(existsSync(`${__dirname}/${path}`), true, `${path} should exist`);
+  assert.match(vocabulary, /src="vocamori-logo-horizontal\.svg" alt="VocaMori"/);
+  for (const name of [
+    'vocamori-app-icon.svg',
+    'vocamori-logo-horizontal.svg',
+    'vocamori-logo-stacked-with-tagline.svg',
+  ]) {
+    const svg = readFileSync(resolve(root, '../../packages/ui/src/assets', name), 'utf8');
+    assert.match(svg, /<title[^>]*>VocaMori<\/title>/);
+    for (const dir of ['public', '../web/public/assets', '.output/chrome-mv3']) {
+      assert.equal(readFileSync(resolve(root, dir, name), 'utf8'), svg, name);
+    }
+  }
+  for (const size of [16, 32, 48, 128, 180]) {
+    const file =
+      size === 180 ? '../web/public/assets/vocamori-app-icon.png' : `.output/chrome-mv3/${manifest.icons[size]}`;
+    const png = readFileSync(resolve(root, file));
+    assert.equal(png.toString('ascii', 1, 4), 'PNG');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [size, size]);
+  }
 });
 
 test('free translation engines can be configured separately for web text and captions', () => {
@@ -140,7 +148,7 @@ test('packaging keeps the WXT API origin and runtime assets', () => {
     encoding: 'utf8',
   });
   const zipPath = output.trim();
-  assert.equal(zipPath.endsWith('.output/lingora-extension-dev.zip'), true);
+  assert.equal(zipPath.endsWith('.output/vocamori-extension-dev.zip'), true);
   const listing = execFileSync('unzip', ['-p', zipPath, 'background.js'], { encoding: 'utf8' });
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zipPath, 'manifest.json'], { encoding: 'utf8' }));
   const members = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n');
@@ -437,14 +445,14 @@ function createYoutubeHarness({
 test('caption translation, saving with context, and caption removal', () => {
   const harness = createYoutubeHarness();
   const { mainPlayer, messages, actions, root } = harness;
-  const host = mainPlayer.children.find((child) => child.id === 'lingora-extension-root');
+  const host = mainPlayer.children.find((child) => child.id === 'vocamori-extension-root');
   const box = host.shadowRoot.children[1];
   const original = box.children[0];
   assert.equal(messages[0].source, 'A subtle difference');
   assert.equal(messages[0].sourceLanguage, 'en');
   assert.equal(messages[0].language, 'vi');
   assert.equal(box.children[1].textContent, 'translated:A subtle difference');
-  assert.equal(mainPlayer.classList.contains('lingora-captions-active'), true);
+  assert.equal(mainPlayer.classList.contains('vocamori-captions-active'), true);
   original.children.find((child) => child.textContent === 'subtle').listeners.click();
   assert.deepEqual(actions, ['pause', 'lookup']);
   assert.equal(messages[1].type, 'open-caption-word');
@@ -455,18 +463,18 @@ test('caption translation, saving with context, and caption removal', () => {
   harness.setMainCaption('');
   harness.mutate();
   assert.equal(box.classList.contains('off'), true);
-  assert.equal(mainPlayer.classList.contains('lingora-captions-active'), false);
+  assert.equal(mainPlayer.classList.contains('vocamori-captions-active'), false);
 
   harness.setMainCaption('A new line');
   harness.mutate();
   harness.changeStorage({ enabled: { newValue: false } });
   assert.equal(box.classList.contains('off'), true);
-  assert.equal(mainPlayer.classList.contains('lingora-captions-active'), false);
+  assert.equal(mainPlayer.classList.contains('vocamori-captions-active'), false);
   harness.changeStorage({ enabled: { newValue: true }, sourceLanguage: { newValue: 'fr' } });
   assert.equal(messages.at(-1).sourceLanguage, 'fr');
   assert.equal(box.classList.contains('off'), false);
   assert.equal(
-    root.classList.contains('lingora-captions-active'),
+    root.classList.contains('vocamori-captions-active'),
     false,
     'native CC state belongs to the main player, not the page',
   );
@@ -480,7 +488,7 @@ test('YouTube preview cards are ignored and watch captions are scoped to the mai
   });
   assert.equal(harness.messages.length, 0, 'home-page preview captions must not trigger translation');
   assert.equal(
-    harness.root.children.some((child) => child.id === 'lingora-extension-root'),
+    harness.root.children.some((child) => child.id === 'vocamori-extension-root'),
     false,
   );
 
@@ -501,23 +509,23 @@ test('YouTube preview cards are ignored and watch captions are scoped to the mai
     translationRequests.some((message) => message.source.includes('Preview') || message.source.includes('Adjacent')),
     false,
   );
-  const host = harness.mainPlayer.children.find((child) => child.id === 'lingora-extension-root');
+  const host = harness.mainPlayer.children.find((child) => child.id === 'vocamori-extension-root');
   assert.equal(host.parentElement, harness.mainPlayer, 'the Shadow DOM host is attached to the primary watch player');
   assert.match(host.shadowRoot.textContent, /Main watch caption/);
   assert.doesNotMatch(host.shadowRoot.textContent, /Preview card caption|Adjacent player caption/);
 });
 
-test('Lingora restores native CC when the main player is too small, minimized, or in Picture-in-Picture', () => {
+test('VocaMori restores native CC when the main player is too small, minimized, or in Picture-in-Picture', () => {
   const harness = createYoutubeHarness();
   const player = harness.mainPlayer;
-  const host = player.children.find((child) => child.id === 'lingora-extension-root');
-  assert.equal(player.classList.contains('lingora-captions-active'), true);
+  const host = player.children.find((child) => child.id === 'vocamori-extension-root');
+  assert.equal(player.classList.contains('vocamori-captions-active'), true);
 
   player.rect = { left: 0, top: 0, right: 160, bottom: 90, width: 160, height: 90 };
   harness.mutate();
   assert.equal(host.style.display, 'none', 'an overlay that cannot fit must be hidden');
   assert.equal(
-    player.classList.contains('lingora-captions-active'),
+    player.classList.contains('vocamori-captions-active'),
     false,
     'native CC must be restored when space is insufficient',
   );
@@ -527,22 +535,22 @@ test('Lingora restores native CC when the main player is too small, minimized, o
   player.rect = { left: 0, top: 0, right: 1280, bottom: 720, width: 1280, height: 720 };
   harness.mutate();
   assert.equal(host.style.display, 'flex', 'the overlay can return when the player is large enough');
-  assert.equal(player.classList.contains('lingora-captions-active'), true);
+  assert.equal(player.classList.contains('vocamori-captions-active'), true);
 
   player.classList.add('ytp-player-minimized');
   harness.mutate();
   assert.equal(host.parentElement, null, 'the host must detach from a minimized player');
-  assert.equal(player.classList.contains('lingora-captions-active'), false);
+  assert.equal(player.classList.contains('vocamori-captions-active'), false);
   player.classList.remove('ytp-player-minimized');
   harness.mutate();
-  assert.equal(host.parentElement, player, 'restoring the main player should reattach Lingora');
+  assert.equal(host.parentElement, player, 'restoring the main player should reattach VocaMori');
 
   const pipHarness = createYoutubeHarness();
-  const pipHost = pipHarness.mainPlayer.children.find((child) => child.id === 'lingora-extension-root');
+  const pipHost = pipHarness.mainPlayer.children.find((child) => child.id === 'vocamori-extension-root');
   pipHarness.document.pictureInPictureElement = pipHarness.mainPlayer.video;
   pipHarness.mutate();
-  assert.equal(pipHost.parentElement, null, 'Picture-in-Picture must not retain the Lingora overlay');
-  assert.equal(pipHarness.mainPlayer.classList.contains('lingora-captions-active'), false);
+  assert.equal(pipHost.parentElement, null, 'Picture-in-Picture must not retain the VocaMori overlay');
+  assert.equal(pipHarness.mainPlayer.classList.contains('vocamori-captions-active'), false);
   pipHarness.document.pictureInPictureElement = null;
   pipHarness.mainPlayer.video.listeners.leavepictureinpicture();
   assert.equal(
@@ -590,7 +598,7 @@ test('late translations cannot cross YouTube video changes, Back navigation, or 
   );
   assert.ok(newTranslation);
   oldTranslation.callback({ translation: 'stale translation from A' });
-  const host = videoB.children.find((child) => child.id === 'lingora-extension-root');
+  const host = videoB.children.find((child) => child.id === 'vocamori-extension-root');
   const box = host.shadowRoot.children[1];
   assert.equal(box.children[1].textContent, '…', 'the superseded A response is discarded');
   newTranslation.callback({ translation: 'fresh translation from B' });
@@ -613,7 +621,7 @@ test('late translations cannot cross YouTube video changes, Back navigation, or 
     .at(-1);
   assert.ok(backTranslation, 'Back should rebind the original watch player and cue');
   oldTranslation.callback({ translation: 'stale A response after Back' });
-  const backHost = harness.mainPlayer.children.find((child) => child.id === 'lingora-extension-root');
+  const backHost = harness.mainPlayer.children.find((child) => child.id === 'vocamori-extension-root');
   const backBox = backHost.shadowRoot.children[1];
   assert.equal(backBox.children[1].textContent, '…', 'the original A request is still stale after navigating back');
   backTranslation.callback({ translation: 'fresh A response after Back' });
@@ -629,7 +637,7 @@ test('late translations cannot cross YouTube video changes, Back navigation, or 
 
 test('a delayed caption save cannot resume after leaving and returning to the same player', () => {
   const harness = createYoutubeHarness({ autoTranslate: false });
-  const host = harness.mainPlayer.children.find((child) => child.id === 'lingora-extension-root');
+  const host = harness.mainPlayer.children.find((child) => child.id === 'vocamori-extension-root');
   host.shadowRoot.children[2].children.find((button) => button.textContent.includes('Save line')).listeners.click();
   const pendingSaveTranslation = harness.callbacks.filter((entry) => entry.message.type === 'translate-caption').at(-1);
 
@@ -1243,7 +1251,7 @@ test('selected word card saves with the heart and toggles known status separatel
   assert.equal(bubble.classList.contains('open'), false, 'unhandled Escape closes the card');
 });
 
-test('manual selection mode shows a Lingora button before opening the lookup card', async () => {
+test('manual selection mode shows a VocaMori button before opening the lookup card', async () => {
   class Element {
     [key: string]: any;
     constructor() {
@@ -1432,9 +1440,9 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   assert.equal(messages.filter((message) => message.type === 'sync-pending-sentences').length, 2);
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   const trigger = shadow.children.find((child) => child.classList.contains('selection-trigger'));
-  assert.ok(trigger, 'manual mode should provide the Lingora selection button');
-  assert.equal(trigger.children[0].tagName, 'img', 'selection action uses the Lingora brand icon');
-  assert.equal(trigger.children[0].src, 'chrome-extension://test/lingora-app-icon.png');
+  assert.ok(trigger, 'manual mode should provide the VocaMori selection button');
+  assert.equal(trigger.children[0].tagName, 'img', 'selection action uses the VocaMori brand icon');
+  assert.equal(trigger.children[0].src, 'chrome-extension://test/vocamori-app-icon.png');
   assert.equal(trigger.classList.contains('open'), true);
   assert.equal(bubble.classList.contains('open'), false, 'selecting text alone should not open its lookup card');
   assert.equal(
@@ -1810,7 +1818,7 @@ test('direct MyMemory fallback translates the entire long selection', async () =
   assert.equal(result.translation.replaceAll(' ', ''), text);
 });
 
-test('selection explains when the configured Lingora API cannot be reached', async () => {
+test('selection explains when the configured VocaMori API cannot be reached', async () => {
   let onMessage;
   runInNewContext(readExtension('background.js'), {
     chrome: {
@@ -2644,7 +2652,7 @@ test('highlight fetches all source terms without loading word details', async ()
 
 test('a late translation completes its searchable History row without changing the live caption', () => {
   const harness = createYoutubeHarness({ autoTranslate: false, mainCaption: 'First caption' });
-  const host = harness.mainPlayer.children.find((child) => child.id === 'lingora-extension-root');
+  const host = harness.mainPlayer.children.find((child) => child.id === 'vocamori-extension-root');
   const [, box, hud, drawer] = host.shadowRoot.children;
   hud.children[9].listeners.click();
   const [, search, list] = drawer.children;

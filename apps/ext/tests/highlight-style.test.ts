@@ -56,8 +56,8 @@ test('all highlight modes share the color picker and matching preview/page style
   const softRule = styles.match(/\[data-style=['"]opacity['"]\]\s*\{([^}]*)\}/)?.[1] || '';
   const boldRule = styles.match(/\[data-style=['"]bold['"]\]\s*\{([^}]*)\}/)?.[1] || '';
   const textColorRule = styles.match(/\[data-style=['"]text-color['"]\]\s*\{([^}]*)\}/)?.[1] || '';
-  assert.match(softRule, /--lingora-highlight-color/);
-  assert.match(boldRule, /--lingora-highlight-color/);
-  assert.match(textColorRule, /color:\s*var\(--lingora-highlight-color/);
+  assert.match(softRule, /--vocamori-highlight-color/);
+  assert.match(boldRule, /--vocamori-highlight-color/);
+  assert.match(textColorRule, /color:\s*var\(--vocamori-highlight-color/);
   assert.doesNotMatch(textColorRule, /background|font-weight/);
 });

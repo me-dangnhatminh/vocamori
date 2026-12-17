@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { t, type UiLanguage } from '@lingora/shared/i18n';
+import { t, type UiLanguage } from '@vocamori/shared/i18n';
 
 export interface YouTubePlayerApi {
   getIframe?(): HTMLIFrameElement;

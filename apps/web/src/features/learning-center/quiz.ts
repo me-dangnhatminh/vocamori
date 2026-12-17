@@ -1,4 +1,4 @@
-import type { SavedWord } from '@lingora/shared';
+import type { SavedWord } from '@vocamori/shared';
 
 export interface QuizQuestion {
   correct: string;

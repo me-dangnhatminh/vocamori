@@ -56,7 +56,7 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
 
     if (!companion || !root) {
       companion = document.createElement('div');
-      companion.id = 'lingora-study-panel';
+      companion.id = 'vocamori-study-panel';
       companion.style.cssText = 'all:initial;display:block;container-type:inline-size;width:100%;margin:0 0 16px';
       root = companion.attachShadow({ mode: 'open' });
       const style = document.createElement('style');

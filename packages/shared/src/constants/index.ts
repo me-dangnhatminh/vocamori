@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/constants — Shared Catalogs, Languages, Speech Locales & Subtitle Constants
+ * @vocamori/shared/constants — Shared Catalogs, Languages, Speech Locales & Subtitle Constants
  */
 
 import type {

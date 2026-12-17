@@ -1,4 +1,4 @@
-import { isRecord } from '@lingora/shared';
+import { isRecord } from '@vocamori/shared';
 
 export const deletedWordNotice = 'Word was deleted. Save again to start a new review schedule.';
 

@@ -1,4 +1,4 @@
-import type { DictionaryDefinition } from '@lingora/shared/linguistics';
+import type { DictionaryDefinition } from '@vocamori/shared/linguistics';
 
 interface LookupMeaningProps {
   meaning: string;

@@ -386,16 +386,12 @@
 .landing-start .lc-auth-form .auth-error {
   color: var(--color-danger);
 }
-.landing-footer .brand-logo,
-.landing-header .brand-logo {
-  filter: var(--landing-logo-filter, none);
-}
-:root[data-theme='dark'] .landing-start {
-  --landing-logo-filter: brightness(0) invert(1);
+:root[data-theme='dark'] .landing-start .brand-logo {
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .landing-start {
-    --landing-logo-filter: brightness(0) invert(1);
+  :root:not([data-theme='light']) .landing-start .brand-logo {
+    color-scheme: dark;
   }
 }
 @media (max-width: 840px) {

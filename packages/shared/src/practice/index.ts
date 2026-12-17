@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/practice — Shadowing, Dictation, Token Alignment & Active Recall Masking
+ * @vocamori/shared/practice — Shadowing, Dictation, Token Alignment & Active Recall Masking
  */
 
 import { CJK_CHAR } from '../linguistics/index.ts';

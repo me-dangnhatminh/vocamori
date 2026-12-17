@@ -1,5 +1,5 @@
 {
-  "name": "@lingora/learning-ui",
+  "name": "@vocamori/learning-ui",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,8 +18,8 @@
     "typecheck": "bun run --bun tsc --noEmit"
   },
   "dependencies": {
-    "@lingora/shared": "workspace:*",
-    "@lingora/ui": "workspace:*"
+    "@vocamori/shared": "workspace:*",
+    "@vocamori/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

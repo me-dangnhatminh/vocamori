@@ -1,23 +1,23 @@
-import { SUBTITLE_LANGUAGE_MODES, SUBTITLE_SPEED_OPTIONS, type SubtitleLanguageMode } from '@lingora/shared';
+import { SUBTITLE_LANGUAGE_MODES, SUBTITLE_SPEED_OPTIONS, type SubtitleLanguageMode } from '@vocamori/shared';
+import { markPaths } from '@vocamori/ui/assets/mark.ts';
 
-// The brand mark is the L and coral dot from the bundled app icon, simplified for 24 px.
 const mark = encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="82 72 350 350"><path d="M171 158V291C171 323 193 341 227 341H291C315 341 328 327 328 303" fill="none" stroke="#FDFCF8" stroke-width="55" stroke-linecap="round"/><circle cx="329" cy="166" r="40" fill="#FFB7B2"/></svg>',
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 50 412 412">${markPaths.map(({ fill, d }) => `<path fill="${fill}" d="${d}"/>`).join('')}</svg>`,
 );
 export const playerButtonStyle = `
-#movie_player .ytp-right-controls .lingora-control {
-  position:relative; flex:none; width:var(--lingora-button-size,40px); height:var(--lingora-button-height,100%);
+#movie_player .ytp-right-controls .vocamori-control {
+  position:relative; flex:none; width:var(--vocamori-button-size,40px); height:var(--vocamori-button-height,100%);
   vertical-align:top; padding:0; border:0; background:transparent; cursor:pointer;
 }
-#movie_player .lingora-control::before {
+#movie_player .vocamori-control::before {
   content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
   width:26px;height:26px;background:url("data:image/svg+xml,${mark}") center / contain no-repeat;
   filter:drop-shadow(0 1px 2px #0006);
 }
-#movie_player .lingora-control[data-off="true"]::before {opacity:.55;filter:grayscale(1)}
-#movie_player .lingora-control:focus-visible {outline:2px solid white;outline-offset:-4px;border-radius:8px}
-#movie_player .lingora-control[aria-expanded="true"]::after {
-  content:"";position:absolute;bottom:5%;left:30%;width:40%;height:3px;background:#ffb7b2;border-radius:4px;
+#movie_player .vocamori-control[data-off="true"]::before {opacity:.55;filter:grayscale(1)}
+#movie_player .vocamori-control:focus-visible {outline:2px solid white;outline-offset:-4px;border-radius:8px}
+#movie_player .vocamori-control[aria-expanded="true"]::after {
+  content:"";position:absolute;bottom:5%;left:30%;width:40%;height:3px;background:#48dfba;border-radius:4px;
 }`;
 
 type Source = 'auto' | 'cc' | 'transcript';
@@ -69,7 +69,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
   menu.hidden = true;
   const heading = element('div', 'player-menu-heading');
   const name = element('strong', 'player-menu-name');
-  name.textContent = 'Lingora';
+  name.textContent = 'VocaMori';
   const shortcuts = element('div', 'player-menu-shortcuts');
   const status = element('span', 'player-menu-status');
   status.setAttribute('role', 'status');
@@ -179,7 +179,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     if (previous && (Object.keys(s) as (keyof MenuState)[]).every((key) => previous?.[key] === s[key])) return;
     previous = s;
     const { vi } = s;
-    const label = vi ? 'Lingora trên video này' : 'Lingora on this video';
+    const label = vi ? 'VocaMori trên video này' : 'VocaMori on this video';
     menu.setAttribute('aria-label', label);
     power.setAttribute('aria-label', label);
     power.setAttribute('aria-checked', String(s.visible));
@@ -301,7 +301,7 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
   function refresh() {
     if (!trigger) return;
     const { vi, visible } = actions.triggerState();
-    const title = vi ? 'Lingora · Học và cài đặt' : 'Lingora · Learn and settings';
+    const title = vi ? 'VocaMori · Học và cài đặt' : 'VocaMori · Learn and settings';
     if (trigger.title !== title) {
       trigger.title = title;
       trigger.setAttribute('aria-label', title);
@@ -317,14 +317,14 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
     const bounds = player.getBoundingClientRect();
     if (controls && (!trigger || !controls.contains(trigger))) {
       // YouTube may clone the bar along with our button but without its listeners.
-      controls.querySelectorAll('.ytp-button.lingora-control').forEach((copy) => copy.remove());
+      controls.querySelectorAll('.ytp-button.vocamori-control').forEach((copy) => copy.remove());
     }
     if (!controls || !anchor?.parentElement || bounds.width < 600 || bounds.height < 230) {
       detach();
       return false;
     }
     if (!trigger) {
-      trigger = element('button', 'ytp-button lingora-control');
+      trigger = element('button', 'ytp-button vocamori-control');
       trigger.type = 'button';
       trigger.setAttribute('aria-haspopup', 'dialog');
       trigger.setAttribute('aria-expanded', 'false');
@@ -335,8 +335,8 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
     }
     if (trigger.nextElementSibling !== anchor) anchor.before(trigger);
     for (const [key, size] of [
-      ['--lingora-button-size', anchor.offsetWidth],
-      ['--lingora-button-height', anchor.offsetHeight],
+      ['--vocamori-button-size', anchor.offsetWidth],
+      ['--vocamori-button-height', anchor.offsetHeight],
     ] as const) {
       if (size && trigger.style.getPropertyValue(key) !== size + 'px') trigger.style.setProperty(key, size + 'px');
     }

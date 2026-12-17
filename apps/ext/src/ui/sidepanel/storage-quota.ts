@@ -1,4 +1,4 @@
-import { t, type UiLanguage } from '@lingora/shared';
+import { t, type UiLanguage } from '@vocamori/shared';
 
 type StorageQuotaArea = { readonly QUOTA_BYTES?: number; getBytesInUse?(keys: null): Promise<number> };
 

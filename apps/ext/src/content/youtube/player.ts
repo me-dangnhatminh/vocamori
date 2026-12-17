@@ -73,11 +73,11 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
     return false;
   }
 
-  host.style.setProperty?.('--lingora-bottom-clearance', `${controlsClearance + 8}px`);
+  host.style.setProperty?.('--vocamori-bottom-clearance', `${controlsClearance + 8}px`);
   const drawerOpen = !docked && !drawer.classList.contains('off');
   const split = drawerOpen && width >= 800 && availableHeight >= 330;
   const rail = split ? Math.min(420, Math.max(328, Math.round(width * 0.37))) : 0;
-  host.style.setProperty?.('--lingora-rail', rail + 'px');
+  host.style.setProperty?.('--vocamori-rail', rail + 'px');
   host.setAttribute('data-split', String(split));
   const hudHeight =
     hud.hidden || hud.classList.contains('off') ? 0 : hud.getBoundingClientRect?.().height || hud.offsetHeight || 30;
@@ -85,7 +85,7 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
     drawerOpen && !split ? availableHeight * (height <= 320 ? 0.26 : 0.2) : height * (height <= 320 ? 0.48 : 0.32);
   // Leave room for the toolbar, the 6px gap and an 8px inset even with visible player controls.
   host.style.setProperty?.(
-    '--lingora-caption-max-height',
+    '--vocamori-caption-max-height',
     `${Math.max(24, Math.min(captionLimit, availableHeight - hudHeight - 14))}px`,
   );
 
@@ -107,10 +107,10 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
   );
   const drawerMaxHeight = Math.max(0, availableHeight - boxHeight - hudHeight - drawerGap - 8);
   host.style.setProperty?.(
-    '--lingora-drawer-bottom',
+    '--vocamori-drawer-bottom',
     `${controlsClearance + 8 + hudHeight + boxHeight + drawerGap + 8}px`,
   );
-  host.style.setProperty?.('--lingora-drawer-max-height', `${drawerMaxHeight}px`);
+  host.style.setProperty?.('--vocamori-drawer-max-height', `${drawerMaxHeight}px`);
   drawer.style.maxHeight = '';
   return true;
 }

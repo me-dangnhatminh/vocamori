@@ -59,7 +59,7 @@ describe('reviews-server API handlers', () => {
     it('requires an authenticated user', async () => {
       mocks.userClient.mockResolvedValueOnce(null);
 
-      const response = await handleListReviewsRequest(request('https://lingora.test/api/reviews'));
+      const response = await handleListReviewsRequest(request('https://vocamori.test/api/reviews'));
 
       expect(response.status).toBe(401);
       expect(await responseData(response)).toEqual({ error: 'Sign in required' });
@@ -68,7 +68,7 @@ describe('reviews-server API handlers', () => {
 
     it.each(['0', '-1', '101', '1.5', 'abc'])('rejects invalid limit %s', async (limit) => {
       const response = await handleListReviewsRequest(
-        request(`https://lingora.test/api/reviews?limit=${encodeURIComponent(limit)}`),
+        request(`https://vocamori.test/api/reviews?limit=${encodeURIComponent(limit)}`),
       );
 
       expect(response.status).toBe(400);
@@ -79,7 +79,7 @@ describe('reviews-server API handlers', () => {
     it('rejects an empty or oversized Deck filter', async () => {
       for (const deck of ['  ', 'x'.repeat(61)]) {
         const response = await handleListReviewsRequest(
-          request(`https://lingora.test/api/reviews?deck=${encodeURIComponent(deck)}`),
+          request(`https://vocamori.test/api/reviews?deck=${encodeURIComponent(deck)}`),
         );
         expect(response.status).toBe(400);
         expect(await responseData(response)).toEqual({ error: 'Invalid review query' });
@@ -102,7 +102,7 @@ describe('reviews-server API handlers', () => {
       });
       database.from.mockReturnValue(query);
 
-      const response = await handleListReviewsRequest(request('https://lingora.test/api/reviews'));
+      const response = await handleListReviewsRequest(request('https://vocamori.test/api/reviews'));
 
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('no-store');
@@ -129,7 +129,7 @@ describe('reviews-server API handlers', () => {
       database.from.mockReturnValue(query);
 
       const response = await handleListReviewsRequest(
-        request('https://lingora.test/api/reviews?limit=5&deck=%20Cafe%CC%81%20'),
+        request('https://vocamori.test/api/reviews?limit=5&deck=%20Cafe%CC%81%20'),
       );
 
       expect(response.status).toBe(200);
@@ -141,7 +141,7 @@ describe('reviews-server API handlers', () => {
     it('returns 503 when the review history query fails', async () => {
       database.from.mockReturnValue(createReviewQuery({ data: [], error: new Error('database unavailable') }));
 
-      const response = await handleListReviewsRequest(request('https://lingora.test/api/reviews'));
+      const response = await handleListReviewsRequest(request('https://vocamori.test/api/reviews'));
 
       expect(response.status).toBe(503);
       expect(await responseData(response)).toEqual({ error: 'Review unavailable' });
@@ -153,7 +153,7 @@ describe('reviews-server API handlers', () => {
       mocks.userClient.mockResolvedValueOnce(null);
 
       const response = await handleReviewRequest(
-        request('https://lingora.test/api/reviews', 'POST', {
+        request('https://vocamori.test/api/reviews', 'POST', {
           wordId: WORD_ID,
           grade: 'good',
           clientMutationId: MUTATION_ID,
@@ -172,7 +172,7 @@ describe('reviews-server API handlers', () => {
       { wordId: WORD_ID, grade: 'unknown', clientMutationId: MUTATION_ID },
       { wordId: WORD_ID, grade: 'good', clientMutationId: 'bad-mutation-id' },
     ])('rejects malformed review payloads', async (body) => {
-      const response = await handleReviewRequest(request('https://lingora.test/api/reviews', 'POST', body));
+      const response = await handleReviewRequest(request('https://vocamori.test/api/reviews', 'POST', body));
 
       expect(response.status).toBe(400);
       expect(await responseData(response)).toEqual({ error: 'Invalid review' });
@@ -181,7 +181,7 @@ describe('reviews-server API handlers', () => {
 
     it('returns 400 for malformed JSON', async () => {
       const response = await handleReviewRequest(
-        new Request('https://lingora.test/api/reviews', {
+        new Request('https://vocamori.test/api/reviews', {
           method: 'POST',
           headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
           body: '{',
@@ -204,7 +204,7 @@ describe('reviews-server API handlers', () => {
       database.rpc.mockResolvedValue({ data: review, error: null });
 
       const response = await handleReviewRequest(
-        request('https://lingora.test/api/reviews', 'POST', {
+        request('https://vocamori.test/api/reviews', 'POST', {
           wordId: WORD_ID,
           grade,
           clientMutationId: MUTATION_ID,
@@ -229,7 +229,7 @@ describe('reviews-server API handlers', () => {
       database.rpc.mockResolvedValue({ data: null, error });
 
       const response = await handleReviewRequest(
-        request('https://lingora.test/api/reviews', 'POST', {
+        request('https://vocamori.test/api/reviews', 'POST', {
           wordId: WORD_ID,
           grade: 'good',
           clientMutationId: MUTATION_ID,

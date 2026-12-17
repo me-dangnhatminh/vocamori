@@ -59,7 +59,7 @@ test('packaging rejects credential values present in a runtime asset', () => {
           ...process.env,
           VERCEL: '',
           EXTENSION_API_ORIGIN: 'http://localhost:3000',
-          EXTENSION_API_TOKEN: 'Lingora — Bilingual captions',
+          EXTENSION_API_TOKEN: 'VocaMori — Bilingual captions',
         },
         stdio: 'pipe',
       }),

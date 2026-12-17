@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "lingora-workspace",
+      "name": "vocamori-workspace",
       "devDependencies": {
         "@types/node": "^22.0.0",
         "gitnexus": "1.6.13-rc.260",
@@ -17,12 +17,12 @@
       },
     },
     "apps/ext": {
-      "name": "@lingora/extension",
+      "name": "@vocamori/extension",
       "version": "0.1.0-beta.1",
       "dependencies": {
-        "@lingora/learning-ui": "workspace:*",
-        "@lingora/shared": "workspace:*",
-        "@lingora/ui": "workspace:*",
+        "@vocamori/learning-ui": "workspace:*",
+        "@vocamori/shared": "workspace:*",
+        "@vocamori/ui": "workspace:*",
         "react": "^19.1.0",
         "react-dom": "^19.1.0",
       },
@@ -36,12 +36,12 @@
       },
     },
     "apps/web": {
-      "name": "@lingora/web",
+      "name": "@vocamori/web",
       "version": "0.1.0-beta.1",
       "dependencies": {
-        "@lingora/learning-ui": "workspace:*",
-        "@lingora/shared": "workspace:*",
-        "@lingora/ui": "workspace:*",
+        "@vocamori/learning-ui": "workspace:*",
+        "@vocamori/shared": "workspace:*",
+        "@vocamori/ui": "workspace:*",
         "@supabase/supabase-js": "^2.118.0",
         "lucide-react": "^1.61.0",
         "next": "^15.5.29",
@@ -62,11 +62,11 @@
       },
     },
     "packages/learning-ui": {
-      "name": "@lingora/learning-ui",
+      "name": "@vocamori/learning-ui",
       "version": "0.1.0",
       "dependencies": {
-        "@lingora/shared": "workspace:*",
-        "@lingora/ui": "workspace:*",
+        "@vocamori/shared": "workspace:*",
+        "@vocamori/ui": "workspace:*",
       },
       "devDependencies": {
         "@types/react": "^19.0.0",
@@ -77,7 +77,7 @@
       },
     },
     "packages/shared": {
-      "name": "@lingora/shared",
+      "name": "@vocamori/shared",
       "version": "0.2.0",
       "devDependencies": {
         "esbuild": "^0.28.2",
@@ -85,7 +85,7 @@
       },
     },
     "packages/ui": {
-      "name": "@lingora/ui",
+      "name": "@vocamori/ui",
       "version": "0.1.0",
       "devDependencies": {
         "@types/node": "^22.0.0",
@@ -290,15 +290,15 @@
 
     "@ladybugdb/core-win32-x64": ["@ladybugdb/core-win32-x64@0.22.0", "", { "os": "win32", "cpu": "x64" }, "sha512-A7XW4cQYXQjfizF+yook55fSppdF07vUzwhi9d3ER1Z1CnkrzmECAF5DIwaDQ+jFAgwUCCEcJ7kQ9HrnYtZ6Zg=="],
 
-    "@lingora/extension": ["@lingora/extension@workspace:apps/ext"],
+    "@vocamori/extension": ["@vocamori/extension@workspace:apps/ext"],
 
-    "@lingora/learning-ui": ["@lingora/learning-ui@workspace:packages/learning-ui"],
+    "@vocamori/learning-ui": ["@vocamori/learning-ui@workspace:packages/learning-ui"],
 
-    "@lingora/shared": ["@lingora/shared@workspace:packages/shared"],
+    "@vocamori/shared": ["@vocamori/shared@workspace:packages/shared"],
 
-    "@lingora/ui": ["@lingora/ui@workspace:packages/ui"],
+    "@vocamori/ui": ["@vocamori/ui@workspace:packages/ui"],
 
-    "@lingora/web": ["@lingora/web@workspace:apps/web"],
+    "@vocamori/web": ["@vocamori/web@workspace:apps/web"],
 
     "@modelcontextprotocol/sdk": ["@modelcontextprotocol/sdk@1.32.2", "", { "dependencies": { "@hono/node-server": "2.1.11", "ajv": "8.20.0", "ajv-formats": "3.0.1", "content-type": "1.0.5", "cors": "2.8.6", "cross-spawn": "7.0.6", "eventsource": "3.0.7", "eventsource-parser": "3.1.1", "express": "5.3.0", "express-rate-limit": "8.7.6", "hono": "4.13.24", "jose": "6.2.13", "json-schema-typed": "8.0.2", "pkce-challenge": "5.0.2", "raw-body": "3.0.2", "zod-to-json-schema": "3.25.2" }, "peerDependencies": { "@cfworker/json-schema": "^4.1.1", "zod": "^3.25 || ^4.0" }, "optionalPeers": ["@cfworker/json-schema"] }, "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw=="],
 

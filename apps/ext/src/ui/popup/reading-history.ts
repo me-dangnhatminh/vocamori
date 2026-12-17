@@ -1,4 +1,4 @@
-import type { UiLanguage } from '@lingora/shared';
+import type { UiLanguage } from '@vocamori/shared';
 import { requestRuntimeMessage } from '../../platform/messaging';
 import type { ReadingEntry } from '../../features/translation/learning-worker';
 

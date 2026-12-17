@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lingora.app/schemas/extension-messages.schema.json",
-  "title": "Lingora Chrome Extension Runtime Message Contracts",
+  "title": "VocaMori Chrome Extension Runtime Message Contracts",
   "description": "Machine-readable contract extracted from apps/ext/src/background/index.ts, apps/ext/src/features/*/background.ts, and apps/ext/src/content/web/index.ts.",
   "oneOf": [
     {

@@ -1,6 +1,6 @@
 ---
 id: DOC-AUDIT-001
-title: Lingora Product Engineering Audit
+title: VocaMori Product Engineering Audit
 type: audit
 status: draft
 owner: architecture-governance
@@ -18,7 +18,7 @@ related_docs:
   - DOC-STD-004
 ---
 
-# Lingora product engineering audit
+# VocaMori product engineering audit
 
 ## Executive summary
 
@@ -141,7 +141,7 @@ Studio switched between Original and Bilingual, rendered a Vietnamese caption, c
 
 On youtube.com, the unpacked Extension was present during playback, pause/resume, and native CC on/off checks on two NASA videos and one TED video. All three played with advancing media time and decoded frames. YouTube returned HTTP 429 for the native browser caption requests. No caption segments rendered in the sampled 17–20 second intervals. Clean Chromium reproduced the caption failure with the NASA English track selected. The native playback, CC toggle, and clean-profile track picker each scored 4/5 on functionality and UX where exercised.
 
-Lingora showed the Studio action inside the main player in the cue-less state. Activation of that action remains unverified. Native caption rendering, restoring visible native CC, and cue-dependent Extension controls remain blocked in this environment, with blank scores. A BBC video stalled before playback in both profiles. The 47 new observations, screenshots, and raw results are under `.tmp/product-audit-2026-12-13/browser/live-youtube/`.
+VocaMori showed the Studio action inside the main player in the cue-less state. Activation of that action remains unverified. Native caption rendering, restoring visible native CC, and cue-dependent Extension controls remain blocked in this environment, with blank scores. A BBC video stalled before playback in both profiles. The 47 new observations, screenshots, and raw results are under `.tmp/product-audit-2026-12-13/browser/live-youtube/`.
 
 ### Studio seek slider End key
 
@@ -175,7 +175,7 @@ The 05:58 UTC Chromium run on the public NASA watch page used the rebuilt Extens
 
 ### Extension reader editors and code
 
-The baseline Extension inserted saved and suggested word marks into inline code, code blocks and editable regions. It also nested a mark inside a page-owned highlight and opened the lookup trigger on editor selections. Candidate discovery, initial highlighting and incremental updates now share the text eligibility check. The selection handler recognizes native editable regions, including inherited editing and the empty and `plaintext-only` forms. Switching a reader region into edit mode removes Lingora's marks from that region. [HTML `contenteditable` rules](https://html.spec.whatwg.org/multipage/interaction.html#contenteditable)
+The baseline Extension inserted saved and suggested word marks into inline code, code blocks and editable regions. It also nested a mark inside a page-owned highlight and opened the lookup trigger on editor selections. Candidate discovery, initial highlighting and incremental updates now share the text eligibility check. The selection handler recognizes native editable regions, including inherited editing and the empty and `plaintext-only` forms. Switching a reader region into edit mode removes VocaMori's marks from that region. [HTML `contenteditable` rules](https://html.spec.whatwg.org/multipage/interaction.html#contenteditable)
 
 The packaged Chromium comparison improved from **8 of 21 to 21 of 21 checks passing**. It covered initial and inserted content, page-owned marks, mouse selection, keyboard input in a plaintext editor, switching editing modes and moving highlighted content into an editor. Saved and suggested highlighting and ordinary reader lookup passed. Matched screenshots, raw results and scores are under `.tmp/product-audit-2026-12-13/browser/extension-reading-editors/`.
 

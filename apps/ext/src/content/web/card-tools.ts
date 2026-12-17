@@ -1,4 +1,4 @@
-import { type UiLanguage } from '@lingora/shared';
+import { type UiLanguage } from '@vocamori/shared';
 import { wordIcon } from './bubble-helpers';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
 
@@ -73,7 +73,7 @@ export function comparisonTools(params: Lookup, lang: UiLanguage, engine: string
   });
   const credit = document.createElement('small');
   credit.className = 'service-label';
-  credit.append(document.createTextNode('Lingora'), document.createTextNode(' · '), badge);
+  credit.append(document.createTextNode('VocaMori'), document.createTextNode(' · '), badge);
   section.append(credit, button, hint, results);
   return section;
 }

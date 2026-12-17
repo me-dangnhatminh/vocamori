@@ -8,19 +8,19 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "@lingora/shared": ["./packages/shared/src/index.ts"],
-      "@lingora/shared/*": ["./packages/shared/src/*"],
-      "@lingora/ui": ["./packages/ui/src/index.ts"],
-      "@lingora/ui/tokens": ["./packages/ui/src/tokens/index.ts"],
-      "@lingora/ui/tokens.css": ["./packages/ui/src/styles/tokens.css"],
-      "@lingora/ui/styles.css": ["./packages/ui/src/styles/index.css"],
-      "@lingora/ui/assets/*": ["./packages/ui/src/assets/*"],
-      "@lingora/learning-ui": ["./packages/learning-ui/src/index.ts"],
-      "@lingora/learning-ui/vocabulary": ["./packages/learning-ui/src/vocabulary/index.ts"],
-      "@lingora/learning-ui/lookup": ["./packages/learning-ui/src/lookup/index.ts"],
-      "@lingora/learning-ui/practice": ["./packages/learning-ui/src/practice/index.tsx"],
-      "@lingora/learning-ui/styles.css": ["./packages/learning-ui/src/styles.css"],
-      "@lingora/learning-ui/undo.css": ["./packages/learning-ui/src/vocabulary/undo-notice.css"]
+      "@vocamori/shared": ["./packages/shared/src/index.ts"],
+      "@vocamori/shared/*": ["./packages/shared/src/*"],
+      "@vocamori/ui": ["./packages/ui/src/index.ts"],
+      "@vocamori/ui/tokens": ["./packages/ui/src/tokens/index.ts"],
+      "@vocamori/ui/tokens.css": ["./packages/ui/src/styles/tokens.css"],
+      "@vocamori/ui/styles.css": ["./packages/ui/src/styles/index.css"],
+      "@vocamori/ui/assets/*": ["./packages/ui/src/assets/*"],
+      "@vocamori/learning-ui": ["./packages/learning-ui/src/index.ts"],
+      "@vocamori/learning-ui/vocabulary": ["./packages/learning-ui/src/vocabulary/index.ts"],
+      "@vocamori/learning-ui/lookup": ["./packages/learning-ui/src/lookup/index.ts"],
+      "@vocamori/learning-ui/practice": ["./packages/learning-ui/src/practice/index.tsx"],
+      "@vocamori/learning-ui/styles.css": ["./packages/learning-ui/src/styles.css"],
+      "@vocamori/learning-ui/undo.css": ["./packages/learning-ui/src/vocabulary/undo-notice.css"]
     }
   }
 }

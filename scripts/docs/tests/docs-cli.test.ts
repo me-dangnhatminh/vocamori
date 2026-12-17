@@ -13,7 +13,7 @@ import { openapiPath, traceabilityPath, workspaceRoot } from '../repository';
 import { validateDocs } from '../validate-docs';
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'lingora-docs-'));
+  const root = mkdtempSync(join(tmpdir(), 'vocamori-docs-'));
   return {
     root,
     write(file: string, content: string) {

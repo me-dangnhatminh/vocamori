@@ -1,4 +1,4 @@
-import type { DataRecord, SavedWord } from '@lingora/shared';
+import type { DataRecord, SavedWord } from '@vocamori/shared';
 import { requestRuntimeMessage } from '../../platform/messaging';
 
 interface SavedWordsResponse extends DataRecord {

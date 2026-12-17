@@ -1,6 +1,6 @@
 ---
 id: DOC-WORKFLOW-001
-title: Lingora 13-Stage AI Development Workflow, DoR, DoD & Autonomy Governance
+title: VocaMori 13-Stage AI Development Workflow, DoR, DoD & Autonomy Governance
 type: workflow
 status: draft
 owner: ai-governance
@@ -22,7 +22,7 @@ related_docs:
 
 # Standardized AI Development Workflow
 
-This document defines the standardized 13-stage AI-assisted software engineering process for the Lingora monorepo, including stage inputs, outputs, exit conditions, Definition of Ready (DoR), Definition of Done (DoD), and AI autonomy boundaries.
+This document defines the standardized 13-stage AI-assisted software engineering process for the VocaMori monorepo, including stage inputs, outputs, exit conditions, Definition of Ready (DoR), Definition of Done (DoD), and AI autonomy boundaries.
 
 ---
 

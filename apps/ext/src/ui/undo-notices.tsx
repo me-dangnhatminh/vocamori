@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { UndoAlert, UndoNotice } from '@lingora/learning-ui/vocabulary';
-import { canUndo, isRecord, type UndoOperation } from '@lingora/shared';
+import { UndoAlert, UndoNotice } from '@vocamori/learning-ui/vocabulary';
+import { canUndo, isRecord, type UndoOperation } from '@vocamori/shared';
 import { requestRuntimeMessage } from '../platform/messaging';
 import { onStorageChanged } from '../platform/storage';
 
@@ -115,7 +115,7 @@ function UndoNotices({
 /** Own one surface's React subtree, subscription and countdown across staged operations. */
 export function mountUndoNotices(target: HTMLElement | ShadowRoot, translate: Translate, onChange: () => void) {
   const container = document.createElement('div');
-  container.className = 'lingora-undo-notices';
+  container.className = 'vocamori-undo-notices';
   container.setAttribute('aria-live', 'polite');
   target.append(container);
   const root = createRoot(container);

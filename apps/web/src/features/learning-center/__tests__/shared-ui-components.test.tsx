@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, ToastProvider, useToast } from '@lingora/ui';
+import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, ToastProvider, useToast } from '@vocamori/ui';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('shared UI interactions', () => {

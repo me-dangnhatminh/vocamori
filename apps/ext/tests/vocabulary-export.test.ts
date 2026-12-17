@@ -25,7 +25,7 @@ test('CSV export button handles an empty library and downloads the current words
     URL: {
       createObjectURL(value) {
         blob = value;
-        return 'blob:lingora';
+        return 'blob:vocamori';
       },
       revokeObjectURL(value) {
         revoked.push(value);
@@ -81,9 +81,9 @@ test('CSV export button handles an empty library and downloads the current words
     await blob.text(),
     'Word,Translation,Phonetic,Deck,Context,URL,SavedAt,SRS_Stage\n"say ""hello""","one, two","/hɛloʊ/","My words","first\nsecond","https://example.com/","2026-01-02T00:00:00.000Z","new"',
   );
-  assert.equal(links[0].href, 'blob:lingora');
-  assert.match(links[0].download, /^lingora-vocabulary-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(links[0].href, 'blob:vocamori');
+  assert.match(links[0].download, /^vocamori-vocabulary-\d{4}-\d{2}-\d{2}\.csv$/);
   assert.equal(links[0].clicked, true);
-  assert.deepEqual(revoked, ['blob:lingora']);
+  assert.deepEqual(revoked, ['blob:vocamori']);
   assert.deepEqual(exported, [1]);
 });

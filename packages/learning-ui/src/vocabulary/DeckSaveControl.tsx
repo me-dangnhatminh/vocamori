@@ -1,7 +1,7 @@
 'use client';
 
-import type { WordSaveState } from '@lingora/shared/vocabulary';
-import { Button, Select } from '@lingora/ui';
+import type { WordSaveState } from '@vocamori/shared/vocabulary';
+import { Button, Select } from '@vocamori/ui';
 import type { ReactNode } from 'react';
 
 export interface DeckSaveControlProps {

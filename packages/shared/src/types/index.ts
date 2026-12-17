@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/types — Canonical Cross-Platform Domain Models & Data Contracts
+ * @vocamori/shared/types — Canonical Cross-Platform Domain Models & Data Contracts
  * Pure TypeScript definitions shared across Web, Extension, and Backend APIs.
  */
 

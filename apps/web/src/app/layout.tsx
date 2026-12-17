@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import '@lingora/ui/tokens.css';
-import '@lingora/learning-ui/styles.css';
+import '@vocamori/ui/tokens.css';
+import '@vocamori/learning-ui/styles.css';
 import '../styles/fonts.css';
 import '../styles/global.css';
 import '../styles/web-ui-theme.css';
@@ -8,11 +8,11 @@ import { LearningCenterProvider } from '../features/learning-center/LearningCent
 import { UndoDeletionProvider } from '../features/vocabulary/UndoDeletionProvider';
 
 export const metadata: Metadata = {
-  title: 'Lingora — Learn from what you watch',
-  description: 'Lingora brings bilingual subtitles, word lookup, and a vocabulary shelf to your browser.',
+  title: 'VocaMori — Grow your vocabulary naturally',
+  description: 'VocaMori brings bilingual subtitles, word lookup, and a vocabulary shelf to your browser.',
   icons: {
-    icon: { url: '/assets/lingora-app-icon.svg', type: 'image/svg+xml' },
-    apple: { url: '/assets/lingora-app-icon.png', sizes: '180x180', type: 'image/png' },
+    icon: { url: '/assets/vocamori-app-icon.svg', type: 'image/svg+xml' },
+    apple: { url: '/assets/vocamori-app-icon.png', sizes: '180x180', type: 'image/png' },
   },
 };
 

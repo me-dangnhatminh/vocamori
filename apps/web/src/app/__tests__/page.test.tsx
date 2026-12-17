@@ -10,7 +10,7 @@ vi.mock('../../features/learning-center/LearningCenterContext', () => ({
   useLearningCenter: () => ({ ready: true, uiLanguage: state.uiLanguage }),
 }));
 vi.mock('../../features/learning-center/LanguagePicker', () => ({ LanguagePicker: () => null }));
-vi.mock('@lingora/ui', () => ({ useTheme: () => ({ theme: 'light' }) }));
+vi.mock('@vocamori/ui', () => ({ useTheme: () => ({ theme: 'light' }) }));
 
 beforeEach(() => {
   window.localStorage.clear();

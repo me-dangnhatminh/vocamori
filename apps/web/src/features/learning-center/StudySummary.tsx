@@ -1,5 +1,5 @@
-import { REVIEW_GRADES, REVIEW_GRADE_LABELS, type ReviewGrade } from '@lingora/shared';
-import { t, translateFixedUi, type UiLanguage } from '@lingora/shared/i18n';
+import { REVIEW_GRADES, REVIEW_GRADE_LABELS, type ReviewGrade } from '@vocamori/shared';
+import { t, translateFixedUi, type UiLanguage } from '@vocamori/shared/i18n';
 import { Check } from 'lucide-react';
 
 export type StudyResult = { word: string; meaning: string; grade: ReviewGrade; dueAt: string };

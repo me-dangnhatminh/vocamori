@@ -1,4 +1,4 @@
-import type { UiLanguage } from '@lingora/shared';
+import type { UiLanguage } from '@vocamori/shared';
 
 export type VocabularyScope = 'library' | 'page' | 'due';
 

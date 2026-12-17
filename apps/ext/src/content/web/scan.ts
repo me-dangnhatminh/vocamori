@@ -1,9 +1,9 @@
-import { CJK_CHAR, escapeRegExp, segmentCaptionTokens, wordsOnPage as matchingWordsOnPage } from '@lingora/shared';
+import { CJK_CHAR, escapeRegExp, segmentCaptionTokens, wordsOnPage as matchingWordsOnPage } from '@vocamori/shared';
 import { renderHighlight, type HighlightAppearance, type HighlightKind } from '../../features/highlighting/mark';
 
 export const EDITING_HOSTS = '[contenteditable=""],[contenteditable="true" i],[contenteditable="plaintext-only" i]';
-const HIGHLIGHT_ELEMENTS = 'mark[data-lingora-highlight],mark[data-lingora-new-word]';
-const EXCLUDED_HIGHLIGHT_ANCESTORS = `a,script,style,noscript,textarea,input,select,option,button,code,pre,mark,[data-lingora-highlight],[data-lingora-new-word],${EDITING_HOSTS}`;
+const HIGHLIGHT_ELEMENTS = 'mark[data-vocamori-highlight],mark[data-vocamori-new-word]';
+const EXCLUDED_HIGHLIGHT_ANCESTORS = `a,script,style,noscript,textarea,input,select,option,button,code,pre,mark,[data-vocamori-highlight],[data-vocamori-new-word],${EDITING_HOSTS}`;
 
 const COMMON_WORDS = new Set(
   'about after again already also always another because before being between could different during enough every first found from going great having however important inside itself learning little making maybe might never other people really right should simple something through together under until using watch where which while without would your their there these those sentence language translation website browser selected words known saved'.split(
@@ -309,7 +309,7 @@ export function highlightTree(
       if (span.marks.length > 1) {
         span.marks.forEach((mark, i) => {
           groups.set(mark, span);
-          mark.dataset.lingoraPart = !i ? 'first' : i === span.marks.length - 1 ? 'last' : 'middle';
+          mark.dataset.vocamoriPart = !i ? 'first' : i === span.marks.length - 1 ? 'last' : 'middle';
         });
       }
   }

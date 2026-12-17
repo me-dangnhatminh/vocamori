@@ -9,7 +9,7 @@ import {
   type PendingUndoDeletion,
   type SavedWord,
   type Session,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { readLocal, STORAGE_KEYS, withSavedWordsMutation, writeLocal } from '../../platform/storage';
 import { broadcastHighlights, handleVocabulary, isWordSaveInFlight } from './background';
 import { apiRequest } from '../auth/session';

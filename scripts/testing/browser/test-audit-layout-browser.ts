@@ -48,7 +48,7 @@ const studio = `<!doctype html><meta charset="utf-8"><style>${css('apps/web/src/
 const catalog = `<!doctype html><meta charset="utf-8"><style>${css('packages/ui/src/styles/tokens.css')}\n${css('apps/web/src/styles/global.css')}\n${css('apps/web/src/features/learning-center/youtube-learning.css')}\n${css('apps/web/src/styles/web-ui-theme.css')}</style>
 <main class="lc-youtube-page lc-youtube-catalog-page"><form class="lc-catalog-url-form"><label for="catalog-video-url">YouTube URL or video ID</label><div class="lc-catalog-url-controls"><input id="catalog-video-url" type="text" placeholder="Paste a YouTube link or video ID"><button type="submit" class="btn-solid compact-btn">Open video</button></div></form></main>`;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const profile = mkdtempSync(join(tmpdir(), 'lingora-layout-chrome-'));
+const profile = mkdtempSync(join(tmpdir(), 'vocamori-layout-chrome-'));
 const chrome = spawn(
   browser,
   [

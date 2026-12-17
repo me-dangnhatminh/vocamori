@@ -33,7 +33,7 @@ Shared owns SRS calculation, practice eligibility, masking and card rules. Recal
 
 ## 2. Feature Overview
 
-Provides spaced repetition scheduling (`SM-2`) and multi-mode vocabulary study across the Web Recall Deck Workspace (`apps/web/src/features/learning-center/RecallDeckWorkspace.tsx`) and the Chrome Extension Side Panel (`apps/ext/src/ui/sidepanel/controller.ts`), backed by pure functions in `@lingora/shared/srs` and `@lingora/shared/practice` and the transactional `public.review_vocab` PostgreSQL RPC.
+Provides spaced repetition scheduling (`SM-2`) and multi-mode vocabulary study across the Web Recall Deck Workspace (`apps/web/src/features/learning-center/RecallDeckWorkspace.tsx`) and the Chrome Extension Side Panel (`apps/ext/src/ui/sidepanel/controller.ts`), backed by pure functions in `@vocamori/shared/srs` and `@vocamori/shared/practice` and the transactional `public.review_vocab` PostgreSQL RPC.
 
 ## 3. Goal
 
@@ -148,7 +148,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 ## 16. Dependencies
 
-- `@lingora/shared` (`srs`, `practice`)
+- `@vocamori/shared` (`srs`, `practice`)
 - `FEAT-002` (on-demand meaning lookup via `/api/translate`)
 - `FEAT-003` (Vocabulary & Decks)
 

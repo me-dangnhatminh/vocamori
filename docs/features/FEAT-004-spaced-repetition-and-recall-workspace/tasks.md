@@ -22,7 +22,7 @@ related_docs:
 - [x] **TASK-004-01**: Following human confirmation, align shared SM-2 minimum interval, ease cap and decimal rounding with PostgreSQL; add paired parity tests.
   - **Requirements**: `REQ-013`, `CONFLICT-001`
   - **Target Files**: `packages/shared/src/srs/index.ts`, `packages/shared/tests/shared.test.ts`, `docs/governance/conflicts.md`
-  - **Verification**: `bun run --filter @lingora/shared test` and `supabase/tests/learning_center.sql`
+  - **Verification**: `bun run --filter @vocamori/shared test` and `supabase/tests/learning_center.sql`
 
 ## Milestone 2: Per-Grade Review Activity History in `/learning/vocab` (implemented; browser verification pending)
 

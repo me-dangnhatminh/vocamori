@@ -107,10 +107,10 @@ test('web and extension consume the shared design tokens', () => {
   const webLayout = read('src/app/layout.tsx');
   const popup = readFileSync(resolve(__dirname, '../src/ui/popup/Popup.tsx'), 'utf8');
 
-  assert.equal(packageJson.dependencies['@lingora/ui'], 'workspace:*');
+  assert.equal(packageJson.dependencies['@vocamori/ui'], 'workspace:*');
   assert.match(tokens, /--color-bg-surface/);
-  assert.match(webLayout, /@lingora\/ui\/tokens\.css/);
-  assert.match(popup, /@lingora\/ui\/styles\.css/);
+  assert.match(webLayout, /@vocamori\/ui\/tokens\.css/);
+  assert.match(popup, /@vocamori\/ui\/styles\.css/);
 });
 
 test('extension runtime source stays in TypeScript and icons stay inside the UI bundle', () => {

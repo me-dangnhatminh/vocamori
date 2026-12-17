@@ -1,6 +1,6 @@
 ---
 id: DOC-PROD-002
-title: Lingora product glossary
+title: VocaMori product glossary
 description: Shared meanings for vocabulary, practice, captions, learner accounts and synchronization.
 type: glossary
 status: draft
@@ -17,14 +17,14 @@ related_docs:
   - DOC-ARCH-002
 ---
 
-# Lingora product glossary
+# VocaMori product glossary
 
 Use these terms consistently in requirements, feature specifications and interface copy. The [requirements catalog](requirements.md) owns product limits and rules. The [data model](../architecture/data-model.md) and [contracts](../contracts/README.md) describe how the same concepts are represented and exchanged.
 
 ## Learners and languages
 
-- **Local learner.** A person using Lingora in a browser profile without signing in.
-- **Signed-in learner.** A person using a Lingora account to access their library and progress across supported experiences.
+- **Local learner.** A person using VocaMori in a browser profile without signing in.
+- **Signed-in learner.** A person using a VocaMori account to access their library and progress across supported experiences.
 - **Source language.** The language of the original word, sentence or caption.
 - **Target language.** The language the learner wants to translate into. A second target language can appear in multilingual captions.
 - **Interface language.** The language of menus and controls. A learner can read menus in Vietnamese while translating Japanese into English.
@@ -41,7 +41,7 @@ Use these terms consistently in requirements, feature specifications and interfa
 | Saved word     | A learner's entry for a lexeme and target language, with its meaning, context, Deck and review progress.         | Saving “take” for Vietnamese and Japanese creates two entries.                             |
 | Word identity  | What makes two saves refer to the same entry for a learner.                                                      | Changing the saved form from “takes” to “took” preserves the entry and its review history. |
 | Known word     | A word the learner marks as familiar. This choice is independent of a scheduled review grade.                    | A familiar word can be excluded from discovery suggestions.                                |
-| Suggested word | A possible new word that Lingora highlights for the learner to consider.                                         | A reader can look up a suggestion before saving it.                                        |
+| Suggested word | A possible new word that VocaMori highlights for the learner to consider.                                        | A reader can look up a suggestion before saving it.                                        |
 | Deck           | A named collection of a learner's saved words.                                                                   | Travel, Work or Food                                                                       |
 | Default Deck   | The permanent collection called “My words”.                                                                      | It receives words when a custom Deck is deleted.                                           |
 | Active Deck    | The Deck currently selected for an action such as saving or practice.                                            | Choosing Travel directs the next save there.                                               |

@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BookOpenCheck, House, Layers3, LogOut, Moon, Settings, Sun, Video } from 'lucide-react';
-import { useTheme } from '@lingora/ui';
+import { useTheme } from '@vocamori/ui';
 import { useLearningCenter } from './LearningCenterContext';
 import { LanguagePicker } from './LanguagePicker';
-import { t, translateFixedUi } from '@lingora/shared/i18n';
+import { t, translateFixedUi } from '@vocamori/shared/i18n';
 import './learning-center-nav.css';
 
 export const learningCenterDestinations = [
@@ -39,9 +39,9 @@ export function LearningCenterNav({ skipTo }: { skipTo?: string } = {}) {
       <Link
         className="lc-nav-brand"
         href="/home"
-        aria-label={translateFixedUi('Lingora Learning Center home', uiLanguage)}
+        aria-label={translateFixedUi('VocaMori Learning Center home', uiLanguage)}
       >
-        <img src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
+        <img src="/assets/vocamori-logo-horizontal.svg" alt="VocaMori" />
       </Link>
       <div className="lc-nav-links">
         {learningCenterDestinations.map((item) => (

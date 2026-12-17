@@ -1,5 +1,5 @@
 import { userClient } from '../../lib/supabase/server';
-import { SUPPORTED_LANGUAGES, formatPaginationCursor, parsePaginationCursor, type ReviewStage } from '@lingora/shared';
+import { SUPPORTED_LANGUAGES, formatPaginationCursor, parsePaginationCursor, type ReviewStage } from '@vocamori/shared';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GRADES = new Set(['again', 'hard', 'good', 'easy']);

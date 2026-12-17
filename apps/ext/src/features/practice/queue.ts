@@ -1,4 +1,4 @@
-import { deckOf, isWordDue, wordKey, type SavedWord } from '@lingora/shared';
+import { deckOf, isWordDue, wordKey, type SavedWord } from '@vocamori/shared';
 
 /** Snapshot the selected Deck, prioritizing eligible reviews and new words. */
 export function selectSidePanelPracticeQueue(words: SavedWord[], deck: string, knownWords: string[]): SavedWord[] {

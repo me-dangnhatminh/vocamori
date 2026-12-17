@@ -9,7 +9,7 @@ import {
   type UiLanguage,
   isRecord,
   MAX_SELECTION_TRANSLATION_CHARS,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
 import { cardButton, comparisonTools, pinButton, type Lookup } from './card-tools';
 

@@ -16,7 +16,7 @@ const background = buildSync({
   format: 'iife',
   platform: 'browser',
   target: 'chrome116',
-  define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' },
+  define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
 }).outputFiles[0].text;
 
 function setup(initial: Record<string, any> = {}, options: Record<string, any> = {}) {
@@ -98,8 +98,8 @@ function setup(initial: Record<string, any> = {}, options: Record<string, any> =
   const studio = {
     id: 'test',
     frameId: 0,
-    url: 'https://lingora.test/learning/youtube/abcdefghijk',
-    tab: { id: 88, url: 'https://lingora.test/learning/youtube/abcdefghijk' },
+    url: 'https://vocamori.test/learning/youtube/abcdefghijk',
+    tab: { id: 88, url: 'https://vocamori.test/learning/youtube/abcdefghijk' },
   };
   return {
     state,

@@ -137,7 +137,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 
 ## 16. Dependencies
 
-- `@lingora/shared` (`constants`, `linguistics`)
+- `@vocamori/shared` (`constants`, `linguistics`)
 - `apps/web/src/lib/rate-limit.ts`
 
 ## 17. Implementation References
@@ -166,7 +166,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - `apps/ext/tests/learning-center-api.test.ts` (`"anonymous translation cannot consume the server SiliconFlow key"`, `"authenticated translation can use the server SiliconFlow key"`)
 - `apps/ext/tests/learning-center-api.test.ts` (audio route's 120/121 request boundary and a simulated stalled upstream aborted after six seconds)
 - `apps/ext/tests/extension.test.ts` (`"free translation engines can be configured separately for web text and captions"`, `"web lookup keeps available US and UK pronunciation variants"`, `"background falls back when the primary provider rate limits"`, `"background tries the selected free engine first"`)
-- `apps/ext/tests/extension.test.ts` (`"manual selection mode shows a Lingora button before opening the lookup card"`: clipboard success and failure)
+- `apps/ext/tests/extension.test.ts` (`"manual selection mode shows a VocaMori button before opening the lookup card"`: clipboard success and failure)
 - `apps/ext/tests/shared-linguistics.test.ts`
 
 ## 19. Known Gaps

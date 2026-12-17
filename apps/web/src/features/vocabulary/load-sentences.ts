@@ -1,4 +1,4 @@
-import type { SavedSentence } from '@lingora/shared';
+import type { SavedSentence } from '@vocamori/shared';
 
 export async function loadSavedSentences(headers: HeadersInit, signal?: AbortSignal): Promise<SavedSentence[]> {
   const sentences: SavedSentence[] = [];

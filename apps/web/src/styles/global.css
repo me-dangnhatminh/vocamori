@@ -322,7 +322,7 @@ main {
   display: block;
   margin-top: 9px;
   color: var(--coral);
-  content: 'with Lingora';
+  content: 'with VocaMori';
   font-family: var(--font-accent);
   font-size: 0.5em;
   font-weight: 400;
@@ -2454,7 +2454,7 @@ footer > span {
   background: #1d1f1d;
 }
 .lc-youtube-page .lc-nav-brand img {
-  filter: brightness(0) invert(1);
+  color-scheme: dark;
 }
 .lc-youtube-page .lc-nav-link {
   color: #b6b8b2;
@@ -3794,7 +3794,7 @@ footer > span {
     animation: none;
   }
 }
-.lingora-session-notice {
+.vocamori-session-notice {
   position: fixed;
   z-index: 9999;
   right: 16px;
@@ -3807,7 +3807,7 @@ footer > span {
   border-radius: 8px;
   box-shadow: 0 12px 32px #0006;
 }
-.lingora-session-notice button {
+.vocamori-session-notice button {
   margin: 10px 8px 0 0;
   padding: 7px 10px;
   border: 1px solid #aeb7c6;

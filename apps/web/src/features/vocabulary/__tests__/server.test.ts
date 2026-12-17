@@ -91,7 +91,7 @@ describe('vocabulary server API handlers', () => {
       mocks.userClient.mockResolvedValueOnce(null);
 
       const response = await handleSaveWordsRequest(
-        request('https://lingora.test/api/words', 'POST', { word: 'hello' }),
+        request('https://vocamori.test/api/words', 'POST', { word: 'hello' }),
       );
 
       expect(response.status).toBe(401);
@@ -106,7 +106,7 @@ describe('vocabulary server API handlers', () => {
       mocks.userClient.mockResolvedValue({ userId: USER_ID, database });
 
       const response = await handleSaveWordsRequest(
-        request('https://lingora.test/api/words', 'POST', {
+        request('https://vocamori.test/api/words', 'POST', {
           words: [
             {
               word: ' running ',
@@ -163,7 +163,7 @@ describe('vocabulary server API handlers', () => {
       { word: 'x'.repeat(101) },
       { word: 'hello', deck: 'x'.repeat(61) },
     ])('rejects invalid word input %#', async (word) => {
-      const response = await handleSaveWordsRequest(request('https://lingora.test/api/words', 'POST', word));
+      const response = await handleSaveWordsRequest(request('https://vocamori.test/api/words', 'POST', word));
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: 'Invalid word' });
@@ -185,7 +185,7 @@ describe('vocabulary server API handlers', () => {
       });
 
       const response = await handleSaveWordsRequest(
-        request('https://lingora.test/api/words', 'POST', {
+        request('https://vocamori.test/api/words', 'POST', {
           words: [
             { word: 'form', lemma: 'a:b', partOfSpeech: 'c', translation: 'first' },
             { word: 'form', lemma: 'a', partOfSpeech: 'b:c', translation: 'second' },
@@ -211,7 +211,7 @@ describe('vocabulary server API handlers', () => {
 
     it('rejects an empty batch and a batch larger than 500', async () => {
       for (const words of [[], Array.from({ length: 501 }, () => ({ word: 'hello' }))]) {
-        const response = await handleSaveWordsRequest(request('https://lingora.test/api/words', 'POST', { words }));
+        const response = await handleSaveWordsRequest(request('https://vocamori.test/api/words', 'POST', { words }));
         expect(response.status).toBe(400);
         expect(await response.json()).toEqual({ error: 'Invalid words' });
       }
@@ -220,7 +220,7 @@ describe('vocabulary server API handlers', () => {
 
     it('returns 400 for malformed JSON', async () => {
       const response = await handleSaveWordsRequest(
-        new Request('https://lingora.test/api/words', {
+        new Request('https://vocamori.test/api/words', {
           method: 'POST',
           headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
           body: '{',
@@ -237,14 +237,16 @@ describe('vocabulary server API handlers', () => {
         error: new Error('preferences unavailable'),
       });
       database.from.mockReturnValue(preferencesFailure);
-      let response = await handleSaveWordsRequest(request('https://lingora.test/api/words', 'POST', { word: 'hello' }));
+      let response = await handleSaveWordsRequest(
+        request('https://vocamori.test/api/words', 'POST', { word: 'hello' }),
+      );
       expect(response.status).toBe(503);
 
       const setup = createDatabase();
       database = setup.database;
       database.rpc.mockResolvedValueOnce({ data: null, error: new Error('lexeme RPC failed') });
       mocks.userClient.mockResolvedValue({ userId: USER_ID, database });
-      response = await handleSaveWordsRequest(request('https://lingora.test/api/words', 'POST', { word: 'hello' }));
+      response = await handleSaveWordsRequest(request('https://vocamori.test/api/words', 'POST', { word: 'hello' }));
       expect(response.status).toBe(503);
       expect(database.rpc).toHaveBeenCalledTimes(1);
     });
@@ -262,7 +264,7 @@ describe('vocabulary server API handlers', () => {
         'status=unknown',
         'deck=%20',
       ]) {
-        const response = await handleListWordsRequest(request(`https://lingora.test/api/words?${query}`));
+        const response = await handleListWordsRequest(request(`https://vocamori.test/api/words?${query}`));
         expect(response.status).toBe(400);
       }
       expect(database.from).not.toHaveBeenCalled();
@@ -274,7 +276,7 @@ describe('vocabulary server API handlers', () => {
       const cursor = encodeURIComponent(`2026-11-20T10:00:00.123456Z|${WORD_ID}`);
 
       const response = await handleListWordsRequest(
-        request(`https://lingora.test/api/words?deck=Travel&status=all&limit=10&cursor=${cursor}`),
+        request(`https://vocamori.test/api/words?deck=Travel&status=all&limit=10&cursor=${cursor}`),
       );
 
       expect(response.status).toBe(200);
@@ -331,7 +333,7 @@ describe('vocabulary server API handlers', () => {
       });
       database.from.mockImplementation((table: string) => (table === 'vocabs' ? vocabQuery : lexemeQuery));
 
-      const response = await handleListWordsRequest(request('https://lingora.test/api/words?limit=10'));
+      const response = await handleListWordsRequest(request('https://vocamori.test/api/words?limit=10'));
 
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('no-store');
@@ -373,7 +375,7 @@ describe('vocabulary server API handlers', () => {
       database.rpc.mockResolvedValueOnce({ data: [{ id: WORD_ID }], error: null });
 
       const response = await handleBatchMoveWordsRequest(
-        request('https://lingora.test/api/words', 'PATCH', {
+        request('https://vocamori.test/api/words', 'PATCH', {
           ids: [WORD_ID, WORD_ID],
           deck: '  Café  ',
         }),
@@ -393,7 +395,7 @@ describe('vocabulary server API handlers', () => {
       { ids: [WORD_ID], deck: ' ' },
       { ids: [WORD_ID], deck: 'x'.repeat(61) },
     ])('rejects invalid batch moves', async (body) => {
-      const response = await handleBatchMoveWordsRequest(request('https://lingora.test/api/words', 'PATCH', body));
+      const response = await handleBatchMoveWordsRequest(request('https://vocamori.test/api/words', 'PATCH', body));
 
       expect(response.status).toBe(400);
       expect(database.rpc).not.toHaveBeenCalled();
@@ -403,7 +405,7 @@ describe('vocabulary server API handlers', () => {
       database.rpc.mockResolvedValueOnce({ data: [{ id: WORD_ID }], error: null });
 
       const response = await handleDeleteWordByNameRequest(
-        request('https://lingora.test/api/words', 'DELETE', { ids: [WORD_ID] }),
+        request('https://vocamori.test/api/words', 'DELETE', { ids: [WORD_ID] }),
       );
 
       expect(response.status).toBe(200);
@@ -415,7 +417,7 @@ describe('vocabulary server API handlers', () => {
       database.rpc.mockResolvedValueOnce({ data: [], error: null });
 
       const response = await handleDeleteWordByNameRequest(
-        request('https://lingora.test/api/words', 'DELETE', {
+        request('https://vocamori.test/api/words', 'DELETE', {
           word: '  Café  ',
           targetLanguage: 'vi',
         }),
@@ -431,7 +433,7 @@ describe('vocabulary server API handlers', () => {
 
     it('rejects an unsupported target language when deleting by word', async () => {
       const response = await handleDeleteWordByNameRequest(
-        request('https://lingora.test/api/words', 'DELETE', {
+        request('https://vocamori.test/api/words', 'DELETE', {
           word: 'hello',
           targetLanguage: 'xx',
         }),
@@ -472,7 +474,7 @@ describe('vocabulary server API handlers', () => {
       database.rpc.mockResolvedValueOnce({ data: [updatedRow], error: null });
 
       const response = await handleMoveWordRequest(
-        request(`https://lingora.test/api/words/${WORD_ID}`, 'PATCH', { deck: '  Travel  ' }),
+        request(`https://vocamori.test/api/words/${WORD_ID}`, 'PATCH', { deck: '  Travel  ' }),
         Promise.resolve({ id: WORD_ID }),
       );
 
@@ -501,7 +503,7 @@ describe('vocabulary server API handlers', () => {
       database.rpc.mockResolvedValueOnce({ data: 'changed', error: null });
 
       const response = await handleDeleteWordRequest(
-        request(`https://lingora.test/api/words/${WORD_ID}?revision=${REVISION}`, 'DELETE'),
+        request(`https://vocamori.test/api/words/${WORD_ID}?revision=${REVISION}`, 'DELETE'),
         Promise.resolve({ id: WORD_ID }),
       );
 
@@ -519,11 +521,11 @@ describe('vocabulary server API handlers', () => {
       const malformedUuid = 'a'.repeat(36);
 
       const moveResponse = await handleMoveWordRequest(
-        request(`https://lingora.test/api/words/${malformedUuid}`, 'PATCH', { deck: 'Travel' }),
+        request(`https://vocamori.test/api/words/${malformedUuid}`, 'PATCH', { deck: 'Travel' }),
         Promise.resolve({ id: malformedUuid }),
       );
       const deleteResponse = await handleDeleteWordRequest(
-        request(`https://lingora.test/api/words/${malformedUuid}`, 'DELETE'),
+        request(`https://vocamori.test/api/words/${malformedUuid}`, 'DELETE'),
         Promise.resolve({ id: malformedUuid }),
       );
 

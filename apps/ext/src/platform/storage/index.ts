@@ -1,4 +1,4 @@
-import { migrateLegacyWords, normalizeLegacyDeckSettings } from '@lingora/shared';
+import { migrateLegacyWords, normalizeLegacyDeckSettings } from '@vocamori/shared';
 import type {
   Session,
   SavedWord,
@@ -7,7 +7,7 @@ import type {
   PendingReview,
   SrsRecord,
   WordCache,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 
 export const STORAGE_KEYS = {
   session: 'session',

@@ -1,4 +1,4 @@
-import { REVIEW_GRADES, type ReviewGrade } from '@lingora/shared';
+import { REVIEW_GRADES, type ReviewGrade } from '@vocamori/shared';
 
 export interface ReviewGradeControlsProps {
   ariaLabel: string;

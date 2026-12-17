@@ -1,6 +1,6 @@
 'use client';
 
-import { UNDO_LABELS, undoSecondsRemaining, type UndoOperation } from '@lingora/shared';
+import { UNDO_LABELS, undoSecondsRemaining, type UndoOperation } from '@vocamori/shared';
 
 interface UndoNoticeProps {
   operation: UndoOperation;
@@ -15,7 +15,7 @@ interface UndoNoticeProps {
 export function UndoNotice({ operation, label, now, translate, onUndo, busy, error }: UndoNoticeProps) {
   const remaining = undoSecondsRemaining(operation, now);
   return (
-    <div role="status" className="lingora-undo-toast">
+    <div role="status" className="vocamori-undo-toast">
       <span>
         {error ? (
           translate(error)
@@ -26,7 +26,7 @@ export function UndoNotice({ operation, label, now, translate, onUndo, busy, err
         )}
       </span>
       {remaining > 0 ? (
-        <button type="button" className="lingora-undo-btn" disabled={busy} onClick={onUndo}>
+        <button type="button" className="vocamori-undo-btn" disabled={busy} onClick={onUndo}>
           {translate(UNDO_LABELS.undo)} ({remaining}s)
         </button>
       ) : (
@@ -45,9 +45,9 @@ interface UndoAlertProps {
 
 export function UndoAlert({ text, translate, onDismiss, busy }: UndoAlertProps) {
   return (
-    <div role="alert" className="lingora-undo-alert">
+    <div role="alert" className="vocamori-undo-alert">
       <span>{translate(text)}</span>
-      <button type="button" className="lingora-undo-btn" disabled={busy} onClick={onDismiss}>
+      <button type="button" className="vocamori-undo-btn" disabled={busy} onClick={onDismiss}>
         {translate(UNDO_LABELS.dismiss)}
       </button>
     </div>

@@ -1,4 +1,4 @@
-import { sessionIdFromAccessToken, type Session } from '@lingora/shared';
+import { sessionIdFromAccessToken, type Session } from '@vocamori/shared';
 
 const CHANNEL = 'lingora.auth.v1';
 

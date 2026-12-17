@@ -1,4 +1,4 @@
-import type { DataRecord, DictionaryResult } from '@lingora/shared';
+import type { DataRecord, DictionaryResult } from '@vocamori/shared';
 import { requestRuntimeMessage } from '../../platform/messaging';
 
 export interface WordLookup extends DataRecord, Partial<DictionaryResult> {

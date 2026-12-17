@@ -1,4 +1,4 @@
-import { UNDO_WORD_CHANGED } from '@lingora/shared';
+import { UNDO_WORD_CHANGED } from '@vocamori/shared';
 
 type DeletionEvent = {
   type: 'committed' | 'superseded';

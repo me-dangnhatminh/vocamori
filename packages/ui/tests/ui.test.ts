@@ -36,7 +36,7 @@ function loadTsModule(entryFile) {
 
 test('1. Package structure & configuration are production-ready and free of circular/app dependencies', () => {
   const pkgJson = JSON.parse(fs.readFileSync(path.join(uiRoot, 'package.json'), 'utf8'));
-  assert.equal(pkgJson.name, '@lingora/ui');
+  assert.equal(pkgJson.name, '@vocamori/ui');
   assert.equal(pkgJson.sideEffects.includes('./src/styles/*.css'), true);
   assert.ok(pkgJson.exports['.']);
   assert.ok(pkgJson.exports['./tokens']);
@@ -45,9 +45,9 @@ test('1. Package structure & configuration are production-ready and free of circ
 
   // Verify brand SVG assets exist
   const assetsDir = path.join(uiRoot, 'src', 'assets');
-  assert.ok(fs.existsSync(path.join(assetsDir, 'lingora-app-icon.svg')));
-  assert.ok(fs.existsSync(path.join(assetsDir, 'lingora-logo-horizontal.svg')));
-  assert.ok(fs.existsSync(path.join(assetsDir, 'lingora-logo-stacked-with-tagline.svg')));
+  assert.ok(fs.existsSync(path.join(assetsDir, 'vocamori-app-icon.svg')));
+  assert.ok(fs.existsSync(path.join(assetsDir, 'vocamori-logo-horizontal.svg')));
+  assert.ok(fs.existsSync(path.join(assetsDir, 'vocamori-logo-stacked-with-tagline.svg')));
 
   // Verify no imports from apps/web or apps/ext exist anywhere in packages/ui/src
   const srcFiles = [];
@@ -70,7 +70,7 @@ test('1. Package structure & configuration are production-ready and free of circ
     );
     assert.doesNotMatch(
       content,
-      /(?:import|from)\s+["']@lingora\/design-tokens/,
+      /(?:import|from)\s+["']@vocamori\/design-tokens/,
       `Leftover design-tokens import in ${file}`,
     );
   }
@@ -129,14 +129,15 @@ test('4. Brand <Logo /> renders icon, horizontal, and stacked variants with them
 
   const iconHtml = renderToStaticMarkup(React.createElement(ui.Logo, { variant: 'icon', size: 'md' }));
   assert.match(iconHtml, /viewBox="0 0 512 512"/);
+  assert.match(iconHtml, /<title[^>]*>VocaMori<\/title>/);
   assert.match(iconHtml, /role="img"/);
   assert.match(iconHtml, /width="32"/);
 
   const horizontalDarkHtml = renderToStaticMarkup(
-    React.createElement(ui.Logo, { variant: 'horizontal', size: 'lg', theme: 'dark', label: 'Lingora Brand' }),
+    React.createElement(ui.Logo, { variant: 'horizontal', size: 'lg', theme: 'dark', label: 'VocaMori Brand' }),
   );
   assert.match(horizontalDarkHtml, /viewBox="0 0 1350 320"/);
-  assert.match(horizontalDarkHtml, /<title[^>]*>Lingora Brand<\/title>/);
+  assert.match(horizontalDarkHtml, /<title[^>]*>VocaMori Brand<\/title>/);
   assert.match(horizontalDarkHtml, /data-theme="dark"/);
 
   const stackedHtml = renderToStaticMarkup(
@@ -144,6 +145,9 @@ test('4. Brand <Logo /> renders icon, horizontal, and stacked variants with them
   );
   assert.match(stackedHtml, /viewBox="0 0 960 670"/);
   assert.match(stackedHtml, /data-variant="stacked"/);
+  assert.match(stackedHtml, /Grow your vocabulary naturally\./);
+  const withoutTagline = renderToStaticMarkup(React.createElement(ui.Logo, { variant: 'stacked', showTagline: false }));
+  assert.doesNotMatch(withoutTagline, /Grow your vocabulary/);
 });
 
 test('5. Layout & Typography components render semantic tags and token styles', () => {
@@ -237,14 +241,14 @@ test('7. Display, Navigation & Feedback components render cleanly with ARIA cont
         ui.CardContent,
         null,
         React.createElement(ui.Badge, { variant: 'success' }, 'Mastered'),
-        React.createElement(ui.Avatar, { name: 'Lingora User', size: 'md' }),
+        React.createElement(ui.Avatar, { name: 'VocaMori User', size: 'md' }),
         React.createElement(ui.Skeleton, { width: 120, height: 16 }),
       ),
     ),
   );
   assert.match(displayHtml, /lg-card-elevated/);
   assert.match(displayHtml, /lg-badge-success/);
-  assert.match(displayHtml, /LU/); // Avatar initials from "Lingora User"
+  assert.match(displayHtml, /VU/); // Avatar initials from "VocaMori User"
   assert.match(displayHtml, /lg-skeleton/);
 
   // Tabs

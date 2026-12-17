@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ReviewGradeControls } from '@lingora/learning-ui/practice';
+import { ReviewGradeControls } from '@vocamori/learning-ui/practice';
 import {
   deckOf,
   maskWordInContext,
@@ -12,7 +12,7 @@ import {
   type ReviewGrade,
   type SavedWord,
   type UiLanguage,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import type { WordLookup } from '../../features/dictionary/client';
 import { lucideIcon } from '../icons';
 

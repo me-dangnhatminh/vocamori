@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Lingora Next.js Backend API
+  title: VocaMori Next.js Backend API
   version: 0.1.0
   description: >
     Machine-readable OpenAPI 3.1 contract extracted from verified Next.js App Router
@@ -190,6 +190,26 @@ components:
               pattern: { type: string }
               explanation: { type: string }
 paths:
+  /vocamori-extension.zip:
+    get:
+      summary: Download the packaged VocaMori Chrome extension
+      responses:
+        '200':
+          description: Extension archive for the current deployment
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Archive unavailable
+  /lingora-extension.zip:
+    get:
+      deprecated: true
+      summary: Redirect earlier download links
+      responses:
+        '308':
+          description: Permanent redirect to /vocamori-extension.zip
   /api/auth/session:
     post:
       summary: Sign in, sign up, refresh session, or sign out

@@ -1,4 +1,4 @@
-import { resolveSpeechLocale, selectPronunciation, type DictionaryResult, type EnglishAccent } from '@lingora/shared';
+import { resolveSpeechLocale, selectPronunciation, type DictionaryResult, type EnglishAccent } from '@vocamori/shared';
 import { wordIcon } from './bubble-helpers';
 
 /** One active clip for the page's reader. Ignore audio errors arriving after navigation. */

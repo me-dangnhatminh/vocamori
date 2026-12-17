@@ -2,9 +2,9 @@
 begin;
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', '00000000-0000-0000-0000-000000000000',
-  'authenticated', 'authenticated', 'lingora-recall-settings@example.invalid', '', now(), now()),
+  'authenticated', 'authenticated', 'vocamori-recall-settings@example.invalid', '', now(), now()),
  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', '00000000-0000-0000-0000-000000000000',
-  'authenticated', 'authenticated', 'lingora-recall-other@example.invalid', '', now(), now());
+  'authenticated', 'authenticated', 'vocamori-recall-other@example.invalid', '', now(), now());
 select set_config('request.jwt.claim.sub', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', true);
 set local role authenticated;
 do $test$

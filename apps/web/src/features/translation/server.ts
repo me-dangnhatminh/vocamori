@@ -6,7 +6,7 @@ import {
   SUPPORTED_LANGUAGE_CODES,
   translateWithGoogle,
   translateWithMyMemory,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { userClient } from '../../lib/supabase/server';
 const PROVIDER_TIMEOUT_MS = 8000;
 const TRANSLATION_BUDGET_MS = 12000;

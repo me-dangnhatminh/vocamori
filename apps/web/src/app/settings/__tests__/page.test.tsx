@@ -32,8 +32,8 @@ vi.mock('../../../features/learning-center/LearningCenterContext', () => ({
     setUiLanguage: mocks.setUiLanguage,
   }),
 }));
-vi.mock('@lingora/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@lingora/ui')>()),
+vi.mock('@vocamori/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vocamori/ui')>()),
   useTheme: () => ({ theme: 'light', setTheme: mocks.setTheme }),
 }));
 

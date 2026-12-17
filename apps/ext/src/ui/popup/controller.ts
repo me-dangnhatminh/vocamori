@@ -22,7 +22,7 @@ import {
   type SavedWord,
   type UiLanguage,
   type WordSaveState,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { lookupWord } from '../../features/dictionary/client';
 import { requestRuntimeMessage } from '../../platform/messaging';
 import { requestSavedWords } from '../../features/vocabulary/client';

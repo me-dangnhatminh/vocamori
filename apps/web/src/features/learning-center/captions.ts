@@ -1,4 +1,4 @@
-import type { LearningSubtitleCue } from '@lingora/shared';
+import type { LearningSubtitleCue } from '@vocamori/shared';
 
 const FLEXIBLE_TIME = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[,.](\d{1,3}))?$/;
 const START_LINE = /^\[?((?:\d{1,2}:)?\d{1,2}:\d{2}(?:[,.]\d{1,3})?)\]?\s*(.*)$/;

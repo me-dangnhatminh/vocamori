@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/linguistics — Morphology, English Lemmatization, CJK Segmentation & CEFR Text Analysis
+ * @vocamori/shared/linguistics — Morphology, English Lemmatization, CJK Segmentation & CEFR Text Analysis
  */
 
 import type { TextAnalysisSummary } from '../types/index.ts';

@@ -1,7 +1,7 @@
-import { isRecord, type DataRecord } from '@lingora/shared';
+import { isRecord, type DataRecord } from '@vocamori/shared';
 
-declare const __LINGORA_API_ORIGIN__: string;
-export const API_BASE_URL = __LINGORA_API_ORIGIN__;
+declare const __VOCAMORI_API_ORIGIN__: string;
+export const API_BASE_URL = __VOCAMORI_API_ORIGIN__;
 
 export async function requestApiJson<T extends DataRecord = DataRecord>(
   path: string,
@@ -25,7 +25,7 @@ export async function requestApiJson<T extends DataRecord = DataRecord>(
   } finally {
     if (timer) clearTimeout(timer);
   }
-  if (!isRecord(result)) throw new Error('Invalid Lingora API response.');
+  if (!isRecord(result)) throw new Error('Invalid VocaMori API response.');
   if (!response.ok) {
     throw Object.assign(
       new Error(typeof result.error === 'string' ? result.error : `Request failed (${response.status})`),

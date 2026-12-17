@@ -1,4 +1,4 @@
-import tokens from '@lingora/ui/tokens.css?inline';
+import tokens from '@vocamori/ui/tokens.css?inline';
 import { lucideIcon } from '../../ui/icons';
 import styles from './overlay.css?inline';
 import lessonStyles from './lesson.css?inline';

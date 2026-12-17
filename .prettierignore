@@ -12,7 +12,7 @@ build/
 out/
 next-env.d.ts
 *.tsbuildinfo
-/artifacts/lingora-extension.zip
+/artifacts/*-extension.zip
 
 # Coverage and local tool state
 coverage/

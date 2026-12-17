@@ -1,6 +1,6 @@
 'use client';
 
-import { t, type UiLanguage } from '@lingora/shared/i18n';
+import { t, type UiLanguage } from '@vocamori/shared/i18n';
 import { useLearningCenter } from './LearningCenterContext';
 import { useState } from 'react';
 

@@ -69,7 +69,7 @@ function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
   const source = resolve(root, '.output/chrome-mv3');
   const destination = resolve(
     root,
-    dev ? '.output/lingora-extension-dev.zip' : '../../artifacts/lingora-extension.zip',
+    dev ? '.output/vocamori-extension-dev.zip' : '../../artifacts/vocamori-extension.zip',
   );
   const origin = getOrigin(env, dev);
   if (!existsSync(resolve(source, 'manifest.json'))) {
@@ -82,7 +82,7 @@ function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
   if (!manifestData) throw new Error('WXT output is incomplete: missing manifest.json');
   const manifest: ExtensionManifest = JSON.parse(manifestData.toString());
   if (manifest.manifest_version !== 3 || manifest.background?.service_worker !== 'background.js') {
-    throw new Error('Expected the Lingora Manifest V3 service worker');
+    throw new Error('Expected the VocaMori Manifest V3 service worker');
   }
   const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
   if (
@@ -106,8 +106,8 @@ function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
     'background.js',
     'popup.html',
     'vocabulary.html',
-    'lingora-app-icon.png',
-    'lingora-logo-horizontal.svg',
+    'vocamori-app-icon.png',
+    'vocamori-logo-horizontal.svg',
     ...Object.values(manifest.icons ?? {}),
   ]);
   const actionIcon = manifest.action?.default_icon;

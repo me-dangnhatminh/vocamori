@@ -1,6 +1,6 @@
 import { userClient } from '../../lib/supabase/server';
 import type { Json } from '../../types/database';
-import { normalizeLegacyDeckSettings, sanitizePreferenceSettings } from '@lingora/shared';
+import { normalizeLegacyDeckSettings, sanitizePreferenceSettings } from '@vocamori/shared';
 
 function normalizeStoredDeckSettings(value: unknown): Json {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};

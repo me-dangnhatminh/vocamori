@@ -1,6 +1,6 @@
 ---
 id: DOC-CONST-001
-title: Lingora Engineering & AI Development Constitution
+title: VocaMori Engineering & AI Development Constitution
 type: constitution
 status: draft
 owner: architecture-governance
@@ -22,7 +22,7 @@ related_docs:
 
 # Engineering & AI Development Constitution
 
-This constitution defines the durable architectural, security, contract, testing, and AI governance principles for the **Lingora** monorepo.
+This constitution defines the durable architectural, security, contract, testing, and AI governance principles for the **VocaMori** monorepo.
 
 To maintain strict intellectual honesty, this document explicitly separates:
 
@@ -36,9 +36,9 @@ To maintain strict intellectual honesty, this document explicitly separates:
 ### 1. Architectural Integrity & Monorepo Boundaries
 
 1. **Strict One-Way Dependency Graph (`Observed` — enforced by `apps/ext/tests/workspace-boundaries.test.ts`)**:
-   - `@lingora/shared` (`packages/shared`) MUST remain 100% pure TypeScript with **zero external runtime dependencies** and **zero imports** from `chrome`, `next`, `react`, `react-dom`, DOM globals (`window`, `document`, `localStorage`), or any `@lingora/*` package.
-   - `@lingora/ui` (`packages/ui`) MUST NOT import from `apps/web` or `apps/ext` and MUST NOT introduce external runtime dependencies beyond its `react` / `react-dom` peer dependencies (`packages/ui/tests/ui.test.ts`).
-   - Application packages (`apps/web` and `apps/ext`) MUST NOT import code from each other. Cross-app code sharing goes through `@lingora/shared` for domain rules, `@lingora/ui` for generic primitives, and `@lingora/learning-ui` for product presentation.
+   - `@vocamori/shared` (`packages/shared`) MUST remain 100% pure TypeScript with **zero external runtime dependencies** and **zero imports** from `chrome`, `next`, `react`, `react-dom`, DOM globals (`window`, `document`, `localStorage`), or any `@vocamori/*` package.
+   - `@vocamori/ui` (`packages/ui`) MUST NOT import from `apps/web` or `apps/ext` and MUST NOT introduce external runtime dependencies beyond its `react` / `react-dom` peer dependencies (`packages/ui/tests/ui.test.ts`).
+   - Application packages (`apps/web` and `apps/ext`) MUST NOT import code from each other. Cross-app code sharing goes through `@vocamori/shared` for domain rules, `@vocamori/ui` for generic primitives, and `@vocamori/learning-ui` for product presentation.
 2. **Thin Entrypoints & Feature Delegation (`Observed` — enforced by `apps/ext/tests/src-architecture.test.ts`)**:
    - Next.js App Router API routes (`apps/web/src/app/api/**/route.ts`) MUST declare `export const runtime = "nodejs"` and delegate request handling to server modules under `apps/web/src/features/**/server.ts`.
    - Extension entrypoints (`apps/ext/entrypoints/**`) MUST remain thin wrappers that mount controllers/services from `apps/ext/src/**`.

@@ -1,5 +1,5 @@
 import { userClient } from '../../lib/supabase/server';
-import { SUPPORTED_LANGUAGES, formatPaginationCursor, parsePaginationCursor, type SavedWord } from '@lingora/shared';
+import { SUPPORTED_LANGUAGES, formatPaginationCursor, parsePaginationCursor, type SavedWord } from '@vocamori/shared';
 import type { Database } from '../../types/database';
 
 type WordInput = Pick<

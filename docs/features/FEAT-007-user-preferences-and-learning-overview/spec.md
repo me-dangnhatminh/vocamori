@@ -36,7 +36,7 @@ Shared normalizes legacy or malformed stored values for reads and validates whol
 
 Provides:
 
-1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes the whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`). Per-Deck Recall settings are stored on Web and the server, rather than Chrome sync storage.
+1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes the whitelisted preference keys (`sanitizePreferenceSettings` in `@vocamori/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`). Per-Deck Recall settings are stored on Web and the server, rather than Chrome sync storage.
 2. **Learning Center Overview Dashboard (`/home`)**: Displays real-time account progress metrics and recent activity (`GET /api/learning/overview` → `public.learning_overview()` RPC).
 
 ## 3. Goal
@@ -154,7 +154,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 
 ## 16. Dependencies
 
-- `@lingora/shared` (`preferences`, `vocabulary`, `constants`)
+- `@vocamori/shared` (`preferences`, `vocabulary`, `constants`)
 - `FEAT-001` (Auth & `userClient`)
 
 ## 17. Implementation References

@@ -1,4 +1,4 @@
-import type { Session } from '@lingora/shared';
+import type { Session } from '@vocamori/shared';
 
 export function parseStoredSession(raw: string | null): Session | null {
   if (!raw) return null;

@@ -39,7 +39,7 @@ next-env.d.ts
 
 # generated extension packages
 /*.crx
-/artifacts/lingora-extension.zip
+/artifacts/*-extension.zip
 
 # Extension build output
 **/.wxt/

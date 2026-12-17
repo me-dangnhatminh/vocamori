@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../../platform/api';
 import { onRuntimeMessage, sendRuntimeMessageWithCallback } from '../../platform/messaging';
-import { isRecord } from '@lingora/shared';
+import { isRecord } from '@vocamori/shared';
 
 const CHANNEL = 'lingora.auth.v1';
 const REQUESTS = new Set([

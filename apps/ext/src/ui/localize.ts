@@ -1,4 +1,4 @@
-import { translateFixedUi, type UiLanguage } from '@lingora/shared';
+import { translateFixedUi, type UiLanguage } from '@vocamori/shared';
 
 /** Capture only initial extension markup, keeping saved words and other dynamic content untouched. */
 export function createUiLocalizer(root: HTMLElement, ignoreSelector?: string): (language: UiLanguage) => void {

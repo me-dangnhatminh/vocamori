@@ -1,5 +1,5 @@
 /**
- * @lingora/ui — Unified Design Tokens (TypeScript Single Source of Truth)
+ * @vocamori/ui — Unified Design Tokens (TypeScript Single Source of Truth)
  * Mirrors CSS Custom Properties defined in `src/styles/tokens.css`.
  */
 

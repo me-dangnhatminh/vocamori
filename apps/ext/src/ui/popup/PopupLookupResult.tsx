@@ -1,6 +1,6 @@
-import { LookupDefinition, LookupMeaning } from '@lingora/learning-ui/lookup';
-import { DeckSaveControl, type DeckSaveControlProps } from '@lingora/learning-ui/vocabulary';
-import type { DictionaryDefinition } from '@lingora/shared/linguistics';
+import { LookupDefinition, LookupMeaning } from '@vocamori/learning-ui/lookup';
+import { DeckSaveControl, type DeckSaveControlProps } from '@vocamori/learning-ui/vocabulary';
+import type { DictionaryDefinition } from '@vocamori/shared/linguistics';
 
 import { lucideIcon } from '../icons';
 

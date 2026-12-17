@@ -9,7 +9,7 @@ import {
   type Session,
   type UiLanguage,
   type UserPreferences,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { parseStoredSession } from '../auth/session';
 import { refreshStandaloneSession } from '../auth/standalone-session';
 import { isExtensionSignOut, requestExtensionSession } from '../auth/extension-session';
@@ -569,7 +569,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
     <LearningCenterContext.Provider value={value}>
       {children}
       {bridgeConflict && session && (
-        <div role="alert" className="lingora-session-notice">
+        <div role="alert" className="vocamori-session-notice">
           {t(uiLanguage, 'extensionConflict', { email: bridgeConflict })}{' '}
           <button type="button" onClick={() => void adoptWebSession(session, true)}>
             {t(uiLanguage, 'switchExtension', { email: user?.email || '' })}
@@ -580,7 +580,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
         </div>
       )}
       {localWordCount > 0 && user && linkedUser.current === user.id && (
-        <div role="status" className="lingora-session-notice">
+        <div role="status" className="vocamori-session-notice">
           {t(uiLanguage, 'localWordsPrompt', { count: localWordCount, email: user.email })}
           {(
             [
@@ -607,7 +607,7 @@ export function LearningCenterProvider({ children }: Readonly<{ children: React.
         </div>
       )}
       {bridgeError && (!localWordCount || webRecoveryAvailable) && (
-        <div role="alert" className="lingora-session-notice">
+        <div role="alert" className="vocamori-session-notice">
           {translateFixedUi(bridgeError, uiLanguage)}
           {webRecoveryAvailable && (
             <button type="button" onClick={recoverWebSession}>

@@ -1,6 +1,6 @@
-# `@lingora/ui` — Unified Design System & Component Library
+# `@vocamori/ui` — Unified Design System & Component Library
 
-`@lingora/ui` chứa Design Tokens, Brand Assets (Logo) và Core UI Components dùng chung trong Lingora Monorepo. Web và extension import token CSS từ package này; component React sẵn sàng cho màn hình cần dùng.
+`@vocamori/ui` chứa Design Tokens, Brand Assets (Logo) và Core UI Components dùng chung trong VocaMori Monorepo. Web và extension import token CSS từ package này; component React sẵn sàng cho màn hình cần dùng.
 
 ---
 
@@ -14,9 +14,9 @@ packages/ui/
 ├── src/
 │   ├── index.ts                 # Barrel export toàn bộ Tokens, Hooks, Utils, Components
 │   ├── assets/                  # Official SVG Brand Assets (Single Source of Truth)
-│   │   ├── lingora-app-icon.svg
-│   │   ├── lingora-logo-horizontal.svg
-│   │   └── lingora-logo-stacked-with-tagline.svg
+│   │   ├── vocamori-app-icon.svg
+│   │   ├── vocamori-logo-horizontal.svg
+│   │   └── vocamori-logo-stacked-with-tagline.svg
 │   ├── styles/
 │   │   ├── tokens.css           # Primitive + Semantic Tokens (Light, Dark, Study Surface)
 │   │   ├── components.css       # Component classes (.lg-*) sử dụng 100% CSS Variables
@@ -61,7 +61,7 @@ packages/ui/
 ```json
 {
   "dependencies": {
-    "@lingora/ui": "workspace:*"
+    "@vocamori/ui": "workspace:*"
   }
 }
 ```
@@ -70,11 +70,11 @@ packages/ui/
 
 - **Khuyến nghị (Đầy đủ Design Tokens + UI Component Styles):**
   ```tsx
-  import "@lingora/ui/styles.css";
+  import "@vocamori/ui/styles.css";
   ```
 - **Tương thích ngược (Chỉ nạp Design Tokens CSS variables):**
   ```tsx
-  import "@lingora/ui/tokens.css";
+  import "@vocamori/ui/tokens.css";
   ```
 
 ---
@@ -100,7 +100,7 @@ Sử dụng trực tiếp các biến CSS ngữ nghĩa (Semantic CSS Custom Prop
 ### 3.2. Trong TypeScript / React Inline Styles
 
 ```tsx
-import { tokens, useTheme } from "@lingora/ui";
+import { tokens, useTheme } from "@vocamori/ui";
 
 export function HeaderBar() {
   const { theme, toggleTheme } = useTheme();
@@ -130,23 +130,25 @@ export function HeaderBar() {
 
 ### 4.1. Brand `<Logo />`
 
+Biểu tượng VocaMori ghép hai trang sách màu kem với hai chiếc lá trên nền xanh rừng. [Hình lá và trang sách](src/assets/mark.ts) dùng chung cho [Logo](src/components/brand/Logo.tsx) và nút trên YouTube. Ba tệp SVG trong [assets](src/assets/) được phân phối cùng [Web](../../apps/web/public/assets/) và [Extension](../../apps/ext/public/). Logo ngang và dọc dùng `color-scheme` của ảnh để đổi màu chữ mà vẫn giữ màu biểu tượng.
+
 ```tsx
-import { Logo } from "@lingora/ui";
+import { Logo } from "@vocamori/ui";
 
 // Chỉ biểu tượng (App Icon)
 <Logo variant="icon" size="md" />
 
-// Logo ngang (Icon + Wordmark "Lingora") tự động đổi màu chữ theo Light/Dark mode
+// Logo ngang (Icon + Wordmark "VocaMori") tự động đổi màu chữ theo Light/Dark mode
 <Logo variant="horizontal" size="lg" theme="auto" />
 
-// Logo dọc kèm Tagline ("IMMERSIVE LANGUAGE LEARNING")
+// Logo dọc kèm Tagline ("Grow your vocabulary naturally.")
 <Logo variant="stacked" size="xl" theme="dark" />
 ```
 
 ### 4.2. Layout & Typography
 
 ```tsx
-import { Stack, Flex, Separator, Heading, Text } from "@lingora/ui";
+import { Stack, Flex, Separator, Heading, Text } from "@vocamori/ui";
 
 <Stack gap={4}>
   <Flex justify="space-between" align="center">
@@ -160,7 +162,7 @@ import { Stack, Flex, Separator, Heading, Text } from "@lingora/ui";
 ### 4.3. Forms (`Button`, `Input`, `Select`, `Switch`, `Checkbox`, `RadioGroup`)
 
 ```tsx
-import { Button, Input, Select, Switch, Label, Flex } from "@lingora/ui";
+import { Button, Input, Select, Switch, Label, Flex } from "@vocamori/ui";
 
 <Flex gap={3} align="center">
   <Input placeholder="Tìm kiếm từ vựng..." />
@@ -183,7 +185,7 @@ import { Button, Input, Select, Switch, Label, Flex } from "@lingora/ui";
 import {
   Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter,
   Badge, Avatar, Tooltip, Skeleton, Button
-} from "@lingora/ui";
+} from "@vocamori/ui";
 
 <Card variant="elevated" padding={4}>
   <CardHeader>
@@ -207,7 +209,7 @@ import {
 import {
   Tabs, TabsList, TabsTrigger, TabsContent,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Button
-} from "@lingora/ui";
+} from "@vocamori/ui";
 
 <Tabs defaultValue="words">
   <TabsList>
@@ -222,7 +224,7 @@ import {
 ### 4.6. Feedback & Overlay (`Alert`, `Dialog`, `Popover`, `ToastProvider`, `useToast`, `Spinner`)
 
 ```tsx
-import { Alert, Dialog, Button, useToast } from "@lingora/ui";
+import { Alert, Dialog, Button, useToast } from "@vocamori/ui";
 
 function SaveAction() {
   const { toast } = useToast();

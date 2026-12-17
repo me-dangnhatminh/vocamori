@@ -1,4 +1,4 @@
-import { deriveLemmaCandidates } from '@lingora/shared';
+import { deriveLemmaCandidates } from '@vocamori/shared';
 const ALLOWED_AUDIO_HOSTS = new Set(['api.dictionaryapi.dev', 'ssl.gstatic.com']);
 const WORD_PATTERN = /^\p{L}[\p{L}\p{M}'’\-]*$/u;
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024;

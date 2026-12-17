@@ -1,4 +1,4 @@
-import type { UiLanguage } from '@lingora/shared';
+import type { UiLanguage } from '@vocamori/shared';
 
 // Keep both the stream and the playback URL out of the shared page DOM.
 // The learner grants access to the current YouTube origin in the browser.

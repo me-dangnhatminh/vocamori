@@ -7,7 +7,7 @@ import {
   type DataRecord,
   type SavedWord,
   type Session,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { apiRequest } from '../auth/session';
 import { readLocal, STORAGE_KEYS, writeLocal } from '../../platform/storage';
 import { syncPreferences } from '../preferences/background';

@@ -1,6 +1,6 @@
 /**
- * @lingora/shared — Single Source of Truth for Cross-Platform Types, Constants,
- * Domain Models & Pure Business Logic across the Lingora Monorepo.
+ * @vocamori/shared — Single Source of Truth for Cross-Platform Types, Constants,
+ * Domain Models & Pure Business Logic across the VocaMori Monorepo.
  */
 
 export * from './types/index.ts';

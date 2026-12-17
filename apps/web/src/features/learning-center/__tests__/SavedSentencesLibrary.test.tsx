@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { SavedSentence } from '@lingora/shared';
+import type { SavedSentence } from '@vocamori/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SavedSentencesLibrary } from '../SavedSentencesLibrary';
 

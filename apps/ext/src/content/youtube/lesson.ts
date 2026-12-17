@@ -30,21 +30,21 @@ export function followingLine(history: HistoryCue[], selected: HistoryCue, revie
 export function setLessonVideo(video: HTMLVideoElement | null, width = 0, height = 0) {
   if (!video) return;
   if (width) {
-    video.style.setProperty?.('--lingora-width', width + 'px');
-    video.style.setProperty?.('--lingora-height', height + 'px');
-    if (!video.classList.contains('lingora-lesson-video')) video.classList.add('lingora-lesson-video');
-  } else if (video.classList.contains('lingora-lesson-video')) {
-    video.classList.remove('lingora-lesson-video');
-    video.style.removeProperty?.('--lingora-width');
-    video.style.removeProperty?.('--lingora-height');
+    video.style.setProperty?.('--vocamori-width', width + 'px');
+    video.style.setProperty?.('--vocamori-height', height + 'px');
+    if (!video.classList.contains('vocamori-lesson-video')) video.classList.add('vocamori-lesson-video');
+  } else if (video.classList.contains('vocamori-lesson-video')) {
+    video.classList.remove('vocamori-lesson-video');
+    video.style.removeProperty?.('--vocamori-width');
+    video.style.removeProperty?.('--vocamori-height');
   }
 }
 
 export const lessonVideoStyle = `
-#movie_player:has(video.lingora-lesson-video) {background-color:#0b0e14!important}
-#movie_player video.lingora-lesson-video {
-  width:var(--lingora-width)!important;
-  height:var(--lingora-height)!important;
+#movie_player:has(video.vocamori-lesson-video) {background-color:#0b0e14!important}
+#movie_player video.vocamori-lesson-video {
+  width:var(--vocamori-width)!important;
+  height:var(--vocamori-height)!important;
   left:0!important;top:0!important;object-fit:contain!important;
   object-position:center!important;
 }`;

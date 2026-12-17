@@ -27,7 +27,7 @@ import {
   type ReviewGrade as Grade,
   type SavedSentence,
   type SavedWord,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import {
   ArrowLeft,
   BarChart3,
@@ -61,8 +61,8 @@ import { SavedSentencesLibrary } from './SavedSentencesLibrary';
 import { loadSavedSentences } from '../vocabulary/load-sentences';
 import { loadSavedWords, loadWordsPage } from '../vocabulary/load-words';
 import { lookupDictionary } from '../dictionary/client';
-import { Input, Select, Text, useTheme } from '@lingora/ui';
-import { ReviewGradeControls } from '@lingora/learning-ui/practice';
+import { Input, Select, Text, useTheme } from '@vocamori/ui';
+import { ReviewGradeControls } from '@vocamori/learning-ui/practice';
 import { createRecallSettingsStore } from '../preferences/recall-settings-storage';
 import { forgetReview, interruptedReview, rememberReview, type ReviewAttempt } from './interrupted-review';
 import { buildQuizQuestion } from './quiz';
@@ -71,8 +71,8 @@ import { LanguagePicker } from './LanguagePicker';
 import { useUndoDeletion } from '../vocabulary/UndoDeletionProvider';
 import { deletedWordNotice, readDeletionId } from '../vocabulary/deleted-word';
 import { moveWordBatches } from '../vocabulary/move-batch';
-import { t, translateFixedUi, type UiLanguage } from '@lingora/shared/i18n';
-import '@lingora/ui/styles.css';
+import { t, translateFixedUi, type UiLanguage } from '@vocamori/shared/i18n';
+import '@vocamori/ui/styles.css';
 import './recall-deck.css';
 
 type Deck = { name: string; wordCount: number };
@@ -317,8 +317,8 @@ function RecallDeckWorkspaceContent() {
       }
       if (detail.kind === 'sentences') setSentences((items) => items.filter((item) => item.id !== detail.id));
     };
-    window.addEventListener('lingora-deletion-committed', onCommitted);
-    return () => window.removeEventListener('lingora-deletion-committed', onCommitted);
+    window.addEventListener('vocamori-deletion-committed', onCommitted);
+    return () => window.removeEventListener('vocamori-deletion-committed', onCommitted);
   }, [adjustDeckWordCount, storedWords, user?.id]);
 
   useEffect(() => {
@@ -609,10 +609,10 @@ function RecallDeckWorkspaceContent() {
           if (active) setError('Unable to refresh vocabulary.');
         });
     };
-    window.addEventListener('lingora-deletion-superseded', onRestored);
+    window.addEventListener('vocamori-deletion-superseded', onRestored);
     return () => {
       active = false;
-      window.removeEventListener('lingora-deletion-superseded', onRestored);
+      window.removeEventListener('vocamori-deletion-superseded', onRestored);
     };
   }, [loadData, user?.id]);
 
@@ -1569,8 +1569,8 @@ function RecallDeckWorkspaceContent() {
           >
             <ArrowLeft size={19} />
           </button>
-          <Link className="rd-brand" href="/home" aria-label={ui('Lingora home')}>
-            <img className="rd-brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
+          <Link className="rd-brand" href="/home" aria-label={ui('VocaMori home')}>
+            <img className="rd-brand-logo" src="/assets/vocamori-logo-horizontal.svg" alt="VocaMori" />
           </Link>
           <span className="rd-header-divider" />
           <nav className="rd-crumbs" aria-label={ui('Breadcrumb')}>

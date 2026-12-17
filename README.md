@@ -1,6 +1,6 @@
-# Lingora
+# <img src="packages/ui/src/assets/vocamori-logo-horizontal.svg" width="254" alt="VocaMori" />
 
-Lingora gồm ứng dụng web và tiện ích Chrome giúp bạn xem YouTube với phụ đề song ngữ, tra từ và ôn lại từ mới trong câu gốc.
+VocaMori gồm ứng dụng web và tiện ích Chrome giúp bạn xem YouTube với phụ đề song ngữ, tra từ và ôn lại từ mới trong câu gốc.
 
 ![Phụ đề Anh–Việt với từ “subtle” được tô sáng và dịch là “tinh tế”](docs/assets/bilingual-captions.png)
 

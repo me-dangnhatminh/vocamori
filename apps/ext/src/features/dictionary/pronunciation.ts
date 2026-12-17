@@ -1,4 +1,4 @@
-import { resolveSpeechLocale, selectPronunciation, type DictionaryResult, type EnglishAccent } from '@lingora/shared';
+import { resolveSpeechLocale, selectPronunciation, type DictionaryResult, type EnglishAccent } from '@vocamori/shared';
 
 /** Prefer dictionary audio for English, then fall back to the browser voice for the saved language. */
 export function speakPronunciation(

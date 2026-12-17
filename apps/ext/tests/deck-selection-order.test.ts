@@ -13,7 +13,7 @@ const source = buildSync({
   write: false,
   format: 'cjs',
   platform: 'browser',
-  define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' },
+  define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
 }).outputFiles[0].text;
 
 test('the last Deck selection wins even when earlier Deck requests finish late', async () => {

@@ -19,7 +19,7 @@ related_docs:
 
 ## Context
 
-Lingora documents GitNexus as an optional tool for exploring a local code graph. Declaring it in the workspace gives developers a common CLI version.
+VocaMori documents GitNexus as an optional tool for exploring a local code graph. Declaring it in the workspace gives developers a common CLI version.
 
 ## Decision
 

@@ -4,7 +4,7 @@ import {
   shouldClearStoredSession,
   type DataRecord,
   type Session,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { requestApiJson } from '../../platform/api';
 import { STORAGE_KEYS, readLocal, removeLocal, withSessionMutation, writeLocal } from '../../platform/storage';
 

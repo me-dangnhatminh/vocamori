@@ -16,7 +16,7 @@ function load(entry, globals) {
     write: false,
     format: 'cjs',
     platform: 'node',
-    define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' },
+    define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
   });
   const module = createModuleShim();
   runInNewContext(result.outputFiles[0].text, { module, exports: module.exports, ...globals });
@@ -84,13 +84,13 @@ test('session bridge accepts only the configured top-level origin and protects a
   const good = {
     id: 'extension-id',
     frameId: 0,
-    url: 'https://lingora.test/home',
-    tab: { id: 1, url: 'https://lingora.test/home' },
+    url: 'https://vocamori.test/home',
+    tab: { id: 1, url: 'https://vocamori.test/home' },
   };
   const send = (message, sender = good) => new Promise<any>((resolve) => onMessage(message, sender, resolve));
   assert.equal((await send({ type: 'bridge-status' }, { ...good, frameId: 1 })).error, 'Unsupported page');
   assert.equal(
-    (await send({ type: 'bridge-status' }, { ...good, url: 'https://lingora.test.evil/home' })).error,
+    (await send({ type: 'bridge-status' }, { ...good, url: 'https://vocamori.test.evil/home' })).error,
     'Unsupported page',
   );
   assert.equal((await send({ type: 'bridge-status' }, { ...good, id: 'other' })).error, 'Unsupported page');
@@ -236,8 +236,8 @@ test('importing local words concurrently with an offline save retains both', asy
   const sender = {
     id: 'extension-id',
     frameId: 0,
-    url: 'https://lingora.test/home',
-    tab: { id: 1, url: 'https://lingora.test/home' },
+    url: 'https://vocamori.test/home',
+    tab: { id: 1, url: 'https://vocamori.test/home' },
   };
   const send = (message) => new Promise<any>((resolve) => onMessage(message, sender, resolve));
   const [imported, saved] = await Promise.all([
@@ -330,8 +330,8 @@ test('late Web sign-out does not clear a newer Extension login for the same acco
   const sender = {
     id: 'extension-id',
     frameId: 0,
-    url: 'https://lingora.test/home',
-    tab: { id: 1, url: 'https://lingora.test/home' },
+    url: 'https://vocamori.test/home',
+    tab: { id: 1, url: 'https://vocamori.test/home' },
   };
   const result = await new Promise<any>((resolve) =>
     onMessage({ type: 'bridge-sign-out', userId: 'user-a', sessionId: oldSessionId }, sender, resolve),
@@ -386,8 +386,8 @@ test('sign-out cannot remove a newer same-account session during an in-flight re
   const sender = {
     id: 'extension-id',
     frameId: 0,
-    url: 'https://lingora.test/home',
-    tab: { id: 1, url: 'https://lingora.test/home' },
+    url: 'https://vocamori.test/home',
+    tab: { id: 1, url: 'https://vocamori.test/home' },
   };
   const promise = new Promise<any>((resolve) =>
     onMessage({ type: 'bridge-sign-out', userId: 'user-a', sessionId: oldSessionId }, sender, resolve),
@@ -443,8 +443,8 @@ test('queued sign-out rechecks session after background routing', async () => {
   const sender = {
     id: 'extension-id',
     frameId: 0,
-    url: 'https://lingora.test/home',
-    tab: { id: 1, url: 'https://lingora.test/home' },
+    url: 'https://vocamori.test/home',
+    tab: { id: 1, url: 'https://vocamori.test/home' },
   };
   const result = await new Promise<any>((resolve) =>
     onMessage({ type: 'bridge-sign-out', userId: 'user-a', sessionId: oldSessionId }, sender, resolve),
@@ -524,8 +524,8 @@ test('explicit Web recovery replaces an older session of the same account', asyn
   const sender = {
     id: 'extension-id',
     frameId: 0,
-    url: 'https://lingora.test/home',
-    tab: { id: 1, url: 'https://lingora.test/home' },
+    url: 'https://vocamori.test/home',
+    tab: { id: 1, url: 'https://vocamori.test/home' },
   };
   const send = (message) => new Promise<any>((resolve) => onMessage(message, sender, resolve));
   const ordinary = await send({ type: 'bridge-adopt-session', session: recovered });
@@ -541,11 +541,11 @@ test('explicit Web recovery replaces an older session of the same account', asyn
 });
 
 test('a sign-out event for an old session is ignored by a new session of the same user', () => {
-  const window: Record<string, any> = { location: { origin: 'https://lingora.test' } };
+  const window: Record<string, any> = { location: { origin: 'https://vocamori.test' } };
   const { isExtensionSignOut } = load('../web/src/features/auth/extension-session.ts', { window });
   const event = {
     source: window,
-    origin: 'https://lingora.test',
+    origin: 'https://vocamori.test',
     data: {
       channel: 'lingora.auth.v1',
       direction: 'extension',

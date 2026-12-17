@@ -12,7 +12,7 @@ const source = buildSync({
   write: false,
   format: 'cjs',
   platform: 'browser',
-  define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' },
+  define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
 }).outputFiles[0].text;
 
 test('Web recall settings do not consume Chrome sync item quota', async () => {
@@ -183,7 +183,7 @@ test('sign-in waits for an in-progress anonymous preference write', async () => 
     write: false,
     format: 'cjs',
     platform: 'browser',
-    define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' },
+    define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
   }).outputFiles[0].text;
   const local: Record<string, any> = {},
     sync = {},

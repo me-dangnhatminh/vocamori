@@ -72,7 +72,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - The Extension keeps up to the [pending-sentence capacity](../../../apps/ext/src/platform/storage/index.ts) on the device. A full queue preserves earlier saves and shows why the new save or Inspector retry could not be queued. With an active session, saving can free capacity by synchronizing that account's pending sentences first.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
-- Web Studio and the Extension Popup render the lookup destination and save action with `@lingora/learning-ui` `DeckSaveControl`, which composes `Select` and `Button` from the design system. Each app supplies localized controls and status, handles Deck preferences and retry, and keeps the lookup result scoped to its current request.
+- Web Studio and the Extension Popup render the lookup destination and save action with `@vocamori/learning-ui` `DeckSaveControl`, which composes `Select` and `Button` from the design system. Each app supplies localized controls and status, handles Deck preferences and retry, and keeps the lookup result scoped to its current request.
 - The Side Panel library uses shared `Input`, `Button`, and `Text` for search, scope selection, and the library empty state. The Side Panel controller supplies the counts and applies the existing filters to its cached vocabulary and pagination.
 - **`REQ-028` / `REQ-029`**: Inspect and repair rejected sync items, and provide a durable five-second Undo for individual deletions.
 - The Inspector exposes invalid source URLs, language codes and lexical fields for repair. ID-based Undo preserves lexical identity so saving a different sense does not cancel a pending deletion. Word deletion uses the server revision captured when staged; if the record has changed, the deletion is canceled and its owner is notified. Legacy pending word deletions without a revision are restored rather than sent unconditionally. When a Web tab processes either restoration, other open Web tabs for the same account also receive the restoration notice.
@@ -185,7 +185,7 @@ Enable learners to capture words and sentences in context from any video or webp
 
 ## 16. Dependencies
 
-- `@lingora/shared` (`vocabulary`, `utils`, `types`)
+- `@vocamori/shared` (`vocabulary`, `utils`, `types`)
 - `FEAT-001` (Auth & `userClient`)
 
 ## 17. Implementation References

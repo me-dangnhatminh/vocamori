@@ -16,7 +16,7 @@ import {
 import { useLearningCenter } from '../../features/learning-center/LearningCenterContext';
 import { LearningCenterNav } from '../../features/learning-center/LearningCenterNav';
 import { SessionLoading } from '../../features/learning-center/SessionLoading';
-import { t, translateFixedUi, type UiLanguage } from '@lingora/shared/i18n';
+import { t, translateFixedUi, type UiLanguage } from '@vocamori/shared/i18n';
 import { PracticePaths } from '../../features/learning-center/PracticePaths';
 import '../learning-index.css';
 

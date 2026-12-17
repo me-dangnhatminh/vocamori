@@ -4,8 +4,8 @@ import {
   TRANSLATION_ENGINE_CATALOG,
   translateFixedUi,
   type TranslationEngineId,
-} from '@lingora/shared';
-import { Button, Input, Text } from '@lingora/ui';
+} from '@vocamori/shared';
+import { Button, Input, Text } from '@vocamori/ui';
 import type { Ref, ReactNode } from 'react';
 import { lucideIcon } from '../icons';
 import { initialVocabularyFilters, type VocabularyFilters, type VocabularyScope } from './filters';
@@ -79,7 +79,7 @@ export function VocabularyMarkup({
         >
           <header className="masthead">
             <div className="brand-group">
-              <img src="lingora-logo-horizontal.svg" alt="Lingora" className="brand" />
+              <img src="vocamori-logo-horizontal.svg" alt="VocaMori" className="brand" />
             </div>
             <div className="masthead-actions">
               <button type="button" id="export-words-btn" className="text-button" title="Export vocabulary as CSV">
@@ -562,21 +562,21 @@ export function VocabularyMarkup({
               </header>
               <p className="subview-desc">
                 {
-                  'Choose where Lingora can highlight words and translate selections. Blocked sites also disable word cards.'
+                  'Choose where VocaMori can highlight words and translate selections. Blocked sites also disable word cards.'
                 }
               </p>
               <fieldset className="rule-mode">
                 <legend className="subview-section-title">{'Reading tools'}</legend>
                 <div className="subview-card">
-                  <label className="lingora-radio-row">
-                    <span className="lingora-radio-text">
+                  <label className="vocamori-radio-row">
+                    <span className="vocamori-radio-text">
                       <strong id="blacklist-label">{'Blacklist (0)'}</strong>{' '}
                       <small>{'Works on all sites except blocked domains'}</small>
                     </span>
                     <input type="radio" name="site-mode" defaultValue="blacklist" defaultChecked={true} />
                   </label>{' '}
-                  <label className="lingora-radio-row">
-                    <span className="lingora-radio-text">
+                  <label className="vocamori-radio-row">
+                    <span className="vocamori-radio-text">
                       <strong id="whitelist-label">{'Whitelist (0)'}</strong>{' '}
                       <small>{'Works only on domains listed below'}</small>
                     </span>

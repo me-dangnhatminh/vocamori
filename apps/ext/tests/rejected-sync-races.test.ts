@@ -21,7 +21,7 @@ const learningCode = buildSync({
   format: 'cjs',
   platform: 'browser',
   target: 'chrome116',
-  define: { __LINGORA_API_ORIGIN__: '"https://lingora.test"' },
+  define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
 }).outputFiles[0].text;
 
 function harness(item, key) {

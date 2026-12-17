@@ -38,7 +38,7 @@ import {
   resolveUiLanguage,
   translateFixedUi,
   t,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 
 const LIBRARY_INCREMENT = 50;
 

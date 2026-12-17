@@ -1,6 +1,6 @@
 ---
 id: ADR-007
-title: Zero External Runtime Dependencies in @lingora/shared and @lingora/ui
+title: Zero External Runtime Dependencies in @vocamori/shared and @vocamori/ui
 type: adr
 status: verified
 owner: ui-system
@@ -15,7 +15,7 @@ related_docs:
   - DOC-STD-001
 ---
 
-# ADR-007: Zero External Runtime Dependencies in `@lingora/shared` and `@lingora/ui`
+# ADR-007: Zero External Runtime Dependencies in `@vocamori/shared` and `@vocamori/ui`
 
 ## 1. Decision Classification
 
@@ -29,8 +29,8 @@ Chrome Extension Content Scripts (`web.content.ts`, `youtube.content.ts`) and Po
 
 ## 3. Decision
 
-1. `@lingora/shared` (`packages/shared/package.json`) has **zero `"dependencies"`** and **zero `"peerDependencies"`**. All linguistics (`deriveLemmaCandidates`, `segmentCaptionTokens` via native `Intl.Segmenter`), token diffing (Levenshtein + DP), SM-2 scheduling, and schema validation are implemented in pure TypeScript.
-2. `@lingora/ui` (`packages/ui/package.json`) has **zero `"dependencies"`** and only `"react"` / `"react-dom"` (`^19.0.0`) as `"peerDependencies"`. All styling uses native CSS Custom Properties (`tokens.css`) and `.lg-*` prefixed classes (`components.css`).
+1. `@vocamori/shared` (`packages/shared/package.json`) has **zero `"dependencies"`** and **zero `"peerDependencies"`**. All linguistics (`deriveLemmaCandidates`, `segmentCaptionTokens` via native `Intl.Segmenter`), token diffing (Levenshtein + DP), SM-2 scheduling, and schema validation are implemented in pure TypeScript.
+2. `@vocamori/ui` (`packages/ui/package.json`) has **zero `"dependencies"`** and only `"react"` / `"react-dom"` (`^19.0.0`) as `"peerDependencies"`. All styling uses native CSS Custom Properties (`tokens.css`) and `.lg-*` prefixed classes (`components.css`).
 
 ## 4. Rationale
 

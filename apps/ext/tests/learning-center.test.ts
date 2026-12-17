@@ -636,7 +636,7 @@ test('caption sentence saving uses the YouTube sender URL and validates the cue'
     module: shim,
     exports: shim.exports,
     require: (name) =>
-      name === '@lingora/shared'
+      name === '@vocamori/shared'
         ? moduleShim.exports
         : name === '../auth/session'
           ? {
@@ -695,7 +695,7 @@ test('selected sentence saving uses the sending tab URL and requires a real tran
     module: shim,
     exports: shim.exports,
     require: (name) =>
-      name === '@lingora/shared'
+      name === '@vocamori/shared'
         ? moduleShim.exports
         : name === '../auth/session'
           ? {
@@ -802,7 +802,7 @@ test('invalid queued sentences are isolated and later sentences still sync', asy
     exports: shim.exports,
     Date,
     require: (name) =>
-      name === '@lingora/shared'
+      name === '@vocamori/shared'
         ? moduleShim.exports
         : name === '../auth/session'
           ? {
@@ -1040,7 +1040,7 @@ function startCaptionFixture(caption = 'We learn together', savedSettings = {}, 
       timeout = { callback: () => {}, ms: 0 };
     },
   });
-  const host = player.children.find((child) => child.id === 'lingora-extension-root');
+  const host = player.children.find((child) => child.id === 'vocamori-extension-root');
   const setCaption = (text, time) => {
     caption = text;
     video.currentTime = time;
@@ -1352,7 +1352,7 @@ test('the in-player lesson grades, filters misses and advances through observed 
   setCaption('Evening light', 22);
   hud.children[9].listeners.click();
   assert.equal(hud['data-view'], 'lesson');
-  assert.ok(video.classList.contains('lingora-lesson-video'));
+  assert.ok(video.classList.contains('vocamori-lesson-video'));
   const search = drawer.children[1];
   search.value = 'light';
   search.listeners.input();
@@ -1382,7 +1382,7 @@ test('the in-player lesson grades, filters misses and advances through observed 
   hud.children[9].listeners.click();
   assert.equal(drawer.children[0].children[2].children[1].hidden, true);
   drawer.children[0].children[1].listeners.click();
-  assert.equal(video.classList.contains('lingora-lesson-video'), false);
+  assert.equal(video.classList.contains('vocamori-lesson-video'), false);
   assert.equal(hud['data-view'], 'watch');
   assert.ok(!messages.some((msg) => msg.type === 'open-caption-studio'));
 });
@@ -1409,7 +1409,7 @@ test('short rolling captions retain their start, ignore ads and preserve the pin
   player.classList.add('ad-showing');
   setCaption('Advertisement', 15);
   assert.equal(host.style.display, 'none');
-  assert.ok(!video.classList.contains('lingora-lesson-video'));
+  assert.ok(!video.classList.contains('vocamori-lesson-video'));
   player.classList.remove('ad-showing');
   setCaption('New speech', 18);
   hud.children[9].listeners.click();
@@ -1574,7 +1574,7 @@ test('enabled CC with no lines offers one native retry after playback, then resu
   retry.listeners.click();
   assert.deepEqual(toggles, ['false', 'true']);
   assert.equal(retry.hidden, true);
-  assert.equal(player.classList.contains('lingora-captions-active'), false);
+  assert.equal(player.classList.contains('vocamori-captions-active'), false);
   assert.equal(messages.length, 0);
   advance(8);
   assert.equal(retry.hidden, false);
@@ -1584,7 +1584,7 @@ test('enabled CC with no lines offers one native retry after playback, then resu
   assert.equal(box.children[0].textContent, text);
   assert.equal(retry.hidden, true);
   assert.equal(settings.hidden, true);
-  assert.equal(player.classList.contains('lingora-captions-active'), true);
+  assert.equal(player.classList.contains('vocamori-captions-active'), true);
   text = 'Next line';
   advance(3);
   assert.equal(box.children[0].textContent, text);

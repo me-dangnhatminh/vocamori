@@ -1,4 +1,4 @@
-import { selectedWordToken } from '@lingora/shared';
+import { selectedWordToken } from '@vocamori/shared';
 
 export { selectedWordToken };
 

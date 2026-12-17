@@ -47,7 +47,7 @@ const cached = existsSync(cache)
 const browser = [process.env.CHROME_BIN, '/usr/bin/chromium', ...cached].find((value) => value && existsSync(value));
 if (!browser) throw new Error('Set CHROME_BIN to Chrome or Chromium.');
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const profile = mkdtempSync(join(tmpdir(), 'lingora-baseline-'));
+const profile = mkdtempSync(join(tmpdir(), 'vocamori-baseline-'));
 let web: ChildProcess | undefined;
 let chrome: ChildProcess | undefined;
 let socket: WebSocket | undefined;

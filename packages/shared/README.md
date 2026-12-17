@@ -1,4 +1,4 @@
-# `@lingora/shared` — Cross-Platform Domain Library & Data Contracts
+# `@vocamori/shared` — Cross-Platform Domain Library & Data Contracts
 
 Package này gom kiểu dữ liệu, hằng số, hàm tiện ích thuần túy và logic nghiệp vụ độc lập nền tảng dùng chung giữa `apps/web` và `apps/ext`.
 
@@ -11,8 +11,8 @@ Package này gom kiểu dữ liệu, hằng số, hàm tiện ích thuần túy 
    - **Tuyệt đối không chứa** `chrome.*`, `window.*`, `document.*`, `localStorage`, `React`, hay `next/*`.
    - Chạy đồng nhất trên 4 môi trường: Node.js / Edge Runtime, Next.js Browser, Extension Service Worker, và Extension Content Script.
 2. **Phân định ranh giới rõ ràng trong Monorepo:**
-   - **`packages/shared` (`@lingora/shared`):** Domain models, data contracts, constants, SRS/SM-2 scheduling, Active Recall queue, CJK/English linguistics, Shadowing/Dictation evaluation, Preferences validation, và pure utilities.
-   - **`packages/ui` (`@lingora/ui`):** Design tokens, CSS custom properties, brand SVG assets, và React UI components.
+   - **`packages/shared` (`@vocamori/shared`):** Domain models, data contracts, constants, SRS/SM-2 scheduling, Active Recall queue, CJK/English linguistics, Shadowing/Dictation evaluation, Preferences validation, và pure utilities.
+   - **`packages/ui` (`@vocamori/ui`):** Design tokens, CSS custom properties, brand SVG assets, và React UI components.
    - **`apps/ext/src/platform/` (Chrome Platform Adapters):** Chỉ giữ lại các adapter gọi trực tiếp Chrome Extension APIs (`chrome.storage`, `chrome.runtime.sendMessage`, `chrome.d.ts`, HTTP transport).
    - **`apps/web/src/features/`:** Next.js route handlers, Supabase server queries (`userClient`), và các màn hình React đặc thù của Web.
 
@@ -64,7 +64,7 @@ packages/shared/
 
 ## 3. Hướng dẫn Sử dụng (Import)
 
-### 3.1. Import từ Root Barrel (`@lingora/shared` — Khuyên dùng & Tương thích ngược)
+### 3.1. Import từ Root Barrel (`@vocamori/shared` — Khuyên dùng & Tương thích ngược)
 
 ```ts
 import {
@@ -79,18 +79,18 @@ import {
   type SavedWord,
   type SavedSentence,
   type Session,
-} from "@lingora/shared";
+} from "@vocamori/shared";
 ```
 
 ### 3.2. Import theo Subpath (Khi muốn chỉ rõ miền nghiệp vụ)
 
 ```ts
-import { computeSm2Review, isWordDue, recallQueue } from "@lingora/shared/srs";
-import { deriveLemmaCandidates, lemmatizeEnglishWord, segmentCaptionTokens } from "@lingora/shared/linguistics";
-import { evaluateDictationAttempt, evaluateShadowingAttempt, maskWordInContext } from "@lingora/shared/practice";
-import { deckOf, libraryDecks, wordKey } from "@lingora/shared/vocabulary";
-import { sanitizePreferenceSettings, siteAllowed, normalizeHighlightStyle } from "@lingora/shared/preferences";
-import { isRecord, errorMessage } from "@lingora/shared/utils";
+import { computeSm2Review, isWordDue, recallQueue } from "@vocamori/shared/srs";
+import { deriveLemmaCandidates, lemmatizeEnglishWord, segmentCaptionTokens } from "@vocamori/shared/linguistics";
+import { evaluateDictationAttempt, evaluateShadowingAttempt, maskWordInContext } from "@vocamori/shared/practice";
+import { deckOf, libraryDecks, wordKey } from "@vocamori/shared/vocabulary";
+import { sanitizePreferenceSettings, siteAllowed, normalizeHighlightStyle } from "@vocamori/shared/preferences";
+import { isRecord, errorMessage } from "@vocamori/shared/utils";
 ```
 
 ---
@@ -99,8 +99,8 @@ import { isRecord, errorMessage } from "@lingora/shared/utils";
 
 ```bash
 # Chạy unit tests của package
-bun run --filter @lingora/shared test
+bun run --filter @vocamori/shared test
 
 # Chạy kiểm tra kiểu TypeScript
-bun run --filter @lingora/shared typecheck
+bun run --filter @vocamori/shared typecheck
 ```

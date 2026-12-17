@@ -1,4 +1,4 @@
-import type { LearningSubtitleCue } from '@lingora/shared';
+import type { LearningSubtitleCue } from '@vocamori/shared';
 import { userClient } from '../../lib/supabase/server';
 import { toTranscriptDraft, validateTranscriptDraft } from './captions';
 import { MAX_SAVED_TRANSCRIPTS, type SavedTranscript, type TranscriptSourceKind } from './transcript-storage';

@@ -8,7 +8,7 @@ import {
   sanitizePreferenceSettings,
   type UiLanguage,
   type UserPreferences,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 
 function cacheKey(owner: string) {
   return `lingora-preferences:${owner}`;

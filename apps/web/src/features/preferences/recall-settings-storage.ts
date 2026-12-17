@@ -1,4 +1,4 @@
-import { sanitizeRecallSettings, type RecallSettings, type RecallSettingsPatch } from '@lingora/shared';
+import { sanitizeRecallSettings, type RecallSettings, type RecallSettingsPatch } from '@vocamori/shared';
 
 type RecordValue = { value: RecallSettings | null; pending?: string };
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;

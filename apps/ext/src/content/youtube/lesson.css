@@ -1,10 +1,10 @@
 .drawer {
   position: absolute;
   left: 50%;
-  bottom: var(--lingora-drawer-bottom, 100%);
+  bottom: var(--vocamori-drawer-bottom, 100%);
   transform: translateX(-50%);
   width: min(548px, calc(100% - 16px));
-  max-height: var(--lingora-drawer-max-height, 220px);
+  max-height: var(--vocamori-drawer-max-height, 220px);
   overflow-y: auto;
   border-radius: 17px;
   text-align: left;
@@ -16,16 +16,16 @@
   right: 8px;
   transform: none;
   top: 8px;
-  bottom: var(--lingora-bottom-clearance);
-  width: calc(var(--lingora-rail) - 16px);
+  bottom: var(--vocamori-bottom-clearance);
+  width: calc(var(--vocamori-rail) - 16px);
   max-height: none;
   background: var(--color-study-surface);
   border-radius: 16px;
 }
 :host([data-split='true']) .caption,
 :host([data-split='true']) .hud {
-  max-width: min(980px, calc(100% - var(--lingora-rail)));
-  margin-inline: 0 var(--lingora-rail);
+  max-width: min(980px, calc(100% - var(--vocamori-rail)));
+  margin-inline: 0 var(--vocamori-rail);
 }
 :host([data-split='true']) .caption {
   padding: 6px 12px;

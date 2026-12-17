@@ -1,4 +1,4 @@
-import type { UiLanguage } from '@lingora/shared/i18n';
+import type { UiLanguage } from '@vocamori/shared/i18n';
 
 export function SessionLoading({ language }: { language: UiLanguage }) {
   return (

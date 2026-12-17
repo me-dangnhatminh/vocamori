@@ -1,4 +1,4 @@
-import { parseDictionaryEntry, type DictionaryEntry } from '@lingora/shared/linguistics';
+import { parseDictionaryEntry, type DictionaryEntry } from '@vocamori/shared/linguistics';
 
 function acceptDictionaryAudio(audio: string): string {
   try {

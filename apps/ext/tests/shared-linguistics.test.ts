@@ -13,7 +13,7 @@ function loadModule(path) {
     format: 'cjs',
     platform: 'node',
     write: false,
-    define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
+    define: { __VOCAMORI_API_ORIGIN__: '"http://localhost:3000"' },
   }).outputFiles[0].text;
   const module = createModuleShim();
   new Function('module', 'exports', bundled)(module, module.exports);

@@ -1,4 +1,4 @@
-import { MAX_SELECTION_TRANSLATION_CHARS, phraseGuide, type UiLanguage } from '@lingora/shared';
+import { MAX_SELECTION_TRANSLATION_CHARS, phraseGuide, type UiLanguage } from '@vocamori/shared';
 import { EDITING_HOSTS, highlightRange, isInEditableRegion } from './scan';
 import { readSelection, type ReadingSelection } from './selection';
 export { default as EXPANSION_CSS } from './expand-selection.css?inline';

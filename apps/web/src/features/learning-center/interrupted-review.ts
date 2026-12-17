@@ -1,4 +1,4 @@
-import { REVIEW_GRADES, type ReviewGrade } from '@lingora/shared';
+import { REVIEW_GRADES, type ReviewGrade } from '@vocamori/shared';
 
 export type ReviewAttempt = { wordId: string; grade: ReviewGrade; id: string };
 

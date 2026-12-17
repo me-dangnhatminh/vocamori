@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * scripts/docs/validate-docs.ts
- * Documentation validator for Lingora.
+ * Documentation validator for VocaMori.
  *
  * Verifies:
  * 1. Required documentation structure exists (AGENTS.md, CLAUDE.md, README.md, docs/README.md, etc.).

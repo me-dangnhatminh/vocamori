@@ -4,7 +4,7 @@ import {
   maskDictationPrompt,
   t,
   translateFixedUi,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import {
   button,
   header,

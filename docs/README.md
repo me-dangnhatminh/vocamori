@@ -1,6 +1,6 @@
 ---
 id: DOC-INDEX-001
-title: Tài liệu Lingora
+title: Tài liệu VocaMori
 type: index
 status: draft
 owner: architecture-governance
@@ -16,7 +16,7 @@ related_docs:
   - DOC-STD-006
 ---
 
-# Tài liệu Lingora
+# Tài liệu VocaMori
 
 [Chạy tại máy](../README.md) · [Hướng dẫn cho AI](../AGENTS.md)
 

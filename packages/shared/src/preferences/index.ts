@@ -1,5 +1,5 @@
 /**
- * @lingora/shared/preferences — Highlight Styles, Site Rules & User Preferences Validation
+ * @vocamori/shared/preferences — Highlight Styles, Site Rules & User Preferences Validation
  */
 
 import {

@@ -26,16 +26,16 @@ related_docs:
 
 ## 2. Context & Problem Statement
 
-Lingora executes code across four distinct runtime environments: Next.js Node.js Server Routes, Next.js Browser Client, Chrome MV3 Service Worker, and Chrome Content Scripts / Extension UI pages. Without strict import boundaries, browser/extension globals (`chrome.*`, `window.*`) or Next.js modules (`next/*`) could leak into shared business logic and break compilation or runtime execution across targets.
+VocaMori executes code across four distinct runtime environments: Next.js Node.js Server Routes, Next.js Browser Client, Chrome MV3 Service Worker, and Chrome Content Scripts / Extension UI pages. Without strict import boundaries, browser/extension globals (`chrome.*`, `window.*`) or Next.js modules (`next/*`) could leak into shared business logic and break compilation or runtime execution across targets.
 
 ## 3. Decision
 
 Organize the repository as a five-package Bun workspace (`apps/web`, `apps/ext`, `packages/shared`, `packages/ui`, `packages/learning-ui`) with strict one-way import rules:
 
-1. `packages/shared` (`@lingora/shared`) cannot import from `chrome`, `next`, `react`, `react-dom`, or any `@lingora/*` package.
+1. `packages/shared` (`@vocamori/shared`) cannot import from `chrome`, `next`, `react`, `react-dom`, or any `@vocamori/*` package.
 2. Workspace packages (`packages/*`) never import from `apps/*`.
 3. Applications (`apps/web` and `apps/ext`) may import all three packages and never import from each other.
-4. `@lingora/learning-ui` may import both foundation packages. `@lingora/ui` provides generic primitives and is independent of product components and shared domain code.
+4. `@vocamori/learning-ui` may import both foundation packages. `@vocamori/ui` provides generic primitives and is independent of product components and shared domain code.
 
 Bun installs workspace dependencies with the isolated linker and records resolutions in `bun.lock`. CI uses `bun install --frozen-lockfile`. Bun runs the local Next.js CLI, repository tooling, and Shared, UI and Extension tests. Deployed Next.js routes declare the Node.js runtime, and the Web Vitest suite runs on Node.js for module mock compatibility.
 
@@ -45,7 +45,7 @@ Bun installs workspace dependencies with the isolated linker and records resolut
 
 ## 5. Consequences
 
-- **Positive**: Domain logic (SM-2, CJK segmentation, preference sanitization, token diffing) is written once in `@lingora/shared` and safely imported everywhere.
+- **Positive**: Domain logic (SM-2, CJK segmentation, preference sanitization, token diffing) is written once in `@vocamori/shared` and safely imported everywhere.
 - **Trade-offs**: Platform-specific adapters (`chrome.storage`, `supabase-js`) must live in `apps/ext/src/platform/` and `apps/web/src/lib/`, respectively. Application features own their session, persistence and lifecycle policies.
 
 ## 6. Verification & Implementation References

@@ -5,7 +5,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-static';
 
 export async function GET() {
-  const archive = resolve(process.cwd(), '../../artifacts/lingora-extension.zip');
+  const archive = resolve(process.cwd(), '../../artifacts/vocamori-extension.zip');
   try {
     const bytes = await readFile(archive);
     return new Response(bytes, {

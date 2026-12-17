@@ -1,6 +1,6 @@
 import { ArrowRight, Layers3, MessageSquareText, Play } from 'lucide-react';
 import Link from 'next/link';
-import type { UiLanguage } from '@lingora/shared/i18n';
+import type { UiLanguage } from '@vocamori/shared/i18n';
 
 export function PracticePaths({ language, compact = false }: { language: UiLanguage; compact?: boolean }) {
   const copy = (en: string, vi: string) => (language === 'vi' ? vi : en);

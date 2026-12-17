@@ -7,7 +7,7 @@ import {
   translateWithGoogle,
   translateWithMyMemory,
   type DataRecord,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { API_BASE_URL } from '../../platform/api';
 import { apiRequest } from '../auth/session';
 import { readLocal, STORAGE_KEYS } from '../../platform/storage';
@@ -245,11 +245,11 @@ export function createTranslationService() {
             API_BASE_URL === 'http://localhost:3000'
               ? ' Start bun run dev:web or rebuild with EXTENSION_API_ORIGIN.'
               : ' Check the API origin and your connection.';
-          throw new Error(`Cannot reach Lingora API at ${API_BASE_URL}.${localHint}`);
+          throw new Error(`Cannot reach VocaMori API at ${API_BASE_URL}.${localHint}`);
         }
       }
       if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Lingora API timed out. Try again.');
+        throw new Error('VocaMori API timed out. Try again.');
       }
       throw error;
     }
@@ -358,7 +358,7 @@ export function createTranslationService() {
           singleWord && sourceLanguage === 'en' ? fetchDictionaryEntry(text, signal) : Promise.resolve(null),
         ]);
         if (signal?.aborted) {
-          if (signal.reason?.name === 'TimeoutError') throw new Error('Lingora API timed out. Try again.');
+          if (signal.reason?.name === 'TimeoutError') throw new Error('VocaMori API timed out. Try again.');
           throw new Error('Selection changed');
         }
         const entry = dictionaryResult.status === 'fulfilled' ? dictionaryResult.value : null;
@@ -421,7 +421,7 @@ function translationFailure(result: PromiseSettledResult<unknown>, fallback: str
   if (
     result.status === 'rejected' &&
     result.reason instanceof Error &&
-    /^(Cannot reach Lingora API|Lingora API timed out)/.test(result.reason.message)
+    /^(Cannot reach VocaMori API|VocaMori API timed out)/.test(result.reason.message)
   ) {
     return result.reason;
   }

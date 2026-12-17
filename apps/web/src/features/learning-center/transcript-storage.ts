@@ -1,4 +1,4 @@
-import type { LearningSubtitleCue } from '@lingora/shared';
+import type { LearningSubtitleCue } from '@vocamori/shared';
 import { toTranscriptDraft, validateTranscriptDraft } from './captions';
 
 export type TranscriptSourceKind = 'paste' | 'file' | 'extension';

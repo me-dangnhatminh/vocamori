@@ -1,4 +1,4 @@
-import { sessionIdFromAccessToken, type Session } from '@lingora/shared';
+import { sessionIdFromAccessToken, type Session } from '@vocamori/shared';
 import type { ExtensionBridgeResult } from './extension-session';
 
 const PREFIX = 'lingora-extension-signout:';

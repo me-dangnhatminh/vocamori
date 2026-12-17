@@ -7,7 +7,7 @@ import {
   type SavedWord,
   type SrsRecord,
   type UiLanguage,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { selectSidePanelPracticeQueue } from '../../features/practice/queue';
 import { PracticeCard, type PracticeMode, type PracticeLookup } from './PracticeCard';
 

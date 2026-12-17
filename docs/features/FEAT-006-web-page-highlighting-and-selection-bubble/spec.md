@@ -33,7 +33,7 @@ The HTTP(S) entrypoint delegates to `content/web/`. Page scans and the native ca
 
 ## 2. Feature Overview
 
-Injected into `http://*/*` and `https://*/*` top-level frames (`apps/ext/entrypoints/web.content.ts` → `apps/ext/src/content/web/index.ts`), this feature scans DOM text nodes to highlight the learner's saved vocabulary (`<mark data-lingora-highlight="true">`) and optional suggested English words (`<mark data-lingora-new-word="true">`), renders an instant hover card over highlighted words, and displays a draggable Shadow DOM lookup card (word, phrase or passage) when the learner selects text on a webpage.
+Injected into `http://*/*` and `https://*/*` top-level frames (`apps/ext/entrypoints/web.content.ts` → `apps/ext/src/content/web/index.ts`), this feature scans DOM text nodes to highlight the learner's saved vocabulary (`<mark data-vocamori-highlight="true">`) and optional suggested English words (`<mark data-vocamori-new-word="true">`), renders an instant hover card over highlighted words, and displays a draggable Shadow DOM lookup card (word, phrase or passage) when the learner selects text on a webpage.
 
 ## 3. Goal
 
@@ -64,7 +64,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 8. Functional Requirements
 
-- **`REQ-019`**: Highlight saved vocabulary terms (`data-lingora-highlight`) and optional 8+ letter English candidate words (`data-lingora-new-word`) across DOM text nodes on allowed domains using the user's configured `highlightStyle` and `highlightColor`.
+- **`REQ-019`**: Highlight saved vocabulary terms (`data-vocamori-highlight`) and optional 8+ letter English candidate words (`data-vocamori-new-word`) across DOM text nodes on allowed domains using the user's configured `highlightStyle` and `highlightColor`.
 - **`REQ-020`** covers manual, smart and instant selection lookup, hover, contextual suggestions, saving, listening and passage navigation. See [reading on the web](../../product/requirements.md#reading-on-the-web).
 - **`REQ-026` / `REQ-029`**: Word cards expose the active Deck and stage a five-second Undo when a saved word is removed.
 
@@ -75,7 +75,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
   - The shared classifier recognizes a single letter-based token, short contiguous phrases up to six words, and passages. A clause indicator, sentence punctuation or more than 100 characters takes the passage path for multiword selections. Phrase matching uses a finite set of English and Vietnamese expressions and inflections. A phrase guide provides one usage example. Unknown short phrases still support translation, speech and Deck saving.
   - The word card groups its save control with the destination Deck picker. A saved word's picker displays its saved Deck when all matching entries share one, or indicates multiple Decks otherwise. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner. An open move picker is dismissed before a delete picker opens, and vice versa.
   - The sentence card toolbar provides save and copy controls; copy reports success or failure through a live status message.
-- **Ignored DOM elements.** Candidate discovery and highlighting share an exclusion for links, interactive form controls, scripts and styles, `code` and `pre`, page-owned marks, and editable regions. The editor check covers empty and `plaintext-only` attributes and inherited editing. When a region becomes editable, Lingora removes its own marks from that region and can highlight the text again when editing is disabled. Selection lookup skips editor selections. Learners can still select readable text inside links and code.
+- **Ignored DOM elements.** Candidate discovery and highlighting share an exclusion for links, interactive form controls, scripts and styles, `code` and `pre`, page-owned marks, and editable regions. The editor check covers empty and `plaintext-only` attributes and inherited editing. When a region becomes editable, VocaMori removes its own marks from that region and can highlight the text again when editing is disabled. Selection lookup skips editor selections. Learners can still select readable text inside links and code.
 - **Candidate discovery.** Apply the [English suggestion limits and exclusions](../../product/requirements.md#product-constraints) only when `newWordsEnabled` is active and the source language is English. Scan up to 350 eligible text nodes and normalize candidate words to lowercase.
 - **Highlight boundaries.** Match inside eligible text nodes so adjacent paragraphs and excluded code cannot merge a saved term into an unrelated word. Use neighboring inline text to reject partial Latin or symbol terms. For a single CJK character, require a standalone word segment at the specific occurrence. For saved phrases, join adjacent text within the same inline run. Separate linked marks preserve formatting, whitespace and page event handlers. Hover, click and selection expansion use the full matched range.
 - **Side Panel highlight preview.** Apply the selected style and color, then measure the composited sample text against the preview background. If contrast is below 4.5:1, the sample uses black or white text and the Side Panel explains the adjustment. Soft uses opaque preview text when it needs the fallback. The picker and saved preference retain the chosen color for webpage highlights. Forced-colors mode uses the browser's system palette.
@@ -116,7 +116,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 14. Acceptance Criteria
 
-- **`AC-006-01` (`observed`)**: **Given** saved terms `["minutes", "C++", "猫", "勉強"]` on an allowed webpage, **When** `highlightTree` and `wordsOnPage` scan the page text, **Then** exact Unicode tokens, symbol terms (`C++`), and unspaced CJK terms are matched and wrapped in `<mark data-lingora-highlight="true">`, while partial Latin substrings (e.g., `"learn"` inside `"relearn"`) are not matched.
+- **`AC-006-01` (`observed`)**: **Given** saved terms `["minutes", "C++", "猫", "勉強"]` on an allowed webpage, **When** `highlightTree` and `wordsOnPage` scan the page text, **Then** exact Unicode tokens, symbol terms (`C++`), and unspaced CJK terms are matched and wrapped in `<mark data-vocamori-highlight="true">`, while partial Latin substrings (e.g., `"learn"` inside `"relearn"`) are not matched.
 - **`AC-006-02` (`observed`)**: **Given** `autoTranslateSelection = true`, **When** a user selects a single word on a webpage, **Then** the icon appears unless instant word lookup is on. **When** the user selects a multi-word phrase, **Then** the corresponding phrase or passage card opens after selection settles.
 - **`AC-006-03` (`observed`)**: **Given** a single word looked up in the Word Card, **When** the user clicks the Heart (`♥`) button, **Then** it saves/removes the word in the active deck without altering the Known (`☑`) state, and **When** the user clicks the Known button, **Then** it updates `knownWords` without deleting the saved word.
 - **`AC-006-04` (`observed`)**: **Given** an open translation card, **When** the user drags `.long-head`, `.head`, or `.hover-header`, **Then** `makeDraggableCard` repositions the card within `[12px, viewport - size - 12px]` without intercepting clicks on action buttons inside the header.
@@ -124,7 +124,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - **`AC-006-06` (`observed`)** An open translation card exposes an accessible dialog name and a named close control.
 
-- **`AC-006-07` (`observed`)** Initial or newly inserted text in an editor, code block, inline code or a page-owned mark receives no Lingora highlights. Entering edit mode or moving highlighted text into an editor removes Lingora's marks from the editable content. Selecting and typing in an editor use the page's native behavior.
+- **`AC-006-07` (`observed`)** Initial or newly inserted text in an editor, code block, inline code or a page-owned mark receives no VocaMori highlights. Entering edit mode or moving highlighted text into an editor removes VocaMori's marks from the editable content. Selecting and typing in an editor use the page's native behavior.
 
 - **`AC-006-08` (`observed`)** The Side Panel keeps sample text at or above 4.5:1 contrast in light and dark mode for each selectable highlight style. It explains a preview adjustment and retains the original color in the picker and stored preference. Changing the system theme refreshes the preview. At 320 and 368 px, the suggestions switch and appearance choices fit their controls in English and Vietnamese.
 
@@ -147,8 +147,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 16. Dependencies
 
-- `@lingora/shared` (`linguistics`, `preferences`, `constants`, `utils`)
-- `@lingora/ui/tokens.css`
+- `@vocamori/shared` (`linguistics`, `preferences`, `constants`, `utils`)
+- `@vocamori/ui/tokens.css`
 
 ## 17. Implementation References
 

@@ -29,7 +29,7 @@ related_docs:
 - [ ] **TASK-XXX-01**: [Description]
   - **Requirements / ACs**: `REQ-XXX`, `AC-XXX-01`
   - **Target Files**: `packages/shared/src/...`
-  - **Verification**: `bun run --filter @lingora/shared test`
+  - **Verification**: `bun run --filter @vocamori/shared test`
 
 ### Milestone 2: Application & Extension Layer
 

@@ -9,7 +9,7 @@ import {
   withSessionMutation,
   writeLocal,
 } from '../../platform/storage';
-import { sessionIdFromAccessToken, type DataRecord, type SavedWord, type Session } from '@lingora/shared';
+import { sessionIdFromAccessToken, type DataRecord, type SavedWord, type Session } from '@vocamori/shared';
 
 function ownerlessSignature(words: SavedWord[]): string {
   return JSON.stringify(

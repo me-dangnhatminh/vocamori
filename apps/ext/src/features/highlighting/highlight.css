@@ -1,4 +1,4 @@
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style]) {
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word], .preview mark[data-style]) {
   color: inherit !important;
   background: transparent !important;
   border-radius: 4px;
@@ -11,22 +11,22 @@
     opacity 0.15s ease;
 }
 
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word]) {
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word]) {
   cursor: pointer;
 }
 
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style='annotation'] {
-  background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 28%, transparent) !important;
-  box-shadow: inset 0 -2px 0 var(--lingora-highlight-color, #e7853d);
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word], .preview mark[data-style])[data-style='annotation'] {
+  background: color-mix(in srgb, var(--vocamori-highlight-color, #e7853d) 28%, transparent) !important;
+  box-shadow: inset 0 -2px 0 var(--vocamori-highlight-color, #e7853d);
 }
 
 :is(
-    mark[data-lingora-highlight],
-    mark[data-lingora-new-word],
+    mark[data-vocamori-highlight],
+    mark[data-vocamori-new-word],
     .preview mark[data-style]
   )[data-style='annotation']::after {
   content: '↗';
-  color: var(--lingora-highlight-color, #e7853d);
+  color: var(--vocamori-highlight-color, #e7853d);
   font:
     700 10px Arial,
     sans-serif;
@@ -34,36 +34,36 @@
   margin-left: 1px;
 }
 
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style='color'] {
-  background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 22%, transparent) !important;
-  color: var(--lingora-highlight-color, #e7853d) !important;
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word], .preview mark[data-style])[data-style='color'] {
+  background: color-mix(in srgb, var(--vocamori-highlight-color, #e7853d) 22%, transparent) !important;
+  color: var(--vocamori-highlight-color, #e7853d) !important;
   font-weight: 650 !important;
 }
 
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style='opacity'] {
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word], .preview mark[data-style])[data-style='opacity'] {
   opacity: 0.58;
-  background: color-mix(in srgb, var(--lingora-highlight-color, #e7853d) 18%, transparent) !important;
+  background: color-mix(in srgb, var(--vocamori-highlight-color, #e7853d) 18%, transparent) !important;
 }
 
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style='underline'] {
-  text-decoration: underline 2px var(--lingora-highlight-color, #e7853d) !important;
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word], .preview mark[data-style])[data-style='underline'] {
+  text-decoration: underline 2px var(--vocamori-highlight-color, #e7853d) !important;
   text-underline-offset: 3px;
 }
 
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style='bold'] {
-  color: var(--lingora-highlight-color, #e7853d) !important;
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word], .preview mark[data-style])[data-style='bold'] {
+  color: var(--vocamori-highlight-color, #e7853d) !important;
   font-weight: 800 !important;
 }
 
-:is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style='text-color'] {
-  color: var(--lingora-highlight-color, #e7853d) !important;
+:is(mark[data-vocamori-highlight], mark[data-vocamori-new-word], .preview mark[data-style])[data-style='text-color'] {
+  color: var(--vocamori-highlight-color, #e7853d) !important;
 }
 
 /* One visual annotation across inline formatting. */
-mark[data-lingora-highlight][data-lingora-part] {
+mark[data-vocamori-highlight][data-vocamori-part] {
   padding-inline: 0;
   border-radius: 0;
 }
-mark[data-lingora-highlight][data-style='annotation'][data-lingora-part]:not([data-lingora-part='last'])::after {
+mark[data-vocamori-highlight][data-style='annotation'][data-vocamori-part]:not([data-vocamori-part='last'])::after {
   content: none;
 }

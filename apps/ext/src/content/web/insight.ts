@@ -4,7 +4,7 @@ import {
   readingInsight,
   type ReadingLevel,
   type UiLanguage,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 
 export function readingPair(text: string, source: string, target: string, detect: boolean) {
   const found = detect && detectReadingLanguage(text);

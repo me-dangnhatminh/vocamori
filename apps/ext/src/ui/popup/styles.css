@@ -76,11 +76,11 @@ a:focus-visible {
 }
 
 :root[data-theme='dark'] .brand-logo {
-  filter: invert(1);
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .brand-logo {
-    filter: invert(1);
+    color-scheme: dark;
   }
 }
 

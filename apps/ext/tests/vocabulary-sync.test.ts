@@ -17,7 +17,7 @@ const { outputFiles } = buildSync({
   format: 'iife',
   platform: 'browser',
   target: 'chrome116',
-  define: { __LINGORA_API_ORIGIN__: '"http://localhost:3000"' },
+  define: { __VOCAMORI_API_ORIGIN__: '"http://localhost:3000"' },
 });
 const background = outputFiles[0].text;
 const wordId = '00000000-0000-4000-8000-000000000001';

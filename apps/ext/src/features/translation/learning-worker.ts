@@ -6,7 +6,7 @@ import {
   type DataRecord,
   type PendingUndoDeletion,
   type SavedWord,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import {
   readLocal,
   STORAGE_KEYS,

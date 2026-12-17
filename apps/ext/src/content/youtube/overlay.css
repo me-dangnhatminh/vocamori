@@ -16,7 +16,7 @@
   flex: none;
   width: max-content;
   max-width: min(100%, 980px);
-  max-height: var(--lingora-caption-max-height, 30%);
+  max-height: var(--vocamori-caption-max-height, 30%);
   overflow-y: auto;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -357,10 +357,10 @@
 .player-menu {
   position: absolute;
   right: 14px;
-  bottom: var(--lingora-bottom-clearance, 72px);
+  bottom: var(--vocamori-bottom-clearance, 72px);
   z-index: 5;
   width: min(306px, calc(100% - 28px));
-  max-height: calc(100% - var(--lingora-bottom-clearance, 72px) - 14px);
+  max-height: calc(100% - var(--vocamori-bottom-clearance, 72px) - 14px);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -468,7 +468,7 @@
   margin-inline: 0 324px;
 }
 :host(:not([data-split='true'])) .caption:has(~ .player-menu:not([hidden])) {
-  max-height: min(58%, calc(100% - var(--lingora-bottom-clearance, 72px) - 60px));
+  max-height: min(58%, calc(100% - var(--vocamori-bottom-clearance, 72px) - 60px));
 }
 @container (max-width:840px) {
   .caption:has(~ .player-menu:not([hidden])) {

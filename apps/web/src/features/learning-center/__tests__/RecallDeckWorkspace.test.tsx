@@ -578,8 +578,8 @@ describe('Recall Deck workspace', () => {
     await act(async () => {
       dependencies.pendingWordIds.clear();
       const committed = { owner: dependencies.user.id, kind: 'words', id: 'word-0' };
-      window.dispatchEvent(new CustomEvent('lingora-deletion-committed', { detail: committed }));
-      window.dispatchEvent(new CustomEvent('lingora-deletion-committed', { detail: committed }));
+      window.dispatchEvent(new CustomEvent('vocamori-deletion-committed', { detail: committed }));
+      window.dispatchEvent(new CustomEvent('vocamori-deletion-committed', { detail: committed }));
     });
     expect(screen.getByText('102 Vocab')).toBeVisible();
     expect(screen.queryByText('first word')).not.toBeInTheDocument();
@@ -722,7 +722,7 @@ describe('Recall Deck workspace', () => {
     expect(await screen.findByText('first-due')).toBeInTheDocument();
     await act(async () => {
       window.dispatchEvent(
-        new CustomEvent('lingora-deletion-superseded', { detail: { owner: 'user-1', kind: 'words' } }),
+        new CustomEvent('vocamori-deletion-superseded', { detail: { owner: 'user-1', kind: 'words' } }),
       );
     });
     await waitFor(() => expect(wordRequests).toBeGreaterThan(1));

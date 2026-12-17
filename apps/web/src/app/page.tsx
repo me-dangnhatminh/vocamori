@@ -17,12 +17,16 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { useTheme } from '@lingora/ui';
-import { SELECTABLE_LANGUAGES, isSelectableLanguageCode, type SelectableLanguageCode } from '@lingora/shared/constants';
+import { useTheme } from '@vocamori/ui';
+import {
+  SELECTABLE_LANGUAGES,
+  isSelectableLanguageCode,
+  type SelectableLanguageCode,
+} from '@vocamori/shared/constants';
 import { useLearningCenter } from '../features/learning-center/LearningCenterContext';
 import { useModalFocus } from '../features/learning-center/useModalFocus';
 import { LanguagePicker } from '../features/learning-center/LanguagePicker';
-import { t, translateFixedUi } from '@lingora/shared/i18n';
+import { t, translateFixedUi } from '@vocamori/shared/i18n';
 import './landing.css';
 
 const words = [
@@ -51,7 +55,7 @@ const translations: Record<SelectableLanguageCode, string> = {
   en: 'There is a subtle difference in the way they tell the story.',
 };
 const PREVIEW_STORAGE_KEY = 'lingora-demo-saved-words';
-const EXTENSION_DOWNLOAD = '/lingora-extension.zip';
+const EXTENSION_DOWNLOAD = '/vocamori-extension.zip';
 
 export default function LandingPage() {
   const router = useRouter();
@@ -243,8 +247,8 @@ export default function LandingPage() {
         {copy('Skip to content', 'Đến nội dung chính')}
       </a>
       <header className="landing-header">
-        <a className="brand" href="#top" aria-label={ui('Lingora home')}>
-          <img className="brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
+        <a className="brand" href="#top" aria-label={ui('VocaMori home')}>
+          <img className="brand-logo" src="/assets/vocamori-logo-horizontal.svg" alt="VocaMori" />
         </a>
         <nav className="landing-links" aria-label={ui('Landing navigation')}>
           <a href="#preview">{copy('Try it', 'Dùng thử')}</a>
@@ -464,8 +468,8 @@ export default function LandingPage() {
       </section>
 
       <footer className="landing-footer">
-        <a className="brand" href="#top" aria-label={ui('Lingora home')}>
-          <img className="brand-logo" src="/assets/lingora-logo-horizontal.svg" alt="Lingora" />
+        <a className="brand" href="#top" aria-label={ui('VocaMori home')}>
+          <img className="brand-logo" src="/assets/vocamori-logo-horizontal.svg" alt="VocaMori" />
         </a>
         <nav aria-label={copy('Learning shortcuts', 'Lối tắt học tập')}>
           <Link
@@ -623,7 +627,7 @@ export default function LandingPage() {
                 onClick={() => changeAuthMode(authMode === 'sign-in' ? 'sign-up' : 'sign-in')}
               >
                 {authMode === 'sign-in'
-                  ? copy('New to Lingora? Create an account', 'Mới dùng Lingora? Tạo tài khoản')
+                  ? copy('New to VocaMori? Create an account', 'Mới dùng VocaMori? Tạo tài khoản')
                   : copy('Already have an account? Sign in', 'Đã có tài khoản? Đăng nhập')}
               </button>
             </form>

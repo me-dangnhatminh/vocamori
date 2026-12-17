@@ -1,4 +1,4 @@
-import type { UndoDeletionKind, UndoOperation } from '@lingora/shared';
+import type { UndoDeletionKind, UndoOperation } from '@vocamori/shared';
 
 export interface PendingUndoDeletion extends UndoOperation {
   owner: string;

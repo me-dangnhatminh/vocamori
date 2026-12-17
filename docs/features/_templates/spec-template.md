@@ -27,7 +27,7 @@ related_docs:
 
 ## 2. Feature Overview
 
-Concise summary of the feature and its role in the Lingora ecosystem.
+Concise summary of the feature and its role in the VocaMori ecosystem.
 
 ## 3. Goal
 
@@ -84,7 +84,7 @@ Links to [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml), [`docs/c
 
 ## 16. Dependencies
 
-Upstream features (`FEAT-*`), ADRs (`ADR-*`), and packages (`@lingora/shared`, `@lingora/ui`).
+Upstream features (`FEAT-*`), ADRs (`ADR-*`), and packages (`@vocamori/shared`, `@vocamori/ui`).
 
 ## 17. Implementation References
 

@@ -217,7 +217,7 @@ test('saved phrases span inline formatting and every fragment resolves the same 
   assert.equal(markers.map((node) => node.textContent).join(''), 'They put \noff work.');
   const parts = markers.filter((node) => node.dataset);
   assert.deepEqual(
-    parts.map((part) => part.dataset.lingoraPart),
+    parts.map((part) => part.dataset.vocamoriPart),
     ['first', 'middle', 'last'],
   );
   for (const part of parts) assert.equal(scan.exports.highlightRange(part).toString(), 'put \noff');

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
-import { useControllableState, useEscapeKey, useOutsideClick, useTheme } from '@lingora/ui';
+import { useControllableState, useEscapeKey, useOutsideClick, useTheme } from '@vocamori/ui';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

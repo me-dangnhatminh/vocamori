@@ -1,4 +1,4 @@
-import { classifySelection, isRecord, type DataRecord, type UiLanguage } from '@lingora/shared';
+import { classifySelection, isRecord, type DataRecord, type UiLanguage } from '@vocamori/shared';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
 import learningStyles from './learning.css?inline';
 import type { ReadingEntry, ReadingItem, ReadingTerm } from '../../features/translation/learning-worker';

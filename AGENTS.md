@@ -1,6 +1,6 @@
 ---
 id: DOC-AGENTS-001
-title: Lingora AI Coding Agent Instructions & Governance Entry Point
+title: VocaMori AI Coding Agent Instructions & Governance Entry Point
 type: governance
 status: draft
 owner: ai-governance
@@ -17,7 +17,7 @@ related_docs:
   - DOC-TRACE-001
 ---
 
-# Lingora coding agents
+# VocaMori coding agents
 
 Read these instructions before changing code, configuration, schema or documentation. Keep [CLAUDE.md](CLAUDE.md) as a pointer to this file.
 

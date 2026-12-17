@@ -1,4 +1,4 @@
-import type { WordReviewStats } from '@lingora/shared';
+import type { WordReviewStats } from '@vocamori/shared';
 import { useEffect, useState } from 'react';
 
 /** Refresh visible review counts at the next deadline, including after a background tab wakes. */

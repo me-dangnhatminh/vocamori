@@ -1,4 +1,4 @@
-.lingora-undo-notices {
+.vocamori-undo-notices {
   position: fixed;
   bottom: 1rem;
   right: 1rem;
@@ -12,12 +12,12 @@
   pointer-events: auto;
 }
 
-.lingora-undo-notices:empty {
+.vocamori-undo-notices:empty {
   display: none;
 }
 
-.lingora-undo-toast,
-.lingora-undo-alert {
+.vocamori-undo-toast,
+.vocamori-undo-alert {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -32,7 +32,7 @@
   overflow-wrap: anywhere;
 }
 
-.lingora-undo-btn {
+.vocamori-undo-btn {
   flex-shrink: 0;
   min-height: 34px;
   padding: 0.3rem 0.65rem;
@@ -44,10 +44,10 @@
   font: inherit;
 }
 
-.lingora-undo-btn:hover {
+.vocamori-undo-btn:hover {
   background: var(--color-study-hover, var(--color-bg-hover, #373841));
 }
-.lingora-undo-btn:focus-visible {
+.vocamori-undo-btn:focus-visible {
   outline: 2px solid var(--color-study-accent, var(--color-accent-primary, currentColor));
   outline-offset: 2px;
 }

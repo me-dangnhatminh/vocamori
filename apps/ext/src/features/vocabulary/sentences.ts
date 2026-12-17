@@ -15,7 +15,7 @@ import {
   type PendingSentence,
   type RejectedSyncItem,
   type Session,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 
 const YOUTUBE_WATCH = /^https:\/\/www\.youtube\.com\/watch(?:\?|$)/;
 

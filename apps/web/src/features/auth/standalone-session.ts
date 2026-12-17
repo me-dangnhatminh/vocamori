@@ -1,4 +1,9 @@
-import { sessionIdFromAccessToken, sessionNeedsRefresh, shouldClearStoredSession, type Session } from '@lingora/shared';
+import {
+  sessionIdFromAccessToken,
+  sessionNeedsRefresh,
+  shouldClearStoredSession,
+  type Session,
+} from '@vocamori/shared';
 import { parseStoredSession } from './session';
 
 const SESSION_KEY = 'lingora-session';

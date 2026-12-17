@@ -1,7 +1,7 @@
 ---
 id: DOC-TOOLS-001
-title: Docs CLI for Lingora
-description: Find Lingora requirements, contracts, code references, and test evidence from the workspace.
+title: Docs CLI for VocaMori
+description: Find VocaMori requirements, contracts, code references, and test evidence from the workspace.
 type: runbook
 status: draft
 owner: ai-governance
@@ -18,7 +18,7 @@ related_docs:
   - DOC-TRACE-001
 ---
 
-# Docs CLI for Lingora
+# Docs CLI for VocaMori
 
 Use the CLI to locate the sources governing a change and to find the code, contracts, conflicts, and tests cited by those sources. Run commands from the workspace root.
 

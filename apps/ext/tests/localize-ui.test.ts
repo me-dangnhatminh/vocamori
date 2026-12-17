@@ -79,8 +79,8 @@ test('fixed UI text is localized across Web and Extension markup', () => {
   const translate = module.exports.translateFixedUi;
   // Product/provider names, symbols and example lesson content intentionally keep their language.
   const neutral = new Set([
-    'Lingora',
-    'LINGORA',
+    'VocaMori',
+    'VOCAMORI',
     'YouTube',
     'Learning Center',
     'English',

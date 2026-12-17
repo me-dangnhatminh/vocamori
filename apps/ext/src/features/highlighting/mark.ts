@@ -1,4 +1,4 @@
-import { normalizeHighlightColor } from '@lingora/shared';
+import { normalizeHighlightColor } from '@vocamori/shared';
 
 export type HighlightKind = 'saved' | 'new';
 
@@ -10,14 +10,14 @@ export interface HighlightAppearance {
 
 export function applyHighlightAppearance(element: HTMLElement, style: string, color: string): void {
   element.dataset.style = style;
-  element.style.setProperty('--lingora-highlight-color', normalizeHighlightColor(color));
+  element.style.setProperty('--vocamori-highlight-color', normalizeHighlightColor(color));
 }
 
 export function renderHighlight(text: string, kind: HighlightKind, appearance: HighlightAppearance): HTMLElement {
   const mark = document.createElement('mark');
-  if (kind === 'saved') mark.dataset.lingoraHighlight = 'true';
+  if (kind === 'saved') mark.dataset.vocamoriHighlight = 'true';
   else {
-    mark.dataset.lingoraNewWord = 'true';
+    mark.dataset.vocamoriNewWord = 'true';
     mark.title = appearance.suggestedTitle;
   }
   applyHighlightAppearance(mark, appearance.style, appearance.color);

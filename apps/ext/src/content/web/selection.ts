@@ -1,4 +1,4 @@
-import { MAX_SELECTION_TRANSLATION_CHARS } from '@lingora/shared';
+import { MAX_SELECTION_TRANSLATION_CHARS } from '@vocamori/shared';
 import { EDITING_HOSTS, highlightRange, isInEditableRegion } from './scan';
 import { selectedWordToken } from './bubble-helpers';
 

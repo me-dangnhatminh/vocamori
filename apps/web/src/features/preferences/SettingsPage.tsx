@@ -9,9 +9,9 @@ import {
   t,
   translateFixedUi,
   type UiLanguage,
-} from '@lingora/shared';
-import { Button, Input, Select, useTheme } from '@lingora/ui';
-import '@lingora/ui/styles.css';
+} from '@vocamori/shared';
+import { Button, Input, Select, useTheme } from '@vocamori/ui';
+import '@vocamori/ui/styles.css';
 import './settings.css';
 import { SessionLoading } from '../learning-center/SessionLoading';
 import { LearningCenterNav } from '../learning-center/LearningCenterNav';

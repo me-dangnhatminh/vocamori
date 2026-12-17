@@ -6,7 +6,7 @@ import {
   sanitizePreferenceSettings,
   type DataRecord,
   type PreferenceSettings,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { requestRuntimeMessage } from '../../platform/messaging';
 import { readSync, readSyncWithCallback, writeSync } from '../../platform/storage';
 

@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Captions, Link2, Play } from 'lucide-react';
 import { useLearningCenter } from '../../../features/learning-center/LearningCenterContext';
 import { LearningCenterMenu } from '../../../features/learning-center/LearningCenterMenu';
 import { YOUTUBE_RECOMMENDATIONS, youtubeThumbnail } from '../../../features/learning-center/youtube-recommendations';
-import { translateFixedUi } from '@lingora/shared/i18n';
+import { translateFixedUi } from '@vocamori/shared/i18n';
 import { extractYouTubeVideoId } from '../../../features/learning-center/youtube';
 
 export default function YouTubeCatalogPage() {

@@ -106,11 +106,11 @@
   white-space: nowrap;
 }
 :root[data-theme='dark'] .lc-settings-page .lc-nav-brand img {
-  filter: brightness(0) invert(1);
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .lc-settings-page .lc-nav-brand img {
-    filter: brightness(0) invert(1);
+    color-scheme: dark;
   }
 }
 @media (max-width: 720px) {

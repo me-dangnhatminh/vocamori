@@ -1,4 +1,4 @@
-import { errorMessage, isRecord, type DataRecord } from '@lingora/shared';
+import { errorMessage, isRecord, type DataRecord } from '@vocamori/shared';
 import { createAuthService } from '../features/auth/background';
 import { handleStudioBridge } from '../features/learning-center/studio-bridge';
 import { handlePreferenceSync, syncPreferences } from '../features/preferences/background';

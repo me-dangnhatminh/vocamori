@@ -35,8 +35,8 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Quick meaning on highlighted words', 'Xem nhanh nghĩa của từ được đánh dấu'],
   ['Translation engines', 'Công cụ dịch'],
   [
-    'Choose your primary engine. Lingora automatically falls back across free providers when rate-limited.',
-    'Chọn công cụ chính. Lingora tự chuyển sang nhà cung cấp miễn phí khác khi bị giới hạn.',
+    'Choose your primary engine. VocaMori automatically falls back across free providers when rate-limited.',
+    'Chọn công cụ chính. VocaMori tự chuyển sang nhà cung cấp miễn phí khác khi bị giới hạn.',
   ],
   ['Web text & words', 'Văn bản và từ trên web'],
   ['YouTube captions', 'Phụ đề YouTube'],
@@ -145,7 +145,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Underline', 'Gạch chân'],
   ['Bold', 'Chữ đậm'],
   [
-    'Choose where Lingora can highlight words and translate selections. Blocked sites also disable word cards.',
+    'Choose where VocaMori can highlight words and translate selections. Blocked sites also disable word cards.',
     'Chọn trang cho phép đánh dấu từ và dịch khi bôi đen. Trang bị chặn cũng sẽ tắt thẻ tra từ.',
   ],
   ['Reading tools', 'Công cụ đọc'],
@@ -194,7 +194,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Type the sentence you hear…', 'Nhập câu bạn nghe được…'],
   ['Evaluate', 'Đánh giá'],
   ['Check', 'Kiểm tra'],
-  ['YOUR SPACE · LINGORA', 'KHÔNG GIAN CỦA BẠN · LINGORA'],
+  ['YOUR SPACE · VOCAMORI', 'KHÔNG GIAN CỦA BẠN · VOCAMORI'],
   ['Pick up where', 'Tiếp tục'],
   ['you left off.', 'hành trình học.'],
   [
@@ -383,8 +383,8 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Reviewed', 'Đã ôn'],
   ['Due', 'Đến hạn'],
   [
-    'Decks and words are saved to your Lingora account. Study settings are saved on this device.',
-    'Deck và từ vựng được lưu trong tài khoản Lingora. Cấu hình phiên học được lưu trên thiết bị này.',
+    'Decks and words are saved to your VocaMori account. Study settings are saved on this device.',
+    'Deck và từ vựng được lưu trong tài khoản VocaMori. Cấu hình phiên học được lưu trên thiết bị này.',
   ],
   ['DECK WORKSPACE / EDITOR', 'BỘ TỪ / CHỈNH SỬA'],
   ['Close', 'Đóng'],
@@ -541,8 +541,8 @@ const pairs: readonly (readonly [string, string])[] = [
   ['make a lesson.', 'tạo nên bài học.'],
   ['Stay with the sentence.', 'Học từ từng câu.'],
   [
-    'Lingora connects YouTube captions and saved words to a simple place for review.',
-    'Lingora kết nối phụ đề YouTube và từ đã lưu trong một nơi ôn tập đơn giản.',
+    'VocaMori connects YouTube captions and saved words to a simple place for review.',
+    'VocaMori kết nối phụ đề YouTube và từ đã lưu trong một nơi ôn tập đơn giản.',
   ],
   ['Watch and practice on YouTube', 'Xem và luyện tập trên YouTube'],
   [
@@ -657,8 +657,8 @@ const pairs: readonly (readonly [string, string])[] = [
   ],
   ['Transcript sources', 'Nguồn phụ đề'],
   [
-    'Paste SRT/VTT or timestamped text copied from a transcript. Lingora does not fetch captions from YouTube.',
-    'Dán SRT/VTT hoặc văn bản có mốc thời gian từ bản chép lời. Lingora không tự tải phụ đề từ YouTube.',
+    'Paste SRT/VTT or timestamped text copied from a transcript. VocaMori does not fetch captions from YouTube.',
+    'Dán SRT/VTT hoặc văn bản có mốc thời gian từ bản chép lời. VocaMori không tự tải phụ đề từ YouTube.',
   ],
   ['Original language', 'Ngôn ngữ ban đầu'],
   ['SRT, VTT or timestamped transcript', 'Phụ đề SRT, VTT hoặc văn bản có mốc thời gian'],
@@ -974,9 +974,9 @@ const pairs: readonly (readonly [string, string])[] = [
     'Chọn từ trong phụ đề YouTube hoặc trên trang web để mở thẻ từ, điền từ theo ngữ cảnh, nghe chép và luyện nhớ ngược.',
   ],
 
-  ['Lingora home', 'Trang chủ Lingora'],
+  ['VocaMori home', 'Trang chủ VocaMori'],
   ['Learning Center navigation', 'Điều hướng trung tâm học tập'],
-  ['Lingora Learning Center home', 'Trang chủ trung tâm học tập Lingora'],
+  ['VocaMori Learning Center home', 'Trang chủ trung tâm học tập VocaMori'],
   ['YouTube video player', 'Trình phát video YouTube'],
 
   ['In Learning Center, open a', 'Trong trung tâm học tập, mở một'],
@@ -1040,7 +1040,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Vocabulary service unavailable', 'Dịch vụ từ vựng không khả dụng'],
   ['Preferences service unavailable', 'Dịch vụ cài đặt không khả dụng'],
   ['Dictionary unavailable', 'Từ điển không khả dụng'],
-  ['Lingora API timed out. Try again.', 'Kết nối Lingora đã hết thời gian. Hãy thử lại.'],
+  ['VocaMori API timed out. Try again.', 'Kết nối VocaMori đã hết thời gian. Hãy thử lại.'],
   [
     'Select up to 2,000 characters and check the language settings.',
     'Chọn tối đa 2.000 ký tự và kiểm tra cài đặt ngôn ngữ.',
@@ -1048,7 +1048,7 @@ const pairs: readonly (readonly [string, string])[] = [
 
   ['Extension', 'Tiện ích'],
   ['↗ Studio', '↗ Studio'],
-  ['Open in Lingora Studio', 'Mở trong Lingora Studio'],
+  ['Open in VocaMori Studio', 'Mở trong VocaMori Studio'],
   ['Unable to open Studio', 'Không thể mở Studio'],
   ['Partial captions captured on YouTube', 'Phụ đề đã thu một phần trên YouTube'],
   ['Capture limit reached', 'Đã đạt giới hạn thu phụ đề'],

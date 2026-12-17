@@ -1,4 +1,4 @@
-import { errorMessage, isRecord, type DataRecord } from '@lingora/shared';
+import { errorMessage, isRecord, type DataRecord } from '@vocamori/shared';
 
 export function requestRuntimeMessage<T extends DataRecord = DataRecord>(
   message: unknown,

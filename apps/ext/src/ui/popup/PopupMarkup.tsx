@@ -3,7 +3,7 @@ import {
   SELECTABLE_LANGUAGES,
   TRANSLATION_ENGINE_CATALOG,
   type TranslationEngineId,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import type { ReactNode } from 'react';
 
 const sourceOptions = [...SELECTABLE_LANGUAGES].sort(
@@ -29,7 +29,7 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
     <main className="popup-shell">
       <header className="popup-header">
         <div className="brand-wrap">
-          <img className="brand-logo" src="lingora-logo-horizontal.svg" alt="Lingora" />
+          <img className="brand-logo" src="vocamori-logo-horizontal.svg" alt="VocaMori" />
         </div>
         <button type="button" id="open-vocabulary" className="open-vocabulary-pill" title="Open sidebar workspace">
           <span>{'Workspace'}</span> <span data-lucide="externalLink" aria-hidden="true"></span>
@@ -190,7 +190,7 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
             <div className="details-body">
               <p className="engine-help">
                 {
-                  'Choose your primary engine. Lingora automatically falls back across free providers when rate-limited.'
+                  'Choose your primary engine. VocaMori automatically falls back across free providers when rate-limited.'
                 }
               </p>
               <label className="language-row" htmlFor="translation-engine">

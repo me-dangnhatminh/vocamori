@@ -32,7 +32,7 @@ Object.assign(process.env, {
 });
 const next = createRequire(join(web, 'package.json'))('next');
 const app = next({ dir: web, dev: false, hostname: 'localhost', port: 3443 });
-const temp = realpathSync(mkdtempSync(join(tmpdir(), 'lingora-https-')));
+const temp = realpathSync(mkdtempSync(join(tmpdir(), 'vocamori-https-')));
 const credentials = { email: `https-${randomUUID()}@example.com`, password: `Test-${randomUUID()}` };
 const marker = randomUUID();
 
@@ -226,9 +226,9 @@ async function run() {
   let requested = false;
   try {
     const homepage = await send(tls.cert, '/');
-    assert.ok(homepage.includes('/lingora-extension.zip'), 'Homepage has a release download');
-    const archive = await send(tls.cert, '/lingora-extension.zip');
-    assert.ok(archive.equals(readFileSync(join(root, 'artifacts/lingora-extension.zip'))), 'Served ZIP matches build');
+    assert.ok(homepage.includes('/vocamori-extension.zip'), 'Homepage has a release download');
+    const archive = await send(tls.cert, '/vocamori-extension.zip');
+    assert.ok(archive.equals(readFileSync(join(root, 'artifacts/vocamori-extension.zip'))), 'Served ZIP matches build');
     const zip = join(temp, 'download.zip');
     const extension = join(temp, 'extension');
     writeFileSync(zip, archive);

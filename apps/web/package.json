@@ -1,5 +1,5 @@
 {
-  "name": "@lingora/web",
+  "name": "@vocamori/web",
   "version": "0.1.0-beta.1",
   "private": true,
   "type": "module",
@@ -13,9 +13,9 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@lingora/learning-ui": "workspace:*",
-    "@lingora/shared": "workspace:*",
-    "@lingora/ui": "workspace:*",
+    "@vocamori/learning-ui": "workspace:*",
+    "@vocamori/shared": "workspace:*",
+    "@vocamori/ui": "workspace:*",
     "@supabase/supabase-js": "^2.118.0",
     "lucide-react": "^1.61.0",
     "next": "^15.5.29",

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lingora.app/schemas/preferences.schema.json",
-  "title": "Lingora User Preferences Schema",
+  "title": "VocaMori User Preferences Schema",
   "description": "Machine-readable JSON Schema extracted from sanitizePreferenceSettings() in packages/shared/src/preferences/index.ts.",
   "type": "object",
   "additionalProperties": false,

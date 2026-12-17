@@ -1,11 +1,7 @@
 {
-  "name": "Lingora",
+  "name": "VocaMori",
   "image": "mcr.microsoft.com/devcontainers/universal:2",
-  "postStartCommand": [
-    "bash",
-    ".devcontainer/orca.sh",
-    "background"
-  ],
+  "postStartCommand": ["bash", ".devcontainer/orca.sh", "background"],
   "portsAttributes": {
     "6768": {
       "onAutoForward": "ignore"

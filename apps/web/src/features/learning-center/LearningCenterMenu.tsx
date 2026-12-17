@@ -4,11 +4,11 @@ import { ChevronDown, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
-import { useTheme } from '@lingora/ui';
+import { useTheme } from '@vocamori/ui';
 import { useLearningCenter } from './LearningCenterContext';
 import { learningCenterDestinations } from './LearningCenterNav';
 import { LanguagePicker } from './LanguagePicker';
-import { t, translateFixedUi } from '@lingora/shared/i18n';
+import { t, translateFixedUi } from '@vocamori/shared/i18n';
 
 export function LearningCenterMenu() {
   const pathname = usePathname();
@@ -50,7 +50,7 @@ export function LearningCenterMenu() {
       </summary>
       <div className="lc-studio-menu-panel">
         <div className="lc-studio-menu-heading">
-          <span>LINGORA</span>
+          <span>VocaMori</span>
           <strong>Learning Center</strong>
         </div>
         <nav aria-label={ui('Learning Center pages')}>

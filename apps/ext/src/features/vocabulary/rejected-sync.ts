@@ -6,7 +6,7 @@ import {
   type DataRecord,
   type RejectedSyncItem,
   type Session,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import {
   MAX_PENDING_SENTENCES,
   SENTENCE_QUEUE_FULL,

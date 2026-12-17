@@ -1,5 +1,5 @@
 {
-  "name": "@lingora/extension",
+  "name": "@vocamori/extension",
   "version": "0.1.0-beta.1",
   "private": true,
   "type": "module",
@@ -11,9 +11,9 @@
     "test": "bun test tests/*.test.ts"
   },
   "dependencies": {
-    "@lingora/learning-ui": "workspace:*",
-    "@lingora/shared": "workspace:*",
-    "@lingora/ui": "workspace:*",
+    "@vocamori/learning-ui": "workspace:*",
+    "@vocamori/shared": "workspace:*",
+    "@vocamori/ui": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

@@ -1,4 +1,4 @@
-import { translateFixedUi, type UiLanguage } from '@lingora/shared';
+import { translateFixedUi, type UiLanguage } from '@vocamori/shared';
 import type { PracticePhase } from './practice-playback';
 import type { TrackResult } from './caption-tracks';
 import type { TranscriptStatus } from './watch-transcript';
@@ -492,7 +492,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     }[panelState];
     if (empty.textContent !== panelMessage) empty.textContent = panelMessage;
     if (loading || total) listen.hidden = true;
-    setTitle(vi ? 'Học cùng Lingora' : 'Learn with Lingora');
+    setTitle(vi ? 'Học cùng VocaMori' : 'Learn with VocaMori');
   }
   search.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229 || event.key !== 'ArrowDown') return;

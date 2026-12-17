@@ -16,7 +16,7 @@ import {
   resolveUiLanguage,
   t,
   translateFixedUi,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { onRuntimeMessage, sendRuntimeMessageWithCallback as sendRuntimeMessage } from '../../platform/messaging';
 import { onStorageChanged } from '../../platform/storage';
 import {
@@ -93,16 +93,16 @@ export function startWebContent({
   const listeners = onDispose ? new AbortController() : null;
   const eventOptions = { signal: listeners?.signal };
 
-  const lingoraIconUrl = (() => {
+  const vocaMoriIconUrl = (() => {
     try {
-      return chrome.runtime.getURL('lingora-app-icon.png');
+      return chrome.runtime.getURL('vocamori-app-icon.png');
     } catch {
       return '';
     }
   })();
 
   const host = document.createElement('div');
-  host.id = 'lingora-web-tools-root';
+  host.id = 'vocamori-web-tools-root';
   host.lang = uiLanguage;
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none';
   const shadow = host.attachShadow({ mode: 'open' });
@@ -158,7 +158,7 @@ export function startWebContent({
   selectionButton.type = 'button';
   selectionButton.title = ui('Translate selected text');
   selectionButton.setAttribute('aria-label', ui('Translate selected text'));
-  selectionButton.append(createLingoraIcon('selection-icon'));
+  selectionButton.append(createVocaMoriIcon('selection-icon'));
   selectionButton.addEventListener('click', (event) => {
     if (!pendingSelection || !siteAllowed()) return;
     const selected = pendingSelection;
@@ -271,7 +271,7 @@ export function startWebContent({
         bubble.setAttribute('aria-label', ui('Translation'));
         selectionButton.title = ui('Translate selected text');
         selectionButton.setAttribute('aria-label', ui('Translate selected text'));
-        document.querySelectorAll<HTMLElement>('[data-lingora-new-word]').forEach((mark) => {
+        document.querySelectorAll<HTMLElement>('[data-vocamori-new-word]').forEach((mark) => {
           mark.title = ui('Suggested word · click to look up');
         });
         if (bubble.classList.contains('open')) {
@@ -430,7 +430,7 @@ export function startWebContent({
     'click',
     (event) => {
       const mark = (event.target as Element | null)?.closest?.<HTMLElement>(
-        'mark[data-lingora-new-word],mark[data-lingora-highlight]',
+        'mark[data-vocamori-new-word],mark[data-vocamori-highlight]',
       );
       if (!mark || !siteAllowed() || isInEditableRegion(mark)) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -697,7 +697,7 @@ export function startWebContent({
   function showSavedWordTranslation(event: any) {
     if (bubble.classList.contains('open') || selectionButton.classList.contains('open')) return;
     if (!siteAllowed() || !savedWordHoverTranslation || hoverTip.classList.contains('word-detail-open')) return;
-    const mark = (event.target as Element | null)?.closest?.<HTMLElement>('mark[data-lingora-highlight]');
+    const mark = (event.target as Element | null)?.closest?.<HTMLElement>('mark[data-vocamori-highlight]');
     if (!mark || mark === hoveredMark || isInEditableRegion(mark)) return;
     hideHoverTip();
     hoveredMark = mark;
@@ -1698,7 +1698,7 @@ export function startWebContent({
   function hideSavedWordTranslation(event: any) {
     if (isHoverTipBusy()) return;
     if (!hoveredMark) return;
-    const mark = (event.target as Element | null)?.closest?.('mark[data-lingora-highlight]');
+    const mark = (event.target as Element | null)?.closest?.('mark[data-vocamori-highlight]');
     if (mark && mark !== hoveredMark) return;
     if (mark && event.relatedTarget && mark.contains(event.relatedTarget)) return;
     if (hoverTimer !== undefined) {
@@ -1861,14 +1861,14 @@ export function startWebContent({
     );
   }
 
-  function createLingoraIcon(className: any) {
+  function createVocaMoriIcon(className: any) {
     const icon = document.createElement('img');
     icon.className = className;
     icon.alt = '';
     icon.addEventListener('error', () => {
       icon.hidden = true;
     });
-    if (lingoraIconUrl) icon.src = lingoraIconUrl;
+    if (vocaMoriIconUrl) icon.src = vocaMoriIconUrl;
     return icon;
   }
 

@@ -4,7 +4,7 @@ import {
   type DataRecord,
   type Session,
   type StudioCaptionTransfer,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { isTopLevelOrigin } from '../../platform/messaging/sender';
 import { API_BASE_URL } from '../../platform/api';
 import { readLocal, STORAGE_KEYS, withSyncQueueMutation, writeLocal } from '../../platform/storage';

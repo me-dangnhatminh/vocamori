@@ -11,9 +11,9 @@ import {
   vocabularyIdentity,
   type SavedWord,
   type UndoDeletionKind,
-} from '@lingora/shared';
-import { translateFixedUi } from '@lingora/shared/i18n';
-import { UndoAlert, UndoNotice } from '@lingora/learning-ui/vocabulary';
+} from '@vocamori/shared';
+import { translateFixedUi } from '@vocamori/shared/i18n';
+import { UndoAlert, UndoNotice } from '@vocamori/learning-ui/vocabulary';
 import { useLearningCenter } from '../learning-center/LearningCenterContext';
 import { allOperations, changeOperation, putOperation, UNDO_DATABASE } from './undo-store';
 import { handleUndoBroadcast } from './undo-broadcast';
@@ -174,7 +174,7 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
             const owner = ownerRef.current;
             if (owner) setNotice({ owner, text });
           },
-          onDeletion: (detail) => window.dispatchEvent(new CustomEvent(`lingora-deletion-${detail.type}`, { detail })),
+          onDeletion: (detail) => window.dispatchEvent(new CustomEvent(`vocamori-deletion-${detail.type}`, { detail })),
           onChanged: () => {
             void refresh().catch(() => {});
           },
@@ -223,7 +223,7 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
                 });
               const detail = { type: 'superseded', owner, kind: item.kind, id: item.itemId, reason: 'unverified' };
               if (ownerRef.current === owner)
-                window.dispatchEvent(new CustomEvent('lingora-deletion-superseded', { detail }));
+                window.dispatchEvent(new CustomEvent('vocamori-deletion-superseded', { detail }));
               channel.current?.postMessage(detail);
               continue;
             }
@@ -239,7 +239,7 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
                 if (alive) setNotice({ owner, text: UNDO_WORD_CHANGED });
                 const detail = { type: 'superseded', owner, kind: item.kind, id: item.itemId, reason: 'changed' };
                 if (ownerRef.current === owner)
-                  window.dispatchEvent(new CustomEvent('lingora-deletion-superseded', { detail }));
+                  window.dispatchEvent(new CustomEvent('vocamori-deletion-superseded', { detail }));
                 channel.current?.postMessage(detail);
                 continue;
               }
@@ -253,7 +253,7 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
             await changeOperation(item.id, (current) => (current.lease === lease ? null : undefined));
             const detail = { type: 'committed', owner, kind: item.kind, id: item.itemId };
             if (ownerRef.current === owner)
-              window.dispatchEvent(new CustomEvent('lingora-deletion-committed', { detail }));
+              window.dispatchEvent(new CustomEvent('vocamori-deletion-committed', { detail }));
             channel.current?.postMessage(detail);
           } catch (failure) {
             if (alive && failure instanceof Error && failure.message === 'Sign in to finish deleting this item.')
@@ -319,11 +319,11 @@ export function UndoDeletionProvider({ children }: { children: ReactNode }) {
     <Context.Provider value={contextValue}>
       {children}
       {(visiblePending.length > 0 || visibleNotice) && (
-        <div className="lingora-undo-notices" aria-live="polite">
+        <div className="vocamori-undo-notices" aria-live="polite">
           {visiblePending.length > 2 && undoable.length > 0 && (
             <button
               type="button"
-              className="lingora-undo-btn"
+              className="vocamori-undo-btn"
               onClick={() => {
                 void Promise.all(undoable.map((item) => undo(item.id)));
               }}

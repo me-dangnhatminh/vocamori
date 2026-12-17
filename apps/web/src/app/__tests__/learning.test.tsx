@@ -12,7 +12,7 @@ const account = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/home' }));
 vi.mock('../../features/learning-center/LearningCenterContext', () => ({ useLearningCenter: () => account }));
-vi.mock('@lingora/ui', () => ({ useTheme: () => ({ theme: 'light' }) }));
+vi.mock('@vocamori/ui', () => ({ useTheme: () => ({ theme: 'light' }) }));
 
 function overview(wordCount: number, dueCount: number) {
   return Response.json({

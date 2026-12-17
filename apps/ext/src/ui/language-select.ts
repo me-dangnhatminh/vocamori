@@ -1,4 +1,4 @@
-import { getLanguageOptions, isSelectableLanguageCode } from '@lingora/shared';
+import { getLanguageOptions, isSelectableLanguageCode } from '@vocamori/shared';
 
 /** Keep the stored value readable without offering it as a new choice. */
 export function selectSavedLanguage(select: HTMLSelectElement, value: string, label: (text: string) => string) {

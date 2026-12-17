@@ -21,7 +21,7 @@ related_docs:
 - [x] **TASK-003-01**: Add owner-scoped `list-rejected-sync`, `retry-rejected-sync` and `clear-rejected-sync` handlers restricted to Extension UI senders.
   - **Requirements**: `REQ-011`
   - **Target Files**: `apps/ext/src/features/vocabulary/background.ts`, `apps/ext/src/background/index.ts`, `docs/contracts/extension-messages.schema.json`
-  - **Verification**: `bun run --filter @lingora/extension test`
+  - **Verification**: `bun run --filter @vocamori/extension test`
 - [x] **TASK-003-02**: Add an Inspector in `apps/ext/src/ui/sidepanel/controller.ts` with repair, retry, copy and clear actions when `result.rejectedCount > 0`.
   - **Requirements**: `REQ-011`, `REQ-012`
   - **Target Files**: `apps/ext/src/ui/sidepanel/controller.ts`, `apps/ext/tests/vocabulary-sync.test.ts`

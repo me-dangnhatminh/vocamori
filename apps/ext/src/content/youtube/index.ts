@@ -8,7 +8,7 @@ import {
   type CapturedCaption,
   type SubtitleFontSize,
   type SubtitleLanguageMode,
-} from '@lingora/shared';
+} from '@vocamori/shared';
 import { onStorageChanged } from '../../platform/storage';
 import {
   changedPreferences,
@@ -147,12 +147,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
 
   const host = document.createElement('div');
-  host.id = 'lingora-extension-root';
+  host.id = 'vocamori-extension-root';
   host.lang = uiLanguage;
   host.style.cssText =
     'all:initial;container-type:size;position:absolute;inset:0;z-index:2147483646;pointer-events:none;display:none;' +
     'flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;' +
-    'padding:8px 8px var(--lingora-bottom-clearance,8px);box-sizing:border-box;overflow:visible';
+    'padding:8px 8px var(--vocamori-bottom-clearance,8px);box-sizing:border-box;overflow:visible';
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = YOUTUBE_OVERLAY_STYLES;
@@ -192,7 +192,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   const drawer = document.createElement('aside');
   drawer.className = 'drawer off';
-  drawer.id = 'lingora-caption-drawer';
+  drawer.id = 'vocamori-caption-drawer';
   const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES);
   function wakeControls() {
     if (idleTimer !== undefined) clearTimeout(idleTimer);
@@ -255,8 +255,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   );
   function setNativeCaptionsHidden(hidden: boolean) {
     if (!activePlayer) return;
-    if (activePlayer.classList.contains('lingora-captions-active') !== hidden) {
-      setClassFlag(activePlayer, 'lingora-captions-active', hidden);
+    if (activePlayer.classList.contains('vocamori-captions-active') !== hidden) {
+      setClassFlag(activePlayer, 'vocamori-captions-active', hidden);
     }
   }
 
@@ -1088,7 +1088,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         },
       );
   }
-  const btnStudio = makeHudBtn('Studio', 'Open in Lingora Studio', () => {
+  const btnStudio = makeHudBtn('Studio', 'Open in VocaMori Studio', () => {
     resetCaptureIfNeeded();
     const videoId = activeVideoId;
     const player = activePlayer;
@@ -1152,7 +1152,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     btnPosition.setAttribute('aria-pressed', String(highCaptions));
     btnCollapse.hidden = activeDrawerTab !== 'none';
     btnCollapse.textContent = vi ? 'Thu gọn' : 'Minimize';
-    btnRestore.title = vi ? 'Hiện Lingora' : 'Show Lingora';
+    btnRestore.title = vi ? 'Hiện VocaMori' : 'Show VocaMori';
     btnRestore.setAttribute('aria-label', btnRestore.title);
     const view = toolsOpen ? 'tools' : practiceCue ? 'exercise' : activeDrawerTab === 'transcript' ? 'lesson' : 'watch';
     if (hud.getAttribute('data-view') !== view) {
@@ -1237,7 +1237,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         vi ? 'Học trực tiếp trên YouTube' : 'Learn on YouTube',
       ],
       [btnSaveSentence, '', saveFeedback?.error ? 'Save failed' : 'Save this caption to Sentences'],
-      [btnStudio, 'Studio', 'Open in Lingora Studio'],
+      [btnStudio, 'Studio', 'Open in VocaMori Studio'],
     ] as const) {
       if (label) setLabel(button, ui(label));
       button.title = ui(title);
@@ -1519,7 +1519,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   nativeStyle.textContent =
     playerButtonStyle +
     lessonVideoStyle +
-    '.lingora-captions-active .ytp-caption-window-container{opacity:0!important;visibility:hidden!important}';
+    '.vocamori-captions-active .ytp-caption-window-container{opacity:0!important;visibility:hidden!important}';
   document.documentElement.append(nativeStyle);
 
   readPreferencesWithCallback((settings) => {
@@ -1863,7 +1863,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     updateOverlayLayout();
   }
 
-  function hideLingora() {
+  function hideVocaMori() {
     box.classList.add('off');
     hud.classList.add('off');
     drawer.classList.add('off');
@@ -1880,7 +1880,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         requestId++;
         lastSource = '';
       }
-      hideLingora();
+      hideVocaMori();
       return;
     }
 

@@ -41,7 +41,7 @@ Each section explains the reason for a rule, how to apply it, a common mistake a
 
 These words describe the strength of a rule within its document's [lifecycle status](documentation.md#lifecycle-status). Draft proposals require human sign-off. Existing project constraints still apply independently.
 
-## Applying the standards in Lingora
+## Applying the standards in VocaMori
 
 - Check [project constraints](../governance/constitution.md), [architecture](../architecture/overview.md) and [decisions](../architecture/decisions/) for the allowed implementation.
 - Use the [requirements](../product/requirements.md), [feature specifications](../features/) and [contracts](../contracts/README.md) for exact behavior and limits. Follow the [conflict register](../governance/conflicts.md) for disputed behavior.

@@ -1,5 +1,5 @@
 import readingStyles from './reading.css?inline';
-import tokens from '@lingora/ui/tokens.css?inline';
+import tokens from '@vocamori/ui/tokens.css?inline';
 
 const darkBubbleTokens = `
   color-scheme:dark;

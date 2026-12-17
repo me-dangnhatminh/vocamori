@@ -1,5 +1,5 @@
 /**
- * @lingora/ui — Unified Design Tokens, Brand Assets & Shared UI Component Library
+ * @vocamori/ui — Unified Design Tokens, Brand Assets & Shared UI Component Library
  */
 
 // 1. Design Tokens & Theme Utilities

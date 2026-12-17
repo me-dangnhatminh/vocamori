@@ -36,7 +36,7 @@ Provides email/password account registration (`sign-up`), sign-in (`sign-in`), t
 
 ## 3. Goal
 
-Allow learners to use Lingora anonymously on local browser storage and seamlessly authenticate with a single account to synchronize vocabulary, decks, sentences, reviews, and preferences across Web and Extension surfaces without exposing privileged Supabase credentials.
+Allow learners to use VocaMori anonymously on local browser storage and seamlessly authenticate with a single account to synchronize vocabulary, decks, sentences, reviews, and preferences across Web and Extension surfaces without exposing privileged Supabase credentials.
 
 ## 4. Actors and Permissions
 
@@ -66,7 +66,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - **`REQ-001`**: Support `sign-in`, `sign-up`, `refresh`, and `sign-out` via `POST /api/auth/session`.
 - **`REQ-002`**: Validate stored sessions, refresh tokens expiring within 60 seconds, and preserve stored sessions on `503` upstream outages while clearing them on `400`/`401`.
 - **`REQ-003`**: Trigger offline queue synchronization (`syncPending`, `syncPendingSentences`, `syncPreferences`, `fetchAllWordsFromApi`, `broadcastHighlights`) immediately after extension sign-in.
-- **`REQ-023`** applies the [linked-session rules](../../product/requirements.md#accounts-and-continuity) only to the configured Lingora origin. See the account-switching and recovery scenarios below.
+- **`REQ-023`** applies the [linked-session rules](../../product/requirements.md#accounts-and-continuity) only to the configured VocaMori origin. See the account-switching and recovery scenarios below.
 
 ## 9. Business Rules
 
@@ -124,6 +124,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 
 - **`AC-001-09` (`observed`)**: **Given** Redis is unconfigured and one IP makes 30 session requests in an instance's 60-second window, **When** the same instance receives another, **Then** it returns HTTP `429` with `Retry-After`; another IP and a new window have independent allowance.
 
+- **`AC-001-11` (`observed`)** Given the public landing page, when a learner downloads the Extension, then the Web page and the packaged Extension identify themselves as VocaMori and use the same logo (`REQ-NFR-004`). The [download](../../contracts/openapi.yaml) is available at `/vocamori-extension.zip`. Earlier download links redirect to that path.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `POST /api/auth/session` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -132,7 +134,7 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 ## 16. Dependencies
 
 - `@supabase/supabase-js` (`apps/web/src/lib/supabase/server.ts`)
-- `@lingora/shared` (`Session` interface)
+- `@vocamori/shared` (`Session` interface)
 
 ## 17. Implementation References
 

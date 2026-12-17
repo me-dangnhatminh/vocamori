@@ -1,4 +1,4 @@
-import { parseStudioCaptionTransfer, type StudioCaptionTransfer } from '@lingora/shared';
+import { parseStudioCaptionTransfer, type StudioCaptionTransfer } from '@vocamori/shared';
 
 export type StudioCaptionSnapshot = { data: StudioCaptionTransfer; expiresAt: number };
 
