@@ -886,3 +886,24 @@ test('offline move preserves newer pending edits instead of replacing them with 
   assert.equal(h.state.savedWords[0].context, 'latest edit');
   assert.equal(h.state.savedWords[0].translation, 'latest translation');
 });
+
+test('Undo is shown only at the deletion origin after worker restart, ignoring a forged surface', async () => {
+  const h = setup({
+    session,
+    savedWords: [{ word: 'hello', context: '', deck: 'My words', ownerId: 'reader', savedAt: 1 }],
+  });
+  const popup = { id: 'test', url: 'chrome-extension://test/popup.html' };
+  const surfaces = [h.youtube, h.studio, h.popup, popup];
+  for (const origin of surfaces) {
+    const staged = await h.send({ type: 'stage-word-deletion', ...hello, savedAt: 1, surface: 'panel' }, origin);
+    assert.ok(staged.operation?.id, staged.error);
+    h.restart();
+    for (const surface of surfaces) {
+      const queue = await h.send({ type: 'list-pending-undo' }, surface);
+      assert.equal(queue.items.length, surface === origin ? 1 : 0);
+    }
+    assert.equal((await h.send({ type: 'cancel-word-deletion', operationId: staged.operation.id }, origin)).ok, true);
+    assert.equal(h.state.savedWords.length, 1);
+    assert.equal((await h.send({ type: 'list-pending-undo' }, origin)).items.length, 0);
+  }
+});

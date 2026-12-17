@@ -1,4 +1,5 @@
 import {
+  isSupportedLanguageCode,
   classifySelection,
   phraseGuide,
   readingForms,
@@ -122,6 +123,12 @@ export function startWebContent({
   bubble.setAttribute('aria-label', ui('Translation'));
   bubble.setAttribute('aria-live', 'polite');
   let anchor: Anchor | undefined;
+  let captionBox: HTMLElement | undefined;
+  function watchCaption(box?: HTMLElement) {
+    if (captionBox) measure?.unobserve(captionBox);
+    captionBox = box;
+    if (box) measure?.observe(box);
+  }
   let pinned = false;
   let moved = false;
   let passage: ReturnType<typeof passageCard> | undefined;
@@ -191,7 +198,23 @@ export function startWebContent({
       Boolean(hoverTip.querySelector('.word-move-picker, .word-delete-picker'))
     );
   }
-  document.documentElement.append(host);
+  // A browser fullscreen element is in the top layer, above every page z-index.
+  // Move the existing shadow host so the card, its handlers and Undo stay together.
+  function syncPlayerLayer() {
+    const full = document.fullscreenElement;
+    const player = full && document.getElementById('vocamori-extension-root')?.closest('#movie_player');
+    const parent = full && player && full.contains(player) ? full : document.documentElement;
+    if (host.parentElement !== parent) parent.append(host);
+    if (bubble.classList.contains('open')) positionBubble();
+  }
+  syncPlayerLayer();
+  document.addEventListener('fullscreenchange', syncPlayerLayer, eventOptions);
+  for (const name of ['click', 'dblclick', 'pointerdown', 'mousedown', 'keydown']) {
+    host.addEventListener(name, (event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+      if (document.fullscreenElement?.contains(host)) event.stopPropagation();
+    });
+  }
 
   function syncQueuedSentences() {
     sendRuntimeMessage({ type: 'sync-pending-sentences' });
@@ -378,14 +401,49 @@ export function startWebContent({
     eventOptions,
   );
 
+  function ensureUndoNotices() {
+    undoNotices ??= mountUndoNotices(shadow, ui, () => {
+      const account = accountRevision;
+      sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
+        if (disposed || accountRevision !== account || latest.error) return;
+        // A different sense may already keep the same surface term highlighted.
+        if (!setTerms(latest.words || [])) refreshVisibleSaveButtons();
+      });
+    });
+    return undoNotices;
+  }
   const initialAccount = accountRevision;
+  // Recover the original deadline after a reload, without mounting React
+  // or reading the queue on ordinary page visits.
+  if (
+    typeof performance !== 'undefined' &&
+    (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+  ) {
+    sendRuntimeMessage({ type: 'list-pending-undo' }, (response) => {
+      if (
+        !disposed &&
+        initialAccount === accountRevision &&
+        Array.isArray(response?.items) &&
+        response.items.some(isStagedWord)
+      )
+        ensureUndoNotices();
+    });
+  }
   sendRuntimeMessage({ type: 'get-highlight-words' }, (response) => {
     if (!disposed && initialAccount === accountRevision && !response?.error) setTerms(response?.words || []);
   });
 
   const unsubscribeMessages = onRuntimeMessage((value, _sender, sendResponse) => {
     if (!isRecord(value)) return;
-    const message = value as { type?: string; words?: string[]; word?: string; context?: string; rect?: DOMRect };
+    const message = value as {
+      type?: string;
+      words?: string[];
+      word?: string;
+      context?: string;
+      rect?: DOMRect;
+      sourceLanguage?: string;
+      language?: string;
+    };
     if (message.type === 'reading-account-changed') {
       accountRevision++;
       deckRevision++;
@@ -401,7 +459,11 @@ export function startWebContent({
       return;
     }
     if (message?.type === 'refresh-highlights') setTerms(message.words || []);
-    if (message?.type === 'open-word-card' && message.word && isSingleWord(message.word)) {
+    if (
+      message?.type === 'open-word-card' &&
+      message.word &&
+      (isSingleWord(message.word) || classifySelection(message.word, sourceLanguage) === 'phrase')
+    ) {
       // The caption click's mouseup may have queued a page selection check.
       cancelSelectionLookup();
       if (!siteAllowed()) {
@@ -410,7 +472,15 @@ export function startWebContent({
       }
       hideHoverTip();
       expansion.clear();
-      showBubble(message.word, message.context || message.word, message.rect, true);
+      const pair =
+        isSupportedLanguageCode(message.sourceLanguage) && isSupportedLanguageCode(message.language)
+          ? { source: message.sourceLanguage, target: message.language }
+          : undefined;
+      syncPlayerLayer();
+      const box = document
+        .getElementById?.('vocamori-extension-root')
+        ?.shadowRoot?.querySelector<HTMLElement>('.caption');
+      showBubble(message.word, message.context || message.word, message.rect, true, false, pair, box ?? undefined);
       sendResponse({ ok: true });
     }
     if (message?.type === 'get-page-vocabulary') {
@@ -1179,7 +1249,10 @@ export function startWebContent({
         if (definitions.length) {
           const source = document.createElement('small');
           source.className = 'hover-source';
-          source.textContent = ui('Definitions · Free Dictionary API');
+          source.textContent =
+            result?.dictionarySource === 'google'
+              ? ui('Definitions · Google Translate')
+              : ui('Definitions · Free Dictionary API');
           container.append(source);
         }
       }
@@ -1323,6 +1396,8 @@ export function startWebContent({
     if (available.length > 1) (accent as HTMLButtonElement).type = 'button';
     accent.title = ui(available.length > 1 ? 'Switch pronunciation accent' : 'Pronunciation accent');
     const phonetic = document.createElement('span');
+    phonetic.className = 'word-ipa';
+    phonetic.lang = 'en';
     const speak = document.createElement('button');
     speak.type = 'button';
     speak.innerHTML = wordIcon('speaker');
@@ -1334,7 +1409,12 @@ export function startWebContent({
       currentAccent = variant?.accent;
       accent.textContent = currentAccent || '';
       accent.hidden = !currentAccent;
-      phonetic.textContent = formatPhonetic(variant?.phonetic || result.phonetic);
+      const ipa = formatPhonetic(variant?.phonetic || result.phonetic);
+      phonetic.textContent =
+        ipa || (sourceLanguage === 'en' ? (uiLanguage === 'vi' ? 'Chưa có IPA' : 'IPA unavailable') : '');
+      phonetic.hidden = !phonetic.textContent;
+      phonetic.classList.toggle('missing', !ipa);
+      phonetic.setAttribute('aria-label', ipa ? 'IPA ' + ipa : phonetic.textContent);
     };
     if (available.length > 1) {
       accent.addEventListener('click', () => {
@@ -1558,15 +1638,7 @@ export function startWebContent({
                 picker?.remove();
                 if (requestedAccount !== accountRevision || !host.isConnected) return;
                 if (isStagedWord(staged.operation)) {
-                  undoNotices ??= mountUndoNotices(shadow, ui, () => {
-                    const account = accountRevision;
-                    sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
-                      if (disposed || accountRevision !== account || latest.error) return;
-                      // A different sense may already keep the same surface term highlighted.
-                      if (!setTerms(latest.words || [])) refreshVisibleSaveButtons();
-                    });
-                  });
-                  undoNotices.refresh();
+                  ensureUndoNotices().refresh();
                 }
                 button.disabled = false;
                 sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
@@ -1725,7 +1797,7 @@ export function startWebContent({
   }
 
   function positionBubble() {
-    if (anchor && !moved && !pinned && bubble.isConnected) placeSelectionCard(bubble, anchor);
+    if (anchor && !moved && !pinned && bubble.isConnected) placeSelectionCard(bubble, anchor, captionBox);
     else keepCardInViewport(bubble);
   }
 
@@ -1769,15 +1841,21 @@ export function startWebContent({
     rect: Anchor | undefined,
     translateImmediately = false,
     nested = false,
+    captionPair?: { source: string; target: string },
+    caption?: HTMLElement,
   ) {
     if (!siteAllowed()) return;
     audio.stop();
-    if (!nested || !trail.length) resolvePair(text, context);
+    if (captionPair) {
+      sourceLanguage = captionPair.source;
+      targetLanguage = captionPair.target;
+    } else if (!nested || !trail.length) resolvePair(text, context);
     text = readingSurface(text, sourceLanguage);
     if (!nested) {
       trail.length = 0;
       pinned = false;
       moved = false;
+      watchCaption(caption);
       anchor = rect;
     }
     pendingSelection = null;
@@ -1873,6 +1951,7 @@ export function startWebContent({
   }
 
   function closeBubble() {
+    watchCaption();
     expansion.clear();
     audio.stop();
     sourceLanguage = configuredSource;

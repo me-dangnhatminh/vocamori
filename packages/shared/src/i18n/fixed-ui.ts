@@ -807,6 +807,7 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Translate selected text', 'Dịch văn bản đã chọn'],
   ['Suggested word · click to look up', 'Từ gợi ý · bấm để tra'],
   ['Close lookup', 'Đóng tra cứu'],
+  ['Definitions · Google Translate', 'Định nghĩa · Google Translate'],
   ['Definitions · Free Dictionary API', 'Định nghĩa · Free Dictionary API'],
   ['Play pronunciation', 'Phát âm'],
   ['Drag to move this card', 'Kéo để di chuyển thẻ'],

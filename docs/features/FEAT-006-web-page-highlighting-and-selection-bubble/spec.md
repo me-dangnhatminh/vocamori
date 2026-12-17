@@ -71,6 +71,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 ## 9. Business Rules
 
 - **`BR-SITE-001`** applies the [domain matching rule](../../product/requirements.md#captions-and-site-access) through `siteAllowed` before running page tools.
+- Caption clicks can open the shared word card for a saved phrase or single word using the overlay’s supported language pair. Site restrictions still apply.
 - **Selection translation.** [The preference pair](../FEAT-007-user-preferences-and-learning-overview/spec.md#9-business-rules) defaults to manual. Smart offers a button for individual words and opens phrases and passages directly. Instant also opens words. Alt+Shift+T explicitly looks up a selection. Key navigation settles for 300 ms. Selection lookup stays inactive until settings load. Site changes dismiss cards and clear pending actions. The website setting includes caption word cards, independently of video caption playback.
   - The shared classifier recognizes a single letter-based token, short contiguous phrases up to six words, and passages. A clause indicator, sentence punctuation or more than 100 characters takes the passage path for multiword selections. Phrase matching uses a finite set of English and Vietnamese expressions and inflections. A phrase guide provides one usage example. Unknown short phrases still support translation, speech and Deck saving.
   - The word card groups its save control with the destination Deck picker. A saved word's picker displays its saved Deck when all matching entries share one, or indicates multiple Decks otherwise. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner. An open move picker is dismissed before a delete picker opens, and vice versa.
@@ -140,6 +141,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **`AC-006-15`** From a selected term the learner can extend to either side, a phrase, a sentence or a paragraph and step back. Never include an editor or exceed the existing selection limit.
 - **`AC-006-16`** A brief pointer crossing triggers no lookup. After 300 ms hover prefers a unique local translation and yields to an open reading card. Repeated audio controls stop playback.
 - **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and the Popup can erase them. History and notes are partitioned by account, with no cross-page list in content scripts. Two pages sharing a path and differing in their query have independent lookups, notes and erasure. Changing accounts clears the previous card and hover text.
+- **`AC-006-18`** The shared word card shows available IPA beside the speaker and an explicit missing state for English words. Page Undo is limited to the origin tab. A reload in that tab recovers the remaining time.
 
 ## 15. Related API/Data Contracts
 
@@ -179,6 +181,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - A controlled Chrome for Testing 157 reader at 375 px verified the linked “put off” hover, Tab through compact controls, Enter on Details, Escape and a Deck change from Travel to My words with ArrowUp. In the offline guest fixture only the selected record changed in local storage. A query change and a simulated account transition removed the corresponding open cards.
 
 ## 19. Known Gaps
+
+The speaker can still use text-to-speech for a word without IPA.
 
 - Phrase boundaries and grammar notes are heuristic. The bilingual example list is intentionally limited. Translation quality and context use depend on the configured provider. A selection covering almost the entire viewport may still overlap the card.
 

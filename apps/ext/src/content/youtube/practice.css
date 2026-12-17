@@ -82,6 +82,7 @@
   color: #fecaca;
 }
 .turn-status {
+  min-height: 1lh;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -252,11 +253,17 @@
 }
 
 .speaking > .cue-orig {
+  min-height: 2lh;
+  max-height: 5lh;
+  overflow: auto;
   font-size: 20px;
   line-height: 1.45;
   font-weight: 600;
 }
 .speaking .model-translation {
+  min-height: 2lh;
+  max-height: 4lh;
+  overflow: auto;
   font-size: 15px;
   margin-top: -8px;
 }

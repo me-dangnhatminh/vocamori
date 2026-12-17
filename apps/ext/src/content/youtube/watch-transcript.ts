@@ -54,7 +54,7 @@ export function parseSegments(rows: Iterable<HTMLElement>, duration: number) {
   return lines;
 }
 
-function firstAfter(lines: TranscriptLine[], time: number) {
+export function firstAfter(lines: TranscriptLine[], time: number) {
   let low = 0,
     high = lines.length;
   while (low < high) {
@@ -72,7 +72,7 @@ export function adjacentLine(lines: TranscriptLine[], time: number, direction: 1
   return previous && time < previous.end ? lines[next - 2] : previous;
 }
 
-export function lineAt(lines: TranscriptLine[], time: number) {
+export function lineAt<T extends TranscriptLine>(lines: T[], time: number) {
   const line = lines[firstAfter(lines, time) - 1];
   return line && time < line.end ? line : undefined;
 }

@@ -75,3 +75,12 @@ test('a measured reading card avoids the selected line and respects the viewport
   const side = selectionPosition({ left: 10, width: 100, top: 86, bottom: 116 }, card, { width: 600, height: 236 });
   assert.equal(side.left, 119);
 });
+
+test('caption cards prefer the upper gap even when the lower gap also fits', () => {
+  const band = { left: 380, width: 44, top: 450, bottom: 590 };
+  for (const height of [140, 203, 420]) {
+    const card = selectionPosition(band, { width: 352, height }, { width: 1360, height: 1100 }, true);
+    assert.equal(card.left, 226);
+    assert.equal(card.top + height, 441);
+  }
+});

@@ -1,10 +1,12 @@
-import { errorMessage, isRecord, type DataRecord } from '@vocamori/shared';
+import { isSupportedLanguageCode, errorMessage, isRecord, type DataRecord } from '@vocamori/shared';
 import { createAuthService } from '../features/auth/background';
 import { handleStudioBridge } from '../features/learning-center/studio-bridge';
 import { handlePreferenceSync, syncPreferences } from '../features/preferences/background';
 import { createTranslationService } from '../features/translation/background';
 import { handleReading } from '../features/translation/learning-worker';
 import {
+  captionVocabulary,
+  clearCaptionVocabulary,
   broadcastHighlights,
   fetchAllWordsFromApi,
   getWordLookupCount,
@@ -59,7 +61,7 @@ function openCaptionWord(message: DataRecord, sender: ChromeMessageSender, respo
   if (
     !sender.tab?.url?.startsWith('https://www.youtube.com/') ||
     !Number.isInteger(sender.tab.id) ||
-    !/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word) ||
+    !/^\p{L}[\p{L}\p{M}'’\-]*(?: \p{L}[\p{L}\p{M}'’\-]*)*$/u.test(word) ||
     word.length > 100 ||
     !isRecord(rect) ||
     ![rect.left, rect.top, rect.bottom, rect.width].every(
@@ -69,7 +71,11 @@ function openCaptionWord(message: DataRecord, sender: ChromeMessageSender, respo
     respond({ error: 'Invalid caption word' });
     return;
   }
-  relayTabMessage(sender.tab.id!, { type: 'open-word-card', word, context, rect }, (response) => {
+  const pair =
+    isSupportedLanguageCode(message.sourceLanguage) && isSupportedLanguageCode(message.language)
+      ? { sourceLanguage: message.sourceLanguage, language: message.language }
+      : {};
+  relayTabMessage(sender.tab.id!, { type: 'open-word-card', word, context, rect, ...pair }, (response) => {
     respond(response === null ? { error: 'Word card unavailable. Reload this page.' } : (response ?? { ok: true }));
   });
   return true;
@@ -84,8 +90,10 @@ export function startBackground() {
     if (area !== 'local' || !changes.session) return;
     const { oldValue, newValue } = changes.session;
     const owner = (value: unknown) => (isRecord(value) ? value.userId : undefined);
-    if (owner(oldValue) !== owner(newValue))
+    if (owner(oldValue) !== owner(newValue)) {
+      clearCaptionVocabulary();
       broadcastTabMessage({ url: ['http://*/*', 'https://*/*'] }, { type: 'reading-account-changed' });
+    }
   });
 
   const translation = createTranslationService();
@@ -141,6 +149,8 @@ export function startBackground() {
     switch (message.type) {
       case 'reading-tools':
         return reply(handleReading(message, sender));
+      case 'get-caption-terms':
+        return reply(captionVocabulary(message, sender));
       case 'get-highlight-words':
         return reply(highlightVocabulary(sender));
       case 'translate-selection':

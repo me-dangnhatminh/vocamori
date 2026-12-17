@@ -2,7 +2,9 @@ import { API_BASE_URL } from '../../platform/api';
 import { isExtensionPanel, isWebPage } from '../../platform/messaging/sender';
 import { broadcastTabMessage } from '../../platform/messaging';
 import { apiRequest } from '../auth/session';
+import { checkLookupSite } from '../translation/selection-requests';
 import {
+  isSupportedLanguageCode,
   canUndo,
   computeSm2Review,
   parseReviewSchedule,
@@ -731,7 +733,12 @@ function uniqueTerms(groups: string[][]): string[] {
   return [...unique.values()];
 }
 
-async function visibleTerms(terms: string[], pending: SavedWord[], ownerId: string | null): Promise<string[]> {
+async function visibleTerms(
+  terms: string[],
+  pending: SavedWord[],
+  ownerId: string | null,
+  scope?: { target: string; local: SavedWord[] },
+): Promise<string[]> {
   const { pendingDeletions = [] } = await readLocal<{ pendingDeletions?: PendingDeletion[] }>({
     [STORAGE_KEYS.pendingDeletions]: [],
   });
@@ -743,22 +750,29 @@ async function visibleTerms(terms: string[], pending: SavedWord[], ownerId: stri
     pendingUndoDeletions?: PendingUndoDeletion[];
     wordCache?: WordCache;
     session?: Session;
-  }>([STORAGE_KEYS.pendingUndoDeletions, STORAGE_KEYS.wordCache, STORAGE_KEYS.session]);
+  }>([STORAGE_KEYS.pendingUndoDeletions, ...(scope ? [] : [STORAGE_KEYS.wordCache]), STORAGE_KEYS.session]);
   if ((session?.userId || null) !== ownerId) return [];
-  const known = [...pending, ...(wordCache?.userId === ownerId ? wordCache.words : [])];
+  const known = [...pending, ...(scope?.local ?? (wordCache?.userId === ownerId ? wordCache.words : []))];
+  const latestSave = new Map<string, number>();
+  const latestRemoval = new Map<string, number>();
+  const matches = (item: PendingDeletion | PendingUndoDeletion) =>
+    item.ownerId === ownerId && (!scope || !item.targetLanguage || item.targetLanguage === scope.target);
+  for (const item of pending) {
+    const key = item.word.toLocaleLowerCase();
+    latestSave.set(key, Math.max(latestSave.get(key) ?? 0, item.savedAt || 0));
+  }
+  for (const item of pendingDeletions.filter(matches)) {
+    const key = item.word.toLocaleLowerCase();
+    latestRemoval.set(key, Math.max(latestRemoval.get(key) ?? 0, item.deletedAt));
+  }
+  const staged = pendingUndoDeletions.filter(matches);
   return uniqueTerms([terms, pending.map((item) => item.word)]).filter((term) => {
     const key = term.toLocaleLowerCase();
-    const undo = pendingUndoDeletions.filter(
-      (item) => item.ownerId === ownerId && item.word.toLocaleLowerCase() === key,
-    );
-    if (undo.length && !hasRemainingWord(known, undo, key)) return false;
-    const latestSave = Math.max(
-      0,
-      ...pending.filter((item) => item.word.toLocaleLowerCase() === key).map((item) => item.savedAt),
-    );
-    return !pendingDeletions.some(
-      (item) => item.ownerId === ownerId && item.word.toLocaleLowerCase() === key && item.deletedAt >= latestSave,
-    );
+    if (staged.length) {
+      const undo = staged.filter((item) => item.word.toLocaleLowerCase() === key);
+      if (undo.length && !hasRemainingWord(known, undo, key)) return false;
+    }
+    return !latestRemoval.has(key) || latestRemoval.get(key)! < (latestSave.get(key) ?? 0);
   });
 }
 
@@ -792,6 +806,66 @@ async function remoteTerms(userId: string): Promise<string[]> {
   } finally {
     if (activeTermsRequest === request) activeTermsRequest = null;
   }
+}
+
+// A scoped spelling snapshot is shared across YouTube tabs. Reconcile the
+// local edit queue on each notification without reloading the remote library.
+let captionSnapshot: { key: string; until: number; groups: Promise<string[][]> } | undefined;
+export function clearCaptionVocabulary() {
+  captionSnapshot = undefined;
+}
+export async function captionVocabulary(message: DataRecord, sender: ChromeMessageSender) {
+  const { sourceLanguage, targetLanguage } = message;
+  if (
+    !sender.tab?.url?.startsWith('https://www.youtube.com/watch?') ||
+    sender.frameId ||
+    !isSupportedLanguageCode(sourceLanguage) ||
+    !isSupportedLanguageCode(targetLanguage)
+  )
+    throw new Error('Unsupported page');
+  await checkLookupSite(sender);
+  const owner = (await readLocal(STORAGE_KEYS.session)).session?.userId ?? null;
+  const matches = (item: SavedWord) =>
+    (item.sourceLanguage || 'en') === sourceLanguage && (item.targetLanguage || 'vi') === targetLanguage;
+  let remote: string[][] = [];
+  if (owner) {
+    const key = JSON.stringify([owner, sourceLanguage, targetLanguage]);
+    if (captionSnapshot?.key !== key || captionSnapshot.until <= Date.now()) {
+      const path =
+        '/api/words?view=caption-terms&sourceLanguage=' +
+        encodeURIComponent(sourceLanguage) +
+        '&targetLanguage=' +
+        encodeURIComponent(targetLanguage);
+      const groups = apiRequest<DataRecord>(path, {}, true, undefined, owner).then((data) => {
+        if (!Array.isArray(data.groups)) throw new Error('Invalid caption terms');
+        return data.groups.filter(
+          (group): group is string[] =>
+            Array.isArray(group) && group.length > 0 && group.every((w) => typeof w === 'string'),
+        );
+      });
+      captionSnapshot = { key, until: Date.now() + 300000, groups };
+    }
+    const snapshot = captionSnapshot;
+    try {
+      remote = await snapshot.groups;
+    } catch {
+      if (captionSnapshot === snapshot) captionSnapshot = undefined;
+    }
+  }
+  const { session, wordCache } = await readLocal([STORAGE_KEYS.session, STORAGE_KEYS.wordCache]);
+  if ((session?.userId ?? null) !== owner) return { groups: [] };
+  const local =
+    owner && wordCache?.userId === owner && Array.isArray(wordCache.words) ? wordCache.words.filter(matches) : [];
+  const pending = (await pendingWords(owner)).filter(matches);
+  const words = await visibleTerms([...remote.map((group) => group[0]!), ...local.map((w) => w.word)], pending, owner, {
+    target: targetLanguage,
+    local,
+  });
+  const visible = new Set(words.map((w) => w.toLowerCase()));
+  const groups = remote.filter((group) => visible.has(group[0]!.toLowerCase()));
+  const indexed = new Set(groups.map((group) => group[0]!.toLowerCase()));
+  for (const word of words) if (!indexed.has(word.toLowerCase())) groups.push([word]);
+  return { groups };
 }
 
 export async function highlightVocabulary(sender: Sender): Promise<{ words: string[] }> {
@@ -851,6 +925,7 @@ async function updateWordCache(
     STORAGE_KEYS.wordCache,
   ]);
   if (!session || (expectedOwner && session.userId !== expectedOwner)) return;
+  if (action === 'remove') clearCaptionVocabulary();
   const words = wordCache?.userId === session.userId && Array.isArray(wordCache.words) ? wordCache.words : [];
   const key = word.toLocaleLowerCase();
   const matches = (item: SavedWord) =>
@@ -1153,6 +1228,7 @@ export async function handleVocabulary(message: Message, sender: Sender, expecte
         const current = byId.get(item.id);
         return !current || current.word !== item.word || wordIdentity(current) !== wordIdentity(item);
       });
+      if (removed) clearCaptionVocabulary();
       const terms =
         previous?.terms && !removed ? uniqueTerms([previous.terms, words.map((item) => item.word)]) : undefined;
       await writeLocal({

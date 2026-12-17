@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { resolve } from 'node:path';
+import { buildSync } from 'esbuild';
+import { segmentCaptionTokens, sanitizePreferenceSettings } from '@vocamori/shared';
+import { captionIndex } from '../src/content/youtube/word-index.ts';
+import {
+  createTranslationBuffer,
+  withNeighbors,
+  type CaptionRequest,
+} from '../src/content/youtube/translation-buffer.ts';
+
+const base: CaptionRequest = { source: 'line 0', sourceLanguage: 'en', language: 'vi', engine: 'google' };
+const lines = Array.from({ length: 20 }, (_, i) => ({ source: 'line ' + i, time: i * 3, end: i * 3 + 3 }));
+test('timed translations share in-flight work, prioritize the foreground and discard stale work on seek', () => {
+  const sent: string[] = [];
+  const pending = new Map<string, (response: any) => void>();
+  const buffer = createTranslationBuffer((request, done) => {
+    sent.push(request.source);
+    pending.set(request.source, done);
+  });
+  const shown: string[] = [];
+  const display = (response) => shown.push(response.translation);
+  buffer.prepare(lines, 0, 0, 1, base);
+  assert.deepEqual(sent, ['line 1', 'line 2']);
+  buffer.present({ ...base, source: 'line 1' }, display);
+  pending.get('line 2')!({ translation: 'second' });
+  assert.deepEqual(shown, []);
+  pending.get('line 1')!({ translation: 'first' });
+  buffer.present({ ...base, source: 'line 1' }, display);
+  assert.deepEqual(shown, ['first', 'first']);
+  assert.equal(sent.length, 2);
+  buffer.prepare(lines, 2, 6, 1, base);
+  buffer.interrupt();
+  buffer.present({ ...base, source: 'line 17' }, display);
+  pending.get('line 3')!({ translation: 'late' });
+  assert.equal(sent.at(-1), 'line 17');
+  buffer.reset();
+  pending.get('line 17')!({ translation: 'old video' });
+  assert.deepEqual(shown, ['first', 'first']);
+});
+test('ahead window follows playback rate, stops on failure and bounds context for SiliconFlow', () => {
+  const sent: string[] = [];
+  const buffer = createTranslationBuffer((request, done) => {
+    sent.push(request.source);
+    done({ translation: 'ok' });
+  });
+  buffer.prepare(lines, 0, 0, 1, base);
+  assert.equal(sent.length, 5);
+  buffer.prepare(lines, 0, 0, 2, base);
+  assert.equal(sent.length, 10);
+  let failed = 0;
+  const broken = createTranslationBuffer((_, done) => {
+    failed++;
+    done({ error: 'quota' });
+  });
+  broken.prepare(lines, 0, 0, 1, base);
+  broken.prepare(lines, 1, 3, 1, base);
+  assert.equal(failed, 1);
+  broken.present(base, () => {});
+  assert.equal(failed, 2);
+  assert.equal(withNeighbors(base, lines, 1).context, undefined);
+  assert.equal(
+    withNeighbors({ ...base, engine: 'siliconflow', source: 'line 1' }, lines, 1).context,
+    'line 0 line 1 line 2',
+  );
+});
+test('saved terms match whole words, opt-in variants and the longest contiguous phrase in a 10k library', () => {
+  const groups = Array.from({ length: 10000 }, (_, i) => ['sample' + String.fromCodePoint(0x4e00 + i)]);
+  groups.push(['run', 'ran'], ['out of'], ['out of time'], ['it’s']);
+  const tokens = segmentCaptionTokens("RAN out of time, running out, of it's", 'en');
+  const matches = captionIndex(groups, 'en', true, true)(tokens);
+  assert.deepEqual([...matches.values()], ['RAN', 'out of time', 'out of time', 'out of time', "it's"]);
+  assert.deepEqual([...captionIndex(groups.slice(-4), 'en', false, false)(tokens).values()], ["it's"]);
+  const cjk = segmentCaptionTokens('日本語', 'ja');
+  assert.equal(captionIndex([['日本語']], 'ja', true, true)(cjk).size, cjk.filter((t) => t.isWord).length);
+});
+test('caption settings validate presets and reject unknown values', () => {
+  const fields = {
+    youtubeDisplay: 'listen',
+    youtubeHover: 'saved',
+    youtubePause: true,
+    youtubeHighlights: false,
+    youtubeForms: false,
+    youtubePhrases: true,
+    youtubeBuffer: true,
+  };
+  assert.deepEqual(sanitizePreferenceSettings(fields), fields);
+  assert.equal(sanitizePreferenceSettings({ youtubeDisplay: 'karaoke' }), null);
+  assert.equal(sanitizePreferenceSettings({ youtubeHover: true }), null);
+  assert.equal(sanitizePreferenceSettings({ youtubePause: 'false' }), null);
+});
+const bundle = buildSync({
+  stdin: {
+    contents: `import {createWordHover} from './word-hover';import {createTranslationBuffer} from './translation-buffer';Object.assign(globalThis,{createWordHover,createTranslationBuffer});`,
+    resolveDir: resolve(import.meta.dirname, '../src/content/youtube'),
+  },
+  bundle: true,
+  write: false,
+  platform: 'browser',
+}).outputFiles[0].text;
+function clock() {
+  const timers = new Map<number, { fn: () => void; at: number }>();
+  let now = 0,
+    id = 0;
+  const advance = (delta: number) => {
+    now += delta;
+    for (const [k, v] of timers)
+      if (v.at <= now) {
+        timers.delete(k);
+        v.fn();
+      }
+  };
+  const calls: any[] = [];
+  const world: any = {
+    chrome: {
+      runtime: {
+        sendMessage: (message, respond) => {
+          calls.push({ message, respond });
+        },
+      },
+    },
+    Date: { now: () => now },
+    setTimeout: (fn, delay) => {
+      timers.set(++id, { fn, at: now + delay });
+      return id;
+    },
+    clearTimeout: (k) => timers.delete(k),
+    document: { createElement: () => ({ append() {}, addEventListener() {} }) },
+  };
+  runInNewContext(bundle, world);
+  return { world, advance, calls };
+}
+test('rolling captions debounce incremental updates without indefinitely delaying speech', () => {
+  const { world, advance } = clock();
+  const sent: string[] = [];
+  const buffer = world.createTranslationBuffer((r, done) => {
+    sent.push(r.source);
+    done({ translation: 'ok' });
+  });
+  for (let i = 0; i < 7; i++) {
+    buffer.present({ ...base, source: lines[i].source }, () => {}, true);
+    advance(100);
+  }
+  assert.deepEqual(sent, ['line 6']);
+  buffer.present(base, () => {}, true);
+  buffer.interrupt();
+  advance(200);
+  assert.equal(sent.length, 1);
+});
+test('hover resumes only its own pause, ignores brief crossings and suppresses late quick lookups', () => {
+  const { world, advance, calls } = clock();
+  const video = {
+    paused: false,
+    pause() {
+      this.paused = true;
+    },
+    play() {
+      this.paused = false;
+    },
+  };
+  const hover = world.createWordHover(
+    {},
+    {
+      current: () => video,
+      options: () => ({ youtubePause: true, youtubeHover: 'saved' }),
+      pair: () => ({ sourceLanguage: 'en', targetLanguage: 'vi' }),
+    },
+  );
+  const enter = () => hover.enter({}, 'run', 'We run', true);
+  enter();
+  advance(260);
+  hover.leave();
+  advance(220);
+  assert.equal(video.paused, false);
+  assert.equal(calls.length, 0);
+  enter();
+  advance(300);
+  assert.equal(video.paused, true);
+  advance(100);
+  assert.equal(calls[0].message.action, 'offline');
+  hover.leave();
+  advance(190);
+  assert.equal(video.paused, true);
+  advance(10);
+  assert.equal(video.paused, false);
+  calls[0].respond({ result: { translation: 'late' } });
+  assert.equal(hover.tip.hidden, true);
+  video.pause();
+  enter();
+  advance(350);
+  hover.leave();
+  advance(200);
+  assert.equal(video.paused, true);
+  video.play();
+  enter();
+  advance(350);
+  hover.cancel();
+  advance(250);
+  assert.equal(video.paused, true);
+});

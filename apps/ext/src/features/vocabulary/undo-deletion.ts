@@ -194,6 +194,13 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender): P
         })),
     };
   }
+  // Chrome supplies the sender. Ignore any surface claimed in the payload.
+  const surface =
+    sender.url === chrome.runtime.getURL('popup.html')
+      ? 'popup'
+      : sender.url === chrome.runtime.getURL('vocabulary.html')
+        ? 'panel'
+        : 'tab:' + sender.tab?.id;
   let created = false;
   const result = await withSavedWordsMutation(async () => {
     const {
@@ -218,8 +225,9 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender): P
     const ownerId = session?.userId || null;
     if (message.type === 'list-pending-undo')
       return {
-        items: pendingUndoDeletions.filter((item) => item.ownerId === ownerId),
-        notices: undoDeletionNotices.filter((item) => item.ownerId === ownerId),
+        items: pendingUndoDeletions.filter((item) => item.ownerId === ownerId && (item.surface ?? 'panel') === surface),
+        // Long-lived sync failures stay in the library even if the source tab is gone.
+        notices: surface === 'panel' ? undoDeletionNotices.filter((item) => item.ownerId === ownerId) : [],
       };
     if (message.type === 'dismiss-undo-notice') {
       if (typeof message.id !== 'string') throw new Error('Invalid notice');
@@ -300,6 +308,7 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender): P
     const operation: PendingUndoDeletion = {
       id: crypto.randomUUID(),
       ownerId,
+      surface,
       word,
       ...(wordId ? { wordId } : {}),
       ...(targetLanguage ? { targetLanguage } : {}),

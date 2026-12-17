@@ -57,6 +57,8 @@
       "required": ["type", "word", "rect"],
       "properties": {
         "type": { "const": "open-caption-word" },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
         "word": { "type": "string", "minLength": 1, "maxLength": 100 },
         "context": { "type": "string", "maxLength": 2000 },
         "rect": {
@@ -72,6 +74,16 @@
       }
     },
     {
+      "title": "GetCaptionTermsMessage",
+      "type": "object",
+      "required": ["type", "sourceLanguage", "targetLanguage"],
+      "properties": {
+        "type": { "const": "get-caption-terms" },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" }
+      }
+    },
+    {
       "title": "GetHighlightWordsMessage",
       "type": "object",
       "required": ["type"],
@@ -81,6 +93,7 @@
     },
     {
       "title": "TranslateSelectionMessage",
+      "description": "The response includes dictionarySource equal to google for secondary English definitions.",
       "type": "object",
       "required": ["type", "text", "sourceLanguage", "language"],
       "properties": {
@@ -98,6 +111,7 @@
     },
     {
       "title": "LookupWordMessage",
+      "description": "The response includes dictionarySource equal to google for secondary English definitions.",
       "type": "object",
       "required": ["type", "word", "sourceLanguage", "language"],
       "properties": {
@@ -114,6 +128,7 @@
       "required": ["type", "source", "sourceLanguage", "language"],
       "properties": {
         "type": { "const": "translate-caption" },
+        "context": { "type": "string", "maxLength": 400 },
         "source": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "sourceLanguage": { "type": "string" },
         "language": { "type": "string" },
@@ -335,6 +350,7 @@
     },
     {
       "title": "ListPendingUndoMessage",
+      "description": "The worker returns current-owner items for the sender surface only (Popup, Side Panel or top-level tab). Persistent notices go to the Side Panel. No surface input is accepted as authority.",
       "type": "object",
       "required": ["type"],
       "properties": { "type": { "const": "list-pending-undo" } }
@@ -496,7 +512,9 @@
       "properties": {
         "type": {
           "enum": ["refresh-highlights", "reading-account-changed", "open-word-card", "get-page-vocabulary"]
-        }
+        },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" }
       }
     }
   ]

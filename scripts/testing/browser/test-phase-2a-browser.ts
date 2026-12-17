@@ -762,7 +762,7 @@ ${startupLog}`,
     const caption=${automaticRoot}.querySelector('.caption').getBoundingClientRect();
     const bar=document.querySelector('#movie_player .ytp-chrome-bottom').getBoundingClientRect();
     return [${trigger}.getAttribute('aria-expanded'),${automaticRoot}.activeElement?.classList.contains('player-learn'),
-      box.right<=player.right && box.top>=player.top && box.bottom<=bar.top,caption.right<=box.left,${menu}.scrollWidth<=${menu}.clientWidth];
+      box.right<=player.right && box.top>=player.top && box.bottom<=bar.top,box.bottom<=caption.top && Math.abs((caption.left+caption.right-player.left-player.right)/2)<2,${menu}.scrollWidth<=${menu}.clientWidth];
   })()`),
     ['true', true, true, true, true],
   );
@@ -1341,6 +1341,11 @@ ${startupLog}`,
   await pressKey(page, 'Enter', 13);
   await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.original').textContent==='Recovered speech'`));
   assert.equal(await page.evaluate(`${useTranscript}.getAttribute('aria-pressed')`), 'true');
+  assert.equal(await page.evaluate(`${lesson}.querySelector('.mode-watch').textContent`), 'Subtitles');
+  assert.deepEqual(
+    await page.evaluate(`[...${lesson}.querySelectorAll('.timeline .cue-orig')].map(line=>line.textContent)`),
+    ['Recovered speech', 'Next recovered line'],
+  );
   await page.evaluate(`(() => {
     const video=document.querySelector('#movie_player video');
     video.currentTime=47;
@@ -2018,11 +2023,16 @@ ${startupLog}`,
   );
   await studio.call('Page.reload');
   await waitFor(
-    () => studio.evaluate('!!document.querySelector(".rd-review-retry .primary:enabled")'),
+    () =>
+      studio.evaluate(`(() => {
+      const retry=document.querySelector(".rd-review-retry .primary:enabled");
+      if (!retry) return false;
+      retry.click();
+      return true;
+    })()`),
     12000,
     'unconfirmed rating after reload',
   );
-  await studio.evaluate('document.querySelector(".rd-review-retry .primary").click()');
   await waitFor(
     () => studio.evaluate('!document.querySelector(".rd-review-retry")'),
     10000,
@@ -2071,6 +2081,11 @@ ${startupLog}`,
   })()`),
     3500,
     'the word-card Undo action inside Shadow DOM',
+  );
+  assert.equal(
+    await popup.evaluate('document.querySelectorAll(".vocamori-undo-toast").length'),
+    0,
+    'Card Undo stays in the originating tab',
   );
   await pressKey(page, 'Enter', 13);
   await waitFor(() => page.evaluate(`!!${savedCardButton}`), 3500, 'word-card save state after Undo');
@@ -2320,6 +2335,12 @@ ${startupLog}`,
     3500,
     'the Side Panel Undo action',
   );
+  assert.equal(
+    await page.evaluate(`${bubbleHost}.querySelectorAll('.vocamori-undo-toast').length`),
+    0,
+    'Panel Undo must not reappear in the previously active web card',
+  );
+  assert.equal(await popup.evaluate('document.querySelectorAll(".vocamori-undo-toast").length'), 0);
   await panel.call('Page.bringToFront');
   await panel.evaluate('document.querySelector(".vocamori-undo-toast .vocamori-undo-btn").focus()');
   await pressKey(panel, 'Enter', 13);

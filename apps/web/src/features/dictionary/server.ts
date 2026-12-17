@@ -1,4 +1,4 @@
-import { deriveLemmaCandidates } from '@vocamori/shared';
+import { deriveLemmaCandidates, lookupEnglishEntry } from '@vocamori/shared';
 const ALLOWED_AUDIO_HOSTS = new Set(['api.dictionaryapi.dev', 'ssl.gstatic.com']);
 const WORD_PATTERN = /^\p{L}[\p{L}\p{M}'’\-]*$/u;
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
@@ -34,42 +34,30 @@ export async function handleDictionaryLookupRequest(request: Request): Promise<R
   try {
     const candidates = deriveLemmaCandidates(word);
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
-    let providerUnavailable = false;
-    for (const candidate of candidates) {
-      const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(candidate)}`, {
-        signal,
-      });
+    const primary = AbortSignal.any([signal, AbortSignal.timeout(3800)]);
+    const value = await lookupEnglishEntry(candidates, async (url, secondary) => {
+      const deadline = secondary ? signal : primary;
+      deadline.throwIfAborted();
+      const response = await fetch(url, { signal: deadline, redirect: 'error' });
       if (!response.ok) {
-        if (response.status !== 404) providerUnavailable = true;
         await response.body?.cancel();
-        continue;
+        if (response.status === 404) return null;
+        throw new Error('Dictionary unavailable');
       }
-      const data: unknown = await response.json();
-      const entry = Array.isArray(data) ? data[0] || null : null;
-      if (entry && typeof entry === 'object') {
-        const value = entry as Record<string, unknown>;
-        const phonetics = Array.isArray(value.phonetics)
-          ? value.phonetics.map((item) => {
-              if (!item || typeof item !== 'object') return item;
-              const phonetic = item as Record<string, unknown>;
-              if (typeof phonetic.audio !== 'string' || !phonetic.audio) return item;
-              const proxy = new URL('/api/dictionary/audio', request.url);
-              proxy.searchParams.set('url', phonetic.audio);
-              return { ...phonetic, audio: proxy.toString() };
-            })
-          : value.phonetics;
-        return Response.json({
-          entry: {
-            ...value,
-            phonetics,
-            surfaceWord: word,
-            lemma: typeof value.word === 'string' ? value.word : candidate,
-          },
-        });
-      }
-    }
-    if (providerUnavailable) return Response.json({ error: 'Dictionary unavailable' }, { status: 503 });
-    return Response.json({ entry: null });
+      return response.json();
+    });
+    if (!value) return Response.json({ entry: null });
+    const phonetics = Array.isArray(value.phonetics)
+      ? value.phonetics.map((item) => {
+          if (!item || typeof item !== 'object') return item;
+          const phonetic = item as Record<string, unknown>;
+          if (typeof phonetic.audio !== 'string' || !phonetic.audio) return item;
+          const proxy = new URL('/api/dictionary/audio', request.url);
+          proxy.searchParams.set('url', phonetic.audio);
+          return { ...phonetic, audio: proxy.toString() };
+        })
+      : value.phonetics;
+    return Response.json({ entry: { ...value, phonetics, surfaceWord: word } });
   } catch {
     return Response.json({ error: 'Dictionary unavailable' }, { status: 503 });
   }

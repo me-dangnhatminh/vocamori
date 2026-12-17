@@ -132,7 +132,18 @@ async function syncForOwner(
 }
 
 const WEB_CONTENT_PREFERENCES = new Set(['pronunciationAccent', 'knownWords']);
-const YOUTUBE_CONTENT_PREFERENCES = new Set(['subtitleMode', 'subtitleSpeed', 'autoPauseSubtitle']);
+const YOUTUBE_CONTENT_PREFERENCES = new Set([
+  'subtitleMode',
+  'subtitleSpeed',
+  'autoPauseSubtitle',
+  'youtubePause',
+  'youtubeHover',
+  'youtubeBuffer',
+  'youtubeHighlights',
+  'youtubeDisplay',
+  'youtubePhrases',
+  'youtubeForms',
+]);
 
 export async function handlePreferenceSync(
   message: DataRecord,

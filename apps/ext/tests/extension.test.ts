@@ -1333,7 +1333,11 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
     }),
   };
   const documentListeners: Record<string, any> = {};
+  const player = new Element();
+  player.contains = (node) => node === player;
   const document = {
+    fullscreenElement: null as Element | null,
+    getElementById: (id) => (id === 'vocamori-extension-root' ? { closest: () => player } : null),
     documentElement: root,
     body: paragraph,
     createRange: () => ({
@@ -1505,6 +1509,9 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   deferSelection = true;
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   assert.equal(deferredSelections.size, 1);
+  document.fullscreenElement = player;
+  documentListeners.fullscreenchange();
+  assert.equal(player.children.at(-1), host);
   receiveMessage(
     {
       type: 'open-word-card',
@@ -1519,6 +1526,10 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   deferSelection = false;
   assert.equal(bubble.classList.contains('open'), true, 'a queued page selection must not dismiss the caption lookup');
   assert.equal(bubble.querySelector('.hover-word').textContent, 'subtle');
+  document.fullscreenElement = null;
+  documentListeners.fullscreenchange();
+  assert.equal(root.children.at(-1), host);
+  assert.equal(bubble.classList.contains('open'), true);
 
   selectedText = 'subtle';
   documentListeners.mouseup({ composedPath: () => [paragraph] });
@@ -1929,6 +1940,10 @@ test('caption word opens the shared web card only for a valid YouTube tab', asyn
 test('web lookup keeps available US and UK pronunciation variants', async () => {
   let onMessage;
   runInNewContext(readExtension('background.js'), {
+    AbortSignal,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     chrome: {
       runtime: {
         onMessage: {

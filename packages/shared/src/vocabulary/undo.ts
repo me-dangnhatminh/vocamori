@@ -11,6 +11,8 @@ export type UndoDeletionKind = 'words' | 'sentences';
 
 /** The existing Chrome storage representation. */
 export interface PendingUndoDeletion extends UndoOperation {
+  /** Only for presenting the five-second action. Ownership remains account-scoped. */
+  surface?: string;
   ownerId: string | null;
   word: string;
   wordId?: string;

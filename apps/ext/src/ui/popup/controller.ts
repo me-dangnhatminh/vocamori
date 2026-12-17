@@ -15,6 +15,7 @@ import {
   libraryDecks,
   resolveSaveDeck,
   formatPhonetic,
+  selectPronunciation,
   isSelectableLanguageCode,
   resolveUiLanguage,
   t,
@@ -372,7 +373,14 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
         if (revision !== lookupRevision) return;
 
         const meaning = res.translation || query;
-        const phonetic = formatPhonetic(res.phonetic);
+        const ipa = formatPhonetic(selectPronunciation(res.pronunciations, accent)?.phonetic || res.phonetic);
+        const phonetic =
+          ipa ||
+          (lookupSourceLanguage === 'en' && /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(query)
+            ? uiLanguage === 'vi'
+              ? 'Chưa có IPA'
+              : 'IPA unavailable'
+            : '');
         const definitions = (res.definitions ?? []).filter((item) => item.definition).slice(0, 2);
         let decks: string[] | undefined;
         let deck: string = DEFAULT_DECK_NAME;

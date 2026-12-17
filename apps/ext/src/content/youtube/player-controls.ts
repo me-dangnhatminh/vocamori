@@ -1,4 +1,11 @@
-import { SUBTITLE_LANGUAGE_MODES, SUBTITLE_SPEED_OPTIONS, type SubtitleLanguageMode } from '@vocamori/shared';
+import {
+  YOUTUBE_DISPLAY,
+  YOUTUBE_HOVER,
+  type YoutubePreferences,
+  SUBTITLE_LANGUAGE_MODES,
+  SUBTITLE_SPEED_OPTIONS,
+  type SubtitleLanguageMode,
+} from '@vocamori/shared';
 import { markPaths } from '@vocamori/ui/assets/mark.ts';
 
 const mark = encodeURIComponent(
@@ -22,6 +29,7 @@ export const playerButtonStyle = `
 
 type Source = 'auto' | 'cc' | 'transcript';
 interface MenuState {
+  youtube: YoutubePreferences;
   vi: boolean;
   visible: boolean;
   lesson: boolean;
@@ -51,6 +59,9 @@ interface Actions {
   save: () => void;
   source: (value: Source) => void;
   language: (value: string) => void;
+  youtube: (
+    patch: Partial<YoutubePreferences> & { subtitleMode?: SubtitleLanguageMode; autoPauseSubtitle?: boolean },
+  ) => void;
   mode: (value: SubtitleLanguageMode) => void;
   rate: (value: number) => void;
   pause: () => void;
@@ -99,7 +110,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       return opt;
     });
     label.append(text, select);
-    (id === 'mode' ? settings : advanced).append(label);
+    (id === 'mode' || id === 'preset' ? settings : advanced).append(label);
     select.addEventListener('change', (event) => {
       const value = values.find((item) => item === select.value);
       if (!event.isTrusted || !value || !actions.available()) return;
@@ -145,11 +156,53 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     'replay',
   );
   const save = button('player-save', actions.save, 'save');
+  const preset = setting('preset', ['watch', 'study', 'listen', 'custom'] as const, (value) => {
+    if (value === 'custom') {
+      advanced.open = true;
+      return;
+    }
+    const study = value === 'study',
+      listening = value === 'listen';
+    actions.youtube({
+      subtitleMode: 'bilingual',
+      autoPauseSubtitle: false,
+      youtubeDisplay: listening ? 'listen' : 'full',
+      youtubeHover: listening ? 'off' : study ? 'all' : 'saved',
+      youtubePause: study,
+      youtubeHighlights: !listening,
+      youtubeBuffer: true,
+      youtubeForms: true,
+      youtubePhrases: true,
+    });
+  });
   const language = setting('language', ['en', 'vi'] as const, actions.language);
   const source = setting('source', ['auto', 'cc', 'transcript'] as const, actions.source);
   const mode = setting('mode', SUBTITLE_LANGUAGE_MODES, actions.mode);
   const speeds = SUBTITLE_SPEED_OPTIONS.map(String);
   const speed = setting('speed', speeds, (value) => actions.rate(Number(value)));
+  const flow = setting('flow', YOUTUBE_DISPLAY, (youtubeDisplay) => actions.youtube({ youtubeDisplay }));
+  const hover = setting('hover', YOUTUBE_HOVER, (youtubeHover) => actions.youtube({ youtubeHover }));
+  function toggle(
+    key: 'youtubePause' | 'youtubeHighlights' | 'youtubeBuffer' | 'youtubeForms' | 'youtubePhrases',
+    en: string,
+    vi: string,
+  ) {
+    const row = setting(key, ['on', 'off'] as const, (value) => actions.youtube({ [key]: value === 'on' }));
+    return (s: MenuState) =>
+      row(
+        s.vi ? vi : en,
+        s.youtube[key] ? 'on' : 'off',
+        { on: s.vi ? 'Bật' : 'On', off: s.vi ? 'Tắt' : 'Off' },
+        s.practicing,
+      );
+  }
+  const toggles = [
+    toggle('youtubePause', 'Pause on hover', 'Dừng khi rê chuột'),
+    toggle('youtubeHighlights', 'Mark saved words', 'Đánh dấu từ đã lưu'),
+    toggle('youtubeForms', 'Include word forms', 'Cả biến thể từ'),
+    toggle('youtubePhrases', 'Include phrases', 'Cả cụm từ'),
+    toggle('youtubeBuffer', 'Translate ahead', 'Dịch trước'),
+  ];
   const rates = Object.fromEntries(speeds.map((value) => [value, value + '×']));
   const previousLine = button('player-prev', () => actions.neighbor(-1), 'prev');
   const nextLine = button('player-next', () => actions.neighbor(1), 'next');
@@ -201,7 +254,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     previousLine.hidden = nextLine.hidden = !s.lesson || s.practicing;
     previousLine.title = vi ? 'Câu trước (A)' : 'Previous line (A)';
     nextLine.title = vi ? 'Câu sau (D)' : 'Next line (D)';
-    summary.textContent = vi ? 'Ngôn ngữ và phát lại' : 'Language and playback';
+    summary.textContent = vi ? 'Phụ đề và phát lại' : 'Captions and playback';
     for (const item of [replay, save, previousLine, nextLine]) item.setAttribute('aria-label', item.title);
     replay.disabled = !s.hasCue;
     save.disabled = !s.hasCue || s.saved || s.saving;
@@ -237,6 +290,49 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       multilingual: vi ? 'Đa ngôn ngữ' : 'Multilingual',
       blur: vi ? 'Làm mờ bản dịch' : 'Blur translation',
     });
+    const y = s.youtube;
+    const defaults = s.mode === 'bilingual' && !s.pause && y.youtubeBuffer && y.youtubeForms && y.youtubePhrases;
+    const choice = !defaults
+      ? 'custom'
+      : y.youtubeDisplay === 'full' && y.youtubeHighlights && y.youtubePause && y.youtubeHover === 'all'
+        ? 'study'
+        : y.youtubeDisplay === 'full' && y.youtubeHighlights && !y.youtubePause && y.youtubeHover === 'saved'
+          ? 'watch'
+          : y.youtubeDisplay === 'listen' && !y.youtubeHighlights && !y.youtubePause && y.youtubeHover === 'off'
+            ? 'listen'
+            : 'custom';
+    preset(
+      vi ? 'Chế độ' : 'Preset',
+      choice,
+      {
+        watch: vi ? 'Xem' : 'Watch',
+        study: vi ? 'Học' : 'Study',
+        listen: vi ? 'Luyện nghe' : 'Listen',
+        custom: vi ? 'Tùy chỉnh' : 'Custom',
+      },
+      s.practicing,
+    );
+    flow(
+      vi ? 'Dòng gốc' : 'Original line',
+      y.youtubeDisplay,
+      {
+        full: vi ? 'Trọn câu' : 'Full line',
+        progressive: vi ? 'Hiện dần (ước tính)' : 'Gradual (estimated)',
+        listen: vi ? 'Ẩn đến khi nhấn' : 'Tap to reveal',
+      },
+      s.practicing || s.mode === 'target',
+    );
+    hover(
+      vi ? 'Tra khi rê chuột' : 'Quick lookup',
+      y.youtubeHover,
+      {
+        off: vi ? 'Chỉ khi nhấp' : 'Click only',
+        saved: vi ? 'Từ đã lưu' : 'Saved words',
+        all: vi ? 'Mọi từ' : 'All words',
+      },
+      s.practicing,
+    );
+    toggles.forEach((row) => row(s));
     speed(vi ? 'Tốc độ phát' : 'Playback speed', String(s.rate), rates);
     pause.setAttribute('aria-checked', String(s.pause));
     pause.textContent = vi ? 'Tự dừng sau mỗi câu' : 'Pause after each line';
@@ -270,13 +366,13 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
     trigger = undefined;
   }
   function toggle() {
-    if (!actions.available() || !trigger) return;
+    if (!actions.available()) return;
     if (popup && !popup.menu.hidden) return close(true);
     popup ??= buildMenu(root, actions, () => close(true));
     const { menu } = popup;
     popup.refresh();
     menu.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
+    trigger?.setAttribute('aria-expanded', 'true');
     events = new AbortController();
     const options = { capture: true, signal: events.signal };
     function outside(event: Event) {
@@ -299,7 +395,10 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
     popup.focus();
   }
   function refresh() {
-    if (!trigger) return;
+    if (!trigger) {
+      if (popup && !popup.menu.hidden) popup.refresh();
+      return;
+    }
     const { vi, visible } = actions.triggerState();
     const title = vi ? 'VocaMori · Học và cài đặt' : 'VocaMori · Learn and settings';
     if (trigger.title !== title) {
@@ -320,7 +419,7 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
       controls.querySelectorAll('.ytp-button.vocamori-control').forEach((copy) => copy.remove());
     }
     if (!controls || !anchor?.parentElement || bounds.width < 600 || bounds.height < 230) {
-      detach();
+      if (trigger) detach();
       return false;
     }
     if (!trigger) {
@@ -347,6 +446,7 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
   }
   return {
     mount,
+    toggle,
     detach,
     refresh,
     focus: () => trigger?.focus({ preventScroll: true }),

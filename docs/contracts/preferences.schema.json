@@ -76,6 +76,13 @@
       "type": "string",
       "enum": ["sm", "md", "lg"]
     },
+    "youtubeDisplay": { "type": "string", "enum": ["full", "progressive", "listen"] },
+    "youtubeHover": { "type": "string", "enum": ["off", "saved", "all"] },
+    "youtubePause": { "type": "boolean" },
+    "youtubeBuffer": { "type": "boolean" },
+    "youtubeHighlights": { "type": "boolean" },
+    "youtubePhrases": { "type": "boolean" },
+    "youtubeForms": { "type": "boolean" },
     "autoPauseSubtitle": { "type": "boolean" },
     "bilingualParagraphMode": { "type": "boolean" },
     "recallSettings": {

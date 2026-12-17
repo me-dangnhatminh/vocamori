@@ -357,10 +357,10 @@
 .player-menu {
   position: absolute;
   right: 14px;
-  bottom: var(--vocamori-bottom-clearance, 72px);
+  top: 12px;
   z-index: 5;
   width: min(306px, calc(100% - 28px));
-  max-height: calc(100% - var(--vocamori-bottom-clearance, 72px) - 14px);
+  max-height: max(48px, calc(100% - var(--vocamori-menu-inset, 156px) - 12px));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -461,23 +461,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Reserve the space occupied by the menu while reading the current line. */
-:host(:not([data-split='true'])) .caption:has(~ .player-menu:not([hidden])),
-:host(:not([data-split='true'])) .hud:has(~ .player-menu:not([hidden])) {
-  max-width: min(980px, calc(100% - 324px));
-  margin-inline: 0 324px;
-}
-:host(:not([data-split='true'])) .caption:has(~ .player-menu:not([hidden])) {
-  max-height: min(58%, calc(100% - var(--vocamori-bottom-clearance, 72px) - 60px));
-}
-@container (max-width:840px) {
-  .caption:has(~ .player-menu:not([hidden])) {
-    padding: 6px 10px;
-    font-size: 16px !important;
-  }
-  .caption:has(~ .player-menu:not([hidden])) .translation {
-    font-size: 14px !important;
-  }
+:host([data-split='true']) .player-menu {
+  max-height: calc(100% - var(--vocamori-bottom-clearance) - 16px);
 }
 
 .player-advanced summary {
@@ -498,4 +483,53 @@
 }
 .player-menu-shortcuts:has(.player-prev:not([hidden])) .player-learn {
   padding-inline: 4px;
+}
+
+.word.saved {
+  text-decoration: underline 2px #48dfba;
+  text-underline-offset: 4px;
+}
+.word.spoken:not(:hover) {
+  color: #093e32;
+  background: #bcf49c;
+  text-shadow: none;
+}
+.original .unspoken {
+  visibility: hidden;
+}
+.caption.waiting-words .translation {
+  visibility: hidden;
+}
+.caption-lookup {
+  position: absolute;
+  z-index: 6;
+  pointer-events: auto;
+  display: grid;
+  gap: 6px;
+  width: max-content;
+  max-width: min(320px, 95%);
+  max-height: 46%;
+  overflow: auto;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--color-study-surface);
+  border: 1px solid var(--color-study-line-strong);
+  border-radius: 13px;
+  padding: 12px 15px;
+  box-shadow: 0 6px 24px #0006;
+  color: var(--color-study-text);
+  font: 500 15px/1.4 var(--font-fallback);
+}
+.caption-lookup strong {
+  color: #a6ed8a;
+}
+.caption-lookup button,
+.original .listen-reveal {
+  color: #adf5e0;
+  font: 600 14px/1.5 var(--font-fallback);
+  border: 0;
+  background: #48dfba20;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 5px 12px;
 }
