@@ -230,6 +230,6 @@ sequenceDiagram
    - Validates `apps/ext/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `artifacts/vocamori-extension.zip`.
 3. **Web Prebuild & Vercel Deployment (`bun run build:web`)**:
    - `apps/web/package.json` defines `"prebuild": "bun scripts/package-web-extension.ts"`.
-   - The Web `prebuild` writes `artifacts/vocamori-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/vocamori-extension.zip`.
+   - The [origin selector](../../apps/web/scripts/extension-origin.ts) isolates Preview ZIPs from Production. See the [branch mapping](../operations/runbook.md#4-packaging--production-deployment-vercel--supabase). The Web `prebuild` writes `artifacts/vocamori-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/vocamori-extension.zip`.
    - Release packaging rejects non-HTTPS origins in every environment. A separate `--dev` archive supports localhost; Vercel builds still reject it.
    - The Chrome manifest carries a numeric update version and a user-visible product version. Packaging checks both against the Extension package. See [release numbers](../operations/runbook.md#release-numbers).

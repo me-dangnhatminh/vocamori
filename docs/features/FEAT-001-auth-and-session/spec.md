@@ -124,7 +124,7 @@ Allow learners to use VocaMori anonymously on local browser storage and seamless
 
 - **`AC-001-09` (`observed`)**: **Given** Redis is unconfigured and one IP makes 30 session requests in an instance's 60-second window, **When** the same instance receives another, **Then** it returns HTTP `429` with `Retry-After`; another IP and a new window have independent allowance.
 
-- **`AC-001-11` (`observed`)** Given the public landing page, when a learner downloads the Extension, then the Web page and the packaged Extension identify themselves as VocaMori and use the same logo (`REQ-NFR-004`). The [download](../../contracts/openapi.yaml) is available at `/vocamori-extension.zip`. Earlier download links redirect to that path.
+- **`AC-001-11` (`observed`)** Given the public landing page, when a learner downloads the Extension, then the Web page and the packaged Extension identify themselves as VocaMori and use the same logo (`REQ-NFR-004`). The [download](../../contracts/openapi.yaml) is available at `/vocamori-extension.zip`. Earlier download links redirect to that path. Given a Preview build, when the archive is generated, then it targets the [matching preview origin](../../operations/runbook.md#4-packaging--production-deployment-vercel--supabase) even if a production override exists.
 
 ## 15. Related API/Data Contracts
 

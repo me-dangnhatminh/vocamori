@@ -176,17 +176,23 @@ The committed files in [`supabase/migrations/`](../../supabase/migrations/) defi
 
 ## 4. Packaging & Production Deployment (Vercel + Supabase)
 
-Use the [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) for web deployments and the [Supabase GitHub integration](https://supabase.com/docs/guides/deployment/branching/github-integration) for schema deployment. [`vercel.json`](../../apps/web/vercel.json) owns the build command and HTTP headers. [`ci.yml`](../../.github/workflows/ci.yml) runs the verification commands on pull requests and `main` using local fixtures. The [Vercel Marketplace connection](https://supabase.com/docs/guides/integrations/vercel-marketplace) manages the database resource and supplies the runtime environment variables.
+The [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) builds the [VocaMori project](https://vercel.com/me-dangnhatminh-team/vocamori). [Project settings](../../infra/vercel/project.json) identify the team, project, repository and production branch. [Web configuration](../../apps/web/vercel.json) owns the build command and HTTP headers. [CI](../../.github/workflows/ci.yml) checks pushes and pull requests to both long-lived branches.
+
+| Git branch             | Deployment                 | Database        | Extension origin                                     |
+| ---------------------- | -------------------------- | --------------- | ---------------------------------------------------- |
+| `develop`              | Preview, stable branch URL | `vocamori-dev`  | `VERCEL_BRANCH_URL`                                  |
+| `release/*` (optional) | Preview, per deployment    | `vocamori-dev`  | `VERCEL_URL`                                         |
+| `main`                 | Production                 | `vocamori-prod` | `VERCEL_PROJECT_PRODUCTION_URL` or explicit override |
 
 ### 4.1 Environment Variables
 
-Use the Marketplace connection for the Supabase variables in this table and Vercel project settings for any overrides. Give CI a disposable local database. Connect a separate Supabase project or Supabase Branching before using Preview to test changes against live database services. Keep Marketplace credentials out of untrusted preview builds.
+Both hosted databases are separate Supabase Marketplace resources in Singapore. Set only the two server variables below for each target, using different values for Preview and Production. The app does not need a direct Marketplace connection or database administrator credentials. Development on a laptop or Codespace uses local Docker. CI uses disposable local data. Keep Preview access protected and review untrusted contributions before authorizing a build.
 
 | Variable                                             | Required                                                         | Scope             | Description                                                                                                                                                                                                                                                                       |
 | :--------------------------------------------------- | :--------------------------------------------------------------- | :---------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUPABASE_URL`                                       | Yes                                                              | `apps/web` Server | Supabase project HTTPS URL, supplied by Marketplace.                                                                                                                                                                                                                              |
-| `SUPABASE_PUBLISHABLE_KEY`                           | Yes                                                              | `apps/web` Server | Supabase anon / publishable key supplied by Marketplace. Application queries use the signed-in user's token and RLS; never use `service_role`.                                                                                                                                    |
-| `EXTENSION_API_ORIGIN`                               | Override; required for local release builds without `VERCEL_URL` | Web build         | An explicit HTTPS origin takes precedence. Production web builds default to `https://${VERCEL_PROJECT_PRODUCTION_URL}` and Preview builds use `https://${VERCEL_URL}`. A local extension build defaults to `http://localhost:3000`, which release packaging rejects.              |
+| `SUPABASE_URL`                                       | Yes                                                              | `apps/web` Server | Supabase project HTTPS URL, from the assigned project.                                                                                                                                                                                                                            |
+| `SUPABASE_PUBLISHABLE_KEY`                           | Yes                                                              | `apps/web` Server | Supabase anon / publishable key from the assigned project. Application queries use the signed-in user's token and RLS; never use `service_role`.                                                                                                                                  |
+| `EXTENSION_API_ORIGIN`                               | Override; required for local release builds without `VERCEL_URL` | Web build         | The [origin selector](../../apps/web/scripts/extension-origin.ts) ignores overrides on Preview. Production accepts an explicit HTTPS override. A local extension build defaults to `http://localhost:3000`, which release packaging rejects.                                      |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional; both required together                                 | `apps/web` Server | Enables a shared Upstash sliding window across instances. If either is absent, limits use per-instance memory. If both are configured but the store is unavailable, production (including Preview with `NODE_ENV=production`) returns HTTP 503; development falls back to memory. |
 | `SILICONFLOW_API_KEY`                                | Optional                                                         | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users.                                                                                                                                       |
 | `SILICONFLOW_MODEL`                                  | Optional                                                         | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`).                                                                                                                                                                                                             |
@@ -214,29 +220,30 @@ The [HTTPS test](../../scripts/testing/browser/test-https-release.ts) uses a tem
 
 ### 4.2 One-Time Connections
 
-1. In Vercel, reuse the Git-linked VocaMori project or select the intended team and project when restoring it. Set **Production Branch** to `main` in Vercel Environments. [`infra/vercel/project.json`](../../infra/vercel/project.json) holds the desired project settings, including the root directory, access to the workspace and system variables, and the setting that lets changes limited to the extension trigger a build.
-2. Open the Marketplace database in Supabase Studio. Compare its migration history with `main` before enabling automatic deployment. In **Project Settings → Integrations → GitHub**, authorize the repository, set **Working directory** to `.`, and enable **Deploy to production** for `main`. Leave automatic Supabase branching off unless you set up separate preview databases. The cloud integration applies migration files. Local Auth, ports, and seed settings in `supabase/config.toml` stay local.
-3. Use `Verify VocaMori` as a required status check for `main` when repository rules are available. Review the check and the Vercel Preview before merging. CI uses no production credentials.
+1. Check that the GitHub integration points to the repository in the [manifest](../../infra/vercel/project.json) and that the [Vercel system variables](https://vercel.com/docs/environment-variables/system-environment-variables) are exposed. Keep Functions near the databases.
+2. Rotate each environment's URL and publishable key together if a database is replaced. Redeploy that target. Use the Supabase dashboard to set the matching Web origin and allowed redirects for email confirmation. Keep the auth settings separate.
+3. Use `Verify VocaMori` as a required status check where repository rules allow. CI does not deploy the database. Apply reviewed migrations independently to each target using a scoped Supabase session. Check the project ref and migration history, run `supabase db push --dry-run --skip-vault` against the linked project and verify the proposed list before applying. Never reset a hosted database.
 
 ### 4.3 Vercel Build Configuration
 
 - Set Vercel **Root Directory** to `apps/web` as defined in the [project configuration](../../infra/vercel/project.json).
 - Before `next build`, the `apps/web/package.json` `prebuild` runs [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts), which selects the API origin and invokes `bun run package:ext` at the workspace root. That builds the WXT extension, then runs `package-extension.ts` to validate it and generate `artifacts/vocamori-extension.zip`. The Next.js download route reads the ZIP at build time and serves it at `/vocamori-extension.zip`. The [Next.js redirect](../../apps/web/next.config.ts) preserves the previous download URL.
-- The VocaMori rename keeps existing Git and Vercel project identifiers, Supabase project and Docker names, Codespace profile paths, schema IDs and rate limit keys. Keep the current Web origin and Extension ID to retain access to browser data. Existing `lingora` storage keys, session locks, transfer fragments and bridge channels remain compatible with previously installed clients. If branch protection requires the previous CI job, update the required check to `Verify VocaMori`.
+- The local Docker name and Codespace paths remain unchanged. Browser storage is scoped to the Web origin or Extension ID. A new domain cannot read the old domain’s local data. Existing `lingora` storage keys, session locks, transfer fragments and bridge channels remain compatible with previously installed clients. If branch protection requires the previous CI job, update the required check to `Verify VocaMori`.
 - Release packaging rejects a non-HTTPS origin in every environment. For local testing, `bun run package:ext --dev` builds the extension and writes a separate archive under `apps/ext/.output/`. The public release archive is generated at build time and is not tracked.
 - Web typography loads the checked-in WOFF2 assets under `apps/web/public/fonts/`. Follow the included SIL Open Font License files when updating them.
 - CSP is report-only. Validate all routes, Next.js hydration and the YouTube player on a Vercel preview before enforcing it; update the bootstrap hash when the inline theme script changes.
 
 ### 4.4 Applying Vercel Project Settings
 
-This is an on-demand operation for project setup or configuration drift. Use a [Vercel access token](https://vercel.com/docs/rest-api#authentication) scoped to the intended team in the local `VERCEL_TOKEN` environment variable.
+Use an authenticated Vercel CLI on `PATH` or a team-scoped `VERCEL_TOKEN` in the environment. Keep credentials outside the checkout.
 
 ```sh
-bun infra/vercel/sync.ts
+bun run check:vercel
+bun infra/vercel/sync.ts --plan
 bun infra/vercel/sync.ts --apply
 ```
 
-The first command shows the differences and the second applies the listed project settings. The script checks the project and Git connection before updating, and reads back the result. To adopt a replacement project, link the repository in Vercel and then update the team and project IDs in the manifest. Vercel continues to release from Git without this command. Vercel's Marketplace connection and Supabase's GitHub authorization are configured in their respective dashboards.
+Validation is offline. The plan checks the remote identity and settings. Apply targets the verified project ID and reads back the result. For a new project only, remove the obsolete project ID from the manifest, confirm the team and repository, run `bun infra/vercel/sync.ts --create` and pin the returned ID. Configure the two databases before deploying.
 
 #### When deployments fail before the build starts
 
@@ -244,7 +251,11 @@ If Vercel reports `Resource provisioning failed`, inspect the deployment timelin
 
 ### 4.5 Release and Rollback
 
-- For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
+1. Commit directly to `develop`. Check CI and the Preview for the same SHA. Open the branch URL to test the downloadable ZIP. Protected previews may require Vercel authentication, including for API calls from Chrome. Never embed a protection bypass in the ZIP.
+2. For normal releases open a PR from `develop` to `main`. Only cut `release/<version>` from a tested commit if development continues during stabilization. Merge fixes back to `develop`. Follow the [version convention](#release-numbers).
+3. Verify the production database is ready before merging. After the production build passes the checks below, tag the verified production SHA with `v<version>`. Record the deployment ID and ZIP checksum. Sync `develop` with `main` without rewriting history.
+
+- For a release that needs a schema change, test a backward-compatible migration on dev first. Apply the reviewed migration to production before merging the application PR. Verify the migration history while the previous version still runs.
 - For [vocabulary deletion protection](../architecture/data-model.md#4-database-triggers--security-definer-rpcs-observed), test the migration and client upgrade together on a disposable environment first. Existing RPC signatures remain valid. An older client cannot confirm a new save after deletion and may leave the queue blocked. Check that an upgraded client can inspect the draft, synchronize unrelated saves and explicitly save again. Never clear an unresolved queue as part of the upgrade. No marker exists for deletions made before the migration.
 - Check that Vercel shows the expected commit as `READY`, the production homepage and `/vocamori-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
 - To roll back the app, revert the app PR or use Vercel rollback. Correct database changes with a new forward migration. A web rollback leaves applied migrations in place.

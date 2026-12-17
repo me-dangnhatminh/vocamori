@@ -1,13 +1,15 @@
 {
   "teamId": "team_haRjf3Uofqn6e9R71ZwbLYnI",
-  "projectId": "prj_HY4c0429dUG3bfkh3m58uhdPID8F",
+  "name": "vocamori",
+  "projectId": "prj_GnXByyIvGSAyndaMyvrbIQFnhR30",
   "git": {
     "owner": "me-dangnhatminh",
-    "repo": "lingora",
+    "repo": "vocamori",
     "productionBranch": "main"
   },
   "settings": {
     "framework": "nextjs",
+    "serverlessFunctionRegion": "sin1",
     "rootDirectory": "apps/web",
     "sourceFilesOutsideRootDirectory": true,
     "enableAffectedProjectsDeployments": false,

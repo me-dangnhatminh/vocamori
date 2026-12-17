@@ -1,7 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 
 const settingTypes = {
   framework: 'string',
+  serverlessFunctionRegion: 'string',
   rootDirectory: 'string',
   sourceFilesOutsideRootDirectory: 'boolean',
   enableAffectedProjectsDeployments: 'boolean',
@@ -11,24 +13,27 @@ const settingTypes = {
 type Settings = Record<string, unknown>;
 type ProjectConfig = {
   teamId: string;
-  projectId: string;
+  name: string;
+  projectId?: string;
   git: Record<string, string>;
   settings: Settings;
 };
 type VercelProject = Settings & {
   id: string;
+  name: string;
   accountId: string;
   link?: { type: string; org: string; repo: string; productionBranch?: string };
 };
 
-function validate({ teamId, projectId, git, settings }: ProjectConfig) {
+function validate({ teamId, name, projectId, git, settings }: ProjectConfig) {
   if (
     typeof teamId !== 'string' ||
     !/^team_[A-Za-z0-9]+$/.test(teamId) ||
-    typeof projectId !== 'string' ||
-    !/^prj_[A-Za-z0-9]+$/.test(projectId)
+    (projectId !== undefined && !/^prj_[A-Za-z0-9]+$/.test(projectId)) ||
+    typeof name !== 'string' ||
+    !/^[a-z0-9][a-z0-9-]{0,99}$/.test(name)
   ) {
-    throw new Error('Set the teamId and projectId of the existing Vercel project in project.json.');
+    throw new Error('Set the teamId and name of the Vercel project in project.json.');
   }
   for (const key of ['owner', 'repo', 'productionBranch']) {
     if (typeof git?.[key] !== 'string' || !git[key].trim()) throw new Error(`Invalid git.${key}.`);
@@ -45,10 +50,12 @@ function compare(current: Settings, settings: Settings) {
   return Object.fromEntries(Object.entries(settings).filter(([key, value]) => current[key] !== value));
 }
 
-function verifyTarget(current: VercelProject, { teamId, projectId, git }: ProjectConfig) {
+export function verifyTarget(current: VercelProject, { teamId, name, projectId, git }: ProjectConfig) {
   const link = current.link;
   if (
-    current.id !== projectId ||
+    current.name !== name ||
+    (projectId && current.id !== projectId) ||
+    !/^prj_[A-Za-z0-9]+$/.test(current.id) ||
     current.accountId !== teamId ||
     link?.type !== 'github' ||
     link.org !== git.owner ||
@@ -64,8 +71,8 @@ function verifyTarget(current: VercelProject, { teamId, projectId, git }: Projec
 
 async function run() {
   const [mode = '--plan', ...rest] = process.argv.slice(2);
-  if (rest.length || !['--plan', '--apply', '--validate'].includes(mode)) {
-    throw new Error('Usage: bun infra/vercel/sync.ts [--plan | --apply | --validate]');
+  if (rest.length || !['--plan', '--apply', '--create', '--validate'].includes(mode)) {
+    throw new Error('Usage: bun infra/vercel/sync.ts [--plan | --apply | --create | --validate]');
   }
   const desired: ProjectConfig = JSON.parse(await readFile(new URL('project.json', import.meta.url), 'utf8'));
   validate(desired);
@@ -74,25 +81,66 @@ async function run() {
     return;
   }
 
-  const token = process.env.VERCEL_TOKEN;
-  if (!token) throw new Error('Set VERCEL_TOKEN in the environment to access the Vercel project.');
-  const url = new URL(`https://api.vercel.com/v9/projects/${desired.projectId}`);
-  url.searchParams.set('teamId', desired.teamId);
-  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-  const request = async (method: 'GET' | 'PATCH', body?: Settings): Promise<VercelProject> => {
+  const request = async (method: 'GET' | 'POST' | 'PATCH', path: string, body?: Settings): Promise<VercelProject> => {
+    const token = process.env.VERCEL_TOKEN;
+    const url = new URL(path, 'https://api.vercel.com');
+    url.searchParams.set('teamId', desired.teamId);
+    if (!token) {
+      // Keep CLI-managed credentials out of this process and project files.
+      const result = spawnSync(
+        'vercel',
+        [
+          'api',
+          url.pathname,
+          '-q',
+          `teamId=${desired.teamId}`,
+          '--raw',
+          '-X',
+          method,
+          ...(body ? ['--input', '-'] : []),
+        ],
+        {
+          input: body ? JSON.stringify(body) : undefined,
+          encoding: 'utf8',
+          timeout: 45_000,
+        },
+      );
+      if (result.error || result.status !== 0)
+        throw new Error(
+          `Vercel CLI ${method} failed. Check vercel whoami, team access and GitHub integration, or set VERCEL_TOKEN.`,
+        );
+      return JSON.parse(result.stdout);
+    }
     const response = await fetch(url, {
       method,
-      headers,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
       redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) throw new Error(`Vercel ${method} project failed (HTTP ${response.status}).`);
     return response.json();
   };
 
-  const current = await request('GET');
+  let project = desired.projectId ?? desired.name;
+  if (mode === '--create') {
+    if (desired.projectId) throw new Error('A Vercel project ID is already pinned. Use --plan.');
+    const { framework, rootDirectory, serverlessFunctionRegion, enableAffectedProjectsDeployments } = desired.settings;
+    const created = await request('POST', '/v11/projects', {
+      name: desired.name,
+      framework,
+      rootDirectory,
+      serverlessFunctionRegion,
+      enableAffectedProjectsDeployments,
+      gitRepository: { type: 'github', repo: `${desired.git.owner}/${desired.git.repo}` },
+    });
+    if (!/^prj_[A-Za-z0-9]+$/.test(created.id)) throw new Error('Missing Vercel project ID.');
+    project = created.id;
+    console.log('Pin the new projectId in project.json:', created.id);
+  }
+  const current = await request('GET', `/v9/projects/${project}`);
   verifyTarget(current, desired);
+  const target = `/v9/projects/${current.id}`;
   const patch = compare(current, desired.settings);
   if (Object.keys(patch).length === 0) {
     console.log('Vercel project settings match project.json.');
@@ -101,10 +149,10 @@ async function run() {
   for (const [key, value] of Object.entries(patch)) {
     console.log(`${key}: ${JSON.stringify(current[key]) ?? '(unset)'} → ${JSON.stringify(value)}`);
   }
-  if (mode !== '--apply') return;
+  if (mode === '--plan') return;
 
-  await request('PATCH', patch);
-  const applied = await request('GET');
+  await request('PATCH', target, patch);
+  const applied = await request('GET', target);
   verifyTarget(applied, desired);
   if (Object.keys(compare(applied, desired.settings)).length !== 0) {
     throw new Error('Vercel returned different settings after the update. Run a plan to see what remains.');
@@ -112,9 +160,11 @@ async function run() {
   console.log('Vercel project settings applied and verified.');
 }
 
-try {
-  await run();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+if (import.meta.main) {
+  try {
+    await run();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }
