@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: backend
 version: 1.0.2
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-17
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -155,6 +155,8 @@ Allow learners to use Lingora anonymously on local browser storage and seamlessl
 - `apps/ext/tests/extension.test.ts` (`"offline words and sentences sync after sign-in without importing another account's queue"`)
 - `apps/ext/tests/auth-bridge.test.ts` (queued sign-out, session replacement races and account isolation)
 - `apps/ext/tests/src-architecture.test.ts` (`"dynamic vocabulary IDs remain asynchronous and the account check stays server-side"`)
+
+- The [local HTTPS scenario](../../../scripts/testing/browser/test-https-release.ts) downloads a release-mode ZIP, signs in through the packaged worker and checks the signed-in owner's library. A protection page cannot acknowledge a capture. [Worker tests](../../../apps/ext/tests/vocabulary-sync.test.ts) also cover an HTML 401 retaining the session until the API is reachable again.
 
 ## 19. Known Gaps
 

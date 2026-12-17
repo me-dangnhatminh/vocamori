@@ -543,6 +543,7 @@ test('cannot stage a queued word while its save is already in flight', async () 
         if (url.endsWith('/api/words') && options.method === 'POST') {
           reached();
           await gate;
+          return { ok: true, status: 200, json: async () => ({ saved: 1 }) };
         }
         return {
           ok: true,
@@ -576,6 +577,7 @@ test('cannot stage a remote word while a direct save of that identity is in flig
         if (url.endsWith('/api/words') && options.method === 'POST') {
           reached();
           await gate;
+          return { ok: true, status: 200, json: async () => ({ saved: 1 }) };
         }
         return { ok: true, status: 200, json: async () => ({}) };
       },
@@ -602,9 +604,12 @@ test('uncertain word save survives worker restart and must reconcile before dele
     { session },
     {
       fetch: async (url, options) => {
-        if (url.endsWith('/api/words') && options.method === 'POST' && ++posts === 1) {
-          reached();
-          await gate;
+        if (url.endsWith('/api/words') && options.method === 'POST') {
+          if (++posts === 1) {
+            reached();
+            await gate;
+          }
+          return { ok: true, status: 200, json: async () => ({ saved: 1 }) };
         }
         return {
           ok: true,

@@ -127,7 +127,14 @@ export function mountVocabulary({
     lookup: lookupEntry,
     getOwner: () => wordsOwnerId,
     review: (entry, grade, expectedOwnerId) =>
-      send({ type: 'review-word', id: entry.id, word: entry.word, grade, expectedOwnerId }),
+      send({
+        type: 'review-word',
+        id: entry.id,
+        word: entry.word,
+        wordIdentity: entry.id ? undefined : vocabularyIdentity(entry),
+        grade,
+        expectedOwnerId,
+      }),
     speak,
     renderWords,
     onStage,
@@ -416,7 +423,8 @@ export function mountVocabulary({
           });
           section.append(button);
         };
-        action('Retry', async () => {
+        const deleted = entry.kind === 'word' && typeof originalItem.deletionId === 'string';
+        action(deleted ? 'Save again' : 'Retry', async () => {
           const patch = Object.fromEntries(
             [...controls]
               .filter(

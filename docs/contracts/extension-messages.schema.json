@@ -198,6 +198,10 @@
         "id": { "type": "string", "format": "uuid" },
         "word": { "type": "string", "minLength": 1, "maxLength": 100 },
         "expectedOwnerId": { "type": ["string", "null"] },
+        "wordIdentity": {
+          "type": "string",
+          "description": "Owner-scoped queued lexical identity for local grades before the word has a server ID."
+        },
         "grade": { "enum": ["again", "hard", "good", "easy"] }
       }
     },
@@ -491,7 +495,7 @@
       "required": ["type"],
       "properties": {
         "type": {
-          "enum": ["refresh-highlights", "open-word-card", "get-page-vocabulary"]
+          "enum": ["refresh-highlights", "reading-account-changed", "open-word-card", "get-page-vocabulary"]
         }
       }
     }

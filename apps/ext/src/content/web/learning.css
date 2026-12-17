@@ -1,4 +1,4 @@
-:is(.bubble, .word-card) .reading-study {
+details {
   border-top: 1px solid var(--color-border-default);
   margin-top: 10px;
   padding-block: 6px;
@@ -6,21 +6,21 @@
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
-.reading-study summary {
+summary {
   font-weight: 650;
   cursor: pointer;
   color: var(--color-accent);
   padding-block: 5px;
 }
-.reading-study strong {
+strong {
   display: block;
   margin-block: 10px 4px;
   color: var(--color-text-primary);
 }
-.reading-study p {
+p {
   margin: 5px 0;
 }
-:is(.bubble, .word-card) .reading-study :is(button, input) {
+:is(button, input) {
   display: inline-block;
   font: inherit;
   box-sizing: border-box;
@@ -36,18 +36,18 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-:is(.bubble, .word-card) .reading-study button {
+button {
   cursor: pointer;
   font-weight: 600;
   color: var(--color-accent);
 }
-:is(.bubble, .word-card) .reading-study button:hover {
+button:hover {
   background: var(--color-bg-accent-soft);
 }
-:is(.bubble, .word-card) .reading-study input {
+input {
   width: 100%;
 }
-.reading-study :focus-visible {
+:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

@@ -35,7 +35,8 @@ const extensionId = [...createHash('sha256').update(extension).digest().subarray
   .join('');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sockets = [];
-let chrome, web, profile, userId, otherUserId;
+let web, userId, otherUserId;
+const browsers = [];
 const detached = process.platform !== 'win32';
 
 function stop(processHandle) {
@@ -208,6 +209,234 @@ async function freePort() {
   });
 }
 
+async function launchChrome() {
+  const port = await freePort();
+  const profile = mkdtempSync(join(tmpdir(), 'lingora-phase2a-chrome-'));
+  const chrome = spawn(
+    findChrome(),
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      `--user-data-dir=${profile}`,
+      `--remote-debugging-port=${port}`,
+      `--disable-extensions-except=${extension}`,
+      `--load-extension=${extension}`,
+      'about:blank',
+    ],
+    { env: process.env, stdio: 'ignore', detached },
+  );
+  browsers.push({ chrome, profile });
+  const endpoint = `http://127.0.0.1:${port}`;
+  const targets = async () => (await fetch(`${endpoint}/json/list`)).json();
+  await waitFor(async () => (await targets()).some((target) => target.type === 'page'));
+
+  return { endpoint, targets };
+}
+
+async function testTwoProfiles(targets, session, credentials, words) {
+  const authenticate = async (action, account) => {
+    const response = await fetch(`${webOrigin}/api/auth/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, ...account }),
+    });
+    const result = await response.json();
+    if (!response.ok || !/^[0-9a-f-]{36}$/i.test(result.session?.userId))
+      throw new Error('Local profile authentication failed');
+    return result.session;
+  };
+  const second = await authenticate('sign-in', credentials);
+  assert.equal(second.userId, session.userId);
+  const other = await authenticate('sign-up', {
+    email: `phase2a-${randomUUID()}@example.com`,
+    password: `Test-${randomUUID()}`,
+  });
+  otherUserId = other.userId;
+  const connect = async (list, account) => {
+    const tab = await cdp((await list()).find((t) => t.type === 'page').webSocketDebuggerUrl);
+    await tab.call('Page.navigate', { url: `chrome-extension://${extensionId}/popup.html` });
+    await waitFor(() => tab.evaluate('location.protocol==="chrome-extension:" && !!document.body'));
+    const switchTo = (value) => tab.evaluate(`chrome.storage.local.set({session:${JSON.stringify(value)}})`);
+    await switchTo(account);
+    const worker = await cdp(
+      (
+        await waitFor(async () =>
+          (await list()).find(
+            (t) => t.type === 'service_worker' && t.url === `chrome-extension://${extensionId}/background.js`,
+          ),
+        )
+      ).webSocketDebuggerUrl,
+    );
+    const send = async (type, params = {}) => {
+      const result = await tab.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ ...params, type })})`);
+      if (result.error) throw new Error(type + ' ' + result.error);
+      return result;
+    };
+    const read = async () => (await send('list-words')).words;
+    const save = (word) =>
+      send('save-word', {
+        item: {
+          word,
+          context: 'Test',
+          translation: 'nghĩa',
+          deck: 'My words',
+          sourceLanguage: 'en',
+          targetLanguage: 'vi',
+        },
+      });
+    return {
+      tab,
+      send,
+      read,
+      save,
+      switchTo,
+      disconnect: () =>
+        worker.evaluate(
+          `self.realFetch=self.fetch; self.fetch=(url,options)=>new URL(url).pathname.startsWith('/api/words') ? Promise.reject(new TypeError('Offline')) : self.realFetch(url,options); true`,
+        ),
+      reconnect: () => worker.evaluate('self.fetch=self.realFetch;delete self.realFetch;true'),
+    };
+  };
+  const a = await connect(targets, session);
+  const b = await connect((await launchChrome()).targets, second);
+  await a.disconnect();
+  assert.equal((await a.save('memory')).pending, true);
+  assert.equal((await a.save('memory')).pending, true);
+  assert.equal((await b.read()).length, 0);
+  await a.switchTo(other);
+  await a.reconnect();
+  assert.equal((await a.read()).length, 0);
+  assert.equal((await words()).length, 0);
+  await a.switchTo(session);
+  await a.read();
+  const entries = await b.read();
+  assert.equal(entries.length, 1);
+  const [entry] = entries;
+  assert.equal(entry.word, 'memory');
+  console.log('PASS: two Chrome profiles, offline save, account isolation and one copy on reconnect.');
+  const grade = { wordId: entry.id, grade: 'good', clientMutationId: randomUUID() };
+  for (const auth of [session, second]) {
+    const result = await fetch(`${webOrigin}/api/reviews`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${auth.accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify(grade),
+    });
+    assert.equal(result.status, 200);
+  }
+  const current = (await a.read())[0];
+  assert.equal(current.srs.reps, 1);
+  await a.disconnect();
+  await a.send('move-word', { ...current, deck: 'Browser deck' });
+  await b.send('update-word', { ...entry, translation: 'trí nhớ' });
+  await a.reconnect();
+  await a.read();
+  const previousPage = await b.tab.evaluate('performance.timeOrigin');
+  await b.tab.call('Page.reload');
+  await waitFor(() =>
+    b.tab.evaluate(`performance.timeOrigin !== ${previousPage} && document.readyState==="complete" && !!document.body`),
+  );
+  const moved = (await b.read())[0];
+  assert.equal(moved.deck, 'Browser deck');
+  assert.equal(moved.translation, 'trí nhớ');
+  assert.equal(moved.srs.dueAt, current.srs.dueAt);
+  assert.equal(moved.srs.reps, 1);
+  const staged = await b.send('stage-word-deletion', moved);
+  await b.send('cancel-word-deletion', { operationId: staged.operation.id });
+  assert.equal((await b.read())[0].id, entry.id);
+  console.log(
+    'PASS: offline move preserves another profile’s meaning, Undo, repeated grade and schedule after reload.',
+  );
+  await a.disconnect();
+  await a.send('move-word', { ...moved, deck: 'My words' });
+  await a.send('update-word', { ...moved, translation: 'nhớ' });
+  await a.save('survivor');
+  await b.send('stage-word-deletion', moved);
+  await waitFor(
+    async () => {
+      await b.send('list-pending-undo');
+      return (await words()).length === 0;
+    },
+    15000,
+    'deletion on profile B',
+  );
+  await a.reconnect();
+  await a.read();
+  assert.deepEqual(
+    (await b.read()).map((item) => item.word),
+    ['survivor'],
+  );
+  assert.equal((await a.send('list-rejected-sync')).items.length, 2);
+  await a.switchTo(other);
+  assert.equal((await a.send('list-rejected-sync')).items.length, 0);
+  console.log(
+    'PASS: remote deletion survives stale move and edit, other saves sync, only the owner can inspect conflicts.',
+  );
+  // A full capture has no remote ID. It must also respect deletion, even
+  // when the device that captured it has a clock ahead of the server.
+  await a.switchTo(session);
+  const survivor = (await a.read())[0];
+  const reviewed = await b.send('review-word', { ...survivor, grade: 'good' });
+  assert.equal(reviewed.srs.reps, 1);
+  assert.ok(!reviewed.pending);
+  const beforeDeletion = (await b.read())[0];
+  assert.equal(beforeDeletion.srs.dueAt, reviewed.srs.dueAt);
+  await a.disconnect();
+  assert.equal((await a.save('survivor')).pending, true);
+  await a.tab.evaluate(`(async () => {
+    const {savedWords} = await chrome.storage.local.get('savedWords');
+    const stale = savedWords.find(entry => entry.word === 'survivor');
+    stale.savedAt += 3600000;
+    await chrome.storage.local.set({savedWords});
+  })()`);
+  await a.save('independent');
+  await b.send('stage-word-deletion', beforeDeletion);
+  await waitFor(
+    async () => {
+      await b.send('list-pending-undo');
+      return (await words()).length === 0;
+    },
+    15000,
+    'committed deletion before capture replay',
+  );
+  await a.reconnect();
+  await a.read();
+  assert.deepEqual(
+    (await b.read()).map((item) => item.word),
+    ['independent'],
+  );
+  const conflicts = (await a.send('list-rejected-sync')).items;
+  const rejected = conflicts.find((entry) => entry.item.word === 'survivor');
+  assert.ok(rejected?.item.deletionId);
+  assert.equal(rejected.item.translation, 'nghĩa');
+  await a.switchTo(other);
+  assert.equal((await a.send('list-rejected-sync')).items.length, 0);
+  await a.switchTo(session);
+  await a.tab.call('Page.navigate', { url: `chrome-extension://${extensionId}/vocabulary.html` });
+  await waitFor(
+    () => a.tab.evaluate('document.querySelector("#inspect-sync")?.hidden === false'),
+    15000,
+    'conflict in the Side Panel',
+  );
+  await a.tab.evaluate('document.querySelector("#inspect-sync").click()');
+  const retry = `[...document.querySelectorAll('#rejected-sync-dialog[open] section')].find(section=>[...section.querySelectorAll('input')].some(input=>input.value==='survivor'))`;
+  await waitFor(
+    () => a.tab.evaluate(`${retry}?.textContent.includes('start a new review schedule')`),
+    10000,
+    'deletion warning',
+  );
+  await a.tab.evaluate(
+    `[...${retry}.querySelectorAll('button')].find(button=>button.textContent==='Save again').click()`,
+  );
+  await waitFor(async () => (await words()).some((item) => item.word === 'survivor'), 10000, 'explicit new capture');
+  const restored = (await b.read()).filter((item) => item.word === 'survivor');
+  assert.equal(restored.length, 1);
+  assert.notEqual(restored[0].id, beforeDeletion.id);
+  assert.equal(restored[0].srs.reps, 0);
+  assert.equal(restored[0].srs.stage, 'new');
+  console.log('PASS: deletion wins over a fast offline clock. Only explicit Inspector retry starts a new schedule.');
+}
+
 async function main() {
   if (typeof WebSocket !== 'function')
     throw new Error('The browser smoke test requires a runtime with WebSocket support.');
@@ -248,33 +477,14 @@ ${startupLog}`,
       { cause: error },
     );
   }
-  const port = await freePort();
-  profile = mkdtempSync(join(tmpdir(), 'lingora-phase2a-chrome-'));
-  chrome = spawn(
-    findChrome(),
-    [
-      '--headless=new',
-      '--no-sandbox',
-      '--disable-gpu',
-      `--user-data-dir=${profile}`,
-      `--remote-debugging-port=${port}`,
-      `--disable-extensions-except=${extension}`,
-      `--load-extension=${extension}`,
-      'about:blank',
-    ],
-    { env: process.env, stdio: 'ignore', detached },
-  );
-  const endpoint = `http://127.0.0.1:${port}`;
-  const targets = async () => (await fetch(`${endpoint}/json/list`)).json();
-  await waitFor(async () => (await targets()).some((target) => target.type === 'page'));
-
+  const { endpoint, targets } = await launchChrome();
+  const credentials = { email: `phase2a-${randomUUID()}@example.com`, password: `Test-${randomUUID()}` };
   const signup = await fetch(`${webOrigin}/api/auth/session`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       action: 'sign-up',
-      email: `phase2a-${randomUUID()}@example.com`,
-      password: `Test-${randomUUID()}`,
+      ...credentials,
     }),
   });
   const auth = await signup.json();
@@ -293,6 +503,7 @@ ${startupLog}`,
     body: JSON.stringify({ name: 'Browser deck' }),
   });
   assert.equal(createdDeck.status, 201);
+  if (process.env.TEST_TWO_PROFILES === '1') return testTwoProfiles(targets, session, credentials, words);
   const page = await cdp((await targets()).find((target) => target.type === 'page').webSocketDebuggerUrl);
   await page.call('Page.enable');
   await page.call('Page.navigate', { url: `chrome-extension://${extensionId}/popup.html` });
@@ -607,6 +818,36 @@ ${startupLog}`,
   await waitFor(() =>
     page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
   );
+  // A manual CC choice stops automatic capture. With the HUD hidden the player
+  // must still offer an explicit, keyboard-accessible route to the transcript.
+  const recover = `${automaticRoot}.querySelector('.recover-transcript')`;
+  await page.evaluate(`document.querySelector('#movie_player .ytp-subtitles-button').focus()`);
+  await pressKey(page, 'Enter', 13);
+  await page.evaluate(`(async () => {
+    const video=document.querySelector('#movie_player video');
+    video.muted=true;
+    video.currentTime=3;
+    await video.play();
+  })()`);
+  await waitFor(() => page.evaluate(`!!${recover}.offsetWidth`), 16000, 'manual CC transcript offer');
+  await page.evaluate(`document.querySelector('#movie_player video').pause()`);
+  assert.deepEqual(
+    await page.evaluate(`(() => {
+    const offer=${recover}.getBoundingClientRect();
+    const bar=document.querySelector('#movie_player .ytp-chrome-bottom').getBoundingClientRect();
+    ${recover}.click();
+    return [offer.bottom<=bar.top,window.opens,${automaticRoot}.querySelector('.hud').hidden];
+  })()`),
+    [true, 1, true],
+  );
+  await page.evaluate(`${recover}.focus()`);
+  await pressKey(page, 'Enter', 13);
+  await waitFor(() =>
+    page.evaluate(
+      `window.opens===2 && ${recover}.hidden && ${automaticRoot}.querySelector('.original').textContent==='First automatic line'`,
+    ),
+  );
+  console.log('PASS: a trusted key recovers manual CC through the transcript while the toolbar is hidden.');
   await openControls();
   await page.evaluate('document.querySelector(".ytp-settings-button").focus()');
   assert.equal(await page.evaluate(`${menu}.hidden`), true);
@@ -1759,12 +2000,39 @@ ${startupLog}`,
     8000,
     'the saved Vietnamese meaning and grade control',
   );
-  await studio.evaluate(`document.querySelector('.rd-grade-good').click()`);
+  // The server commits the grade, but this document never receives the response.
+  await studio.evaluate(`(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (url, options) => {
+      const response = await original(url, options);
+      if (String(url).includes('/api/reviews') && options?.method === 'POST' && response.ok)
+        return new Promise(() => {});
+      return response;
+    };
+    document.querySelector('.rd-grade-good').click();
+  })()`);
   await waitFor(
     async () => (await words()).some((entry) => entry.id === capturedWord.id && entry.srs.reps === 1),
     8000,
     'the first Web grade on the captured term',
   );
+  await studio.call('Page.reload');
+  await waitFor(
+    () => studio.evaluate('!!document.querySelector(".rd-review-retry .primary:enabled")'),
+    12000,
+    'unconfirmed rating after reload',
+  );
+  await studio.evaluate('document.querySelector(".rd-review-retry .primary").click()');
+  await waitFor(
+    () => studio.evaluate('!document.querySelector(".rd-review-retry")'),
+    10000,
+    'retried grade confirmation',
+  );
+  const reviewLog = await fetch(`${webOrigin}/api/reviews`, { headers: { authorization } });
+  assert.equal(reviewLog.status, 200);
+  assert.equal((await reviewLog.json()).reviews.filter((event) => event.wordId === capturedWord.id).length, 1);
+  assert.equal((await words()).find((item) => item.id === capturedWord.id).srs.reps, 1);
+  console.log('PASS: reloading before Web grade confirmation and retrying records exactly one review.');
   console.log(
     'PASS: A highlighted web selection reaches its Deck, reveals its saved meaning and persists a Web Good grade.',
   );
@@ -2964,7 +3232,7 @@ main()
   })
   .finally(() => {
     for (const socket of sockets) socket.close();
-    stop(chrome);
+    for (const { chrome } of browsers) stop(chrome);
     stop(web);
     for (const testUserId of [userId, otherUserId].filter(Boolean)) {
       try {
@@ -2990,7 +3258,7 @@ main()
         process.exitCode = 1;
       }
     }
-    if (profile) {
+    for (const { profile } of browsers) {
       try {
         rmSync(profile, { recursive: true, force: true });
       } catch {

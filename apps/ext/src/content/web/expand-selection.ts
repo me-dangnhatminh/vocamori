@@ -1,5 +1,5 @@
 import { MAX_SELECTION_TRANSLATION_CHARS, phraseGuide, type UiLanguage } from '@lingora/shared';
-import { EDITING_HOSTS, isInEditableRegion } from './scan';
+import { EDITING_HOSTS, highlightRange, isInEditableRegion } from './scan';
 import { readSelection, type ReadingSelection } from './selection';
 export { default as EXPANSION_CSS } from './expand-selection.css?inline';
 
@@ -123,9 +123,7 @@ export function createSelectionExpansion(onChange: (next: ReadingSelection) => v
     clear();
     if (mark) {
       if (!mark.isConnected) return;
-      const range = document.createRange();
-      range.selectNodeContents(mark);
-      current = snapshot(range);
+      current = snapshot(highlightRange(mark));
     } else {
       const selection = window.getSelection?.();
       if (selection?.rangeCount === 1) current = snapshot(selection.getRangeAt(0));

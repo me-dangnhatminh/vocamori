@@ -15,7 +15,7 @@ type WordInput = Pick<
   | 'partOfSpeech'
   | 'translation'
   | 'phonetic'
->;
+> & { deletionId?: string };
 const LANGUAGE_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((language) => language.code));
 const LEXEME_CHUNK_SIZE = 250;
 const MAX_SCAN_PAGES = 40;
@@ -53,6 +53,7 @@ function parseWord(value: unknown, defaults: { sourceLanguage: string; targetLan
       ? item.deck.trim().normalize('NFC')
       : legacyDeck?.trim().normalize('NFC') || 'My words';
   if (
+    (item.deletionId !== undefined && (typeof item.deletionId !== 'string' || !UUID.test(item.deletionId))) ||
     !word ||
     word.length > 100 ||
     !lemma ||
@@ -80,6 +81,7 @@ function parseWord(value: unknown, defaults: { sourceLanguage: string; targetLan
     }
   }
   return {
+    ...(typeof item.deletionId === 'string' ? { deletionId: item.deletionId.toLowerCase() } : {}),
     word,
     context,
     url,
@@ -399,6 +401,7 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
       const partOfSpeech = item.partOfSpeech?.toLowerCase() || 'unknown';
       return {
         user_id: account.userId,
+        ...(item.deletionId ? { deletion_id: item.deletionId } : {}),
         lexeme_id: lexemeIds.get(JSON.stringify([sourceLanguage, lemmaKey, partOfSpeech])),
         target_language_code: item.targetLanguage || defaults.targetLanguage,
         word: item.word,
@@ -412,6 +415,16 @@ export async function handleSaveWordsRequest(request: Request): Promise<Response
     });
     if (rows.some((row) => !row.lexeme_id)) return unavailable();
     const { error } = await account.database.rpc('upsert_user_vocabs', { p_rows: rows });
+    if (error?.code === 'PT409' && UUID.test(error.details)) {
+      // A multi-item conflict must first be isolated by the caller. Never
+      // attach one identity's confirmation to a different queued capture.
+      return Response.json(
+        rows.length === 1
+          ? { error: 'Word was deleted. Save again to start a new review schedule.', deletionId: error.details }
+          : { error: 'Batch contains deleted vocabulary. Retry entries individually.' },
+        { status: 409 },
+      );
+    }
     if (error) return unavailable();
     return Response.json({ saved: rows.length });
   } catch (error) {

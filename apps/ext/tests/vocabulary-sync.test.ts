@@ -23,6 +23,16 @@ const background = outputFiles[0].text;
 const wordId = '00000000-0000-4000-8000-000000000001';
 const revision = '00000000-0000-4000-8000-000000000002';
 const userId = 'reader';
+const confirmedSchedule = {
+  wordId,
+  stage: 'review',
+  intervalDays: 3,
+  easeFactor: 2.5,
+  reps: 2,
+  lapses: 0,
+  dueAt: '2026-12-20T12:00:00Z',
+  lastReviewedAt: '2026-12-17T12:00:00Z',
+};
 const session = {
   userId,
   email: 'reader@example.com',
@@ -94,6 +104,10 @@ function harness(initial, respond, initialSync = {}, hooks: Record<string, any> 
     withSavedWords: context.testWithSavedWordsMutation,
     withSyncQueue: context.testWithSyncQueueMutation,
     send: (message) => new Promise<any>((resolve) => onMessage(message, popup, resolve)),
+    highlights: () =>
+      new Promise<any>((resolve) =>
+        onMessage({ type: 'get-highlight-words' }, { tab: { url: 'https://example.com/' } }, resolve),
+      ),
   };
 }
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
@@ -214,7 +228,7 @@ test('renaming a deck updates the owning pending saves before replay', async () 
       if (path.startsWith('/api/words?')) return ok({ words: [], nextOffset: null });
       if (path === '/api/words' && options.method === 'POST') {
         sent.push(...JSON.parse(options.body).words);
-        return ok({});
+        return ok({ saved: 1 });
       }
       throw new Error(`Unexpected ${path}`);
     },
@@ -307,7 +321,7 @@ test('deck rename waits for an in-flight word save to finish', async () => {
       if (path === '/api/words' && options.method === 'POST') {
         markStarted();
         await blocked;
-        return ok({});
+        return ok({ saved: 1 });
       }
       if (path === '/api/decks') {
         if (options?.method === 'PATCH') deckWrites++;
@@ -437,7 +451,7 @@ test("review sync retains the first owner's queue when the account changes in fl
         markStarted();
         await blocked;
       }
-      return ok({});
+      return ok({ review: confirmedSchedule });
     },
   );
   const first = syncReviews();
@@ -528,7 +542,7 @@ test('concurrent review syncs coalesce and replay newly queued grades in order',
       markStarted();
       await blocked;
     }
-    return ok({});
+    return ok({ review: confirmedSchedule });
   });
   const first = syncReviews();
   await started;
@@ -1008,6 +1022,31 @@ test('an offline phrase can be saved, graded and removed by its exact queued ide
   assert.equal(storage.savedWords.length, 0);
 });
 
+test('a deployment sign-in page or invalid acknowledgement cannot discard a queued word', async () => {
+  for (const response of [
+    new Response('<html>Sign in</html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+    new Response('<html>Protected</html>', { status: 401 }),
+    Response.json(null),
+    Response.json({}),
+    Response.json({ saved: 0 }),
+  ]) {
+    let ready = false;
+    const { send, storage } = harness({ session }, async (path, options) => {
+      if (path === '/api/words' && options.method === 'POST') return ready ? ok({ saved: 1 }) : response;
+      return ok({ words: [], settings: {}, decks: [] });
+    });
+    const initial = await send({ type: 'save-word', item: { word: 'durable', context: 'offline', deck: 'Study' } });
+    assert.equal(initial.pending, true);
+    assert.equal(storage.session.userId, userId);
+    assert.equal(storage.savedWords[0].deck, 'Study');
+    assert.equal(storage.pendingWordSaveClaims.length, 1);
+    ready = true;
+    await send({ type: 'list-words' });
+    assert.equal(storage.savedWords.length, 0);
+    assert.equal(storage.pendingWordSaveClaims.length, 0);
+  }
+});
+
 test('reconnecting sends a whole phrase once and retains its Deck, translation and review identity', async () => {
   const item = {
     word: 'made a decision',
@@ -1050,4 +1089,265 @@ test('reconnecting sends a whole phrase once and retains its Deck, translation a
   assert.equal(review.pending, true);
   assert.equal(storage.pendingReviews[0].wordId, wordId);
   assert.equal(storage.pendingReviews[0].word, item.word);
+});
+
+test('local-only grades for unsynced words stay separate across accounts and anonymous sessions', async () => {
+  const entry = { word: 'gave up', deck: 'My words', context: '', savedAt: 1 };
+  const { send, storage } = harness(
+    {
+      session,
+      savedWords: [userId, 'other'].map((ownerId) => ({ ...entry, ownerId })),
+    },
+    async () => {
+      throw new Error('Offline');
+    },
+  );
+  const grade = { type: 'review-word', word: entry.word, grade: 'good' };
+  assert.equal((await send(grade)).srs.reps, 1);
+  assert.equal((await send({ type: 'list-words' })).words[0].srs.reps, 1);
+  storage.session = { ...session, userId: 'other' };
+  assert.equal((await send({ type: 'list-words' })).words[0].srs, undefined);
+  assert.equal((await send(grade)).srs.reps, 1);
+  delete storage.session;
+  assert.equal((await send(grade)).srs.reps, 1);
+  storage.session = session;
+  assert.equal((await send(grade)).srs.reps, 2);
+  assert.equal(storage.pendingReviews, undefined);
+});
+
+test('an online rating uses the server schedule when another device already reviewed the word', async () => {
+  const { send, storage } = harness({ session }, async () => ok({ review: confirmedSchedule }));
+  const result = await send({ type: 'review-word', id: wordId, word: 'hello', grade: 'good' });
+  assert.equal(result.ok, true);
+  assert.equal(result.srs.reps, 2);
+  assert.equal(result.srs.intervalDays, 3);
+  assert.equal(result.srs.dueAt, Date.parse(confirmedSchedule.dueAt));
+  assert.deepEqual(result.srs, storage.wordSrsMap[`${userId}:${wordId}`]);
+});
+
+test('a deleted word does not count as a successful review or erase a different owner’s queue', async () => {
+  const other = { ownerId: 'other', wordId, clientMutationId: '00000000-0000-4000-8000-000000000099' };
+  const { send, storage } = harness({ session, pendingReviews: [other] }, async () => ({
+    ok: false,
+    status: 404,
+    json: async () => ({ error: 'Word not found' }),
+  }));
+  const result = await send({ type: 'review-word', id: wordId, word: 'hello', grade: 'good' });
+  assert.match(result.error, /Word not found/);
+  assert.equal(storage.pendingReviews.length, 1);
+  assert.equal(storage.pendingReviews[0].ownerId, 'other');
+  assert.equal(storage.wordSrsMap[`${userId}:${wordId}`], undefined);
+});
+
+test('a missing confirmation retains the review until the same mutation receives a schedule', async () => {
+  const attempts = [];
+  const { send, storage, syncReviews } = harness({ session }, async (_path, options) => {
+    attempts.push(JSON.parse(options.body));
+    return attempts.length === 1 ? ok({}) : ok({ review: confirmedSchedule });
+  });
+  const result = await send({ type: 'review-word', id: wordId, word: 'hello', grade: 'good' });
+  assert.equal(result.pending, true);
+  assert.equal(storage.pendingReviews.length, 1);
+  await syncReviews();
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.equal(storage.pendingReviews.length, 0);
+});
+
+test('highlights follow the signed-in library after a remote replacement and exclude unclaimed saves', async () => {
+  const { send, highlights, storage } = harness(
+    {
+      session,
+      savedWords: [{ word: 'private', ownerId: null }],
+      wordCache: { userId, words: [{ id: wordId, word: 'old' }], terms: ['old', 'older'], termsCachedAt: Date.now() },
+    },
+    async (path) => {
+      if (path === '/api/words?view=terms') return ok({ words: ['next', 'nexts'] });
+      if (path.startsWith('/api/words?')) return ok({ words: [{ word: 'next', id: revision }] });
+      return ok({ settings: {}, decks: [] });
+    },
+  );
+  assert.deepEqual(Array.from((await highlights()).words), ['old', 'older']);
+  await send({ type: 'list-words' });
+  assert.deepEqual(Array.from((await highlights()).words), ['next', 'nexts']);
+  delete storage.session;
+  assert.deepEqual(Array.from((await highlights()).words), ['private']);
+});
+
+test('a missing remote word rejects the edit visibly and leaves the next save free to sync', async () => {
+  const { send, storage } = harness({ session }, async (path, options) => {
+    if (path === '/api/words/' + wordId)
+      return { ok: false, status: 404, json: async () => ({ error: 'Word not found' }) };
+    if (path === '/api/words' && options.method === 'POST') return ok({ saved: 1 });
+    throw new Error('Unexpected request');
+  });
+  const result = await send({ type: 'update-word', id: wordId, word: 'missing', context: '', translation: 'retain' });
+  assert.match(result.error, /no longer exists/);
+  assert.equal(storage.rejectedSyncItems[0].item.translation, 'retain');
+  assert.equal(storage.pendingWordEdits.length, 0);
+  assert.equal((await send({ type: 'save-word', item: { word: 'next', context: '' } })).pending, undefined);
+  assert.equal(storage.savedWords.length, 0);
+});
+
+test('a queued Deck change patches only the existing ID between new captures', async () => {
+  const saved = (word, savedAt) => ({ ownerId: userId, word, savedAt, deck: 'Travel', context: 'stale' });
+  const moved = { ...saved('moved', 2), id: wordId, revision };
+  const requests = [];
+  const { send, storage } = harness(
+    { session, savedWords: [saved('before', 1), moved, saved('after', 3)] },
+    async (path, options) => {
+      if (options.method === 'POST' || options.method === 'PATCH') {
+        const body = JSON.parse(options.body);
+        requests.push([path, options.method, body.words?.map((item) => item.word) ?? body]);
+        if (options.method === 'PATCH')
+          return { ok: false, status: 404, json: async () => ({ error: 'Word not found' }) };
+        return ok({ saved: 1 });
+      }
+      return ok({ words: [], decks: [], settings: {} });
+    },
+  );
+  await send({ type: 'list-words' });
+  assert.deepEqual(requests, [
+    ['/api/words', 'POST', ['before']],
+    ['/api/words/' + wordId, 'PATCH', { deck: 'Travel' }],
+    ['/api/words', 'POST', ['after']],
+  ]);
+  assert.equal(storage.rejectedSyncItems[0].item.id, wordId);
+  assert.equal(storage.pendingWordSaveClaims.length, 0);
+  assert.equal(storage.savedWords.length, 0);
+});
+
+test('changing the Deck again after reconnect supersedes an older queued move', async () => {
+  const prior = { id: wordId, revision, ownerId: userId, word: 'move', context: '', deck: 'Travel', savedAt: 1 };
+  const destinations = [];
+  const { send, storage } = harness(
+    { session, savedWords: [prior], wordCache: { userId, words: [prior] } },
+    async (path, options) => {
+      if (options.method === 'PATCH') {
+        const { deck } = JSON.parse(options.body);
+        destinations.push(deck);
+        return ok({ word: { ...prior, deck } });
+      }
+      return ok({ words: [], settings: {}, decks: [] });
+    },
+  );
+  assert.equal((await send({ type: 'move-word', id: wordId, word: 'move', deck: 'Study' })).ok, true);
+  await send({ type: 'list-words' });
+  assert.deepEqual(destinations, ['Study']);
+  assert.equal(storage.savedWords.length, 0);
+});
+
+const deletionConflict = (deletionId = revision) => ({
+  ok: false,
+  status: 409,
+  json: async () => ({ error: 'Word was deleted. Save again to start a new review schedule.', deletionId }),
+});
+
+test('a deleted word requires explicit Inspector confirmation before a new schedule starts', async () => {
+  const attempts = [];
+  const { send, storage } = harness({ session }, async (path, options) => {
+    if (path === '/api/words' && options.method === 'POST') {
+      const batch = JSON.parse(options.body).words;
+      attempts.push(batch);
+      return batch[0].deletionId === revision ? ok({ saved: 1 }) : deletionConflict();
+    }
+    return ok({ words: [], settings: {}, decks: [] });
+  });
+  const result = await send({
+    type: 'save-word',
+    item: { word: 'memory', context: 'Learner draft', translation: 'trí nhớ', deck: 'Study', deletionId: revision },
+  });
+  assert.match(result.error, /deleted.*Inspect & Resolve/);
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0][0].deletionId, undefined, 'normal saves cannot supply confirmation');
+  assert.equal(storage.savedWords.length, 0);
+  assert.equal(storage.pendingWordSaveClaims.length, 0);
+  const [rejected] = (await send({ type: 'list-rejected-sync' })).items;
+  assert.equal(rejected.item.context, 'Learner draft');
+  assert.equal(rejected.item.deletionId, revision);
+  assert.match(rejected.error, /new review schedule/);
+  await send({ type: 'list-words' });
+  assert.equal(attempts.length, 1);
+  storage.session = { ...session, userId: 'other' };
+  assert.equal((await send({ type: 'list-rejected-sync' })).items.length, 0);
+  assert.match((await send({ type: 'retry-rejected-sync', id: rejected.id })).error, /Item not found/);
+  storage.session = session;
+  assert.equal((await send({ type: 'retry-rejected-sync', id: rejected.id, patch: { deletionId: wordId } })).ok, true);
+  await send({ type: 'list-words' });
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[1][0].deletionId, revision);
+  assert.equal(attempts[1][0].translation, 'trí nhớ');
+  assert.equal(storage.savedWords.length, 0);
+  assert.equal(storage.rejectedSyncItems.length, 0);
+});
+
+test('a batched remote deletion releases an uncertain claim, clears stale highlights and lets other saves through', async () => {
+  const identity = ['en', 'memory', 'unknown', 'vi'].join('\u0000');
+  const queued = { word: 'memory', savedAt: 5, deck: 'Study', context: 'Offline', ownerId: userId };
+  const other = { ...queued, word: 'valid', savedAt: 6 };
+  const writes = [];
+  const { send, storage, highlights } = harness(
+    {
+      session,
+      savedWords: [queued, other],
+      wordCache: {
+        userId,
+        words: [{ ...queued, id: wordId }],
+        terms: ['memory'],
+        termsCachedAt: Date.now(),
+        cachedAt: Date.now(),
+      },
+      pendingWordSaveClaims: [
+        { ownerId: userId, identity },
+        { ownerId: 'other', identity },
+      ],
+    },
+    async (path, options) => {
+      if (path === '/api/words' && options.method === 'POST') {
+        const batch = JSON.parse(options.body).words;
+        if (batch.length > 1)
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({ error: 'Batch contains deleted vocabulary. Retry entries individually.' }),
+          };
+        if (batch.some((item) => item.word === 'memory')) return deletionConflict();
+        writes.push(batch[0].word);
+        return ok({ saved: 1 });
+      }
+      if (path.startsWith('/api/words?')) throw new Error('Offline after save');
+      return ok({ settings: {}, decks: [] });
+    },
+  );
+  const result = await send({ type: 'list-words' });
+  assert.deepEqual(writes, ['valid']);
+  assert.ok(!result.words.some((item) => item.word === 'memory'));
+  assert.ok(!(await highlights()).words.includes('memory'));
+  assert.equal(storage.pendingWordSaveClaims.length, 1);
+  assert.equal(storage.pendingWordSaveClaims[0].ownerId, 'other');
+  assert.equal(storage.rejectedSyncItems[0].item.deletionId, revision);
+  assert.equal(storage.savedWords.length, 0);
+});
+
+test('local homographs in the same account have independent review schedules', async () => {
+  const noun = {
+    ownerId: userId,
+    word: 'record',
+    lemma: 'record',
+    partOfSpeech: 'noun',
+    targetLanguage: 'vi',
+    deck: 'My words',
+    savedAt: 1,
+  };
+  const verb = { ...noun, partOfSpeech: 'verb' };
+  const { send } = harness({ session, savedWords: [noun, verb] }, async () => {
+    throw new Error('Offline');
+  });
+  const grade = { type: 'review-word', word: 'record', grade: 'good' };
+  const nounGrade = await send({ ...grade, wordIdentity: 'en\u0000record\u0000noun\u0000vi' });
+  assert.equal(nounGrade.srs.reps, 1);
+  const listed = await send({ type: 'list-words' });
+  assert.equal(listed.words.find((row) => row.partOfSpeech === 'noun').srs.reps, 1);
+  assert.equal(listed.words.find((row) => row.partOfSpeech === 'verb').srs, undefined);
+  assert.match((await send(grade)).error, /specific/);
+  assert.equal((await send({ ...grade, wordIdentity: 'en\u0000record\u0000verb\u0000vi' })).srs.reps, 1);
 });

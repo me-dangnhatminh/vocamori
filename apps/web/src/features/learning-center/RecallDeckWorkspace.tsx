@@ -7,6 +7,7 @@ import {
   REVIEW_GRADES,
   REVIEW_GRADE_LABELS,
   reviewInterval,
+  parseReviewSchedule,
   isWordDue,
   maskWordInContext,
   createUuidV4,
@@ -19,6 +20,7 @@ import {
   SUPPORTED_LANGUAGES,
   translationModel,
   vocabularyIdentity,
+  confirmsWordSave,
   wordCounts,
   type RecallMode,
   type RecallSettings,
@@ -52,6 +54,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useReviewClock } from './useReviewClock';
 import { useLearningCenter } from './LearningCenterContext';
 import { StudySummary, type StudyResult } from './StudySummary';
 import { SavedSentencesLibrary } from './SavedSentencesLibrary';
@@ -61,10 +64,12 @@ import { lookupDictionary } from '../dictionary/client';
 import { Input, Select, Text, useTheme } from '@lingora/ui';
 import { ReviewGradeControls } from '@lingora/learning-ui/practice';
 import { createRecallSettingsStore } from '../preferences/recall-settings-storage';
+import { forgetReview, interruptedReview, rememberReview, type ReviewAttempt } from './interrupted-review';
 import { buildQuizQuestion } from './quiz';
 import { useModalFocus } from './useModalFocus';
 import { LanguagePicker } from './LanguagePicker';
 import { useUndoDeletion } from '../vocabulary/UndoDeletionProvider';
+import { deletedWordNotice, readDeletionId } from '../vocabulary/deleted-word';
 import { moveWordBatches } from '../vocabulary/move-batch';
 import { t, translateFixedUi, type UiLanguage } from '@lingora/shared/i18n';
 import '@lingora/ui/styles.css';
@@ -81,10 +86,7 @@ type Session = {
   settings: RecallSettings;
 };
 type DeckQuery = { deck: string; q: string; status: string };
-type PendingReview = {
-  wordId: string;
-  grade: Grade;
-  id: string;
+type PendingReview = ReviewAttempt & {
   failure?: 'sign-in' | 'missing' | 'rejected' | 'retry';
 };
 type ReviewEvent = { id: string; wordId: string; word: string; deck: string; grade: Grade; reviewedAt: string };
@@ -229,6 +231,13 @@ function RecallDeckWorkspaceContent() {
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizRetry, setQuizRetry] = useState(0);
   const [pendingReview, setPendingReview] = useState<PendingReview | null>(null);
+  const submittingReview = useRef(false);
+  useEffect(() => {
+    if (!user?.id) return;
+    const attempt = interruptedReview(user.id);
+    if (attempt) setPendingReview({ ...attempt, failure: 'retry' });
+  }, [user?.id]);
+  const recoveringReview = !session && pendingReview;
   const [reviewHistory, setReviewHistory] = useState<ReviewEvent[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
@@ -248,6 +257,25 @@ function RecallDeckWorkspaceContent() {
   const vocabInput = useRef<HTMLInputElement>(null);
   const [formSourceLanguage, setFormSourceLanguage] = useState(DEFAULT_PREFERENCES.sourceLanguage);
   const [formTargetLanguage, setFormTargetLanguage] = useState(DEFAULT_PREFERENCES.targetLanguage);
+  const [deletionConflict, setDeletionConflict] = useState<{
+    identity: string;
+    deletionId: string;
+    addAnother: boolean;
+  } | null>(null);
+  const formIdentity =
+    modal === 'word'
+      ? vocabularyIdentity({
+          word: formName,
+          lemma: formLemma.trim() || formName,
+          partOfSpeech: formPartOfSpeech.trim() || 'unknown',
+          sourceLanguage: formSourceLanguage,
+          targetLanguage: formTargetLanguage,
+        })
+      : null;
+  const confirmation = deletionConflict?.identity === formIdentity ? deletionConflict : null;
+  useEffect(() => {
+    if (deletionConflict && !confirmation) setDeletionConflict(null);
+  }, [deletionConflict, confirmation]);
   const [requestedDeckApplied, setRequestedDeckApplied] = useState(false);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const requestedDueApplied = useRef(false);
@@ -649,8 +677,9 @@ function RecallDeckWorkspaceContent() {
     (counts, word) => counts.set(word.deck, (counts.get(word.deck) || 0) + 1),
     new Map<string, number>(),
   );
-  const allCounts = wordCounts(words);
-  const deckCounts = wordCounts(selectedWords);
+  const reviewTime = useReviewClock(words);
+  const allCounts = wordCounts(words, reviewTime);
+  const deckCounts = wordCounts(selectedWords, reviewTime);
   function totalDeckWords(deck: Deck) {
     const loadedCount = visibleDeckCounts.get(deck.name) ?? 0;
     if (!wordsNextCursor) return loadedCount;
@@ -663,7 +692,10 @@ function RecallDeckWorkspaceContent() {
       ? t(uiLanguage, 'recallLoadedProgress', { loaded: deckCounts.total, total: deckWordCount })
       : '';
   const settings = deckSettings(settingsByDeck, deckName) || DEFAULT_RECALL_SETTINGS;
-  const preview = useMemo(() => recallQueue(selectedWords, settings), [selectedWords, settings]);
+  const preview = useMemo(
+    () => recallQueue(selectedWords, settings, reviewTime),
+    [selectedWords, settings, reviewTime],
+  );
   const customLimit =
     customLimitDraft?.deck === deckName
       ? customLimitDraft.value
@@ -713,7 +745,7 @@ function RecallDeckWorkspaceContent() {
 
   function goLibrary() {
     if (pendingReview && !pendingReview.failure) return;
-    setPendingReview(null);
+    if (pendingReview?.failure !== 'retry' && pendingReview?.failure !== 'sign-in') setPendingReview(null);
     focusTarget.current = 'main';
     setView('library');
     setLibraryTab('decks');
@@ -756,7 +788,7 @@ function RecallDeckWorkspaceContent() {
   }
 
   async function startStudy(name = deckName) {
-    if (busy || (name === deckName && customLimitInvalid)) return;
+    if (pendingReview || busy || (name === deckName && customLimitInvalid)) return;
     let selected = words.filter((word) => word.deck === name);
     const total = decks.find((deck) => deck.name === name)?.wordCount;
     if (wordsNextCursor && (total === undefined || total > selected.length)) {
@@ -810,7 +842,7 @@ function RecallDeckWorkspaceContent() {
   }
 
   async function startAllDue() {
-    if (busy) return;
+    if (pendingReview || busy) return;
     let candidates = words;
     if (wordsNextCursor) {
       setBusy(true);
@@ -839,7 +871,7 @@ function RecallDeckWorkspaceContent() {
       setView('library');
       setLibraryTab('decks');
       setSession(null);
-      setNotice(t(uiLanguage, 'allCaughtUp'));
+      setNotice('allCaughtUp');
       return;
     }
     setError('');
@@ -865,7 +897,7 @@ function RecallDeckWorkspaceContent() {
     if (pendingReview && !pendingReview.failure) return;
     if (session?.scope.kind === 'all-due') goLibrary();
     else {
-      setPendingReview(null);
+      if (pendingReview?.failure !== 'retry' && pendingReview?.failure !== 'sign-in') setPendingReview(null);
       setError('');
       setSession(null);
       focusTarget.current = 'main';
@@ -877,6 +909,7 @@ function RecallDeckWorkspaceContent() {
     if (
       !dataVersion ||
       loading ||
+      recoveringReview ||
       requestedDueApplied.current ||
       new URLSearchParams(window.location.search).get('start') !== 'due'
     )
@@ -888,7 +921,7 @@ function RecallDeckWorkspaceContent() {
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     // The query is consumed once after the first page has loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion, loading]);
+  }, [dataVersion, loading, recoveringReview]);
 
   async function loadMeaning(word: SavedWord) {
     if (!word.id || meanings[word.id] || word.translation || meaningLoading === word.id) return;
@@ -1023,12 +1056,20 @@ function RecallDeckWorkspaceContent() {
   async function grade(gradeValue: Grade) {
     if (!current?.id || !session || busy) return;
     if (pendingReview && (pendingReview.wordId !== current.id || pendingReview.grade !== gradeValue)) return;
-    const attempt = { wordId: current.id, grade: gradeValue, id: pendingReview?.id ?? createUuidV4() };
+    await submitReview({ wordId: current.id, grade: gradeValue, id: pendingReview?.id ?? createUuidV4() });
+  }
+
+  async function submitReview({ wordId, grade, id }: ReviewAttempt) {
+    const attempt = { wordId, grade, id };
+    if (!user || submittingReview.current || busy) return;
+    submittingReview.current = true;
+    rememberReview(user.id, attempt);
     setPendingReview(attempt);
     setBusy(true);
     setError('');
     try {
       const token = await getAccessToken();
+      if (!mounted.current) return;
       if (!token) {
         setPendingReview({ ...attempt, failure: 'sign-in' });
         return;
@@ -1039,52 +1080,32 @@ function RecallDeckWorkspaceContent() {
         body: JSON.stringify({ wordId: attempt.wordId, grade: attempt.grade, clientMutationId: attempt.id }),
       });
       if ([400, 401, 404, 409].includes(response.status)) {
+        if (response.status !== 401) forgetReview(user.id, attempt.id);
         setPendingReview({
           ...attempt,
           failure: response.status === 401 ? 'sign-in' : response.status === 404 ? 'missing' : 'rejected',
         });
         return;
       }
-      const result = (await response.json()) as {
-        review?: {
-          stage: 'new' | 'learning' | 'review' | 'mastered';
-          intervalDays: number;
-          easeFactor: number;
-          reps: number;
-          lapses: number;
-          dueAt: string;
-          lastReviewedAt: string;
-        };
-        error?: string;
-      };
-      if (!response.ok || !result.review || !Number.isFinite(Date.parse(result.review.dueAt)))
-        throw new Error('Review unavailable.');
-      const review = result.review;
+      const result = (await response.json()) as { review?: { dueAt?: unknown } };
+      const schedule = parseReviewSchedule(result.review, attempt.wordId);
+      if (!response.ok || !schedule) throw new Error('Review unavailable.');
+      const dueAt =
+        typeof result.review?.dueAt === 'string' ? result.review.dueAt : new Date(schedule.dueAt).toISOString();
+      forgetReview(user.id, attempt.id);
       setHistoryVersion((value) => value + 1);
-      setWords((items) =>
-        items.map((item) =>
-          item.id === current.id
-            ? {
-                ...item,
-                srs: {
-                  stage: review.stage,
-                  intervalDays: review.intervalDays,
-                  easeFactor: review.easeFactor,
-                  reps: review.reps,
-                  lapses: review.lapses,
-                  dueAt: new Date(review.dueAt).getTime(),
-                  lastReviewedAt: new Date(review.lastReviewedAt).getTime(),
-                },
-              }
-            : item,
-        ),
-      );
+      setWords((items) => items.map((item) => (item.id === attempt.wordId ? { ...item, srs: schedule } : item)));
+      setPendingReview(null);
+      if (!session || !current) {
+        setNotice(copy('Rating confirmed.', 'Đã xác nhận lượt ôn.'));
+        return;
+      }
       focusTarget.current = 'main';
       setSession((previous) =>
         previous
           ? {
               ...previous,
-              results: [...previous.results, { word: current.word, meaning, grade: gradeValue, dueAt: review.dueAt }],
+              results: [...previous.results, { word: current.word, meaning, grade: attempt.grade, dueAt }],
             }
           : null,
       );
@@ -1092,12 +1113,12 @@ function RecallDeckWorkspaceContent() {
       setChecked(false);
       setAnswer('');
       setMeaningError('');
-      setPendingReview(null);
       setQuiz(null);
     } catch {
       // A lost response can follow a successful write. Retry the same mutation.
       setPendingReview({ ...attempt, failure: 'retry' });
     } finally {
+      submittingReview.current = false;
       setBusy(false);
     }
   }
@@ -1106,12 +1127,14 @@ function RecallDeckWorkspaceContent() {
     event.preventDefault();
     if (busy) return;
     const addAnother =
-      (event.nativeEvent as SubmitEvent).submitter instanceof HTMLButtonElement &&
-      ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement).value === 'another';
+      confirmation?.addAnother ??
+      ((event.nativeEvent as SubmitEvent).submitter instanceof HTMLButtonElement &&
+        ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement).value === 'another');
     setBusy(true);
     setError('');
     try {
       const token = await getAccessToken();
+      if (!mounted.current) return;
       if (!token) throw new Error('Sign in again to save your changes.');
       if (modal === 'word')
         await undoDeletion.prepareWordSave({
@@ -1121,6 +1144,7 @@ function RecallDeckWorkspaceContent() {
           lemma: formLemma || formName,
           partOfSpeech: formPartOfSpeech || 'unknown',
         });
+      if (!mounted.current) return;
       const response = await fetch(
         modal === 'edit-word'
           ? `/api/words/${encodeURIComponent(editingWord?.id || '')}`
@@ -1155,6 +1179,7 @@ function RecallDeckWorkspaceContent() {
                       translation: formTranslation.trim(),
                       url: '',
                       savedAt: Date.now(),
+                      deletionId: confirmation?.deletionId,
                       deck: deckName,
                       sourceLanguage: formSourceLanguage,
                       targetLanguage: formTargetLanguage,
@@ -1165,8 +1190,19 @@ function RecallDeckWorkspaceContent() {
           ),
         },
       );
-      const result = (await response.json()) as { error?: string };
+      const result = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (modal === 'word' && (response.redirected || !result || (response.ok && !confirmsWordSave(result))))
+        throw new Error('Save not confirmed. Check your Deck before retrying.');
+      if (!result) throw new Error('Unable to save.');
+      if (response.status === 409 && formIdentity) {
+        const deletionId = readDeletionId(result);
+        if (deletionId) {
+          setDeletionConflict({ identity: formIdentity, deletionId, addAnother });
+          return;
+        }
+      }
       if (!response.ok) throw new Error(result.error || 'Unable to save.');
+      setDeletionConflict(null);
       if (modal === 'deck' && wordForNewDeck) {
         const newName = formName.trim().normalize('NFC');
         setDecks((previous) => [...previous, { name: newName, wordCount: 0 }]);
@@ -1666,9 +1702,9 @@ function RecallDeckWorkspaceContent() {
                 </button>
               </nav>
             )}
-            {notice && (
+            {notice && !(notice === 'allCaughtUp' && allCounts.due + allCounts.learning > 0) && (
               <p role="status" className="rd-notice">
-                {notice}
+                {notice === 'allCaughtUp' ? t(uiLanguage, 'allCaughtUp') : notice}
               </p>
             )}
             {view === 'library' && libraryTab === 'sentences' ? (
@@ -1707,6 +1743,50 @@ function RecallDeckWorkspaceContent() {
                 <button type="button" className="rd-button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
                   {t(uiLanguage, 'tryAgain')}
                 </button>
+              </div>
+            ) : recoveringReview ? (
+              <div className="rd-review-retry" role="alert">
+                <span>
+                  {!recoveringReview.failure
+                    ? copy('Saving review…', 'Đang lưu lượt ôn…')
+                    : recoveringReview.failure === 'missing'
+                      ? ui('Word not found')
+                      : recoveringReview.failure === 'rejected'
+                        ? copy('Rating rejected.', 'Không lưu được đánh giá.')
+                        : recoveringReview.failure === 'sign-in'
+                          ? ui('Sign in again to save this review.')
+                          : copy(
+                              'An earlier rating is unconfirmed. Retry safely, even if it was already saved.',
+                              'Một lượt ôn chưa được xác nhận. Thử lại sẽ không tính điểm hai lần.',
+                            )}{' '}
+                  <strong>
+                    {words.find((word) => word.id === recoveringReview.wordId)?.word}{' '}
+                    {ui(REVIEW_GRADE_LABELS[recoveringReview.grade])}
+                  </strong>
+                </span>
+                {recoveringReview.failure === 'retry' && (
+                  <button
+                    type="button"
+                    className="rd-button primary"
+                    disabled={busy}
+                    onClick={() => void submitReview(recoveringReview)}
+                  >
+                    {t(uiLanguage, 'tryAgain')}
+                  </button>
+                )}
+                {recoveringReview.failure && (
+                  <button
+                    type="button"
+                    className="rd-button"
+                    disabled={busy}
+                    onClick={() => {
+                      forgetReview(user.id, recoveringReview.id);
+                      setPendingReview(null);
+                    }}
+                  >
+                    {copy('Continue without retrying', 'Tiếp tục mà không thử lại')}
+                  </button>
+                )}
               </div>
             ) : view === 'library' ? (
               <>
@@ -1806,7 +1886,10 @@ function RecallDeckWorkspaceContent() {
                   </div>
                   {shownDecks.length ? (
                     shownDecks.map((deck) => {
-                      const counts = wordCounts(words.filter((word) => word.deck === deck.name));
+                      const counts = wordCounts(
+                        words.filter((word) => word.deck === deck.name),
+                        reviewTime,
+                      );
                       const total = totalDeckWords(deck);
                       return (
                         <div className="rd-deck-row" key={deck.name}>
@@ -2762,7 +2845,7 @@ function RecallDeckWorkspaceContent() {
             )}
           </div>
         </div>
-        {view === 'detail' && sideOpen && !loading && !loadError && (
+        {view === 'detail' && sideOpen && !loading && !loadError && !recoveringReview && (
           <aside
             ref={sidebarRef}
             className="rd-sidebar"
@@ -3474,17 +3557,22 @@ function RecallDeckWorkspaceContent() {
                   </>
                 )}
               </div>
+              {confirmation && (
+                <div className="rd-alert" role="alert">
+                  {ui(deletedWordNotice)}
+                </div>
+              )}
               <div className="rd-modal-actions">
                 <button type="button" className="rd-button" onClick={() => setModal(null)} disabled={busy}>
                   {ui('Cancel')}
                 </button>
-                {modal === 'word' && (
+                {modal === 'word' && !confirmation && (
                   <button type="submit" value="another" className="rd-button" disabled={busy}>
                     {ui('Save & Add another')}
                   </button>
                 )}
                 <button type="submit" className="rd-button primary" disabled={busy}>
-                  <Check size={16} /> {busy ? ui('Saving…') : ui('Save')}
+                  <Check size={16} /> {busy ? ui('Saving…') : confirmation ? ui('Save again') : ui('Save')}
                 </button>
               </div>
             </form>

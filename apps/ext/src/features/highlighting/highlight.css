@@ -58,3 +58,12 @@
 :is(mark[data-lingora-highlight], mark[data-lingora-new-word], .preview mark[data-style])[data-style='text-color'] {
   color: var(--lingora-highlight-color, #e7853d) !important;
 }
+
+/* One visual annotation across inline formatting. */
+mark[data-lingora-highlight][data-lingora-part] {
+  padding-inline: 0;
+  border-radius: 0;
+}
+mark[data-lingora-highlight][data-style='annotation'][data-lingora-part]:not([data-lingora-part='last'])::after {
+  content: none;
+}

@@ -15,6 +15,8 @@ import { createZip } from './zip.ts';
 type RuntimeAssets = { js?: string[]; css?: string[] };
 type ExtensionManifest = {
   manifest_version: number;
+  version: string;
+  version_name: string;
   background?: { service_worker?: string };
   permissions?: string[];
   host_permissions?: string[];
@@ -81,6 +83,13 @@ function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
   const manifest: ExtensionManifest = JSON.parse(manifestData.toString());
   if (manifest.manifest_version !== 3 || manifest.background?.service_worker !== 'background.js') {
     throw new Error('Expected the Lingora Manifest V3 service worker');
+  }
+  const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  if (
+    manifest.version_name !== version ||
+    manifest.version.split('.').slice(0, 3).join('.') !== version.split('-')[0]
+  ) {
+    throw new Error('Extension version differs from package.json. Check the Chrome update number and rebuild.');
   }
   if (JSON.stringify(manifest.permissions) !== JSON.stringify(['storage', 'tabs', 'sidePanel'])) {
     throw new Error('Extension permissions changed unexpectedly');

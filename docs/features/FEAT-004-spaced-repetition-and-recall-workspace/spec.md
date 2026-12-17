@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: shared-domain
 version: 1.0.1
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-17
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -54,7 +54,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 ## 6. Out of Scope
 
 - Custom user-configurable SM-2 ease multipliers or custom step intervals.
-- Sentence-level SRS scheduling (only `vocabs` rows have SRS columns; `sentences` do not have SRS state).
+- Sentence scheduling is covered by [FEAT-003](../FEAT-003-vocabulary-decks-and-sync/spec.md). [The grading policy remains under review](../../governance/conflicts.md#conflict-021-saved-sentence-review-specification-drift).
 
 ## 7. Preconditions
 
@@ -93,12 +93,14 @@ Help learners retain saved vocabulary through customizable, context-aware practi
    - Space reveals a flashcard. Enter checks a typed answer. The learner can also reveal the answer directly. The [card](../../../apps/ext/src/ui/sidepanel/PracticeCard.tsx) uses the shared grade controls and interval previews. Keys 1 through 4 rate a revealed card outside editable fields.
    - The [session controller](../../../apps/ext/src/ui/sidepanel/practice.tsx) sends `review-word` with the session owner, tracks accepted grades and offers another session or a return to the library.
 
-
 ## 11. Alternative Flows
 
 - **Flashcard translation failure**: A revealed flashcard remains gradable after a meaning lookup fails; the learner can retry the lookup. Reverse-direction cards show the source word if the meaning is unavailable.
-- **Offline Review Queueing in Extension (`vocabulary/background.ts:392-422`)**:
-  - `review-word` immediately updates `chrome.storage.local.wordSrsMap`, appends a `PendingReview` item to `pendingReviews`, and attempts `syncPendingReviews()`. If offline, returns `{ ok: true, srs: nextRecord, pending: true }` and retries on next connection while keeping the newer local SRS visible (`attachSrsToWords`).
+- **Interrupted Web review**. Before posting, [Recall](../../../apps/web/src/features/learning-center/RecallDeckWorkspace.tsx) saves the word ID, grade and mutation ID to [account-specific session storage](../../../apps/web/src/features/learning-center/interrupted-review.ts). Reopening the workspace in the same tab offers a retry or dismissal before a new word session. The retry uses the original identifiers, and the server returns the current schedule even if the original request succeeded. A successful response, dismissal, or definitive rejection clears the matching attempt.
+- **Offline Review Queueing in Extension**
+  - For a signed-in learner with a server word ID, `review-word` immediately updates `chrome.storage.local.wordSrsMap`, appends a `PendingReview` item to `pendingReviews`, and attempts `syncPendingReviews()`. If offline, returns `{ ok: true, srs: nextRecord, pending: true }` and retries on next connection while keeping the newer local SRS visible (`attachSrsToWords`).
+  - For a word without a server ID, the grade remains local under the signed-in account or anonymous profile as specified by [AC-003-30](../FEAT-003-vocabulary-decks-and-sync/spec.md#14-acceptance-criteria). It does not enter the cloud queue.
+  - [Shared schedule validation](../../../packages/shared/src/srs/index.ts) checks stage, counters, ease, timestamps and the word ID when supplied. Both surfaces retain the original mutation for retry if the response lacks a usable schedule.
 
 ## 12. Edge Cases
 
@@ -134,6 +136,11 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - **`AC-004-14`** Given a typed Side Panel exercise, switching modes, tabs or UI language preserves the draft for that mode on the current card. Check requires a nonblank answer. Show answer allows self-assessment without a guess. An unavailable meaning still allows revealing the word.
 - **`AC-004-15`** Given a revealed card, one rating can be in flight. A rejected rating retains the card. The summary counts accepted grades and lists Again and Hard words with their next review times when returned. Pending counts describe the worker response at grading time. A late response after an account change cannot populate the new session.
 
+- **`AC-004-16`** Given an unconfirmed Web word rating and available session storage, when the learner reloads Recall in the same tab, only that account can retry or dismiss it. A retry sends the exact original grade, word ID and mutation ID. No request is sent just by reopening the workspace.
+- **`AC-004-17`** Given a Side Panel rating, when the server confirms it, the worker returns that mutation’s schedule even if another device had already advanced the word. A deleted word returns an error and the worker removes only the affected owner's mutation. An incomplete confirmation stays pending. For words awaiting their first server ID, the same spelling in another account or a signed-out profile does not inherit local progress. Homographs with different lexical identities have separate local schedules.
+
+- **`AC-004-18`** Given a loaded word scheduled for later, when its due time arrives with Recall open, [the review clock](../../../apps/web/src/features/learning-center/useReviewClock.ts) refreshes the counts and study options without reloading or changing the active session snapshot. [Web tests](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx) exercise the final millisecond of the ten-minute Again interval.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `GET` and `POST /api/reviews` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -165,7 +172,7 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `apps/ext/tests/sidepanel-layout.test.ts`
 - `apps/ext/tests/practice-session.test.ts`
 
-- [Web interaction tests](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx)
+- [Web interaction tests](../../../apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx) exercise retry after remount, owner isolation, invalid stored data and dismissal. [Worker tests](../../../apps/ext/tests/vocabulary-sync.test.ts) cover owner separation, the confirmed schedule, incomplete responses and a deleted word. [Shared tests](../../../packages/shared/tests/shared.test.ts) check malformed schedules and mismatched word IDs.
 
 - `scripts/testing/browser/test-phase-2a-browser.ts` (shared search and status filter at narrow widths, direct-link custom limit, multiple-mode summary, and failed-translation grading)
 - `packages/shared/tests/shared.test.ts` (Tests 6 & 7; `"active recall masks every matching whole word and CJK occurrence"`)
@@ -177,11 +184,15 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 - `supabase/tests/srs_grade_parity.sql` and `packages/shared/tests/shared.test.ts` (paired first-review cases for all four grades)
 - `apps/web/src/features/learning-center/__tests__/RecallDeckWorkspace.test.tsx` (all-due pagination, preserving the next card on refresh, and ending a filtered list at its own cursor)
 
+- [TypeScript versus PostgreSQL](../../../scripts/testing/check-srs-parity.ts) compares every four-grade sequence and retries each mutation.
+
 ## 19. Known Gaps
 
 Side Panel drafts and results live in memory until the card or session changes. Closing the panel discards them. The summary does not poll for subsequent sync completion.
 
-The Web summary and unconfirmed retry state live in memory for the current session. Leaving or reloading ends that session. Confirmed reviews remain in PostgreSQL.
+Reloading ends the Web session and clears its summary. One unconfirmed rating can be recovered in the same tab when session storage is available. Closing the tab or disabling session storage can lose the retry. Confirmed reviews remain in PostgreSQL.
+
+Grades before a remote ID exists stay local. The Side Panel supplies the queued lexical identity. A legacy spelling-only grade migrates only for an unambiguous local match. The worker never assigns legacy anonymous grades to an account.
 
 1. **History scope**: Activity shows up to 30 events for words currently in the selected Deck. Moving a word changes where its history appears; deleting it cascades its review events. Browser integration coverage remains outstanding.
 

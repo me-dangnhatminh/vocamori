@@ -10,6 +10,7 @@ function bundle(path: string) {
     entryPoints: [resolve(import.meta.dirname, path)],
     bundle: true,
     platform: 'browser',
+    loader: { '.css': 'text' },
     format: 'cjs',
     write: false,
     target: 'chrome116',
@@ -54,7 +55,7 @@ function fixture() {
     },
   };
   const module = createModuleShim();
-  runInNewContext(worker, { module, exports: module.exports, chrome, URL });
+  runInNewContext(worker, { module, exports: module.exports, chrome, URL, crypto, TextEncoder });
   const call = (action: string, entry: object = item, sender: object = page(), expectedOwnerId?: string | null) =>
     module.exports.handleReading({ type: 'reading-tools', action, item: entry, expectedOwnerId }, sender);
   return { local, sync, call };
@@ -65,7 +66,7 @@ test('history starts off, removes URL secrets, serializes repeats and records sa
   await call('record');
   assert.deepEqual(Object.keys(local), []);
   await call('enable', {}, popup);
-  await Promise.all([call('record', item, page('/page?secret=x#fragment')), call('record')]);
+  await Promise.all([call('record', item, page('/page#fragment')), call('record')]);
   await call('record', { ...item, translation: 'điều hành', saved: true });
   await call('record', { ...item, word: 'never-seen', saved: true });
   const { items } = await call('load');
@@ -78,6 +79,33 @@ test('history starts off, removes URL secrets, serializes repeats and records sa
   await call('record');
   assert.equal((await call('load')).items[0].count, 2);
   assert(!JSON.stringify(local).includes('secret'));
+});
+
+test('article notes, lookup counts, saves and erasure stay isolated across queries without storing URL secrets', async () => {
+  const { local, call } = fixture();
+  const first = page('/page?secret=x#fragment');
+  const second = page('/page?secret=y');
+  await call('enable', {}, popup);
+  await call('record', item, first);
+  await call('sense', item, first);
+  await call('record', item, second);
+  await call('record', { ...item, translation: 'điều hành', saved: true }, second);
+  assert.equal((await call('load', {}, second)).notes.length, 0);
+  assert.equal((await call('load')).items.length, 0);
+  const result = await call('load', {}, page('/page?secret=x'));
+  assert.equal(result.items[0].count, 1);
+  assert.equal(result.items[0].translation, item.translation);
+  assert.equal(result.notes.length, 1);
+  await assert.rejects(call('clear', {}, { ...first, url: second.url }), /Unsupported/);
+  await call('clear', {}, second);
+  const history = await call('history', {}, popup);
+  assert.equal(history.items.length, 1);
+  assert.equal(history.items[0].url, 'https://reader.test/page');
+  assert.doesNotMatch(JSON.stringify(local), /secret|fragment/);
+  assert.doesNotMatch(JSON.stringify([result, history]), /articleId|articleKey/);
+  delete local['readingTools:guest'].items[0].articleId;
+  assert.equal((await call('load', {}, first)).items.length, 0);
+  assert.equal((await call('history', {}, popup)).items.length, 1);
 });
 
 test('notes preserve separate senses and examples even when history is cleared', async () => {

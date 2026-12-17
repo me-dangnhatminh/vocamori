@@ -37,7 +37,6 @@ import { createReadingAudio } from './reading-audio';
 import { explainTerm, readingPair, senseTools } from './insight';
 import { createSelectionExpansion, EXPANSION_CSS } from './expand-selection';
 import { createReadingTools } from './learning';
-import learningStyles from './learning.css?inline';
 import { abbreviatePartOfSpeech, isSingleWord, wordIcon } from './bubble-helpers';
 
 export function startWebContent({
@@ -114,7 +113,7 @@ export function startWebContent({
   const themeObserver = typeof MutationObserver === 'function' ? new MutationObserver(syncTheme) : null;
   themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const style = document.createElement('style');
-  style.textContent = WEB_BUBBLE_STYLES + learningStyles + EXPANSION_CSS + undoCss;
+  style.textContent = WEB_BUBBLE_STYLES + EXPANSION_CSS + undoCss;
 
   const bubble = document.createElement('section');
   bubble.className = 'bubble';
@@ -362,13 +361,45 @@ export function startWebContent({
     }
   });
 
+  // A single-page reader can switch articles without unloading the script.
+  const article = () => (globalThis.location?.pathname || '') + (globalThis.location?.search || '');
+  let currentArticle = article();
+  const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+  navigation?.addEventListener(
+    'currententrychange',
+    () => {
+      if (currentArticle === article()) return;
+      currentArticle = article();
+      reading.reset();
+      closeBubble();
+      bubble.replaceChildren();
+      hoverTip.replaceChildren();
+    },
+    eventOptions,
+  );
+
+  const initialAccount = accountRevision;
   sendRuntimeMessage({ type: 'get-highlight-words' }, (response) => {
-    if (!disposed && !response?.error) setTerms(response?.words || []);
+    if (!disposed && initialAccount === accountRevision && !response?.error) setTerms(response?.words || []);
   });
 
   const unsubscribeMessages = onRuntimeMessage((value, _sender, sendResponse) => {
     if (!isRecord(value)) return;
     const message = value as { type?: string; words?: string[]; word?: string; context?: string; rect?: DOMRect };
+    if (message.type === 'reading-account-changed') {
+      accountRevision++;
+      deckRevision++;
+      cardOwnerId = undefined;
+      activeDeck = DEFAULT_PREFERENCES.activeDeck;
+      reading.reset();
+      closeBubble();
+      bubble.replaceChildren();
+      hoverTip.replaceChildren();
+      undoNotices?.dispose();
+      undoNotices = undefined;
+      setTerms([]);
+      return;
+    }
     if (message?.type === 'refresh-highlights') setTerms(message.words || []);
     if (message?.type === 'open-word-card' && message.word && isSingleWord(message.word)) {
       // The caption click's mouseup may have queued a page selection check.
@@ -409,8 +440,7 @@ export function startWebContent({
       }
       if (window.getSelection()?.isCollapsed === false) return;
       cancelSelectionLookup();
-      const word = (mark.textContent || '').trim();
-      const context = markContext(mark);
+      const { word, context } = markContext(mark);
       expansion.capture(mark);
       showBubble(word, context, mark.getBoundingClientRect(), true);
     },
@@ -675,8 +705,7 @@ export function startWebContent({
     hoverTimer = setTimeout(() => {
       if (request !== hoverRequestId || disposed || mark.isConnected === false || !siteAllowed()) return;
       hoverTimer = undefined;
-      const word = (mark.textContent || '').trim();
-      const context = markContext(mark);
+      const { word, context } = markContext(mark);
       resolvePair(word, context);
       hoverTip.classList.add('open');
       renderWordCard(hoverTip, word, context, null, 'Translating…', false);
@@ -805,7 +834,8 @@ export function startWebContent({
     });
     revealDeck.classList.add('deck-toggle');
     revealDeck.setAttribute('aria-expanded', 'false');
-    saveGroup.append(saved, revealDeck, deckSelect);
+    saveGroup.append(saved);
+    if (container !== hoverTip || detail) saveGroup.append(revealDeck, deckSelect);
     actions.append(saveGroup);
     if (container === bubble) actions.append(pinButton(uiLanguage, pinned, pin));
     actions.append(close);
@@ -814,7 +844,6 @@ export function startWebContent({
     if (container !== hoverTip || detail) updateSavedButton(saved, word);
     else {
       saved.hidden = true;
-      revealDeck.hidden = true;
       const manage = cardButton(vi ? 'Mở thẻ để quản lý' : 'Open to manage', 'arrow', () => {
         if (!hoveredMark) return;
         expansion.capture(hoveredMark);
@@ -1541,7 +1570,7 @@ export function startWebContent({
                 }
                 button.disabled = false;
                 sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
-                  if (!latest.error) {
+                  if (requestedAccount === accountRevision && !disposed && !latest.error) {
                     setTerms(latest.words || []);
                     updateSavedButton(button, word);
                   }
@@ -1556,7 +1585,7 @@ export function startWebContent({
           if (!items.length) {
             fail(ui('No saved words match this search.'));
             sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
-              if (!latest.error) setTerms(latest.words || []);
+              if (requestedAccount === accountRevision && !disposed && !latest.error) setTerms(latest.words || []);
             });
             return;
           }
@@ -1601,6 +1630,7 @@ export function startWebContent({
       );
       return;
     }
+    const savedArticle = article();
     const requestedAccount = accountRevision;
     const requestedTarget = targetLanguage;
     const requestedSource = sourceLanguage;
@@ -1646,7 +1676,7 @@ export function startWebContent({
           if (status) status.textContent = ui(message);
           return;
         }
-        if (result?.translation)
+        if (result?.translation && article() === savedArticle)
           reading.record({
             word,
             context,

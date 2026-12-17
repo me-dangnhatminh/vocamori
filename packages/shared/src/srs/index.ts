@@ -2,6 +2,7 @@
  * @lingora/shared/srs — SM-2 Spaced Repetition Scheduling, Due Checking & Active Recall Queue
  */
 
+import { isRecord } from '../utils/index.ts';
 import { maskWordInContext } from '../practice/index.ts';
 import type { ReviewGrade, SavedWord, SrsRecord, WordReviewStats } from '../types/index.ts';
 
@@ -38,6 +39,37 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   limit: 10,
   direction: 'envi',
 };
+
+/** Read a confirmed word schedule without replacing local progress on malformed responses. */
+export function parseReviewSchedule(value: unknown, wordId: string): SrsRecord | null {
+  if (!isRecord(value) || (value.wordId !== undefined && value.wordId !== wordId)) return null;
+  const { stage, intervalDays, easeFactor, reps, lapses } = value;
+  const dueAt = typeof value.dueAt === 'string' ? Date.parse(value.dueAt) : value.dueAt;
+  const lastReviewedAt =
+    typeof value.lastReviewedAt === 'string' ? Date.parse(value.lastReviewedAt) : value.lastReviewedAt;
+  if (
+    (stage !== 'review' && stage !== 'mastered' && stage !== 'learning') ||
+    typeof intervalDays !== 'number' ||
+    !Number.isInteger(intervalDays) ||
+    intervalDays < 0 ||
+    typeof easeFactor !== 'number' ||
+    !Number.isFinite(easeFactor) ||
+    easeFactor < 1.3 ||
+    easeFactor > 9.99 ||
+    typeof reps !== 'number' ||
+    !Number.isInteger(reps) ||
+    reps < 0 ||
+    typeof lapses !== 'number' ||
+    !Number.isInteger(lapses) ||
+    lapses < 0 ||
+    typeof dueAt !== 'number' ||
+    !Number.isFinite(new Date(dueAt).getTime()) ||
+    typeof lastReviewedAt !== 'number' ||
+    !Number.isFinite(new Date(lastReviewedAt).getTime())
+  )
+    return null;
+  return { stage, intervalDays, easeFactor, reps, lapses, dueAt, lastReviewedAt };
+}
 
 /** Compute the next SM-2 review state for a word given a review grade. */
 export function computeSm2Review(

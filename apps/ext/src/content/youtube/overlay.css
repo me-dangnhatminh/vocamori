@@ -146,6 +146,25 @@
   cursor: default;
   opacity: 0.56;
 }
+.recover-transcript {
+  order: -1;
+  max-width: 100%;
+  background: var(--tray);
+  border-color: var(--color-study-line-strong);
+  pointer-events: auto;
+  text-align: center;
+}
+.recover-transcript:focus-visible {
+  outline: 2px solid var(--color-study-accent);
+  outline-offset: 2px;
+}
+.hud[data-idle='true'] ~ .recover-transcript:enabled:not(:hover, :focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.recover-transcript:has(~ .player-menu:not([hidden])) {
+  display: none;
+}
 .hud-btn.active,
 .hud-btn.active:hover,
 .hud-btn[aria-pressed='true'] {

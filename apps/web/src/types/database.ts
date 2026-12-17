@@ -255,6 +255,12 @@ export type Database = {
         };
         Relationships: [];
       };
+      vocab_deletions: {
+        Row: { user_id: string; lexeme_id: number; target_language_code: string; deletion_id: string };
+        Insert: { user_id: string; lexeme_id: number; target_language_code: string; deletion_id?: string };
+        Update: { user_id?: string; lexeme_id?: number; target_language_code?: string; deletion_id?: string };
+        Relationships: [];
+      };
       vocabs: {
         Row: {
           id: string;

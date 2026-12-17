@@ -110,6 +110,25 @@ const words: Headword[] = [
     ],
   },
   {
+    lemma: 'interpreter',
+    forms: ['interpreters'],
+    pos: 'noun',
+    senses: [
+      {
+        before: /\b(?:python|ruby|javascript|command[- ]line|output from the) $/,
+        meaning: ['program that executes code', 'trình thông dịch'],
+        reason: [
+          'The surrounding words describe a program or its output.',
+          'Cụm từ liền trước nói về chương trình hoặc kết quả chương trình xuất ra.',
+        ],
+        pattern: 'the Python interpreter',
+        example: ['Start the Python interpreter.', 'Khởi động trình thông dịch Python.'],
+        synonyms: [],
+        level: 'B2',
+      },
+    ],
+  },
+  {
     lemma: 'bank',
     forms: ['banks'],
     pos: 'noun',

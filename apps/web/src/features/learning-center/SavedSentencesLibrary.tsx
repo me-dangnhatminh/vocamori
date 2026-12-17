@@ -14,6 +14,7 @@ import {
 import { ChevronLeft, ChevronRight, ExternalLink, Headphones, Play, Search, Trash2, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useReviewClock } from './useReviewClock';
 import { useLearningCenter } from './LearningCenterContext';
 import { t, translateFixedUi } from '@lingora/shared/i18n';
 import { extractYouTubeVideoId } from './youtube';
@@ -70,7 +71,7 @@ export function SavedSentencesLibrary({
 }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [now, setNow] = useState(Date.now);
+  const now = useReviewClock(sentences);
   const [speechError, setSpeechError] = useState(false);
   const [practice, setPractice] = useState<{ id: string; owner: string | undefined; queue?: string[] } | null>(null);
   const [answer, setAnswer] = useState('');
@@ -92,21 +93,6 @@ export function SavedSentencesLibrary({
     [sentences, now],
   );
   const containsNewSentence = readySentences.some(isNewSentence);
-  useEffect(() => {
-    const nextReviewAt = sentences.reduce((earliest, sentence) => {
-      const dueAt = sentence.srs?.dueAt;
-      return dueAt && dueAt > now && !isNewSentence(sentence) ? Math.min(earliest, dueAt) : earliest;
-    }, Infinity);
-    const refreshClock = () => setNow(Date.now());
-    const timeout = Number.isFinite(nextReviewAt)
-      ? window.setTimeout(refreshClock, Math.min(2_147_483_647, Math.max(1, nextReviewAt - Date.now())))
-      : undefined;
-    window.addEventListener('focus', refreshClock);
-    return () => {
-      window.clearTimeout(timeout);
-      window.removeEventListener('focus', refreshClock);
-    };
-  }, [now, sentences]);
   const visible = sentences.filter((item) =>
     `${item.sourceText} ${item.translatedText}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );

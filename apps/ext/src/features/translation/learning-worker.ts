@@ -93,13 +93,38 @@ function sameTerm(entry: ReadingEntry, other: ReadingTerm) {
   );
 }
 
-function update(state: ReadingState, entry: ReadingEntry) {
+interface StoredEntry extends ReadingEntry {
+  articleId?: string;
+}
+interface StoredState extends ReadingState {
+  articleKey?: string;
+  items: StoredEntry[];
+  notes: StoredEntry[];
+}
+
+// Keep query strings out of storage and return only the display URL. Legacy
+// entries lack an article id so only the Popup can safely display them.
+async function articleId(state: StoredState, address: string) {
+  const encoder = new TextEncoder();
+  state.articleKey ??= crypto.randomUUID();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(state.articleKey),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(address));
+  return Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function update(state: StoredState, entry: StoredEntry) {
   const history = entry.kind === 'lookup';
   const rows = history ? state.items : state.notes;
   const existing = rows.find(
     (row) =>
       row.kind === entry.kind &&
-      row.url === entry.url &&
+      row.articleId === entry.articleId &&
       sameTerm(row, entry) &&
       (history || (row.translation === entry.translation && row.context === entry.context)),
   );
@@ -203,14 +228,17 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
     return { ...empty(), private: true, result: null };
   const currentOwner = async () => (await readLocal(STORAGE_KEYS.session)).session?.userId || null;
   const owner = await currentOwner();
-  let page = '';
+  let page = '',
+    search = '';
   if (!popup) {
     if (!sender.tab?.url || !sender.url) throw new Error('Unsupported page');
     const url = new URL(sender.tab.url);
-    if (!isTopLevelOrigin(sender, url.origin) || new URL(sender.url).pathname !== url.pathname)
+    const source = new URL(sender.url);
+    if (!isTopLevelOrigin(sender, url.origin) || source.pathname !== url.pathname || source.search !== url.search)
       throw new Error('Unsupported page');
     await checkLookupSite(sender);
     page = url.origin + url.pathname;
+    search = url.search;
     if (page.length > 2048) throw invalid();
   }
   if (message.expectedOwnerId !== undefined && message.expectedOwnerId !== owner) throw new Error('Account changed');
@@ -222,7 +250,10 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
       if ((await currentOwner()) !== owner) throw new Error('Account changed');
       return { result };
     }
-    const state = (await readLocal<Record<string, ReadingState>>([key]))[key] || empty();
+    const state: StoredState = (await readLocal<Record<string, StoredState>>([key]))[key] || empty();
+    if (action === 'record' && !state.enabled) return { enabled: false };
+    const id = popup ? undefined : await articleId(state, page + search);
+    const inArticle = (item: StoredEntry) => item.articleId === id && item.url === page;
     switch (action) {
       case 'enable':
         state.enabled = true;
@@ -231,18 +262,17 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
         state.enabled = false;
         break;
       case 'clear':
-        state.items = popup ? [] : state.items.filter((item) => item.url !== page);
+        state.items = popup ? [] : state.items.filter((item) => !inArticle(item));
         break;
       case 'clear-notes':
         state.notes = [];
         break;
       case 'record':
-        if (!state.enabled) return { enabled: false };
-        update(state, entryFrom(message.item, page, 'lookup'));
+        update(state, { ...entryFrom(message.item, page, 'lookup'), articleId: id });
         break;
       case 'sense':
       case 'example':
-        update(state, entryFrom(message.item, page, action));
+        update(state, { ...entryFrom(message.item, page, action), articleId: id });
         break;
       case 'history':
       case 'load':
@@ -253,12 +283,13 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
     if ((await currentOwner()) !== owner) throw new Error('Account changed');
     if (action !== 'load' && action !== 'history') await writeLocal({ [key]: state });
     if (action === 'record') return { enabled: state.enabled };
-    if (popup) return { ...state, ownerId: owner };
+    const visible = (entries: StoredEntry[]) =>
+      (popup ? entries : entries.filter(inArticle)).map(({ articleId: _, ...entry }) => entry);
     return {
       enabled: state.enabled,
       ownerId: owner,
-      items: state.items.filter((item) => item.url === page),
-      notes: state.notes.filter((item) => item.url === page),
+      items: visible(state.items),
+      notes: visible(state.notes),
     };
   });
 }

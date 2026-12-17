@@ -1,6 +1,8 @@
 import {
   isRecord,
   isSupportedLanguageCode,
+  vocabularyIdentity,
+  type WordCache,
   type DataRecord,
   type RejectedSyncItem,
   type Session,
@@ -38,7 +40,13 @@ function identified(value: unknown): Rejected[] {
 }
 
 /** Move a poisoned queue entry and its original payload in a single storage write. */
-export async function quarantineRejected(kind: Kind, ownerId: string, item: DataRecord, error: string): Promise<void> {
+export async function quarantineRejected(
+  kind: Kind,
+  ownerId: string,
+  item: DataRecord,
+  error: string,
+  deletion?: { identity: string; deletionId: string },
+): Promise<void> {
   const operation = () =>
     withSyncQueueMutation(async () => {
       const key =
@@ -47,7 +55,11 @@ export async function quarantineRejected(kind: Kind, ownerId: string, item: Data
           : kind === 'edit'
             ? STORAGE_KEYS.pendingWordEdits
             : STORAGE_KEYS.pendingSentences;
-      const values = await readLocal<Record<string, unknown>>([STORAGE_KEYS.rejectedSyncItems, key]);
+      const values = await readLocal<{
+        [key: string]: unknown;
+        wordCache?: WordCache;
+        pendingWordSaveClaims?: { ownerId: string; identity: string }[];
+      }>([STORAGE_KEYS.rejectedSyncItems, key, ...(deletion ? [STORAGE_KEYS.wordCache, 'pendingWordSaveClaims'] : [])]);
       const rejected = identified(values[STORAGE_KEYS.rejectedSyncItems]);
       const queue = Array.isArray(values[key]) ? (values[key] as unknown[]).filter(isRecord) : [];
       const matches = (entry: DataRecord) =>
@@ -74,9 +86,28 @@ export async function quarantineRejected(kind: Kind, ownerId: string, item: Data
       // A different sync may already have quarantined or retried this snapshot.
       if (!queue.some(matches)) return;
       const remaining = queue.filter((entry) => !matches(entry));
+      const updates: DataRecord = { [key]: remaining };
+      if (deletion) {
+        // A server-confirmed deletion supersedes even an earlier uncertain POST.
+        // Clear the claim and stale forms atomically with handing the draft to the Inspector.
+        updates.pendingWordSaveClaims = (values.pendingWordSaveClaims || []).filter(
+          (claim) => claim.ownerId !== ownerId || claim.identity !== deletion.identity,
+        );
+        const cache = values.wordCache;
+        if (cache?.userId === ownerId) {
+          const words = cache.words.filter((word) => vocabularyIdentity(word) !== deletion.identity);
+          updates[STORAGE_KEYS.wordCache] = {
+            ...cache,
+            words,
+            terms: words.map((word) => word.word),
+            termsCachedAt: undefined,
+          };
+        }
+      }
+      const draft = deletion ? { ...item, deletionId: deletion.deletionId } : item;
       await writeLocal({
-        [STORAGE_KEYS.rejectedSyncItems]: [...rejected, { id: crypto.randomUUID(), kind, ownerId, item, error }],
-        [key]: remaining,
+        ...updates,
+        [STORAGE_KEYS.rejectedSyncItems]: [...rejected, { id: crypto.randomUUID(), kind, ownerId, item: draft, error }],
       });
     });
   if (kind === 'word') await withSavedWordsMutation(operation);

@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import { version } from './package.json';
 
 const origin = (
   process.env.EXTENSION_API_ORIGIN ||
@@ -26,7 +27,8 @@ export default defineConfig({
   manifest: {
     minimum_chrome_version: '116',
     name: 'Lingora — Bilingual captions',
-    version: '0.1.0',
+    version: '0.1.0.1',
+    version_name: version,
     description: 'Learn with bilingual YouTube captions, selected text translation, and a personal vocabulary shelf.',
     icons: {
       16: 'lingora-app-icon-16.png',

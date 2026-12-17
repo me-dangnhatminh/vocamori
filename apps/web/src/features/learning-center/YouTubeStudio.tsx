@@ -6,6 +6,7 @@ import {
   segmentCaptionTokens,
   resolveSpeechLocale,
   vocabularyIdentity,
+  confirmsWordSave,
   DEFAULT_DECK_NAME,
   DEFAULT_PREFERENCES,
   SUBTITLE_LANGUAGE_MODES,
@@ -74,6 +75,7 @@ import {
   validateTranscriptDraft,
 } from './captions';
 import { requestStudioBridge, type StudioCaptionSnapshot } from './studio-bridge';
+import { deletedWordNotice, readDeletionId } from '../vocabulary/deleted-word';
 import { useUndoDeletion } from '../vocabulary/UndoDeletionProvider';
 import type { TranscriptDraftRow } from './captions';
 import {
@@ -178,6 +180,7 @@ type WordLookup = {
   sourceLanguage: string;
   targetLanguage: string;
   loadFailed?: boolean;
+  deletionId?: string;
   pronunciations?: DictionaryResult['pronunciations'];
 };
 type LookupPosition = { left: number; top: number; maxHeight: number };
@@ -1023,22 +1026,36 @@ function YouTubeLearningPageContent() {
       lookupRequest.current === request && !request.signal.aborted && viewScope.current.generation === generation;
     savingLookups.current.add(request);
     setLookup({ ...lookup, saving: true, error: '' });
+    // Bound the whole action, including token refresh and the local Undo check.
+    // A delayed previous attempt must never release a newer retry's lock.
+    const deadline = new AbortController();
+    const timer = window.setTimeout(() => {
+      deadline.abort();
+      savingLookups.current.delete(request);
+      setLookup((value) =>
+        value && isCurrentLookup()
+          ? { ...value, saving: false, error: 'Save not confirmed. Check your Deck before retrying.' }
+          : value,
+      );
+    }, 15000);
     try {
       const token = await getAccessToken();
       if (!token) throw new Error('Sign in again to save this word.');
-      if (viewScope.current.generation !== generation) return;
+      if (deadline.signal.aborted || viewScope.current.generation !== generation) return;
       await undoDeletion.prepareWordSave({
         word: lookup.word,
         sourceLanguage,
         targetLanguage,
         partOfSpeech: lookup.partOfSpeech || 'unknown',
       });
-      if (viewScope.current.generation !== generation) return;
+      if (deadline.signal.aborted || viewScope.current.generation !== generation) return;
       const response = await fetch('/api/words', {
         method: 'POST',
+        signal: deadline.signal,
         headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           word: lookup.word,
+          deletionId: lookup.deletionId,
           context: lookup.context,
           translation: lookup.translation,
           phonetic: lookupPhonetic,
@@ -1050,19 +1067,32 @@ function YouTubeLearningPageContent() {
           deck: activeDeck,
         }),
       });
+      if (response.status === 409) {
+        const deletionId = readDeletionId(await response.json().catch(() => null));
+        if (deletionId && !deadline.signal.aborted) {
+          setLookup((value) => (value && isCurrentLookup() ? { ...value, deletionId } : value));
+          return;
+        }
+      }
       if (!response.ok) throw new Error('Unable to save word.');
-      if (viewScope.current.generation !== generation) return;
-      setLookup((value) => (value && isCurrentLookup() ? { ...value, saved: true } : value));
+      if (response.redirected || !confirmsWordSave(await response.json().catch(() => null)))
+        throw new Error('Save not confirmed. Check your Deck before retrying.');
+      if (deadline.signal.aborted || viewScope.current.generation !== generation) return;
+      setLookup((value) => (value && isCurrentLookup() ? { ...value, saved: true, deletionId: undefined } : value));
       setWordsRevision((value) => value + 1);
     } catch (failure) {
+      if (deadline.signal.aborted) return;
       setLookup((value) =>
         value && isCurrentLookup()
           ? { ...value, error: failure instanceof Error ? failure.message : 'Unable to save word.' }
           : value,
       );
     } finally {
-      savingLookups.current.delete(request);
-      setLookup((value) => (value && isCurrentLookup() ? { ...value, saving: false } : value));
+      window.clearTimeout(timer);
+      if (!deadline.signal.aborted) {
+        savingLookups.current.delete(request);
+        setLookup((value) => (value && isCurrentLookup() ? { ...value, saving: false } : value));
+      }
     }
   }
 
@@ -2920,13 +2950,26 @@ function YouTubeLearningPageContent() {
                     </div>
                   </details>
                 )}
+                {lookup.deletionId && (
+                  <p className="lc-word-error" role="alert">
+                    {ui(deletedWordNotice)}
+                  </p>
+                )}
                 <DeckSaveControl
                   className="lc-word-popover-actions"
                   buttonClassName="lc-word-save"
                   decks={lookupDecks}
                   deck={activeDeck}
                   deckLabel={ui('Save to Deck')}
-                  saveLabel={lookup.saving ? t(uiLanguage, 'saving') : lookup.saved ? ui('Saved') : ui('Save word')}
+                  saveLabel={
+                    lookup.saving
+                      ? t(uiLanguage, 'saving')
+                      : lookup.saved
+                        ? ui('Saved')
+                        : lookup.deletionId
+                          ? ui('Save again')
+                          : ui('Save word')
+                  }
                   state={lookup.saving ? 'saving' : lookup.saved ? 'saved' : 'idle'}
                   showDeckLabel
                   icon={

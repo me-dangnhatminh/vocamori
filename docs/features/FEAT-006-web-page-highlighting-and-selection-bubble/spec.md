@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: extension
 version: 1.0.1
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-17
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -77,7 +77,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
   - The sentence card toolbar provides save and copy controls; copy reports success or failure through a live status message.
 - **Ignored DOM elements.** Candidate discovery and highlighting share an exclusion for links, interactive form controls, scripts and styles, `code` and `pre`, page-owned marks, and editable regions. The editor check covers empty and `plaintext-only` attributes and inherited editing. When a region becomes editable, Lingora removes its own marks from that region and can highlight the text again when editing is disabled. Selection lookup skips editor selections. Learners can still select readable text inside links and code.
 - **Candidate discovery.** Apply the [English suggestion limits and exclusions](../../product/requirements.md#product-constraints) only when `newWordsEnabled` is active and the source language is English. Scan up to 350 eligible text nodes and normalize candidate words to lowercase.
-- **Highlight boundaries.** Match inside eligible text nodes so adjacent paragraphs and excluded code cannot merge a saved term into an unrelated word. Use neighboring inline text to reject partial Latin or symbol terms. For a single CJK character, require a standalone word segment at the specific occurrence. A highlight stays within one text node.
+- **Highlight boundaries.** Match inside eligible text nodes so adjacent paragraphs and excluded code cannot merge a saved term into an unrelated word. Use neighboring inline text to reject partial Latin or symbol terms. For a single CJK character, require a standalone word segment at the specific occurrence. For saved phrases, join adjacent text within the same inline run. Separate linked marks preserve formatting, whitespace and page event handlers. Hover, click and selection expansion use the full matched range.
 - **Side Panel highlight preview.** Apply the selected style and color, then measure the composited sample text against the preview background. If contrast is below 4.5:1, the sample uses black or white text and the Side Panel explains the adjustment. Soft uses opaque preview text when it needs the fallback. The picker and saved preference retain the chosen color for webpage highlights. Forced-colors mode uses the browser's system palette.
 - **Lookup Counter Cap (`vocabulary/background.ts:346`)**: `wordLookupCounts` stores integer counts per lowercase word, capped at `500` words (evicting the oldest key when exceeding 500) and syncing to `user_preferences.settings.lookupCounts`.
 
@@ -99,7 +99,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 4. **Adjust and study**
    - Expand a captured selection inside one visible, unchanged prose block by adjacent word, recognized phrase, sentence or paragraph. Undo restores the preceding span. An editor, hidden text, changed DOM or a block over 16,384 UTF-16 units can disable expansion. The [selection limit](../../product/requirements.md#product-constraints) still applies.
    - For supported contexts the local explanation distinguishes the suggested sense from provider output. The learner can choose the meaning used on a new save. The reading level controls three depths of explanation grouped by A, B and C. Local language detection is off by default and falls back to the configured pair.
-   - The detail card or passage exposes notes and a quick review of up to five recent terms from the same article and language pair. This exercise is independent of scheduled Deck grades. Local history defaults off. Keep up to 50 recent items per account and up to 100 explicitly added notes separately. Use origin plus path without query or fragment, and up to 400 context characters. The Popup provides separate deletion controls. Private tabs cannot use the article history service.
+   - The detail card or passage exposes notes and a quick review of up to five recent terms from the same article and language pair. This exercise is independent of scheduled Deck grades. Local history defaults off. Keep up to 50 recent items per account and up to 100 explicitly added notes separately. Store origin plus path and up to 400 context characters. An account-local HMAC over the path, origin and query separates articles without persisting raw query strings. Fragments do not affect the article. Unscoped legacy entries remain available through the Popup. Notes and quiz contents render in a nested closed shadow root. A path or query change closes the reader. A worker notification clears cards, Undo notices and highlights on owner transitions because local storage events are unavailable to content scripts. The Popup provides separate deletion controls. Private tabs cannot use the article history service.
 
 ## 11. Alternative Flows
 
@@ -128,22 +128,22 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - **`AC-006-08` (`observed`)** The Side Panel keeps sample text at or above 4.5:1 contrast in light and dark mode for each selectable highlight style. It explains a preview adjustment and retains the original color in the picker and stored preference. Changing the system theme refreshes the preview. At 320 and 368 px, the suggestions switch and appearance choices fit their controls in English and Vietnamese.
 
-- **`AC-006-09` (`observed`)** Initial and inserted reading content highlights an exact saved word when the following block begins without source whitespace. Inline formatting inside a larger Latin word does not create an additional match. A standalone occurrence of a single CJK character does not cause that character to be marked inside another segmented word.
+- **`AC-006-09` (`observed`)** Initial and inserted reading content highlights an exact saved word when the following block begins without source whitespace. Inline formatting inside a larger Latin word does not create an additional match. A saved phrase split across inline emphasis resolves to the same lookup from each linked mark. A standalone occurrence of a single CJK character does not cause that character to be marked inside another segmented word.
 
-- **`AC-006-10` (`observed`)** The click and hover word cards keep their rendered bounds inside the viewport when a long translation loads. After opening Details with the keyboard, focus moves to Back. Returning to the compact card restores focus to Details. Arrow keys inside the Deck selector keep the card open.
+- **`AC-006-10` (`observed`)** The click and hover word cards keep their rendered bounds inside the viewport when a long translation loads. After opening Details with the keyboard, focus moves to Back. Returning to the compact card restores focus to Details. Arrow keys inside the Deck selector keep the card open. In compact hover mode keyboard focus skips unloaded Deck controls.
 
 - **`AC-006-11` (`observed`)** At 320 px, a translated passage card keeps all toolbar buttons inside its bounds and the Close button dismisses the card.
 
 - **`AC-006-12`** When a domain is excluded, the trigger, shortcut, hover and automatic translation stay inactive. Selection inside or across a native editor causes no lookup.
-- **`AC-006-13`** A supported expression such as “put off” offers a usage example and a vocabulary save. A word within “river bank” can offer the full phrase. A repeated word uses the sentence around the chosen occurrence.
+- **`AC-006-13`** A supported expression such as “put off” offers a usage example and a vocabulary save. A word within “river bank” can offer the full phrase. A repeated word uses the sentence around the chosen occurrence. In “the Python interpreter” or “output from the interpreter” the programming meaning is suggested and the provider translation remains selectable.
 - **`AC-006-14`** At 320 px, a reader can drill into a passage term, return by keyboard, pin the card across page scrolls and dismiss it. Placement uses rendered bounds and available space.
 - **`AC-006-15`** From a selected term the learner can extend to either side, a phrase, a sentence or a paragraph and step back. Never include an editor or exceed the existing selection limit.
 - **`AC-006-16`** A brief pointer crossing triggers no lookup. After 300 ms hover prefers a unique local translation and yields to an open reading card. Repeated audio controls stop playback.
-- **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and the Popup can erase them. History and notes are partitioned by account, with no cross-page list in content scripts.
+- **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and the Popup can erase them. History and notes are partitioned by account, with no cross-page list in content scripts. Two pages sharing a path and differing in their query have independent lookups, notes and erasure. Changing accounts clears the previous card and hover text.
 
 ## 15. Related API/Data Contracts
 
-- Extension Messages: `reading-tools`, `get-highlight-words`, `refresh-highlights`, `open-word-card`, `get-page-vocabulary`, `translate-selection`, `record-word-lookup`, `get-word-lookup-count`, `save-word`, `delete-word`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
+- Extension Messages: `reading-account-changed`, `reading-tools`, `get-highlight-words`, `refresh-highlights`, `open-word-card`, `get-page-vocabulary`, `translate-selection`, `record-word-lookup`, `get-word-lookup-count`, `save-word`, `delete-word`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
 
 ## 16. Dependencies
 
@@ -176,13 +176,15 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - The [highlight scan benchmark](../../operations/product-engineering-audit.md#highlight-scan-performance) compares Chromium scan time and checks that the same words are highlighted across hidden elements, line breaks, inline layouts, excluded regions and CJK segments. The [tail latency follow-up](../../operations/product-engineering-audit.md#nested-inline-scan-tail-latency) repeats the original nested-inline case and uses a fixture with varied markup.
 - The [reader card comparison](../../operations/product-engineering-audit.md#reader-word-card-focus-and-viewport-bounds) verifies keyboard focus, Deck arrow keys, long translations and passage toolbar access in the packaged Extension in English and Vietnamese. Extension tests cover keyboard event scope, focus restoration and resize positioning.
 
+- A controlled Chrome for Testing 157 reader at 375 px verified the linked “put off” hover, Tab through compact controls, Enter on Details, Escape and a Deck change from Travel to My words with ArrowUp. In the offline guest fixture only the selected record changed in local storage. A query change and a simulated account transition removed the corresponding open cards.
+
 ## 19. Known Gaps
 
 - Phrase boundaries and grammar notes are heuristic. The bilingual example list is intentionally limited. Translation quality and context use depend on the configured provider. A selection covering almost the entire viewport may still overlap the card.
 
 - `CONFLICT-004`: `bilingualParagraphMode` exists in `ALLOWED_PREFERENCE_KEYS` but is not implemented in `web.ts`.
-- A saved phrase divided among multiple text nodes by inline markup cannot be wrapped as one highlight.
+- Inline phrase matching covers each scanned subtree. Inserting a single fragment beside already highlighted text may require a refresh.
+- The outer Shadow DOM remains open. Page scripts can inspect visible word cards and observe keyboard events. A closed notes panel limits direct DOM access but does not provide isolation from a hostile page. Different query strings for the same article, including tracking parameters, produce separate recaps.
 - Local variant matching is limited to registered forms. Cloud form matches depend on the authenticated index. The card asks which record to move or remove for non-exact or ambiguous matches.
-- Browser verification of changing a saved word's Deck and keyboard navigation from page text into the hover card remains pending.
 
 ## 20. Open Questions

@@ -33,3 +33,9 @@ While `FEAT-003` is functionally implemented and verified, repository analysis i
 
 1. **Completed**: Add owner-scoped list, retry and clear contracts and an Inspector in the Side Panel. The original payload can be copied as JSON.
 2. **Implemented**: SQL Deck count aggregation. Phase 2A separately added a vocabulary revision migration to protect staged deletions against already-committed updates.
+
+## 4. Cross-device deletion and offline replay
+
+For `REQ-011`, store a random deletion ID per owner, lexeme and target language. Check it inside the write transaction even if a device clock runs ahead. Serialize saves and individual or bulk deletion for the same account. A conflict rejects the whole vocabulary batch. Replay single items in the worker, retain conflicts for inspection, and allow an explicit new save with the matching deletion ID. Never reconstruct a removed schedule from a client cache. An offline move patches only the Deck by ID.
+
+Deploy the additive migration before the API and the updated clients. A legacy client cannot silently recreate a deleted item and may require an upgrade to resolve a conflict. Verify PostgreSQL owner isolation, stale IDs, mixed batches, Undo and explicit new saves in two isolated Chrome profiles against disposable local accounts. No production migration is part of this check.

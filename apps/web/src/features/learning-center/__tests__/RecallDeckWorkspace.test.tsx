@@ -50,6 +50,8 @@ beforeEach(() => {
   dependencies.stage.mockClear();
   window.history.replaceState(null, '', '/learning/vocab');
   window.localStorage.clear();
+  window.sessionStorage.clear();
+  dependencies.user.id = 'user-1';
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
     value: { request: async (_name: string, task: () => Promise<void>) => task() },
@@ -57,8 +59,9 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: string | URL | Request) => {
+    vi.fn((input: string | URL | Request, options?: RequestInit) => {
       const path = String(input);
+      if (path === '/api/words' && options?.method === 'POST') return respond({ saved: 1 });
       if (path.startsWith('/api/decks'))
         return respond({
           decks: [
@@ -117,6 +120,76 @@ describe('Recall Deck workspace', () => {
     expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({ word: 'journey', deck: 'Travel' });
   });
 
+  it('keeps a draft open if the word count was not confirmed', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((path, options) =>
+      path === '/api/words' && options?.method === 'POST' ? respond({ saved: 0 }) : fallback(path, options),
+    );
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'Add first word' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const input = dialog.getByRole('textbox', { name: 'Vocab' });
+    await user.type(input, 'journey');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Save not confirmed/)).toBeVisible();
+    expect(input).toHaveValue('journey');
+  });
+
+  it('requires an explicit save to restart a deleted word and keeps the draft intact', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    const deletionId = '10000000-0000-4000-8000-000000000001';
+    const attempts: unknown[] = [];
+    vi.mocked(fetch).mockImplementation((path, options) => {
+      if (path !== '/api/words' || options?.method !== 'POST') return fallback(path, options);
+      attempts.push(JSON.parse(String(options.body)));
+      return attempts.length === 1 ? respond({ deletionId }, 409) : respond({ saved: 1 });
+    });
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'Add first word' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByRole('textbox', { name: 'Vocab' }), 'journey');
+    await user.type(dialog.getByRole('textbox', { name: /Meaning/ }), 'chuyến đi');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Save again to start a new review schedule.');
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).not.toHaveProperty('deletionId');
+    await user.click(dialog.getByRole('button', { name: 'Save again' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(attempts[1]).toMatchObject({ word: 'journey', deck: 'Travel', translation: 'chuyến đi', deletionId });
+  });
+
+  it('does not carry a deletion confirmation to another lexical identity or reopened dialog', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    const attempts: unknown[] = [];
+    vi.mocked(fetch).mockImplementation((path, options) => {
+      if (path !== '/api/words' || options?.method !== 'POST') return fallback(path, options);
+      attempts.push(JSON.parse(String(options.body)));
+      return respond({ deletionId: '10000000-0000-4000-8000-000000000001' }, 409);
+    });
+    const user = userEvent.setup();
+    render(<RecallDeckWorkspace />);
+    await user.click(await screen.findByRole('button', { name: 'Add first word' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByRole('textbox', { name: 'Vocab' }), 'book');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await dialog.findByRole('alert');
+    await user.type(dialog.getByRole('textbox', { name: 'Part of speech' }), 'verb');
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await dialog.findByRole('alert');
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Add first word' }));
+    const reopened = within(screen.getByRole('dialog'));
+    await user.type(reopened.getByRole('textbox', { name: 'Vocab' }), 'book');
+    await user.type(reopened.getByRole('textbox', { name: 'Part of speech' }), 'verb');
+    await user.click(reopened.getByRole('button', { name: 'Save' }));
+    await reopened.findByRole('alert');
+    expect(attempts).toHaveLength(3);
+    for (const attempt of attempts) expect(attempt).not.toHaveProperty('deletionId');
+  });
+
   it('keeps the revealed card on failure and counts only the confirmed retry', async () => {
     const fallback = vi.mocked(fetch).getMockImplementation()!;
     const attempts: unknown[] = [];
@@ -156,6 +229,115 @@ describe('Recall Deck workspace', () => {
     await user.click(screen.getByText('Words to revisit (1)'));
     expect(screen.getByText('hello')).toBeVisible();
     expect(screen.getByText(/Next review/)).toHaveAttribute('datetime', '2026-12-16T15:10:00Z');
+  });
+
+  it('offers Review All Due as soon as an Again interval ends without reloading', async () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      const fallback = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation((path, options) => {
+        if (!String(path).startsWith('/api/words')) return fallback(path, options);
+        return respond({
+          words: [
+            {
+              id: '11111111-1111-4111-8111-111111111111',
+              word: 'hello',
+              deck: 'My words',
+              savedAt: now,
+              srs: {
+                stage: 'learning',
+                intervalDays: 0,
+                easeFactor: 2.3,
+                reps: 0,
+                lapses: 1,
+                lastReviewedAt: now,
+                dueAt: now + 600000,
+              },
+            },
+          ],
+          nextCursor: null,
+        });
+      });
+      await act(async () => {
+        render(<RecallDeckWorkspace />);
+      });
+      expect(screen.getByRole('heading', { name: 'My Decks' })).toBeVisible();
+      act(() => vi.advanceTimersByTime(599999));
+      expect(screen.queryByRole('button', { name: /Review All Due/ })).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('button', { name: /Review All Due/ })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('recovers an interrupted rating only for its owner and uses the same mutation after reload', async () => {
+    const fallback = vi.mocked(fetch).getMockImplementation()!;
+    const attempts: unknown[] = [];
+    vi.mocked(fetch).mockImplementation((path, options) => {
+      if (path !== '/api/reviews' || options?.method !== 'POST') return fallback(path, options);
+      attempts.push(JSON.parse(String(options.body)));
+      if (attempts.length === 1) return new Promise<Response>(() => {});
+      return respond({
+        review: {
+          stage: 'review',
+          reps: 1,
+          lapses: 0,
+          easeFactor: 2.5,
+          intervalDays: 1,
+          dueAt: new Date(Date.now() + 86400000).toISOString(),
+          lastReviewedAt: new Date().toISOString(),
+          replayed: true,
+        },
+      });
+    });
+    const learner = userEvent.setup();
+    const first = render(<RecallDeckWorkspace />);
+    await learner.click(await screen.findByRole('button', { name: 'Quick Learn' }));
+    await learner.keyboard('[Space]3');
+    await waitFor(() => expect(attempts).toHaveLength(1));
+    first.unmount();
+
+    dependencies.user.id = 'user-2';
+    const second = render(<RecallDeckWorkspace />);
+    expect(await screen.findByRole('button', { name: 'Quick Learn' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    second.unmount();
+
+    dependencies.user.id = 'user-1';
+    const restored = render(<RecallDeckWorkspace />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('hello Good');
+    expect(attempts).toHaveLength(1);
+    await learner.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Rating confirmed.')).toBeVisible();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0]).toMatchObject({ grade: 'good', clientMutationId: expect.any(String) });
+    expect(attempts[1]).toEqual(attempts[0]);
+    restored.unmount();
+
+    render(<RecallDeckWorkspace />);
+    expect(await screen.findByRole('button', { name: 'Quick Learn' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('accepts only valid interrupted reviews and lets the learner decline retry', async () => {
+    const key = 'lingora:review:user-1';
+    const attempt = {
+      id: '11111111-1111-4111-8111-111111111112',
+      grade: 'good',
+      wordId: '11111111-1111-4111-8111-111111111111',
+    };
+    window.sessionStorage.setItem(key, JSON.stringify({ ...attempt, grade: 'invalid' }));
+    const initial = render(<RecallDeckWorkspace />);
+    expect(await screen.findByRole('button', { name: 'Quick Learn' })).toBeEnabled();
+    initial.unmount();
+    window.sessionStorage.setItem(key, JSON.stringify(attempt));
+    render(<RecallDeckWorkspace />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue without retrying' }));
+    expect(await screen.findByRole('button', { name: 'Quick Learn' })).toBeEnabled();
+    expect(window.sessionStorage.getItem(key)).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/reviews')).toBe(false);
   });
 
   it('allows returning to the library without retrying a deleted word', async () => {

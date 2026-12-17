@@ -61,7 +61,7 @@ function mockRequests({
   deleteTranscript = () => Promise.resolve(payload({ ok: true })),
   loadWords = () => payload({ words: [] }),
   loadSentences = () => payload({ sentences: [] }),
-  saveWord = async () => payload({ ok: true }),
+  saveWord = async () => payload({ saved: 1 }),
   loadDecks = () => payload({ decks: [{ name: 'My words' }, { name: 'Travel' }] }),
   lookupDictionary = async (_word: string) => payload({ entry: null }),
 }: {
@@ -316,7 +316,7 @@ describe('YouTube Studio', () => {
             resolveSave = resolve;
           }),
       )
-      .mockResolvedValueOnce(payload({ ok: true }));
+      .mockResolvedValueOnce(payload({ saved: 1 }));
     const fetch = mockRequests({ saveWord });
     const user = userEvent.setup();
     const app = render(<YouTubeStudio />);
@@ -351,6 +351,98 @@ describe('YouTube Studio', () => {
     expect(posts.map(([, request]) => JSON.parse(String(request?.body)))).toEqual([
       expect.objectContaining({ deck: 'Travel', word: 'practice', context: 'A line to practice.' }),
       expect.objectContaining({ deck: 'Travel', word: 'practice', context: 'A line to practice.' }),
+    ]);
+  });
+
+  it('keeps the selected word available when deployment protection returns an HTML sign-in page', async () => {
+    storeTrack();
+    positionLookupTokens();
+    mockRequests({ saveWord: async () => new Response('<html>Sign in</html>') });
+    const user = userEvent.setup();
+    render(<YouTubeStudio />);
+    const lookup = within(await openPracticeLookup(user));
+    await user.click(await lookup.findByRole('button', { name: 'Save word' }));
+    expect(await lookup.findByRole('alert')).toHaveTextContent('Save not confirmed.');
+    expect(lookup.getByRole('button', { name: 'Save word' })).toBeEnabled();
+  });
+
+  it('releases a stalled save and ignores its late result during a retry', async () => {
+    storeTrack();
+    positionLookupTokens();
+    let finishFirst!: (value: Response) => void;
+    let finishRetry!: (value: Response) => void;
+    const saveWord = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finishFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finishRetry = resolve;
+          }),
+      );
+    const fetch = mockRequests({ saveWord });
+    const user = userEvent.setup();
+    render(<YouTubeStudio />);
+    const lookup = within(await openPracticeLookup(user));
+    const save = await lookup.findByRole('button', { name: 'Save word' });
+    vi.useFakeTimers();
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    expect(save).toBeDisabled();
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    expect(lookup.getByRole('alert')).toHaveTextContent('Save not confirmed.');
+    expect(save).toBeEnabled();
+    const post = fetch.mock.calls.find(([url, request]) => url === '/api/words' && request?.method === 'POST');
+    expect(post?.[1]?.signal?.aborted).toBe(true);
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    await act(async () => finishFirst(payload({ saved: 1 })));
+    expect(save).toHaveAttribute('aria-busy', 'true');
+    await act(async () => finishRetry(payload({ saved: 1 })));
+    expect(lookup.getByRole('button', { name: 'Saved' })).toBeDisabled();
+    expect(saveWord).toHaveBeenCalledTimes(2);
+  });
+
+  it('confirms a deleted word only on an explicit retry in the same Studio lookup', async () => {
+    storeTrack();
+    positionLookupTokens();
+    const deletionId = '10000000-0000-4000-8000-000000000001';
+    const saveWord = vi
+      .fn()
+      .mockResolvedValueOnce(payload({ deletionId }, 409))
+      .mockResolvedValueOnce(payload({ deletionId }, 409))
+      .mockResolvedValueOnce(payload({ saved: 1 }));
+    const fetch = mockRequests({ saveWord });
+    const user = userEvent.setup();
+    const app = render(<YouTubeStudio />);
+    const first = within(await openPracticeLookup(user));
+    await user.click(await first.findByRole('button', { name: 'Save word' }));
+    expect(await first.findByRole('alert')).toHaveTextContent('Save again to start a new review schedule.');
+    fixture.uiLanguage = 'vi';
+    app.rerender(<YouTubeStudio />);
+    expect(first.getByRole('alert')).toHaveTextContent('Từ đã bị xóa. Lưu lại để bắt đầu lịch ôn mới.');
+    expect(first.getByRole('button', { name: 'Lưu lại' })).toBeEnabled();
+    fixture.uiLanguage = 'en';
+    app.rerender(<YouTubeStudio />);
+    expect(saveWord).toHaveBeenCalledTimes(1);
+    await user.click(first.getByRole('button', { name: 'Close word lookup' }));
+    const second = within(await openPracticeLookup(user));
+    await user.click(await second.findByRole('button', { name: 'Save word' }));
+    await user.click(await second.findByRole('button', { name: 'Save again' }));
+    expect(await second.findByRole('button', { name: 'Saved' })).toBeDisabled();
+    expect(second.queryByRole('alert')).not.toBeInTheDocument();
+    const posts = fetch.mock.calls.filter(([url, request]) => url === '/api/words' && request?.method === 'POST');
+    expect(posts.map(([, request]) => JSON.parse(String(request?.body)).deletionId)).toEqual([
+      undefined,
+      undefined,
+      deletionId,
     ]);
   });
 

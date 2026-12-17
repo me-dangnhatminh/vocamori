@@ -1,5 +1,5 @@
 import { MAX_SELECTION_TRANSLATION_CHARS } from '@lingora/shared';
-import { EDITING_HOSTS, isInEditableRegion } from './scan';
+import { EDITING_HOSTS, highlightRange, isInEditableRegion } from './scan';
 import { selectedWordToken } from './bubble-helpers';
 
 const CONTEXT_LIMIT = 400;
@@ -66,9 +66,9 @@ function selectionContext(range: Range, text: string): string {
 }
 
 export function markContext(mark: HTMLElement) {
-  const range = document.createRange();
-  range.selectNodeContents(mark);
-  return selectionContext(range, compact(mark.textContent || '').trim());
+  const range = highlightRange(mark);
+  const word = compact(range.toString()).trim();
+  return { word, context: selectionContext(range, word) };
 }
 
 export function readSelection(selection: Selection | null): ReadingSelection | { limit: true; rect: DOMRect } | null {

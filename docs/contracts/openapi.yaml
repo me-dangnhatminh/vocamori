@@ -77,6 +77,16 @@ components:
         lastReviewedAt:
           type: integer
           description: Unix timestamp in milliseconds
+    WordCapture:
+      type: object
+      required: [word]
+      description: Uses the saved word's lexical, language, Deck, source, context, translation, phonetic and savedAt fields. The server assigns ownership and manages scheduling.
+      properties:
+        word: { type: string, minLength: 1, maxLength: 100 }
+        deletionId:
+          type: string
+          format: uuid
+          description: Confirm an explicit new save after a single-identity 409. A later deletion invalidates this ID.
     SavedWord:
       type: object
       required: [word, context, url, savedAt, deck]
@@ -386,13 +396,45 @@ paths:
       description: Batch entries are grouped by lexical identity and target language. Distinct identities remain separate when a field contains punctuation.
       security:
         - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/WordCapture'
+                - type: object
+                  required: [words]
+                  properties:
+                    words:
+                      type: array
+                      minItems: 1
+                      maxItems: 500
+                      items: { $ref: '#/components/schemas/WordCapture' }
       responses:
         '200':
-          description: Words saved count
+          description: Number of distinct lexical identities saved after deduplication.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved]
+                properties:
+                  saved: { type: integer, minimum: 1, maximum: 500 }
         '400':
           description: Invalid word or batch
         '401':
           description: Sign in required
+        '409':
+          description: A deletion blocked the entire write. Retry mixed batches individually. A single identity receives its deletionId for explicit confirmation.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: { type: string }
+                  deletionId: { type: string, format: uuid }
         '503':
           description: Vocabulary service unavailable
     patch:

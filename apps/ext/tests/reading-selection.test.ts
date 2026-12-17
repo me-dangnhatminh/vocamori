@@ -122,3 +122,111 @@ test('contextual meanings keep provider output, respect a selected sense and nev
   assert.deepEqual(readingPair('tôi học tiếng Anh', 'en', 'vi', true), { source: 'vi', target: 'en' });
   assert.deepEqual(readingPair('tôi học tiếng Anh', 'en', 'vi', false), { source: 'en', target: 'vi' });
 });
+
+test('saved phrases span inline formatting and every fragment resolves the same original text', () => {
+  const scan = createModuleShim();
+  const markers = [];
+  const block = { nodeType: 1, display: 'block', parentElement: null, closest: () => null };
+  const text = (data: string) => ({
+    data,
+    nodeValue: data,
+    length: data.length,
+    nodeType: 3,
+    parentElement: block,
+    replaceWith(part) {
+      markers.push(...(part.children || [part]));
+    },
+  });
+  const before = text('They put');
+  const middle = text(' \n');
+  const last = text('off work.');
+  const inline = {
+    nodeType: 1,
+    display: 'inline',
+    parentElement: block,
+    firstChild: last,
+    matches: () => false,
+    closest: () => null,
+  };
+  Object.assign(before, { nextSibling: middle });
+  Object.assign(middle, { nextSibling: inline, previousSibling: before });
+  Object.assign(last, { parentElement: inline });
+  const all = [before, middle, last];
+  const mark = () => ({
+    nodeType: 1,
+    dataset: {},
+    style: { setProperty() {} },
+    cloneNode: mark,
+    isConnected: true,
+    closest: () => null,
+  });
+  const doc = {
+    createTreeWalker() {
+      let i = -1;
+      return {
+        nextNode: () => all[++i],
+        get currentNode() {
+          return all[i];
+        },
+      };
+    },
+    createElement: mark,
+    createTextNode: (textContent) => ({ textContent }),
+    createDocumentFragment: () => ({
+      children: [],
+      append(node) {
+        this.children.push(node);
+      },
+    }),
+    createRange: () => ({
+      start: 0,
+      end: 0,
+      setStartBefore(node) {
+        this.start = markers.indexOf(node);
+      },
+      setEndAfter(node) {
+        this.end = markers.indexOf(node) + 1;
+      },
+      toString() {
+        return markers
+          .slice(this.start, this.end)
+          .map((x) => x.textContent)
+          .join('');
+      },
+    }),
+  };
+  runInNewContext(
+    buildSync({
+      entryPoints: [resolve(import.meta.dirname, '../src/content/web/scan.ts')],
+      bundle: true,
+      write: false,
+      format: 'cjs',
+    }).outputFiles[0].text,
+    {
+      module: scan,
+      exports: scan.exports,
+      document: doc,
+      Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+      NodeFilter: { SHOW_TEXT: 4 },
+      getComputedStyle: (element) => element,
+    },
+  );
+  const highlight = () =>
+    scan.exports.highlightTree(block, ['put off'], 'saved', { style: 'underline', color: '#e7853d' });
+  highlight();
+  assert.equal(markers.map((node) => node.textContent).join(''), 'They put \noff work.');
+  const parts = markers.filter((node) => node.dataset);
+  assert.deepEqual(
+    parts.map((part) => part.dataset.lingoraPart),
+    ['first', 'middle', 'last'],
+  );
+  for (const part of parts) assert.equal(scan.exports.highlightRange(part).toString(), 'put \noff');
+  markers.length = 0;
+  inline.display = 'block';
+  highlight();
+  assert.equal(markers.length, 0, 'no match across paragraphs');
+  inline.display = 'inline';
+  inline.matches = () => true;
+  highlight();
+  assert.equal(markers.length, 0, 'no match across excluded elements');
+});

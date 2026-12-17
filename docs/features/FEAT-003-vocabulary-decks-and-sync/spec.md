@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: backend
 version: 1.0.1
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-17
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -29,7 +29,7 @@ Web Studio and Extension Popup use `DeckSaveControl`. The injected word card use
 
 - **Feature ID**: `FEAT-003`
 - **Status**: `draft`
-- **Implementation State**: `partial` (rejected-sync inspection and 2A capture/undo flows are implemented; SQL-aggregated deck counts remain planned in [`PLAN-003`](plan.md))
+- **Implementation State**: `partial` (rejected-sync inspection and 2A capture/undo flows are implemented; SQL-aggregated Deck counts are implemented)
 - **Evidence Level**: `observed`
 - **Owner**: `backend` / `extension`
 
@@ -68,7 +68,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`REQ-008`**: Store, list (offset, microsecond cursor, and `?view=terms`), update, and delete saved words normalized via `ensure_lexemes` and `upsert_user_vocabs`. Editing a surface form retains the existing lemma, registers the new form with `ensure_lexemes`, and preserves SRS; changing language or part of speech selects the corresponding lexeme under the same lemma. The existing lexeme and target-language uniqueness rule returns HTTP 409 on collision.
 - **`REQ-009`** exposes [Deck management](../../product/requirements.md#saving-and-organizing-material) in the library. Show the active destination and distinguish the protected Deck when presenting actions.
 - **`REQ-010`**: Save (idempotently via `clientMutationId`), paginate, and delete context sentences. In Web, learners can practice an individual saved sentence using speech playback and dictation, check the answer, reveal it, and retry. Checking, revealing, and retrying are temporary. The current interface also offers a separate grade submission, which persists a schedule under the behavior recorded in [CONFLICT-021](../../governance/conflicts.md#conflict-021-saved-sentence-review-specification-drift).
-- **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate HTTP `400` rejected items into `rejectedSyncItems`.
+- **`REQ-011`**: Queue offline word saves, edits, deletions, sentences, and reviews per `ownerId` in `chrome.storage.local`, overlay pending actions chronologically, and isolate permanent rejections and deletion conflicts in `rejectedSyncItems`.
 - The Extension keeps up to the [pending-sentence capacity](../../../apps/ext/src/platform/storage/index.ts) on the device. A full queue preserves earlier saves and shows why the new save or Inspector retry could not be queued. With an active session, saving can free capacity by synchronizing that account's pending sentences first.
 - **`REQ-012`**: Provide Side Panel filtering (`Library`, `On page`, `Due`), search, inline context/meaning editing, deck moving, Known toggling, and CSV export.
 - **`REQ-026` / `REQ-027`**: Select the active Deck at capture time; auto-fill missing word metadata in Add Vocab while preserving user edits.
@@ -76,7 +76,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - The Side Panel library uses shared `Input`, `Button`, and `Text` for search, scope selection, and the library empty state. The Side Panel controller supplies the counts and applies the existing filters to its cached vocabulary and pagination.
 - **`REQ-028` / `REQ-029`**: Inspect and repair rejected sync items, and provide a durable five-second Undo for individual deletions.
 - The Inspector exposes invalid source URLs, language codes and lexical fields for repair. ID-based Undo preserves lexical identity so saving a different sense does not cancel a pending deletion. Word deletion uses the server revision captured when staged; if the record has changed, the deletion is canceled and its owner is notified. Legacy pending word deletions without a revision are restored rather than sent unconditionally. When a Web tab processes either restoration, other open Web tabs for the same account also receive the restoration notice.
-- Extension word saves enter the local queue before POST. `pendingWordSaveClaims` records the owner and lexical identity before sending; after a worker restart or uncertain response, the same identity cannot be staged for deletion until its queued save is confirmed. `undoDeletionNotices` retains owner-scoped restoration notices for conflicting or unverifiable deletions.
+- Extension word saves enter the local queue before POST. `pendingWordSaveClaims` records the owner and lexical identity before sending; after a worker restart or uncertain response, the same identity cannot be staged for deletion until its queued save is confirmed or a definitive deletion conflict is returned. `undoDeletionNotices` retains owner-scoped restoration notices for conflicting or unverifiable deletions.
 - The save-destination list includes locally configured empty Decks for signed-out users and owner-scoped cached, pending and queued-word Decks while an account is offline. Creating a Deck from the Side Panel move control creates it before moving the selected word and stores the resulting destination.
 - An offline edit identifies one queued word by owner, lexical identity and queue mutation where available; an ambiguous legacy request is rejected. After a successful authenticated Deck rename or delete, the Extension updates the current owner's queued saves and relevant caches. It refuses the operation while a matching word save is in flight or has an unresolved save claim.
 - Concurrent vocabulary and review sync requests share one in-flight pass per queue and run again when another request arrives during that pass. Queues remain scoped to their recorded owner.
@@ -108,7 +108,7 @@ Enable learners to capture words and sentences in context from any video or webp
 
 - **Offline Queue Replay & Poison-Item Isolation (`vocabulary/background.ts:175-232`)**:
   - `syncPending()` sorts queued `save`, `edit`, and `delete` actions by timestamp (`a.at - b.at`).
-  - If a batch `POST /api/words` fails with HTTP `400`, `syncPending()` retries items one by one; any item still returning `400` is appended to `chrome.storage.local.rejectedSyncItems` and removed from `savedWords` so valid items succeed.
+  - If a batch `POST /api/words` fails with HTTP `400` or `409`, `syncPending()` retries items one by one; any invalid item or confirmed deletion conflict is appended to `chrome.storage.local.rejectedSyncItems` and removed from `savedWords` so valid items succeed.
 
 ## 12. Edge Cases
 
@@ -123,6 +123,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - `400 Bad Request`: `"Invalid words"`, `"Invalid word"`, `"Invalid word ID"`, `"Invalid word update"`, `"Invalid offset"`, `"Invalid cursor"`, `"Invalid deck name"`, `"Too many decks"`, `"Invalid sentence"`, `"Invalid pagination"`.
 - `401 Unauthorized`: `"Sign in required"`.
 - `404 Not Found`: `"Word not found"`, `"Deck not found"`, `"Sentence not found"`.
+- `409 Conflict` on capture returns a deletion warning. A single identity receives a UUID for explicit confirmation. No vocabulary rows from the batch commit.
 - `409 Conflict`: `"Word already exists"` (`PATCH /api/words/[id]` on unique constraint `23505`), `"Deck already exists"`.
 - `503 Service Unavailable`: `"Vocabulary service unavailable"`, `"Decks unavailable"`, `"Sentences unavailable"`.
 
@@ -171,6 +172,11 @@ Enable learners to capture words and sentences in context from any video or webp
 
 - **`AC-003-30`** Saving a phrase from the web card retains its surface text, phrase identity and chosen Deck. It follows word sync, deletion and review rules. Grades made before a remote ID exists remain local.
 - **`AC-003-31`** Saved form matching uses the source and target pair, the existing server form index and conservative local forms. Show the candidate when the surface differs or several identities match before moving or deleting. Additional meanings and examples are local notes and do not replace the Deck identity, grades or sync queue.
+
+- **`AC-003-32`** Given a committed deletion, when a pending capture arrives for the same owner, lexeme and target, even with a future timestamp, the server rejects it. The owner can inspect, copy, clear or explicitly save the draft again. Web Add Vocab and Studio require a second Save action. Only the matching deletion ID permits a fresh schedule. Another account, target language or newer deletion cannot consume that confirmation.
+- **`AC-003-33`** Given a remote word, when an offline Deck change and an independent meaning edit synchronize, both apply to the same ID without altering SRS. A deleted ID rejects the stale move or edit and unrelated captures proceed. Replacing a queued move retains the latest destination.
+
+- **`AC-003-34`** A successful word capture must confirm the expected number of distinct identities in `saved`. If a proxy redirects, sends HTML or acknowledges a different count, keep the queued Extension word and save claim for retry. Keep the Web draft or Studio lookup available. A non-JSON 401 cannot establish that the user's session expired.
 
 ## 15. Related API/Data Contracts
 
@@ -228,14 +234,16 @@ Enable learners to capture words and sentences in context from any video or webp
 - [Sentence queue tests](../../../apps/ext/tests/rejected-sync-races.test.ts) exercise a full queue, recovery, Inspector repair and owner isolation after interruption.
 - `supabase/tests/learning_center.sql`
 
+- [Deletion conflict SQL checks](../../../supabase/tests/vocab_deletion_conflicts.sql), [two-profile browser suite](../../../scripts/testing/browser/test-phase-2a-browser.ts), [worker regressions](../../../apps/ext/tests/vocabulary-sync.test.ts) and [HTTP tests](../../../apps/ext/tests/vocabulary-api.test.ts) cover the [deletion protocol](../../architecture/data-model.md#4-database-triggers--security-definer-rpcs-observed).
+
 ## 19. Known Gaps
 
-- Authenticated local browser regression covers Popup meaning/context, Side Panel speech, the saved-sentence sidebar and pagination, and idle Undo polling; multi-device verification remains open below.
+- Authenticated local browser regression covers Popup meaning/context, Side Panel speech, the saved-sentence sidebar and pagination, and idle Undo polling; two-profile evidence is recorded in [traceability](../../operations/traceability.md#verification-history).
 
 1. The [Deck library API](../../../apps/web/src/features/vocabulary/decks-server.ts) counts all words in PostgreSQL. The [Recall Deck detail](../../../apps/web/src/features/learning-center/RecallDeckWorkspace.tsx) labels stage counts and study percentages based on loaded vocabulary when it shows a partial breakdown. Changes on another device appear when the Deck count is fetched again.
-2. **Offline saves across surfaces**: Revision checks protect changes already committed on the server before a staged deletion. They cannot detect an unsynchronized save on another device or surface; if deletion commits before that save reaches the server, the subsequent save can create a new record without the deleted record's SRS history.
-3. **Deletion while a save is unresolved**: An Extension word with an unconfirmed POST cannot be staged for deletion until sync succeeds. If offline, the learner must reconnect and retry; if the item was rejected after an earlier uncertain POST, it must be repaired and retried using the original identity. Clearing it or changing its identity does not reconcile the earlier request, so the old identity remains blocked. This avoids removing the local queue while an earlier save may already have reached the server. A definitive HTTP 400 on the first attempt clears the marker.
-4. **Multi-device verification pending**: Authenticated Side Panel selection and Popup lookup scenarios pass in the local browser smoke. `vocabulary-sync.test.ts` covers offline Deck lists, owner-scoped queued Deck changes, ambiguous edits and an in-flight save in an isolated worker harness; neither replaces authenticated multi-device browser verification.
+2. Deletions before the migration have no marker. A confirmed new save begins with no prior review history. Legacy clients need an upgrade to resolve a deletion conflict. Two offline edits to the same field remain order-dependent.
+3. **Deletion while a save is unresolved**: An Extension word with an unconfirmed POST cannot be staged for deletion until sync succeeds. If offline, the learner must reconnect and retry; if the item was rejected after an earlier uncertain POST, it must be repaired and retried using the original identity. Clearing it or changing its identity does not reconcile the earlier request, so the old identity remains blocked. This avoids removing the local queue while an earlier save may already have reached the server. A definitive HTTP 400 on the first attempt clears the marker. A deletion conflict with a valid deletion ID clears the pending save claim even after an uncertain POST because the server has confirmed the deletion.
+4. Two Chrome profiles with separate sessions exercised replay against local Supabase. Separate hardware, prolonged connectivity loss and deployment upgrades remain untested.
 
 ## 20. Open Questions
 

@@ -18,7 +18,7 @@ import { handleSaveDecks } from '../features/vocabulary/save-decks';
 import { saveCaptionSentence, saveSelectionSentence, syncPendingSentences } from '../features/vocabulary/sentences';
 import { flushUndoDeletions, handleUndoDeletion } from '../features/vocabulary/undo-deletion';
 import { API_BASE_URL } from '../platform/api';
-import { onRuntimeMessage, relayTabMessage } from '../platform/messaging';
+import { broadcastTabMessage, onRuntimeMessage, relayTabMessage } from '../platform/messaging';
 import { isExtensionPanel, isTopLevelOrigin, isWebPage } from '../platform/messaging/sender';
 
 const AUTH_MESSAGES = new Set(['auth-state', 'resolve-local-words', 'sign-in', 'sign-up', 'sign-out']);
@@ -77,6 +77,16 @@ function openCaptionWord(message: DataRecord, sender: ChromeMessageSender, respo
 
 export function startBackground() {
   chrome.storage?.local?.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
+
+  // TRUSTED_CONTEXTS hides local session events from content scripts. Notify them
+  // immediately, before sign-in sync, without forwarding credentials or identity.
+  chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area !== 'local' || !changes.session) return;
+    const { oldValue, newValue } = changes.session;
+    const owner = (value: unknown) => (isRecord(value) ? value.userId : undefined);
+    if (owner(oldValue) !== owner(newValue))
+      broadcastTabMessage({ url: ['http://*/*', 'https://*/*'] }, { type: 'reading-account-changed' });
+  });
 
   const translation = createTranslationService();
   const auth = createAuthService({

@@ -1,5 +1,6 @@
 import { classifySelection, isRecord, type DataRecord, type UiLanguage } from '@lingora/shared';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
+import learningStyles from './learning.css?inline';
 import type { ReadingEntry, ReadingItem, ReadingTerm } from '../../features/translation/learning-worker';
 
 type StudyItem = ReadingItem & { expectedOwnerId?: string | null; meanings?: string[]; alternatives?: string[] };
@@ -117,8 +118,12 @@ export function createReadingTools(reader: Reader) {
   }
   function panel(item: StudyItem) {
     const vi = reader.language() === 'vi';
+    // Keep notes and quiz answers out of the outer, page-inspectable card.
+    const host = element('div');
+    host.className = 'reading-study';
     const section = element('details');
-    section.className = 'reading-study';
+    const shadow = host.attachShadow({ mode: 'closed' });
+    shadow.append(element('style', learningStyles), section);
     const summary = element('summary', vi ? 'Ghi chú và ôn nhanh' : 'Notes and quick review');
     const content = element('div');
     section.append(summary, content);
@@ -249,7 +254,7 @@ export function createReadingTools(reader: Reader) {
       if (section.open) refresh('load');
       else content.replaceChildren();
     });
-    return section;
+    return host;
   }
   return {
     panel,

@@ -741,6 +741,8 @@ test('context evidence ranks a single supported meaning and leaves ambiguous occ
     ['ran', 'We ran out of money.', 'dùng hết, cạn'],
     ['bank', 'Sit on the river bank.', 'bờ sông'],
     ['bank', 'Open a bank account.', 'ngân hàng'],
+    ['interpreter', 'These lines are output from the interpreter.', 'trình thông dịch'],
+    ['interpreter', 'Start the Python interpreter.', 'trình thông dịch'],
     ['reluctant', 'She was reluctant to speak.', 'miễn cưỡng, ngần ngại'],
     ['charge', 'Please charge your phone.', 'sạc điện'],
   ]) {
@@ -756,6 +758,7 @@ test('context evidence ranks a single supported meaning and leaves ambiguous occ
   ]) {
     assert.equal(shared.readingInsight('bank', sentence).meaning, undefined);
   }
+  assert.equal(shared.readingInsight('interpreter', 'An interpreter helped the visitors.').meaning, undefined);
   assert.equal(shared.readingInsight('run', 'I run every morning.', 'vi').partOfSpeech, undefined);
   assert.equal(shared.readingInsight('running', 'The app is running.').lemma, 'run');
   assert.ok(shared.readingInsight('run', 'run').alternatives.includes('manage'));
@@ -793,4 +796,19 @@ test('reading settings validate boolean and CEFR level as one patch', async () =
   assert.equal(sanitizePreferenceSettings({ ...settings, detectReadingSource: 'yes' }), null);
   assert.equal(resolvePreferences({ readingLevel: 0 }).readingLevel, 'B1');
   assert.equal(resolvePreferences({}).detectReadingSource, false);
+});
+
+test('review confirmation needs a complete schedule for the graded word', () => {
+  const schedule = shared.computeSm2Review(undefined, 'again', 1760000000000);
+  const response = {
+    ...schedule,
+    wordId: 'first',
+    dueAt: new Date(schedule.dueAt).toISOString(),
+    lastReviewedAt: new Date(schedule.lastReviewedAt).toISOString(),
+  };
+  assert.deepEqual(shared.parseReviewSchedule(response, 'first'), schedule);
+  assert.equal(shared.parseReviewSchedule(response, 'other'), null);
+  for (const invalid of [{ reps: -1 }, { dueAt: '' }, { stage: 'new' }, { easeFactor: 0 }, { intervalDays: null }]) {
+    assert.equal(shared.parseReviewSchedule({ ...response, ...invalid }, 'first'), null);
+  }
 });

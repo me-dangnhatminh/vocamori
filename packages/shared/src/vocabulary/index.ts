@@ -3,11 +3,17 @@
  */
 
 import { DEFAULT_DECK_NAME } from '../constants/index.ts';
+import { isRecord } from '../utils/index.ts';
 import type { SavedWord } from '../types/index.ts';
 
 export { DEFAULT_DECK_NAME };
 
 export type WordSaveState = 'idle' | 'saving' | 'saved' | 'pending';
+
+/** POST /api/words acknowledges the number of distinct lexical identities. */
+export function confirmsWordSave(result: unknown, expected = 1): boolean {
+  return isRecord(result) && expected > 0 && result.saved === expected;
+}
 
 /** Canonical case-insensitive NFC key for comparing vocabulary words. */
 export function wordKey(word: unknown): string {

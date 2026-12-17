@@ -18,7 +18,7 @@
     },
     "apps/ext": {
       "name": "@lingora/extension",
-      "version": "0.1.0",
+      "version": "0.1.0-beta.1",
       "dependencies": {
         "@lingora/learning-ui": "workspace:*",
         "@lingora/shared": "workspace:*",
@@ -37,7 +37,7 @@
     },
     "apps/web": {
       "name": "@lingora/web",
-      "version": "0.1.0",
+      "version": "0.1.0-beta.1",
       "dependencies": {
         "@lingora/learning-ui": "workspace:*",
         "@lingora/shared": "workspace:*",

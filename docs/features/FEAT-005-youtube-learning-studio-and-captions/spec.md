@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: product
 version: 1.0.1
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-17
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -88,7 +88,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
    - Prefetches `/api/translate` for `cues.slice(max(0, activeIndex - 1), activeIndex + 2)` in `targetLanguage` (plus `secondaryLanguage` for `activeIndex` when `languageMode === "multilingual"`).
    - Saving a cue without an available translation requests one on demand. A failed translation is reported and the sentence is not saved; retry remains available.
    - Clicking a word token (`segmentCaptionTokens`) pauses playback, opens the portal popover (`lookupWord`), queries `/api/dictionary` + `/api/translate` in parallel, and allows saving the word to `/api/words` under the selected active Deck with `?t=<seconds>` in the URL.
-   - The popover uses shared `Select` and `Button` controls. Studio owns the Deck preference update, lookup request, and save feedback.
+   - The popover uses shared `Select` and `Button` controls. Studio owns the Deck preference update, lookup request, and save feedback. After 15 seconds without confirmation, the popover releases the Save button and asks the learner to check the Deck before retrying. A delayed response cannot finish a subsequent attempt. Only a [confirmed word count](../FEAT-003-vocabulary-decks-and-sync/spec.md#14-acceptance-criteria) marks the lookup saved.
 2. **Web Studio Shadowing & Dictation Flow**:
    - In **Dictation** mode, `hideAnswer` masks the cue via `<DictationMask />` (`·` for unrevealed letters, showing typed letters as `is-typed` / `is-mismatch` and revealing whole words when the lightbulb hint button is clicked). Submitting calls `evaluateDictationAttempt(cue.sourceText, attempt)`.
    - In **Shadowing** mode, `useShadowingRecorder` pauses the video, captures microphone audio via `MediaRecorder` (`navigator.mediaDevices.getUserMedia`) and speech-to-text via `SpeechRecognition` / `webkitSpeechRecognition`, allows playing back the user's recorded voice (`playOwnRecording`), and evaluates the transcript via `evaluateShadowingAttempt(cue.sourceText, attempt)`.
@@ -160,12 +160,12 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - **`AC-005-22`** Given the [English and Vietnamese language choice policy](../../product/requirements.md#product-constraints), when the learner configures caption or import languages, only those languages can be selected. With both in use there is no third distinct language for a new multilingual configuration. Existing transcript languages and saved multilingual configurations remain usable.
 - **`AC-005-23`** Given observed captions, History shows up to 30 timestamped lines, newest first. Search covers source and translation and stays open during gaps. A late translation updates only its own retained row in the same player and language configuration. History offers replay and direct practice for each row.
 - **`AC-005-24`** Given a selected line, Dictation hides the answer until the learner checks or reveals it. The learner types into the dots in one field. As the draft changes, the remaining dots follow the current word and reappear on deletion. Hints and punctuation shown by the guide stay out of the draft. Reveal gives no score and retry restores the full mask. Shadowing compares a typed transcript. Saving during practice uses the selected line and timestamp. Keyboard entry remains isolated from player shortcuts.
-- **`AC-005-25`** Given observed cue times, A and D seek to the previous or next observed time with a four-second fallback outside the observed range. Replay and looping support timestamp zero. A blurred translation can be revealed by keyboard or click and resets on the next cue.
+- **`AC-005-25`** Given observed cue times, A and D seek to the previous or next observed time with a four-second fallback outside the observed range. Replay and looping support timestamp zero. Seeking away in Watch ends the active loop. Auto-pause waits for the next natural caption boundary, including after seeking into a gap. A blurred translation can be revealed by keyboard or click and resets on the next cue.
 - **`AC-005-26`** Learn opens the lesson on the current watch page. The lesson prefers the right column, then space below the video, with an in-player layout for fullscreen or limited space. Closing the lesson or leaving the player restores the video geometry. Only an explicit Studio action opens another page.
 - **`AC-005-27`** The current video’s retained lines show practice results and allow filtering to retry missed lines. Learners can continue to another observed cue after grading. Revealing alone earns no progress. Scores stay with their cue during replay and are dropped with the session.
 - **`AC-005-28`** Growing caption fragments in a short time window keep one starting time in History. A changed cue cannot overwrite a pinned draft. Ads do not contribute lesson lines. With no captions, learners can request CC through the player when available or repeat a five- or ten-second segment without creating a transcript.
 
-- **`AC-005-29`** Given a main watch player with CC off, the learner can enable it from the toolbar or lesson. With CC on and playback advancing without lines, the learner can retry or open YouTube settings. Disabled controls, ads and stale players cannot be toggled. A late rendered line resumes capture and translation with the current lesson intact. An enabled switch alone never creates a cue.
+- **`AC-005-29`** Given a main watch player with CC off, the learner can enable it from the toolbar or lesson. With CC on and playback advancing without lines, the learner can retry or open YouTube settings. Disabled controls, ads and stale players cannot be toggled. A late rendered line resumes capture and translation with the current lesson intact. An enabled switch alone never creates a cue. When manual CC is delayed, offer the official transcript on the video even with the integrated toolbar hidden. Only a trusted action may switch sources. Hide the offer on speech, a seek that resets the wait, or entry into practice. If the transcript is unavailable, route the learner to the lesson’s caption options.
 
 - **`AC-005-30`** When the right column disappears, the same lesson moves with the draft, focus and selection intact. Minimize restores native CC and suspends learning shortcuts. Reopening restores the watch controls.
 - **`AC-005-31`** Learners can filter recently saved lines and return to unfinished attempts by line and mode within the last 30 retained cues. Slow replay restores the configured speed. Returning to Watch after reviewing past lines restores the original watch time when it lies ahead. Forward practice keeps the later position.
@@ -233,7 +233,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 - [YouTube player tests](../../../apps/web/src/features/learning-center/__tests__/YouTubePlayer.test.tsx) verify the localized iframe label and the unlabeled mounting element.
 - [Studio component tests](../../../apps/web/src/features/learning-center/__tests__/YouTubeStudio.test.tsx) cover an ended player that reports its prior playback time, the exact duration seek, and seeking away from the end. The [live Chromium comparison](../../operations/product-engineering-audit.md#studio-seek-slider-end-key) covers native keyboard behavior.
 - `scripts/testing/browser/test-audit-layout-browser.ts` (Chromium style fixture for menu layout at 320, 375, 390, 768, 1,024, and 1,440 px, including hit testing of mobile playback controls)
-- `apps/ext/tests/learning-center.test.ts` (including YouTube shortcuts in editable Shadow DOM paths)
+- `apps/ext/tests/learning-center.test.ts` covers YouTube shortcuts in editable Shadow DOM paths, clearing the previous caption and translation on navigation, repeated looping, native player seeks and auto-pause after a seek.
 - `apps/ext/tests/cross-surface.test.ts` (handoff validation and isolation)
 - [Shared word card regression](../../../apps/ext/tests/extension.test.ts) exercises a caption lookup with a queued page selection check.
 - `apps/ext/tests/extension.test.ts` (`"caption translation, saving with context, and caption removal"`, `"YouTube preview cards are ignored and watch captions are scoped to the main player"`, `"late translations cannot cross YouTube video changes, Back navigation, or Studio transfers"`, `"Lingora restores native CC when the main player is too small, minimized, or in Picture-in-Picture"`, `"background translates only valid YouTube caption requests"`, `"caption word opens the shared web card only for a valid YouTube tab"`)
@@ -243,7 +243,7 @@ Enable learners to study real YouTube videos with synchronized bilingual/multili
 
 ## 19. Known Gaps
 
-- In the latest [watch page recheck](../../operations/traceability.md#verification-history), YouTube requested sign-in before playback. Current live caption delivery and pause accuracy remain unverified.
+- On December 17, Chrome for Testing 157 played NASA and TED videos and recovered English text from the visible YouTube transcript. The [watch page checks](../../operations/traceability.md#verification-history) cover replay, auto-pause, Dictation drafts, Shadowing playback, seeking and guest word capture. Native CC was enabled but no consecutive native lines were observed. Earlier sessions stopped at a sign-in prompt.
 
 - YouTube controls vary across layouts. Integration depends on a measurable CC or Settings button in the main control bar. The overlay toolbar remains the fallback.
 

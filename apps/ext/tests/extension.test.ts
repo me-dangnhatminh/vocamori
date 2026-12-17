@@ -111,6 +111,20 @@ test('Vercel packaging requires a deployed Next.js API origin', () => {
   );
 });
 
+test('Web and Extension share the product version and Chrome uses a numeric update version', () => {
+  const product = JSON.parse(readFileSync(resolve(root, '../../package.json'), 'utf8')).version;
+  for (const path of ['package.json', '../web/package.json']) {
+    assert.equal(JSON.parse(readFileSync(resolve(root, path), 'utf8')).version, product);
+  }
+  const manifest = JSON.parse(readExtension('manifest.json'));
+  assert.equal(manifest.version_name, product);
+  assert.match(manifest.version, /^\d+\.\d+\.\d+(?:\.\d+)?$/);
+  assert.equal(manifest.version.split('.').slice(0, 3).join('.'), product.split('-')[0]);
+  assert.ok(
+    manifest.version.split('.').every((part: string) => Number(part) <= 65535 && String(Number(part)) === part),
+  );
+});
+
 test('packaging keeps the WXT API origin and runtime assets', () => {
   const script = `${__dirname}/../scripts/package-extension.ts`;
   assert.throws(
@@ -1314,7 +1328,16 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   const document = {
     documentElement: root,
     body: paragraph,
-    createRange: () => ({ commonAncestorContainer: paragraph, selectNodeContents() {} }),
+    createRange: () => ({
+      commonAncestorContainer: paragraph,
+      text: '',
+      selectNodeContents(node) {
+        this.text = node.textContent;
+      },
+      toString() {
+        return this.text;
+      },
+    }),
     createElement: (name) => {
       const element = new Element();
       element.tagName = name;
@@ -1450,6 +1473,7 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   assert.equal(hoverCard.querySelector('.hover-sense'), null);
   assert.equal(hoverCard.querySelector('.query-count').textContent, bubble.querySelector('.query-count').textContent);
   assert.ok(hoverCard.querySelector('.known-status') && hoverCard.querySelector('.saved-word-button'));
+  assert.equal(hoverCard.querySelector('.deck-toggle'), null, 'Tab skips unloaded deck controls in compact hover');
   hoverCard.querySelector('.word-detail-button').listeners.click();
   assert.equal(hoverCard.classList.contains('word-detail-open'), true);
   assert.equal(hoverCard.querySelector('.hover-sense').textContent, 'adj.Not obvious or easy to notice.');
@@ -1547,6 +1571,40 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   trigger.listeners.click();
   assert.equal(bubble.classList.contains('long'), true, 'long sentences keep using the same sentence card');
   assert.ok(bubble.querySelector('.long-translation'));
+  receiveMessage({ type: 'reading-account-changed' }, {}, () => {});
+  assert.equal(bubble.classList.contains('open'), false);
+  assert.equal(bubble.children.length, 0, 'session change removes previous article data from the shared DOM');
+  assert.equal(hoverCard.children.length, 0, 'session change removes cached translations');
+});
+
+test('worker signals owner transitions to web readers without sending session data', () => {
+  const listeners = [];
+  const changed = (changes, area) => listeners.forEach((listener) => listener(changes, area));
+  const sent = [];
+  const chrome = {
+    runtime: { onMessage: { addListener() {} } },
+    storage: {
+      local: { get: async () => ({}) },
+      onChanged: {
+        addListener(listener) {
+          listeners.push(listener);
+        },
+      },
+    },
+    tabs: { query: (_, callback) => callback([{ id: 1 }]), sendMessage: (_, message) => sent.push(message) },
+  };
+  runInNewContext(readExtension('background.js'), { chrome, URL });
+  const first = { userId: 'one', accessToken: 'old' };
+  const next = { userId: 'two', accessToken: 'new' };
+  changed({ session: { newValue: first } }, 'local');
+  changed({ session: { oldValue: first, newValue: { ...first, accessToken: 'renewed' } } }, 'local');
+  changed({ session: { oldValue: first, newValue: next } }, 'sync');
+  changed({ session: { oldValue: first, newValue: next } }, 'local');
+  changed({ session: { oldValue: next } }, 'local');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(sent)),
+    Array.from({ length: 3 }, () => ({ type: 'reading-account-changed' })),
+  );
 });
 
 test('background translates only valid YouTube caption requests', async () => {

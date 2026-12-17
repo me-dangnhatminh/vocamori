@@ -2185,6 +2185,38 @@ function panelFixture(lines: string[][], fixture = captionRecoveryFixture()) {
   return { ...fixture, watch, panel, load };
 }
 
+test('manual CC with no speech offers trusted transcript recovery and yields to late native lines', async () => {
+  const { host, hud, cc, advance, player, messages, box, setCaption, toggles } = panelFixture([
+    ['0:18', 'Speech recovered'],
+    ['0:40', 'Following line'],
+  ]);
+  hud.children[9].listeners.click();
+  cc.className = 'ytp-subtitles-button';
+  player.listeners.click({ isTrusted: true, target: { closest: () => cc } });
+  const offer = host.shadowRoot.children.find((node) => node.classList.contains('recover-transcript'));
+  advance(7);
+  assert.equal(offer.hidden, true);
+  advance(1);
+  assert.equal(offer.hidden, false);
+  assert.match(offer.textContent, /Dùng bản chép lời/);
+  const activate = (isTrusted: boolean) => offer.listeners.click({ isTrusted, stopPropagation() {} });
+  activate(false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(messages.length, 0);
+  setCaption('Late native speech', 21);
+  assert.equal(offer.hidden, true);
+  setCaption('', 22);
+  advance(19);
+  assert.equal(offer.hidden, true);
+  advance(1);
+  assert.equal(offer.hidden, false);
+  activate(true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(offer.hidden, true);
+  assert.equal(box.children[0].textContent, 'Following line');
+  assert.deepEqual(toggles, []);
+});
+
 test('an explicit YouTube transcript follows playback, seeks and repeated lines, never bulk translates', async () => {
   const { box, load, video, messages, hud, documentListeners, location } = panelFixture([
     ['0:00', 'First'],
@@ -2205,6 +2237,8 @@ test('an explicit YouTube transcript follows playback, seeks and repeated lines,
   video.listeners.seeked();
   assert.equal(box.children[0].textContent, 'First');
   documentListeners['yt-navigate-start']();
+  assert.equal(box.children[0].textContent, '');
+  assert.equal(box.children[1].textContent, '');
   location.href = 'https://www.youtube.com/watch?v=zyxwvutsrqp';
   documentListeners['yt-navigate-finish']();
   assert.equal(box.classList.contains('off'), true);
@@ -2268,6 +2302,58 @@ test('returning to native CC excludes transcript rows from the seek cache', asyn
   assert.ok(box.classList.contains('off'));
   setCaption('Native again', 14);
   assert.equal(box.children[0].textContent, 'Native again');
+});
+
+test('YouTube seeking exits a caption loop but its own rewind keeps looping', async () => {
+  const { load, video, box, hud, documentListeners } = panelFixture([
+    ['0:10', 'Current'],
+    ['0:18', 'Next'],
+    ['1:17', 'Later'],
+    ['1:25', 'Last'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  documentListeners.keydown({ key: 'r', target: null });
+  for (let pass = 0; pass < 2; pass++) {
+    video.currentTime = 18;
+    video.listeners.timeupdate();
+    assert.equal(video.currentTime, 10);
+    video.listeners.seeking();
+    video.listeners.seeked();
+  }
+  video.currentTime = 80;
+  video.seeking = true;
+  video.listeners.seeking();
+  assert.equal(video.currentTime, 80);
+  assert.equal(box.children[0].textContent, 'Later');
+  assert.equal(hud.children[6].getAttribute('aria-pressed'), 'false');
+  video.seeking = false;
+  video.listeners.seeked();
+  video.currentTime = 85;
+  video.listeners.timeupdate();
+  assert.equal(box.children[0].textContent, 'Last');
+});
+
+test('YouTube auto-pause skips seeks to a line or gap and still stops at the next natural boundary', async () => {
+  const { load, video, box, documentListeners } = panelFixture([
+    ['0:10', 'Current'],
+    ['0:18', 'Next'],
+    ['1:17', 'Later'],
+    ['1:25', 'Last'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  documentListeners.keydown({ key: 'q', target: null });
+  const pauses: number[] = [];
+  video.pause = () => pauses.push(video.currentTime);
+  for (const time of [80, 60, 79]) {
+    video.currentTime = time;
+    video.listeners.seeking();
+    video.listeners.seeked();
+  }
+  assert.equal(box.children[0].textContent, 'Later');
+  assert.deepEqual(pauses, []);
+  video.currentTime = 85;
+  video.listeners.timeupdate();
+  assert.deepEqual(pauses, [85]);
 });
 
 test('transcript navigation follows adjacent timestamps even after a seek past unseen segments', async () => {

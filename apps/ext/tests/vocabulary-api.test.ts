@@ -725,3 +725,51 @@ test('a failed later lexeme chunk leaves vocab rows unwritten', async () => {
   assert.equal(calls, 2);
   assert.equal(upserted, false);
 });
+
+test('a deleted identity requires its own confirmation and a conflicted batch exposes no ambiguous ID', async () => {
+  const deletionId = '1f63f28d-bb90-419a-ab90-50825787da6f';
+  const { handleSaveWordsRequest } = loadServer({
+    userId: 'reader',
+    database: {
+      from: () => ({
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+      }),
+      async rpc(name, args) {
+        if (name === 'ensure_lexemes')
+          return {
+            data: args.p_entries.map((entry, i) => ({
+              language_code: entry.languageCode,
+              lemma_key: entry.lemma,
+              part_of_speech: entry.partOfSpeech,
+              lexeme_id: i + 1,
+            })),
+          };
+        assert.equal(name, 'upsert_user_vocabs');
+        return args.p_rows[0].deletion_id === deletionId
+          ? { data: 1, error: null }
+          : { error: { code: 'PT409', details: deletionId } };
+      },
+    },
+  });
+  const save = (payload) =>
+    handleSaveWordsRequest(
+      new Request('http://localhost:3000/api/words', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    );
+  const single = await save({ words: [{ word: 'memory' }] });
+  assert.equal(single.status, 409);
+  assert.equal((await single.json()).deletionId, deletionId);
+  const batch = await save({ words: [{ word: 'memory' }, { word: 'next' }] });
+  assert.equal(batch.status, 409);
+  assert.equal((await batch.json()).deletionId, undefined);
+  assert.equal((await save({ word: 'memory', deletionId: 'bad' })).status, 400);
+  assert.equal((await save({ word: 'memory', deletionId })).status, 200);
+});

@@ -5,7 +5,7 @@ type: runbook
 status: draft
 owner: operations
 version: 1.0.0
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-17
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -86,6 +86,13 @@ For schema or RPC changes, run the transactional PostgreSQL suite separately aft
 psql postgresql://postgres@127.0.0.1:55322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/learning_center.sql
 ```
 
+Also run the deletion and retry checks against the migrated local stack. The [parity script](../../scripts/testing/check-srs-parity.ts) uses the local Docker container `supabase_db_lingora` and rolls back all fixtures.
+
+```sh
+psql postgresql://postgres@127.0.0.1:55322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/vocab_deletion_conflicts.sql
+bun scripts/testing/check-srs-parity.ts
+```
+
 Use the local database credentials when prompted. For browser integration, follow the [cross-surface smoke test](#24-cross-surface-browser-smoke-test).
 
 ## 2. Local Development Setup
@@ -141,6 +148,13 @@ This opt-in test requires Bun, Docker and a headless Chrome/Chromium executable.
 
 Set `TEST_WEB_MODE=start` to exercise a completed Web production build with the same disposable local accounts. Run the Web build first, then run the browser command, which rebuilds the local Extension for the test origin.
 
+For the separate two-profile sync run, build Web for local Supabase first and keep port 3000 free. To check an extracted dev ZIP, set `TEST_EXTENSION_DIR` to its absolute directory. The test creates two independent Chrome profiles, simulates an offline vocabulary API in one worker, and checks the other profile’s changes against real local data. It includes a fast client clock, interrupted sync, account switching, and explicit recovery in the Inspector.
+
+```sh
+bun run build:ext
+TEST_TWO_PROFILES=1 TEST_WEB_MODE=start bun scripts/testing/browser/test-phase-2a-browser.ts
+```
+
 Run `bun scripts/testing/browser/capture-web-baseline.ts` from the workspace root to capture Web screenshots with synthetic API responses. It starts Web on port 3354 and writes screenshots and a JSON report under `.tmp/web-baseline/`.
 
 ---
@@ -181,6 +195,23 @@ Without a complete Redis configuration, the [rate limiter](../../apps/web/src/li
 
 On Vercel, use the trusted forwarding header. On other deployments, the nearest trusted proxy must sanitize the rightmost `X-Forwarded-For` value. Prevent direct requests from supplying their own client identity.
 
+#### Release numbers
+
+Set the same SemVer version in the root, Web and Extension package manifests and refresh `bun.lock` with `bun install --lockfile-only --ignore-scripts`. Use the `v` prefix only for Git tags. [WXT](../../apps/ext/wxt.config.ts) exposes the Extension package version as `version_name`. Increment the numeric [Chrome update version](https://developer.chrome.com/docs/extensions/reference/manifest/version) for each published build.
+
+For the 0.1.0 series, use `0.1.0.1` for `0.1.0-beta.1`, reserve `0.1.0.100` for `0.1.0-rc.1` and `0.1.0.200` for stable `0.1.0`. A later patch starts a new series at `0.1.1`. Inspect both fields in the downloaded ZIP before distribution.
+
+#### Local HTTPS release rehearsal
+
+With local Supabase running, check that `apps/web/.env.local` points at port 55321. Use Node 24, Docker, OpenSSL, unzip, Chrome for Testing and a free port 3443. Set `CHROME_BIN` to the browser executable and leave `EXTENSION_API_ORIGIN` unset. Run these commands from the workspace root.
+
+```sh
+VERCEL=1 VERCEL_ENV=production VERCEL_PROJECT_PRODUCTION_URL=localhost:3443 bun run build
+node scripts/testing/browser/test-https-release.ts
+```
+
+The [HTTPS test](../../scripts/testing/browser/test-https-release.ts) uses a temporary localhost certificate and restricts the server to loopback. It downloads the release ZIP, checks the exact bytes and API origin, then uses a temporary Chrome profile to sign in and read a disposable account's saved word. A controlled HTML response on the next save tests recovery against the local API. The account and profile are removed on exit. The ZIP targets localhost and must never be distributed.
+
 ### 4.2 One-Time Connections
 
 1. In Vercel, reuse the Git-linked Lingora project or select the intended team and project when restoring it. Set **Production Branch** to `main` in Vercel Environments. [`infra/vercel/project.json`](../../infra/vercel/project.json) holds the desired project settings, including the root directory, access to the workspace and system variables, and the setting that lets changes limited to the extension trigger a build.
@@ -206,9 +237,14 @@ bun infra/vercel/sync.ts --apply
 
 The first command shows the differences and the second applies the listed project settings. The script checks the project and Git connection before updating, and reads back the result. To adopt a replacement project, link the repository in Vercel and then update the team and project IDs in the manifest. Vercel continues to release from Git without this command. Vercel's Marketplace connection and Supabase's GitHub authorization are configured in their respective dashboards.
 
+#### When deployments fail before the build starts
+
+If Vercel reports `Resource provisioning failed`, inspect the deployment timeline and build events for the exact Git SHA. Compare the last ready deployment with the first failure. Check the status, access and environment assignments of linked Marketplace resources, including Supabase and any configured Redis store. [Vercel staff guidance](https://community.vercel.com/t/vercel-deployments-failing-with-resource-provisioning-failed-and-0ms-build-time/32451/5) identifies a suspended or unavailable integration as one possible cause. The error alone does not identify the resource. Keep credentials out of logs. If no failed integration is visible, provide the deployment ID, team, project and timestamps to Vercel support. A local build or successful configuration validation cannot verify resource provisioning.
+
 ### 4.5 Release and Rollback
 
 - For a release that needs a schema change, merge an additive or otherwise backward-compatible migration first. Verify its success in Supabase deployment logs while the old app still runs. Then merge the application PR. Vercel and Supabase react independently to commits on `main`.
+- For [vocabulary deletion protection](../architecture/data-model.md#4-database-triggers--security-definer-rpcs-observed), test the migration and client upgrade together on a disposable environment first. Existing RPC signatures remain valid. An older client cannot confirm a new save after deletion and may leave the queue blocked. Check that an upgraded client can inspect the draft, synchronize unrelated saves and explicitly save again. Never clear an unresolved queue as part of the upgrade. No marker exists for deletions made before the migration.
 - Check that Vercel shows the expected commit as `READY`, the production homepage and `/lingora-extension.zip` respond, and sign-in and a data read work against the intended Supabase project.
 - To roll back the app, revert the app PR or use Vercel rollback. Correct database changes with a new forward migration. A web rollback leaves applied migrations in place.
 - The web `prebuild` uses [`package-web-extension.ts`](../../apps/web/scripts/package-web-extension.ts) to select the origin before WXT and `package-extension.ts` validate and generate `artifacts/lingora-extension.zip`. The ZIP is a build artifact ignored by Git. Production requires either `EXTENSION_API_ORIGIN` or `VERCEL_PROJECT_PRODUCTION_URL`. The Preview archive is for testing with that deployment's access restrictions. Use `bun run package:ext --dev` for a separate local archive.

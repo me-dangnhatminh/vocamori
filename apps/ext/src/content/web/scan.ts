@@ -26,14 +26,23 @@ function isInline(display: string) {
 }
 
 // Yield null at a rendered break so callers can stop reading the current inline run.
-function* inlineText(node: Node, before: boolean): Generator<string | null> {
+function* inlineText(node: Node, before: boolean, joining: boolean): Generator<Text | null> {
   if (node.nodeType === Node.TEXT_NODE) {
-    if (node.nodeValue) yield node.nodeValue;
+    if (node.nodeValue) yield node as Text;
     return;
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return;
   const element = node as Element;
   const { display } = getComputedStyle(element);
+  if (
+    joining &&
+    (element.matches(EXCLUDED_HIGHLIGHT_ANCESTORS + ',img,svg,iframe,video,audio,[hidden]') ||
+      display === 'none' ||
+      display.startsWith('inline-'))
+  ) {
+    yield null;
+    return;
+  }
   if (display === 'none') return;
   if (element.tagName === 'BR' || !isInline(display)) {
     yield null;
@@ -44,20 +53,21 @@ function* inlineText(node: Node, before: boolean): Generator<string | null> {
     child;
     child = before ? child.previousSibling : child.nextSibling
   ) {
-    yield* inlineText(child, before);
+    yield* inlineText(child, before, joining);
   }
 }
 
-function* inlineNeighbors(node: Text, before: boolean) {
+function* inlineNeighbors(node: Text, before: boolean, joining = false) {
   for (let current: Node = node; current.parentElement; current = current.parentElement) {
     for (
       let sibling = before ? current.previousSibling : current.nextSibling;
       sibling;
       sibling = before ? sibling.previousSibling : sibling.nextSibling
     ) {
-      yield* inlineText(sibling, before);
+      yield* inlineText(sibling, before, joining);
     }
-    if (!isInline(getComputedStyle(current.parentElement).display)) break;
+    const display = getComputedStyle(current.parentElement).display;
+    if (!isInline(display) || (joining && display.startsWith('inline-'))) break;
   }
 }
 
@@ -84,7 +94,7 @@ function continuesInlineWord(node: Text, before: boolean, plainText: boolean) {
   const adjacent = plainText ? plainTextWordEdge(node, before, wordEdge) : undefined;
   if (adjacent !== undefined) return adjacent;
   const text = inlineNeighbors(node, before).next().value;
-  return typeof text === 'string' && wordEdge.test(text);
+  return !!text && wordEdge.test(text.data);
 }
 
 function adjacentWordText(node: Text, before: boolean) {
@@ -92,7 +102,7 @@ function adjacentWordText(node: Text, before: boolean) {
   const edge = before ? /[\p{L}\p{M}\p{N}_]*$/u : /^[\p{L}\p{M}\p{N}_]*/u;
   for (const text of inlineNeighbors(node, before)) {
     if (text === null) break;
-    const fragment = text.match(edge)?.[0] || '';
+    const fragment = text.data.match(edge)?.[0] || '';
     parts.push(fragment);
     if (fragment.length < text.length) break;
   }
@@ -142,6 +152,33 @@ export function clearHighlights(root: Document | Element = document) {
   for (const parent of parents) parent.normalize();
 }
 
+// Linked marks keep the original inline elements and their event listeners.
+const groups = new WeakMap<HTMLElement, { marks: HTMLElement[]; text: string }>();
+
+export function highlightRange(mark: HTMLElement) {
+  const range = document.createRange();
+  const group = groups.get(mark);
+  if (group && group.marks.every((part) => part.isConnected && !isInEditableRegion(part))) {
+    range.setStartBefore(group.marks[0]!);
+    range.setEndAfter(group.marks.at(-1)!);
+    if (range.toString() === group.text) return range;
+  }
+  range.selectNodeContents(mark);
+  return range;
+}
+
+function textRuns(nodes: Text[], join: boolean) {
+  const runs: Text[][] = [];
+  let previous: Text | undefined;
+  for (const node of nodes) {
+    if (!node.data) continue;
+    if (join && previous && inlineNeighbors(previous, false, true).next().value === node) runs.at(-1)!.push(node);
+    else runs.push([node]);
+    previous = node;
+  }
+  return runs;
+}
+
 export function highlightTree(
   root: Node | null,
   vocabulary: string[],
@@ -158,12 +195,15 @@ export function highlightTree(
     }
   }
   if (!nodes.length) return;
-  // Separate nodes during prefiltering so unrelated elements cannot merge into one token.
-  const matchingTerms = matchingWordsOnPage(vocabulary, nodes.map((node) => node.data).join('\n')).filter(Boolean);
+  const phrases = kind === 'saved' && vocabulary.some((term) => term.includes(' '));
+  const runs = textRuns(nodes, phrases);
+  const content = (run: Text[]) => (run.length === 1 ? run[0]!.data : run.map((node) => node.data).join(''));
+  const page = runs.map((run) => (phrases ? content(run).replace(/\s+/gu, ' ') : content(run))).join('\n');
+  const matchingTerms = matchingWordsOnPage(vocabulary, page).filter(Boolean);
   if (!matchingTerms.length) return;
   const alternatives = matchingTerms
     .sort((a, b) => b.length - a.length)
-    .map((term) => ({ text: escapeRegExp(term), cjk: CJK_CHAR.test(term) }));
+    .map((term) => ({ text: escapeRegExp(term).replaceAll(' ', '\\s+'), cjk: CJK_CHAR.test(term) }));
   const matchers = new Map<number, RegExp>();
   function matcherFor(before: boolean, after: boolean) {
     const key = Number(before) * 2 + Number(after);
@@ -201,8 +241,10 @@ export function highlightTree(
   }
 
   const replacements: Array<[Text, HTMLElement | DocumentFragment]> = [];
-  for (const node of nodes) {
-    const value = node.data;
+  for (const run of runs) {
+    const node = run[0]!;
+    const last = run.at(-1)!;
+    const value = content(run);
     collectMatches(value, defaultMatcher);
     if (!matches.length) continue;
     const checkEdges = matches.some(
@@ -213,19 +255,18 @@ export function highlightTree(
     );
     const plainText = checkEdges && !CJK_CHAR.test(value);
     const before = checkEdges && continuesInlineWord(node, true, plainText);
-    const after = checkEdges && continuesInlineWord(node, false, plainText);
+    const after = checkEdges && continuesInlineWord(last, false, plainText);
     if (before || after) collectMatches(value, matcherFor(before, after));
-    let fragment: DocumentFragment | undefined;
+    const spans: { start: number; end: number; marks: HTMLElement[]; text: string }[] = [];
     let cjkOffsets: Set<number> | undefined;
     let prefixLength = 0;
-    let cursor = 0;
     for (const match of matches) {
       const start = match.index;
       // A standalone occurrence can admit the term to the prefilter. Check this occurrence too.
       if (match[0].length === 1 && CJK_CHAR.test(match[0])) {
         if (!cjkOffsets) {
           const prefix = before ? adjacentWordText(node, true) : '';
-          const suffix = after ? adjacentWordText(node, false) : '';
+          const suffix = after ? adjacentWordText(last, false) : '';
           const context = prefix + value + suffix;
           prefixLength = prefix.length;
           cjkOffsets = segmented.get(context) ?? singleCjkOffsets(context);
@@ -233,20 +274,44 @@ export function highlightTree(
         }
         if (!cjkOffsets.has(prefixLength + start)) continue;
       }
-      const end = start + match[0].length;
-      const mark = renderMark(match[0]);
-      if (start === 0 && end === value.length) {
-        replacements.push([node, mark]);
-        break;
-      }
-      fragment ??= document.createDocumentFragment();
-      if (start > cursor) fragment.append(document.createTextNode(value.slice(cursor, start)));
-      fragment.append(mark);
-      cursor = end;
+      spans.push({ start, end: start + match[0].length, marks: [], text: match[0] });
     }
-    if (!fragment) continue;
-    if (cursor < value.length) fragment.append(document.createTextNode(value.slice(cursor)));
-    replacements.push([node, fragment]);
+    // Project the matches back to text nodes in one pass, retaining original whitespace.
+    let offset = 0,
+      index = 0;
+    for (const part of run) {
+      let cursor = 0;
+      let fragment: DocumentFragment | undefined;
+      while (index < spans.length) {
+        const span = spans[index]!;
+        if (span.start >= offset + part.length) break;
+        const start = Math.max(0, span.start - offset);
+        const end = Math.min(part.length, span.end - offset);
+        const mark = renderMark(part.data.slice(start, end));
+        span.marks.push(mark);
+        if (span.end <= offset + part.length) index++;
+        if (!start && end === part.length) {
+          replacements.push([part, mark]);
+          break;
+        }
+        fragment ??= document.createDocumentFragment();
+        if (start > cursor) fragment.append(document.createTextNode(part.data.slice(cursor, start)));
+        fragment.append(mark);
+        cursor = end;
+        if (end === part.length) break;
+      }
+      offset += part.length;
+      if (!fragment) continue;
+      if (cursor < part.length) fragment.append(document.createTextNode(part.data.slice(cursor)));
+      replacements.push([part, fragment]);
+    }
+    for (const span of spans)
+      if (span.marks.length > 1) {
+        span.marks.forEach((mark, i) => {
+          groups.set(mark, span);
+          mark.dataset.lingoraPart = !i ? 'first' : i === span.marks.length - 1 ? 'last' : 'middle';
+        });
+      }
   }
   for (const [node, replacement] of replacements) node.replaceWith(replacement);
 }

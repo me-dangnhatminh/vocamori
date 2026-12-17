@@ -177,6 +177,18 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   // The toolbar stays in the player even when the lesson moves beside it.
   const hud = document.createElement('div');
   hud.className = 'hud off';
+  const recover = document.createElement('button');
+  recover.type = 'button';
+  recover.className = 'hud-btn recover-transcript';
+  recover.hidden = true;
+  recover.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!event.isTrusted || recover.hidden || !canOfferTranscript() || !isCurrentPlayer()) return;
+    if (transcriptStatus !== 'off') return showDrawer('transcript');
+    void loadTranscript(false);
+  });
+  recover.addEventListener('dblclick', (event) => event.stopPropagation());
+  recover.addEventListener('keydown', (event) => event.stopPropagation());
 
   const drawer = document.createElement('aside');
   drawer.className = 'drawer off';
@@ -278,6 +290,10 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     lastTranslationError = false;
     lastSecondaryTranslation = '';
     saveFeedback = null;
+    // The next player reuses this shadow root, sometimes before any cues arrive.
+    box.classList.add('off');
+    original.replaceChildren();
+    translated.textContent = '';
     btnSaveSentence.textContent = ui('Save line');
     btnSaveSentence.title = ui('Save this caption to Sentences');
     resetDrawer();
@@ -321,6 +337,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     const docked = panel.mount(activePlayer, uiLanguage);
     panelTools.hidden = integrated || !docked;
     hud.hidden = (integrated || docked) && !toolsOpen;
+    updateTranscriptOffer();
     if (host.getAttribute('data-docked') !== String(docked)) {
       host.setAttribute('data-docked', String(docked));
       // ID references only resolve inside the same shadow root.
@@ -385,6 +402,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         listening.onSeek();
         if (playback.onSeeking()) exerciseView?.suspend();
         externalSeek = true;
+        // The loop itself seeks to the cue start. A scrub elsewhere takes priority,
+        // even if native CC still displays the old line while buffering.
+        if (loopSubtitle && Math.abs(video.currentTime - currentCueStart) > 0.1) {
+          loopSubtitle = false;
+          refreshHudState();
+        }
         replayRange = true;
         if (transcript.length) scheduleScan();
       },
@@ -1345,7 +1368,49 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     [btnLangMode, 'b'],
   ] as const)
     button.setAttribute('aria-keyshortcuts', shortcut);
-  shadow.append(style, box, hud, drawer);
+  shadow.append(style, box, hud, drawer, recover);
+
+  // A manual CC choice suspends automatic recovery. Keep a direct way out
+  // when the player never renders speech, even if its bar replaces our HUD.
+  function canOfferTranscript() {
+    return (
+      !collapsed &&
+      !toolsOpen &&
+      activeDrawerTab === 'none' &&
+      !liveCue &&
+      !transcript.length &&
+      !trackRequest &&
+      !automatic.busy() &&
+      captions.state() === 'delayed' &&
+      !activeVideo?.ended &&
+      activePlayer?.closest('ytd-watch-flexy')?.getAttribute('video-id') === activeVideoId
+    );
+  }
+
+  function updateTranscriptOffer() {
+    const show = canOfferTranscript();
+    if (recover.hidden === show) {
+      recover.hidden = !show;
+      if (show) wakeControls();
+    }
+    if (!show) return;
+    const vi = uiLanguage === 'vi';
+    recover.disabled = transcriptStatus === 'loading';
+    setLabel(
+      recover,
+      recover.disabled
+        ? vi
+          ? 'Đang tải bản chép lời…'
+          : 'Loading transcript…'
+        : transcriptStatus === 'off'
+          ? vi
+            ? 'CC chưa có lời · Dùng bản chép lời'
+            : 'No CC yet · Use transcript'
+          : vi
+            ? 'Xem tùy chọn phụ đề'
+            : 'Show caption options',
+    );
+  }
 
   function hasDraft() {
     return cueHistory.some((line) => !!(line.drafts?.dictation || line.drafts?.shadowing));
@@ -1357,10 +1422,15 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     if (transcript.length)
       return vi ? `Bản chép lời · ${transcript.length} đoạn` : `Transcript · ${transcript.length} segments`;
     if (liveCue) return 'YouTube CC · ' + sourceLanguage.toUpperCase();
+    if (transcriptStatus === 'filtered') return vi ? 'Xóa tìm kiếm trong bản chép lời' : 'Clear the transcript search';
     if (transcriptStatus === 'language') return vi ? 'Phụ đề khác ngôn ngữ đang học' : 'Caption language mismatch';
     if (transcriptStatus === 'unavailable' || captions.state() === 'unavailable')
       return vi ? 'Chưa có phụ đề' : 'Captions unavailable';
     if (captions.state() === 'off') return vi ? 'CC đang tắt' : 'CC is off';
+    if (captions.state() === 'delayed')
+      return vi
+        ? 'CC chưa có lời. Mở bài học để chọn nguồn khác.'
+        : 'No CC yet. Open the lesson to choose another source.';
     return vi ? 'Đang chờ lời thoại' : 'Waiting for speech';
   }
 
@@ -1856,12 +1926,13 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         : undefined;
     const source = timed?.source ?? (transcript.length ? '' : native);
     const changed = captions.observe(cc, source, video);
-    const extending = !timed && !explicitSeek && growsCaption(liveCue, source, video.currentTime);
+    const moved = externalSeek || video.seeking;
+    const extending = !timed && !explicitSeek && !moved && growsCaption(liveCue, source, video.currentTime);
     const same =
       source === lastSource &&
       (!source || !!liveCue?.fromTranscript === !!transcript.length) &&
       (!timed || timed.time === liveCue?.time);
-    const moved = externalSeek || video.seeking;
+    const watchBoundary = !practiceCue && !armedMode && lastSource && !explicitSeek && !moved && !extending;
     if (!video.seeking) externalSeek = false;
     if (!same) {
       if (
@@ -1882,7 +1953,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     if (!source) {
       if (captions.state() === 'off') {
         loopSubtitle = false;
-      } else if (!practiceCue && !armedMode && lastSource && !explicitSeek) {
+      } else if (watchBoundary) {
         if (loopSubtitle) video.currentTime = currentCueStart;
         else if (!collapsed && autoPauseSubtitle) video.pause?.();
       }
@@ -1906,7 +1977,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     }
 
     listening.stop();
-    if (!practiceCue && !armedMode && lastSource && !explicitSeek && !extending) {
+    if (watchBoundary) {
       if (loopSubtitle) {
         video.currentTime = currentCueStart;
         return;
