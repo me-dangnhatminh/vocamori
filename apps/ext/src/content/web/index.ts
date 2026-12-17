@@ -379,7 +379,34 @@ export function startWebContent({
     eventOptions,
   );
 
+  function ensureUndoNotices() {
+    undoNotices ??= mountUndoNotices(shadow, ui, () => {
+      const account = accountRevision;
+      sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
+        if (disposed || accountRevision !== account || latest.error) return;
+        // A different sense may already keep the same surface term highlighted.
+        if (!setTerms(latest.words || [])) refreshVisibleSaveButtons();
+      });
+    });
+    return undoNotices;
+  }
   const initialAccount = accountRevision;
+  // Recover the original deadline after a reload, without mounting React
+  // or reading the queue on ordinary page visits.
+  if (
+    typeof performance !== 'undefined' &&
+    (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+  ) {
+    sendRuntimeMessage({ type: 'list-pending-undo' }, (response) => {
+      if (
+        !disposed &&
+        initialAccount === accountRevision &&
+        Array.isArray(response?.items) &&
+        response.items.some(isStagedWord)
+      )
+        ensureUndoNotices();
+    });
+  }
   sendRuntimeMessage({ type: 'get-highlight-words' }, (response) => {
     if (!disposed && initialAccount === accountRevision && !response?.error) setTerms(response?.words || []);
   });
@@ -1340,6 +1367,8 @@ export function startWebContent({
     if (available.length > 1) (accent as HTMLButtonElement).type = 'button';
     accent.title = ui(available.length > 1 ? 'Switch pronunciation accent' : 'Pronunciation accent');
     const phonetic = document.createElement('span');
+    phonetic.className = 'word-ipa';
+    phonetic.lang = 'en';
     const speak = document.createElement('button');
     speak.type = 'button';
     speak.innerHTML = wordIcon('speaker');
@@ -1351,7 +1380,12 @@ export function startWebContent({
       currentAccent = variant?.accent;
       accent.textContent = currentAccent || '';
       accent.hidden = !currentAccent;
-      phonetic.textContent = formatPhonetic(variant?.phonetic || result.phonetic);
+      const ipa = formatPhonetic(variant?.phonetic || result.phonetic);
+      phonetic.textContent =
+        ipa || (sourceLanguage === 'en' ? (uiLanguage === 'vi' ? 'Chưa có IPA' : 'IPA unavailable') : '');
+      phonetic.hidden = !phonetic.textContent;
+      phonetic.classList.toggle('missing', !ipa);
+      phonetic.setAttribute('aria-label', ipa ? 'IPA ' + ipa : phonetic.textContent);
     };
     if (available.length > 1) {
       accent.addEventListener('click', () => {
@@ -1575,15 +1609,7 @@ export function startWebContent({
                 picker?.remove();
                 if (requestedAccount !== accountRevision || !host.isConnected) return;
                 if (isStagedWord(staged.operation)) {
-                  undoNotices ??= mountUndoNotices(shadow, ui, () => {
-                    const account = accountRevision;
-                    sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
-                      if (disposed || accountRevision !== account || latest.error) return;
-                      // A different sense may already keep the same surface term highlighted.
-                      if (!setTerms(latest.words || [])) refreshVisibleSaveButtons();
-                    });
-                  });
-                  undoNotices.refresh();
+                  ensureUndoNotices().refresh();
                 }
                 button.disabled = false;
                 sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {

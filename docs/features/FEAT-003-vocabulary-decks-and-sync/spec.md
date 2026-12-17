@@ -178,6 +178,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-33`** Given a remote word, when an offline Deck change and an independent meaning edit synchronize, both apply to the same ID without altering SRS. A deleted ID rejects the stale move or edit and unrelated captures proceed. Replacing a queued move retains the latest destination.
 
 - **`AC-003-34`** A successful word capture must confirm the expected number of distinct identities in `saved`. If a proxy redirects, sends HTML or acknowledges a different count, keep the queued Extension word and save claim for retry. Keep the Web draft or Studio lookup available. A non-JSON 401 cannot establish that the user's session expired.
+- **`AC-003-35`** A staged Extension word deletion shows a single five-second Undo in the originating Popup, Side Panel or page tab. Derive the surface from Chrome, isolate accounts, persist the deadline across worker restarts and update highlights everywhere. Show persistent deletion conflicts in the Side Panel.
 
 ## 15. Related API/Data Contracts
 
@@ -238,6 +239,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - [Deletion conflict SQL checks](../../../supabase/tests/vocab_deletion_conflicts.sql), [two-profile browser suite](../../../scripts/testing/browser/test-phase-2a-browser.ts), [worker regressions](../../../apps/ext/tests/vocabulary-sync.test.ts) and [HTTP tests](../../../apps/ext/tests/vocabulary-api.test.ts) cover the [deletion protocol](../../architecture/data-model.md#4-database-triggers--security-definer-rpcs-observed).
 
 ## 19. Known Gaps
+
+Closing the originating surface hides its countdown. The durable deadline continues. Legacy entries with no surface appear in the Side Panel.
 
 - Authenticated local browser regression covers Popup meaning/context, Side Panel speech, the saved-sentence sidebar and pagination, and idle Undo polling; two-profile evidence is recorded in [traceability](../../operations/traceability.md#verification-history).
 

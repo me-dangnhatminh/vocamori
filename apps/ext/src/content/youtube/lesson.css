@@ -372,3 +372,127 @@
     display: none;
   }
 }
+
+/* Keep the transport and search outside the scrolling transcript. */
+.drawer.has-timeline {
+  display: flex;
+  flex-direction: column;
+  height: var(--vocamori-drawer-max-height, 220px);
+  overflow: hidden;
+}
+:host([data-dock]) .drawer.has-timeline {
+  height: 100%;
+}
+:host([data-split='true']) .drawer.has-timeline {
+  height: auto;
+}
+.drawer.has-timeline .drawer-head,
+.drawer.has-timeline .history-search {
+  flex: none;
+}
+.drawer.has-timeline .history-search {
+  margin: 6px 12px;
+}
+.drawer.has-timeline .history-empty {
+  order: 1;
+}
+.history-list.timeline:not(:has(.history-item)) {
+  display: none;
+}
+.timeline-count {
+  flex: 1 0 100%;
+  order: 5;
+  padding: 6px 8px;
+  line-height: 18px;
+  font-size: 12px;
+  color: var(--color-study-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.drawer.has-timeline .drawer-head .follow-lines {
+  top: auto;
+  bottom: 5px;
+  min-height: 30px;
+  padding: 3px 9px;
+  font-size: 12px;
+  box-shadow: none;
+}
+.history-list.timeline {
+  flex: 1 1 auto;
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.timeline::before {
+  content: '';
+  display: block;
+  height: var(--timeline-height);
+  pointer-events: none;
+}
+.timeline .history-item {
+  position: absolute;
+  left: 0;
+  right: 0;
+  min-height: 74px;
+}
+.drawer .timeline .cue-row {
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 2px 7px;
+  width: 100%;
+  min-width: 0;
+}
+.timeline .cue-trans {
+  min-height: 21px;
+}
+.timeline .cue-badge[hidden] {
+  display: none !important;
+}
+.drawer .drawer-head .follow-lines {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 12px;
+  width: auto;
+  padding: 6px 12px;
+  background: var(--color-study-accent);
+  color: var(--color-study-on-accent);
+  border-radius: 18px;
+  box-shadow: 0 2px 10px #0003;
+  z-index: 4;
+}
+.drawer-head .browse-subtitles {
+  flex: 1 0 100%;
+  order: 4;
+  color: var(--color-study-accent-hover);
+  background: var(--color-study-accent-soft);
+}
+.drawer {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.drawer.has-timeline {
+  scrollbar-gutter: auto;
+}
+.drawer .history-item .cue-orig {
+  font-weight: 500;
+}
+.drawer .drawer-head .study-modes {
+  min-width: 0;
+}
+.drawer-head .study-modes .hud-btn {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+@container (max-width:330px) {
+  .drawer .study-modes .hud-btn {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  .drawer-head .hud-btn {
+    min-width: 26px;
+    padding-inline: 2px;
+  }
+}

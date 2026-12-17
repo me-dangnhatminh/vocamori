@@ -2750,3 +2750,60 @@ test('only playback warms nearby transcript translations without showing future 
   assert.equal(box.children[0].textContent, 'Next');
   assert.deepEqual(translated(), ['Present', 'Next']);
 });
+
+test('Subtitles windows a long track, lets readers detach, search and follow, without translating the whole track', async () => {
+  const lines = Array.from({ length: 10000 }, (_, i) => [
+    new Date(i * 1000).toISOString().slice(11, 19),
+    'Sentence ' + i,
+  ]);
+  const { video, load, drawer, messages } = panelFixture(lines);
+  video.currentTime = 5000;
+  await load().listeners.click({ isTrusted: true });
+  const [header, search, list] = drawer.children;
+  const follow = header.children.find((node: Element) => node.classList.contains('follow-lines'));
+  const active = () => list.children.find((row: Element) => row.children[0].getAttribute('aria-current') === 'true');
+  assert.ok(header.textContent.includes('Subtitles'));
+  assert.ok(list.children.length < 30);
+  assert.equal(active().getAttribute('aria-posinset'), '5001');
+  assert.equal(active().getAttribute('aria-setsize'), '10000');
+  const top = list.scrollTop;
+  list.listeners.wheel();
+  video.currentTime = 9999;
+  video.listeners.seeked();
+  assert.equal(list.scrollTop, top);
+  assert.equal(follow.hidden, false);
+  follow.listeners.click();
+  assert.equal(active().getAttribute('aria-posinset'), '10000');
+  assert.ok(list.scrollTop > top);
+  header.children.find((node: Element) => node.classList.contains('find-line')).listeners.click();
+  search.value = 'Sentence 0';
+  search.listeners.input();
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].children[0].children[1].textContent, 'Sentence 0');
+  list.children[0].children[0].listeners.click();
+  assert.equal(video.currentTime, 0);
+  assert.ok(messages.filter((m) => m.type === 'translate-caption').length < 20);
+  assert.ok(!messages.some((m) => m.type === 'open-caption-studio'));
+});
+
+test('Subtitles opens the visible track on paused native CC and keeps uncovered live speech separate', async () => {
+  const { start, tick, setCaption, box, video, drawer, hud } = automaticFixture();
+  video.duration = 180;
+  video.paused = true;
+  start();
+  await tick(550);
+  setCaption('Native speech', 13);
+  await new Promise((resolve) => setImmediate(resolve));
+  hud.children[9].listeners.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  const list = drawer.children[2];
+  assert.ok(list.classList.contains('timeline'));
+  assert.equal(list.children.length, 3);
+  setCaption('Speech outside the transcript', 90);
+  assert.equal(box.children[0].textContent, 'Speech outside the transcript');
+  assert.equal(list.children.length, 3);
+  assert.equal(list.children[2].children[0].children[1].textContent, 'Unseen');
+  video.currentTime = 18;
+  video.listeners.seeked();
+  assert.equal(box.children[0].textContent, 'Unseen');
+});

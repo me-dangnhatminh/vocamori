@@ -130,6 +130,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - **`AC-002-14`** Repeated selections share identical in-flight results. Successful, complete results without explicit keys or comparison remain eligible for reuse in worker memory for five minutes (100 entries), scoped by tab, hostname, account, text, context, language pair, engine and model. A newer selection supersedes older work, independently of hover. Site and owner changes invalidate work. Canceled calls must not start network fallbacks.
 - **`AC-002-15`** A supported context-aware request can include up to 400 nearby characters for SiliconFlow or explicit comparison with credentials. Other provider requests send the selection alone. Missing context is preferable to unrelated text.
 - **`AC-002-16`** For covered expressions such as “run a company”, distinguish the local sense, explanation and provider translation. A chosen meaning is used for a new Deck save. Quoted phrases and Japanese sentences retain the appropriate reading mode. Language detection is optional and never rewrites the configured pair.
+- **`AC-002-17`** English single-word lookups with a translation and missing IPA, including local saved words, can display exact-spelling US readings from the [packaged lexicon](../../../apps/ext/public/dictionary/NOTICE.txt). Load the compressed data on demand in the worker. Keep provider results, definition errors and audio controls independent.
 
 ## 15. Related API/Data Contracts
 
@@ -171,6 +172,8 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - `apps/ext/tests/shared-linguistics.test.ts`
 
 ## 19. Known Gaps
+
+The packaged IPA covers General American entries only. Multiple readings can occur for one spelling. No contextual pronunciation is inferred.
 
 - [Translation](../../../apps/web/src/features/translation/server.ts) and [dictionary lookup](../../../apps/web/src/features/dictionary/server.ts) depend on upstream availability, throttling and response quality. See [rate limiting](../../standards/security.md) and the [production outage policy](../../governance/conflicts.md#conflict-018-rate-limit-store-outage-policy).
 

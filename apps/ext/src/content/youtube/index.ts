@@ -88,7 +88,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   let preferences = { ...DEFAULT_PREFERENCES };
   let attemptedBuffer = false;
   let bufferedTrack = false;
-  let transcript: TranscriptLine[] = [];
+  let transcript: (TranscriptLine & HistoryCue)[] = [];
   let transcriptStatus: TranscriptStatus = 'off';
   let transcriptRequest = 0;
   let replayRange = false;
@@ -219,7 +219,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       automatic.manual() ||
       automatic.busy() ||
       attemptedBuffer ||
-      !liveCue ||
+      (!liveCue && activeDrawerTab !== 'transcript') ||
       transcriptStatus !== 'off'
     )
       return;
@@ -228,7 +228,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     const valid = () =>
       generation === transcriptRequest &&
       activeVideo === video &&
-      canPrepare() &&
+      (canPrepare() || (activeDrawerTab === 'transcript' && !document.hidden && isCurrentPlayer())) &&
       !automatic.manual() &&
       !automatic.busy() &&
       !trackRequest &&
@@ -240,7 +240,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       if (!valid() || result.status !== 'ready') return;
       // Keep native CC if this panel cannot cover the current position.
       const line = lineAt(result.lines, video.currentTime);
-      if (!line) return;
+      if (!line && activeDrawerTab !== 'transcript') return;
       bufferedTrack = true;
       applyTranscript('ready', result.lines);
       scheduleScan();
@@ -267,7 +267,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
   function refreshDisplay() {
     translations.stopAhead();
-    if (bufferedTrack && !preferences.youtubeBuffer) {
+    if (bufferedTrack && !preferences.youtubeBuffer && activeDrawerTab === 'none') {
       forgetTranscript();
       attemptedBuffer = false;
     }
@@ -770,6 +770,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     activeDrawerTab = 'none';
     returnTime = undefined;
     practiceCue = null;
+    historyView?.dispose();
     historyView = undefined;
     exerciseView = undefined;
     drawer.classList.add('off');
@@ -834,6 +835,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     close: closeDrawer,
     listening,
     history: cueHistory,
+    timeline: () => transcript,
+    playingLine: () => lineAt(transcript, activeVideo?.currentTime ?? 0),
+    browse: () => {
+      if (isCurrentPlayer() && !trackRequest && !automatic.busy() && activeDrawerTab === 'transcript')
+        void loadTranscript(true);
+    },
     search: historySearch,
     captionState: captions.state,
     enableSubtitles: requestCaptions,
@@ -892,8 +899,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
 
   function applyTranscript(status: TranscriptStatus, lines: TranscriptLine[]) {
-    transcript = lines;
+    transcript = lines.map((line) => {
+      const seen = cueHistory.find((cue) => cue.fromTranscript && cue.time === line.time && cue.source === line.source);
+      return Object.assign(seen ?? { translation: '', fromTranscript: true }, line);
+    });
     transcriptStatus = status;
+    historyView?.();
     if (lines.length) {
       listening.stop();
       explicitSeek = true;
@@ -1050,6 +1061,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     host.setAttribute('data-collapsed', 'false');
     toolsOpen = false;
     activeDrawerTab = tab;
+    historyView?.dispose();
     historyView = undefined;
     exerciseView = undefined;
     drawer.classList.remove('off');
@@ -1058,6 +1070,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       practiceCue = null;
       returnTime = undefined;
       historyView = openHistory(drawerOptions, showDrawer);
+      scheduleScan();
     } else if (cue) {
       returnTime ??= getVideoElement()?.currentTime;
       getVideoElement()?.pause?.();
@@ -1236,8 +1249,13 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         (response: any) => {
           if (!stillSameVideo()) return;
           const translation = typeof response.translation === 'string' ? response.translation.trim() : '';
-          if (translation) save(translation);
-          else showResult({ error: 'Translation unavailable' });
+          if (translation) {
+            if (targetLang === targetLanguage && sourceLang === sourceLanguage && !selected.request) {
+              selected.translation = translation;
+              delete selected.translationError;
+            }
+            save(translation);
+          } else showResult({ error: 'Translation unavailable' });
         },
       );
   }
@@ -1907,6 +1925,11 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       refreshHudState();
     }
     if (mustTranslate) {
+      for (const line of transcript) {
+        line.translation = '';
+        delete line.translationError;
+        delete line.request;
+      }
       translations.reset();
       translationGeneration++;
       lastSource = '';
@@ -2091,7 +2114,16 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     autoSelect(player, video);
     const native = automatic.native(cc?.getAttribute('aria-pressed') === 'false' ? '' : renderedCaption(player));
     view.connect();
-    if (bufferedTrack && native && !lineAt(transcript, video.currentTime)) forgetTranscript();
+    if (
+      activeDrawerTab === 'transcript' &&
+      video.readyState >= 1 &&
+      !document.hidden &&
+      !attemptedBuffer &&
+      !trackRequest &&
+      transcriptStatus === 'off'
+    ) {
+      void discoverBuffer(video);
+    }
     if (native && !bufferedTrack && transcriptStatus !== 'off' && !automatic.manual() && !practiceCue) {
       forgetTranscript();
       explicitSeek = true;
@@ -2111,13 +2143,16 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
               line.end - line.time <= 30,
           )
         : undefined;
-    const source = timed?.source ?? (transcript.length ? '' : native);
+    // A gap in an automatically discovered transcript can still have live CC.
+    // Keep the browsable track and never attach live text to the previous segment.
+    const fromTranscript = !!timed && !!transcript.length;
+    const source = timed?.source ?? (transcript.length && !bufferedTrack ? '' : native);
     const changed = captions.observe(cc, source, video);
     const moved = externalSeek || video.seeking;
     const extending = !timed && !explicitSeek && !moved && growsCaption(liveCue, source, video.currentTime);
     const same =
       source === lastSource &&
-      (!source || !!liveCue?.fromTranscript === !!transcript.length) &&
+      (!source || !!liveCue?.fromTranscript === fromTranscript) &&
       (!timed || timed.time === liveCue?.time);
     const watchBoundary = !practiceCue && !armedMode && lastSource && !explicitSeek && !moved && !extending;
     if (!video.seeking) externalSeek = false;
@@ -2226,18 +2261,19 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       liveCue.translation = '…';
       exerciseView.refreshPrompt();
     }
-    const repeated = cueHistory.find(
+    const retained = cueHistory.find(
       (line) =>
-        !!line.fromTranscript === !!transcript.length &&
+        !!line.fromTranscript === fromTranscript &&
         line.source === source &&
         Math.abs(line.time - currentCueStart) < 0.5,
     );
-    if (repeated) cueHistory.splice(cueHistory.indexOf(repeated), 1);
+    if (retained) cueHistory.splice(cueHistory.indexOf(retained), 1);
+    const repeated = fromTranscript ? timed : retained;
     const historyEntry: HistoryCue = repeated ?? {
       source,
       translation: '…',
       time: currentCueStart,
-      fromTranscript: !!transcript.length,
+      fromTranscript,
     };
     if (repeated) currentCueStart = repeated.time;
     if (timed?.end !== undefined) historyEntry.end = timed.end;
@@ -2281,7 +2317,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     }
     historyEntry.request = currentRequest;
     const request = { source, sourceLanguage, language: targetLanguage, engine: captionEngine };
-    const index = transcript.length ? firstAfter(transcript, video.currentTime) - 1 : -1;
+    const index = fromTranscript ? firstAfter(transcript, video.currentTime) - 1 : -1;
     translations.present(
       preferences.youtubeBuffer ? withNeighbors(request, transcript, index) : request,
       (response) => {

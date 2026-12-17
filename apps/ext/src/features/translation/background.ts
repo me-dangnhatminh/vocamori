@@ -1,3 +1,4 @@
+import { pronunciation } from '../dictionary/local-ipa';
 import {
   analyzeSourceText,
   MAX_SELECTION_TRANSLATION_CHARS,
@@ -308,8 +309,7 @@ export function createTranslationService() {
       translation,
       engine: txData?.engine || engine,
       alternatives: txData?.alternatives || [],
-      phonetic: entry?.phonetic || '',
-      pronunciations: entry?.pronunciations || {},
+      ...(await pronunciation(entry, word, sourceLanguage)),
       definitions: entry?.definitions || [],
       lemma: entry?.lemma || '',
       synonyms: entry?.synonyms || [],
@@ -375,8 +375,7 @@ export function createTranslationService() {
           alternatives: txData?.alternatives || [],
           comparisons: txData?.comparisons || [],
           analysis: txData?.analysis || analyzeSourceText(text),
-          phonetic: entry?.phonetic || '',
-          pronunciations: entry?.pronunciations || {},
+          ...(await pronunciation(entry, text, sourceLanguage)),
           definitions: entry?.definitions || [],
           lemma: entry?.lemma || '',
           synonyms: entry?.synonyms || [],

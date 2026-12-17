@@ -357,10 +357,10 @@
 .player-menu {
   position: absolute;
   right: 14px;
-  bottom: var(--vocamori-bottom-clearance, 72px);
+  top: 12px;
   z-index: 5;
   width: min(306px, calc(100% - 28px));
-  max-height: calc(100% - var(--vocamori-bottom-clearance, 72px) - 14px);
+  max-height: max(48px, calc(100% - var(--vocamori-menu-inset, 156px) - 12px));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -461,23 +461,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Reserve the space occupied by the menu while reading the current line. */
-:host(:not([data-split='true'])) .caption:has(~ .player-menu:not([hidden])),
-:host(:not([data-split='true'])) .hud:has(~ .player-menu:not([hidden])) {
-  max-width: min(980px, calc(100% - 324px));
-  margin-inline: 0 324px;
-}
-:host(:not([data-split='true'])) .caption:has(~ .player-menu:not([hidden])) {
-  max-height: min(58%, calc(100% - var(--vocamori-bottom-clearance, 72px) - 60px));
-}
-@container (max-width:840px) {
-  .caption:has(~ .player-menu:not([hidden])) {
-    padding: 6px 10px;
-    font-size: 16px !important;
-  }
-  .caption:has(~ .player-menu:not([hidden])) .translation {
-    font-size: 14px !important;
-  }
+:host([data-split='true']) .player-menu {
+  max-height: calc(100% - var(--vocamori-bottom-clearance) - 16px);
 }
 
 .player-advanced summary {

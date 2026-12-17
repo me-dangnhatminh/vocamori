@@ -1,6 +1,7 @@
 import { translateFixedUi, type UiLanguage } from '@vocamori/shared';
 import type { PracticePhase } from './practice-playback';
 import type { TrackResult } from './caption-tracks';
+import { subtitleWindow } from './subtitle-window';
 import type { TranscriptStatus } from './watch-transcript';
 import type { CaptionState } from './captions';
 import type { createListeningLoop } from './lesson';
@@ -35,6 +36,9 @@ export interface DrawerOptions {
   cancelSearch: () => void;
   current: () => HistoryCue | null;
   history: HistoryCue[];
+  timeline: () => HistoryCue[];
+  playingLine: () => HistoryCue | undefined;
+  browse: () => void;
   listening: ReturnType<typeof createListeningLoop>;
   search: { query: string; review: boolean; saved: boolean };
   captionState: () => CaptionState;
@@ -131,8 +135,8 @@ export function modeSwitch(options: DrawerOptions, active?: PracticeMode) {
     const armed = options.armed();
     const selected = active ?? (options.phase() === 'search' ? armed : undefined);
     group.setAttribute('aria-label', vi ? 'Chế độ học' : 'Study mode');
-    watch.textContent = active ? (vi ? 'Xem tiếp' : 'Resume') : vi ? 'Vừa nghe' : 'Recent';
-    watch.title = active ? watch.textContent : vi ? '30 câu vừa nghe' : 'Last 30 heard lines';
+    watch.textContent = 'Subtitles';
+    watch.title = active ? (vi ? 'Trở về phụ đề' : 'Back to subtitles') : vi ? 'Phụ đề video' : 'Video subtitles';
     write.textContent = vi ? 'Nghe chép' : 'Dictation';
     speak.textContent = vi ? 'Nói nhại' : 'Shadowing';
     for (const [element, mode] of [
@@ -199,12 +203,16 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     update();
   });
   const follow = button('hud-btn follow-lines', () => {
+    if (timeline.active()) {
+      find.focus?.({ preventScroll: true });
+      return timeline.follow();
+    }
     drawer.scrollTop = 0;
     follow.hidden = true;
   });
   follow.hidden = true;
   drawer.onscroll = () => {
-    follow.hidden = drawer.scrollTop < 80 || searching;
+    if (!timeline.active()) follow.hidden = drawer.scrollTop < 80 || searching;
   };
   stats.append(progress, review, recent, saved);
   const source = button('hud-btn caption-source', options.enableSubtitles);
@@ -230,6 +238,10 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   load.addEventListener('click', options.useTranscript);
   heading.append(load);
   drawer.append(search, list, empty, enable, settings, listen);
+  const browse = button('hud-btn browse-subtitles', options.browse);
+  const counter = document.createElement('div');
+  counter.className = 'timeline-count';
+  heading.append(browse, counter);
   const rows = new Map<HistoryCue, ReturnType<typeof createRow>>();
   function createRow(cue: HistoryCue) {
     const row = document.createElement('div');
@@ -254,9 +266,14 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     row.append(play, dictate, shadow, save.control);
     play.addEventListener('keydown', (event) => {
       if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (timeline.active() && (event.key === 'Home' || event.key === 'End')) {
+        event.preventDefault();
+        return timeline.edge(event.key === 'End');
+      }
       const step = event.key === 'ArrowDown' ? -1 : event.key === 'ArrowUp' ? 1 : 0;
       if (!step) return;
       event.preventDefault();
+      if (timeline.active()) return timeline.move(cue, -step);
       for (let i = history.indexOf(cue) + step; history[i]; i += step) {
         const target = rows.get(history[i]!);
         if (target && !target.row.hidden) {
@@ -267,19 +284,57 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     });
     return { row, play, meaning, dictate, shadow, badge, save };
   }
+  let timed = false;
+  function paint(item: ReturnType<typeof createRow>, cue: HistoryCue, active: boolean) {
+    const vi = language() === 'vi';
+    const ui = (text: string) => translateFixedUi(text, language());
+    const { row, play, meaning, dictate, shadow, badge, save } = item;
+    save.refresh();
+    const draft = !!(cue.drafts?.dictation || cue.drafts?.shadowing);
+    const status = [
+      draft ? (vi ? 'Đang làm' : 'Draft') : '',
+      cue.saveState === 'failed' ? (vi ? 'Lưu lỗi · Thử lại' : 'Save failed · Retry') : '',
+      cue.score === undefined ? '' : cue.score + '%',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    badge.hidden = !status;
+    if (badge.textContent !== status) badge.textContent = status;
+    row.setAttribute('data-complete', String(cue.score === 100));
+    const translation = cue.translationError ? ui(cue.translation) : cue.translation;
+    play.setAttribute('aria-current', String(active));
+    row.setAttribute('data-selected', String(active || (!timed && !current() && cue === history.at(-1))));
+    play.title = ui('Replay practice caption');
+    if (meaning.textContent !== translation) meaning.textContent = translation;
+    for (const [action, label] of [
+      [dictate, ui('Dictation')],
+      [shadow, ui('Shadowing')],
+    ] as const) {
+      if (action.textContent === label) continue;
+      action.textContent = label;
+      action.title = label + ' · ' + stamp(cue.time);
+      action.setAttribute('aria-label', label + ' · ' + stamp(cue.time));
+    }
+  }
+  const timeline = subtitleWindow(list, follow, createRow, paint);
+  let filtered: HistoryCue[] = [];
   function update() {
+    const trackLines = options.timeline();
+    timed = trackLines.length > 0;
+    const lines = timed ? trackLines : history;
+    drawer.classList.toggle('has-timeline', timed);
     const lang = language();
     const ui = (text: string) => translateFixedUi(text, lang);
     filter.query = search.value || '';
-    const misses = history.filter((line) => line.score !== undefined && line.score < 100).length;
-    const attempted = history.filter((line) => line.score !== undefined).length;
+    const misses = !searching ? 0 : lines.filter((line) => line.score !== undefined && line.score < 100).length;
+    const attempted = !searching ? 0 : lines.filter((line) => line.score !== undefined).length;
     const vi = lang === 'vi';
     if (!misses) filter.review = false;
     if (searching) follow.hidden = true;
     modes();
-    stats.hidden = !history.length || !searching;
+    stats.hidden = !lines.length || !searching;
     heading.setAttribute('data-searching', String(searching));
-    find.hidden = !history.length;
+    find.hidden = !lines.length;
     find.title = searching
       ? vi
         ? 'Đóng tìm kiếm'
@@ -290,92 +345,90 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     find.setAttribute('data-icon', searching ? 'back' : 'search');
     find.setAttribute('aria-label', find.title);
     find.setAttribute('aria-expanded', String(searching));
-    search.hidden = !history.length || !searching;
-    follow.textContent = vi ? '↑ Về câu mới' : '↑ Latest';
-    recent.textContent = vi ? 'Gần đây' : 'Recent';
+    search.hidden = !lines.length || !searching;
+    follow.textContent = timed ? (vi ? 'Theo câu đang phát' : 'Follow playback') : vi ? '↑ Về câu mới' : '↑ Latest';
+    recent.textContent = timed ? (vi ? 'Tất cả' : 'All') : vi ? 'Gần đây' : 'Recent';
     recent.setAttribute('aria-pressed', String(!filter.review && !filter.saved));
-    recent.title = vi ? 'Tối đa 30 câu vừa nghe' : 'Up to 30 recently heard lines';
+    recent.title = timed ? recent.textContent : vi ? 'Tối đa 30 câu vừa nghe' : 'Up to 30 recently heard lines';
     saved.textContent = vi ? 'Đã lưu' : 'Saved';
     saved.title = vi ? 'Câu vừa lưu trong danh sách này' : 'Saved lines in this list';
     saved.setAttribute('aria-pressed', String(filter.saved));
     review.hidden = !misses;
     review.setAttribute('aria-pressed', String(filter.review));
     review.textContent = (vi ? 'Cần ôn' : 'Review') + ' · ' + misses;
-    progress.textContent = (vi ? 'Đã luyện ' : 'Practiced ') + attempted + ' / ' + history.length;
+    progress.textContent = (vi ? 'Đã luyện ' : 'Practiced ') + attempted + ' / ' + lines.length;
     progress.hidden = !attempted;
     const query = filter.query.trim().normalize('NFC').toLowerCase();
     search.placeholder = lang === 'vi' ? 'Tìm câu hoặc bản dịch…' : 'Find a line or translation…';
     search.setAttribute('aria-label', search.placeholder);
     let count = 0;
-    for (const [cue, { row }] of rows) {
-      if (!history.includes(cue)) {
-        if (row.contains((drawer.getRootNode?.() as ShadowRoot)?.activeElement))
-          search.focus?.({ preventScroll: true });
-        row.remove();
-        rows.delete(cue);
+    const matches = (line: HistoryCue) =>
+      (!filter.saved || line.saved) &&
+      (!filter.review || (line.score !== undefined && line.score !== 100)) &&
+      (!query || [line.source, line.translation].some((text) => text.normalize('NFC').toLowerCase().includes(query)));
+    counter.hidden = !timed || searching;
+    if (timed) {
+      if (rows.size) {
+        for (const item of rows.values()) item.row.remove();
+        rows.clear();
+        drawer.scrollTop = 0;
       }
+      let result = lines;
+      if (query || filter.saved || filter.review) {
+        const next = lines.filter(matches);
+        if (next.length !== filtered.length || next.some((line, i) => line !== filtered[i])) filtered = next;
+        result = filtered;
+      }
+      count = result.length;
+      const playing = timeline.update(result, options.playingLine(), searching);
+      counter.textContent = (playing >= 0 ? playing + 1 + ' / ' : '') + lines.length + (vi ? ' câu' : ' lines');
+    } else {
+      if (timeline.active()) {
+        timeline.clear();
+        list.removeAttribute?.('role');
+        filtered = [];
+      }
+      for (const [cue, { row }] of rows) {
+        if (!history.includes(cue)) {
+          if (row.contains((drawer.getRootNode?.() as ShadowRoot)?.activeElement))
+            search.focus?.({ preventScroll: true });
+          row.remove();
+          rows.delete(cue);
+        }
+      }
+      const atTop = !drawer.scrollTop;
+      // Pin the actual row being read, even when the oldest row drops out at the 30-line limit.
+      const anchor =
+        !atTop && !searching
+          ? ([...list.children].find(
+              (row) =>
+                (row as HTMLElement).offsetTop + (row as HTMLElement).offsetHeight >
+                drawer.scrollTop + heading.clientHeight,
+            ) as HTMLElement | undefined)
+          : undefined;
+      const before = anchor?.offsetTop;
+      const live = current();
+      for (const cue of history) {
+        let item = rows.get(cue);
+        if (!item) {
+          item = createRow(cue);
+          rows.set(cue, item);
+          list.prepend(item.row);
+        }
+        if (cue === history.at(-1) && list.children[0] !== item.row) {
+          item.row.remove();
+          list.prepend(item.row);
+        }
+        item.row.hidden = !matches(cue);
+        if (!item.row.hidden) count++;
+        paint(item, cue, cue === live);
+      }
+      if (count && ![...rows.values()].some(({ row }) => !row.hidden && row.getAttribute('data-selected') === 'true')) {
+        const first = [...rows.values()].reverse().find(({ row }) => !row.hidden);
+        first?.row.setAttribute('data-selected', 'true');
+      }
+      if (anchor?.isConnected && before !== undefined) drawer.scrollTop += anchor.offsetTop - before;
     }
-    const atTop = !drawer.scrollTop;
-    // Pin the actual row being read, even when the oldest row drops out at the 30-line limit.
-    const anchor =
-      !atTop && !searching
-        ? ([...list.children].find(
-            (row) =>
-              (row as HTMLElement).offsetTop + (row as HTMLElement).offsetHeight >
-              drawer.scrollTop + heading.clientHeight,
-          ) as HTMLElement | undefined)
-        : undefined;
-    const before = anchor?.offsetTop;
-    const live = current();
-    for (const cue of history) {
-      let item = rows.get(cue);
-      if (!item) {
-        item = createRow(cue);
-        rows.set(cue, item);
-        list.prepend(item.row);
-      }
-      if (cue === history.at(-1) && list.children[0] !== item.row) {
-        item.row.remove();
-        list.prepend(item.row);
-      }
-      const { row, play, meaning, dictate, shadow, badge, save } = item;
-      save.refresh();
-      const draft = !!(cue.drafts?.dictation || cue.drafts?.shadowing);
-      const status = [
-        draft ? (vi ? 'Đang làm' : 'Draft') : '',
-        cue.saveState === 'failed' ? (vi ? 'Lưu lỗi · Thử lại' : 'Save failed · Retry') : '',
-        cue.score === undefined ? '' : cue.score + '%',
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      badge.hidden = !status;
-      if (badge.textContent !== status) badge.textContent = status;
-      row.setAttribute('data-complete', String(cue.score === 100));
-      const translation = cue.translationError ? ui(cue.translation) : cue.translation;
-      row.hidden =
-        (filter.saved && !cue.saved) ||
-        (filter.review && (cue.score === undefined || cue.score === 100)) ||
-        (!!query && ![cue.source, translation].some((text) => text.normalize('NFC').toLowerCase().includes(query)));
-      if (!row.hidden) count++;
-      play.setAttribute('aria-current', String(cue === live));
-      row.setAttribute('data-selected', String(cue === live || (!live && cue === history.at(-1))));
-      play.title = ui('Replay practice caption');
-      if (meaning.textContent !== translation) meaning.textContent = translation;
-      for (const [action, label] of [
-        [dictate, ui('Dictation')],
-        [shadow, ui('Shadowing')],
-      ] as const) {
-        if (action.textContent === label) continue;
-        action.textContent = label;
-        action.title = label + ' · ' + stamp(cue.time);
-        action.setAttribute('aria-label', label + ' · ' + stamp(cue.time));
-      }
-    }
-    if (count && ![...rows.values()].some(({ row }) => !row.hidden && row.getAttribute('data-selected') === 'true')) {
-      const first = [...rows.values()].reverse().find(({ row }) => !row.hidden);
-      first?.row.setAttribute('data-selected', 'true');
-    }
-    if (anchor?.isConnected && before !== undefined) drawer.scrollTop += anchor.offsetTop - before;
     const seeking = options.phase() === 'search';
     listen.hidden = history.length > 0 || seeking;
     const range = options.listening.active();
@@ -405,7 +458,12 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     const track = options.track();
     const languageName = track.language === 'vi' ? (vi ? 'tiếng Việt' : 'Vietnamese') : vi ? 'tiếng Anh' : 'English';
     const chooseLabel = vi ? 'Dùng CC ' + languageName : 'Use ' + languageName + ' CC';
-    const showSource = options.toolsOpen() || !history.length || recover || (state === 'unavailable' && !total);
+    const showSource = options.toolsOpen() || (!total && (!history.length || recover || state === 'unavailable'));
+    browse.hidden = !!total || showSource || loading || searching;
+    browse.disabled = track.busy;
+    browse.title = vi ? 'Mở toàn bộ phụ đề từ bản chép lời YouTube' : 'Load all available YouTube subtitles';
+    browse.setAttribute('aria-label', browse.title);
+    browse.textContent = vi ? 'Tải toàn bộ' : 'Load all';
     load.hidden = !loading && !showSource;
     load.disabled = track.busy;
     load.textContent = loading
@@ -483,8 +541,8 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
         : `The transcript is not in ${languageName}. Try ${languageName} CC if available or practice by ear.`,
       filtered: vi ? 'Xóa từ tìm kiếm trong bảng chép lời rồi thử lại.' : 'Clear the transcript search and try again.',
       ready:
-        history.length && !count
-          ? captionMessage()
+        lines.length && !count
+          ? ui('No matches.')
           : vi
             ? 'Đã đồng bộ. Phát video để học câu đầu tiên.'
             : 'Synced. Play the video to hear the first line.',
@@ -497,6 +555,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   search.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229 || event.key !== 'ArrowDown') return;
     event.preventDefault();
+    if (timeline.active()) return timeline.focus();
     const first = [...history]
       .reverse()
       .map((cue) => rows.get(cue))
@@ -512,11 +571,17 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   if (!search.hidden) search.focus?.({ preventScroll: true });
   else if (!load.hidden && !history.length) load.focus?.({ preventScroll: true });
   else if (!enable.hidden) enable.focus?.({ preventScroll: true });
-  else if (history.length) find.focus?.({ preventScroll: true });
+  else if (history.length || timeline.active()) find.focus?.({ preventScroll: true });
   else (heading.children[1] as HTMLButtonElement).focus?.({ preventScroll: true });
   return Object.assign(update, {
     dismissSearch,
+    dispose() {
+      timeline.dispose();
+      drawer.onscroll = null;
+      drawer.classList.remove('has-timeline');
+    },
     focusLine(cue: HistoryCue) {
+      if (timeline.active()) return timeline.focus(cue);
       const row = rows.get(cue);
       if (!row || row.row.hidden) return;
       row.play.focus?.({ preventScroll: true });

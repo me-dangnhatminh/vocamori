@@ -1,4 +1,4 @@
-import { isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
+import { formatPhonetic, isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
 
 interface Environment {
@@ -64,8 +64,8 @@ export function createWordHover(host: HTMLElement, env: Environment) {
       selected = { node, word, sentence };
       function display(data: DataRecord) {
         if (!valid()) return;
-        heading.textContent = [word, data.phonetic, data.partOfSpeech]
-          .filter((x) => typeof x === 'string' && x !== 'unknown')
+        heading.textContent = [word, formatPhonetic(data.phonetic), data.partOfSpeech]
+          .filter((x) => typeof x === 'string' && x && x !== 'unknown')
           .join(' · ');
         details.textContent =
           typeof data.translation === 'string' ? data.translation : vi ? 'Chưa có nghĩa' : 'No translation';

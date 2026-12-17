@@ -105,6 +105,12 @@ export function layoutPlayerOverlay(player: HTMLElement, { host, box, hud, drawe
     split ? width - rail : 0,
     height - Math.min(height * 0.42, Math.max(145, controlsClearance + hudHeight + 84)),
   );
+  // Keep settings above the reading area. A long translation must not move
+  // controls or force horizontal caption movement as the menu opens.
+  host.style.setProperty?.(
+    '--vocamori-menu-inset',
+    controlsClearance + hudHeight + Math.max(boxHeight, Math.min(captionLimit, 96)) + drawerGap + 20 + 'px',
+  );
   const drawerMaxHeight = Math.max(0, availableHeight - boxHeight - hudHeight - drawerGap - 8);
   host.style.setProperty?.(
     '--vocamori-drawer-bottom',

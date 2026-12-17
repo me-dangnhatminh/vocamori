@@ -348,6 +348,7 @@
     },
     {
       "title": "ListPendingUndoMessage",
+      "description": "The worker returns current-owner items for the sender surface only (Popup, Side Panel or top-level tab). Persistent notices go to the Side Panel. No surface input is accepted as authority.",
       "type": "object",
       "required": ["type"],
       "properties": { "type": { "const": "list-pending-undo" } }

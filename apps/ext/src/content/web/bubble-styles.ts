@@ -117,6 +117,8 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .word-card .pronunciation{gap:7px;margin:0 0 9px;color:var(--color-text-muted);font-size:12px}
 .word-card .pronunciation button{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:7px;color:var(--color-text-muted)}
 .word-card .pronunciation button:hover{background:var(--color-bg-hover);color:var(--color-text-secondary)}
+.word-card .word-ipa{font:500 15px/1.5 Arial,sans-serif;overflow-wrap:anywhere;color:var(--color-text-primary);user-select:text}
+.word-card .word-ipa.missing{font-size:12px;color:var(--color-text-muted)}
 .word-card .pronunciation svg{width:17px;height:17px}
 .word-card .accent-chip{padding:2px 5px;background:var(--color-bg-hover);color:var(--color-text-muted);font-size:10px;font-weight:650}
 .word-card .translation-row{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;gap:10px;margin:0 0 12px}

@@ -141,6 +141,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **`AC-006-15`** From a selected term the learner can extend to either side, a phrase, a sentence or a paragraph and step back. Never include an editor or exceed the existing selection limit.
 - **`AC-006-16`** A brief pointer crossing triggers no lookup. After 300 ms hover prefers a unique local translation and yields to an open reading card. Repeated audio controls stop playback.
 - **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and the Popup can erase them. History and notes are partitioned by account, with no cross-page list in content scripts. Two pages sharing a path and differing in their query have independent lookups, notes and erasure. Changing accounts clears the previous card and hover text.
+- **`AC-006-18`** The shared word card shows available IPA beside the speaker and an explicit missing state for English words. Page Undo is limited to the origin tab. A reload in that tab recovers the remaining time.
 
 ## 15. Related API/Data Contracts
 
@@ -180,6 +181,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - A controlled Chrome for Testing 157 reader at 375 px verified the linked “put off” hover, Tab through compact controls, Enter on Details, Escape and a Deck change from Travel to My words with ArrowUp. In the offline guest fixture only the selected record changed in local storage. A query change and a simulated account transition removed the corresponding open cards.
 
 ## 19. Known Gaps
+
+The speaker can still use text-to-speech for a word without IPA.
 
 - Phrase boundaries and grammar notes are heuristic. The bilingual example list is intentionally limited. Translation quality and context use depend on the configured provider. A selection covering almost the entire viewport may still overlap the card.
 
