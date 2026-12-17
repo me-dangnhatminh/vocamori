@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import LandingPage from '../page';
@@ -70,4 +70,17 @@ it('leaves ordinary fragment links alone', () => {
   expect(window.location.hash).toBe('#features');
   expect(screen.queryByRole('dialog')).toBeNull();
   window.history.replaceState({}, '', '/');
+});
+
+it('also clears a second confirmation opened in the same tab', () => {
+  state.uiLanguage = 'en';
+  window.history.replaceState({}, '', '/#access_token=first&type=signup');
+  render(<LandingPage />);
+  expect(window.location.hash).toBe('');
+  act(() => {
+    window.history.replaceState({}, '', '/#error_code=otp_expired');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  expect(window.location.hash).toBe('');
+  expect(screen.getByRole('alert')).toHaveTextContent('This link is invalid or has expired.');
 });

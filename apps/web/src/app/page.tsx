@@ -95,14 +95,20 @@ export default function LandingPage() {
   ownerRef.current = user?.id;
 
   useEffect(() => {
-    const fragment = new URLSearchParams(window.location.hash.slice(1));
-    const hasSession = fragment.has('access_token') || fragment.has('refresh_token');
-    const failed = fragment.has('error') || fragment.has('error_code');
-    if (!hasSession && !failed) return;
-    // A fragment is untrusted. Remove it without importing credentials or echoing error text.
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-    setConfirmation(failed ? 'invalid' : 'returned');
-    setShowAuthModal(true);
+    function handleConfirmation() {
+      const fragment = new URLSearchParams(window.location.hash.slice(1));
+      const hasSession = fragment.has('access_token') || fragment.has('refresh_token');
+      const failed = fragment.has('error') || fragment.has('error_code');
+      if (!hasSession && !failed) return;
+      // A fragment is untrusted. Remove it without importing credentials or echoing error text.
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      changeAuthMode('sign-in');
+      setConfirmation(failed ? 'invalid' : 'returned');
+      setShowAuthModal(true);
+    }
+    handleConfirmation();
+    window.addEventListener('hashchange', handleConfirmation);
+    return () => window.removeEventListener('hashchange', handleConfirmation);
   }, []);
 
   useEffect(() => {
