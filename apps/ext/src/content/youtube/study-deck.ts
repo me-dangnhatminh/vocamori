@@ -195,7 +195,9 @@ export function createStudyDeck(
         : null;
     const rect = player.getBoundingClientRect(),
       below = slot?.getBoundingClientRect();
-    const side = slot && below && below.width >= 480 && below.top >= rect.bottom - 12 && !player.contains(slot);
+    const focus = !!slot && document.documentElement.hasAttribute('data-vocamori-study');
+    const side =
+      slot && below && (focus || (below.width >= 480 && below.top >= rect.bottom - 12)) && !player.contains(slot);
     const split = !docked && overlay.host.getAttribute('data-split') === 'true' && rect.height >= 560;
     if (!side && !split) return clear();
     if (exercise !== writing) restore();
@@ -211,9 +213,13 @@ export function createStudyDeck(
         style.textContent = css;
         host.attachShadow({ mode: 'open' }).append(style);
       }
+      host.toggleAttribute('data-focus', focus);
       const theme = document.documentElement.hasAttribute('dark') ? 'dark' : 'light';
       if (host.getAttribute('data-theme') !== theme) host.setAttribute('data-theme', theme);
-      if (host.parentNode !== slot) slot.prepend(host);
+      // The watch metadata column can trap popovers under player notices.
+      // Only move our own host. The native player remains in its watch tree.
+      const parent = focus ? document.body : slot;
+      if (host.parentNode !== parent) parent.prepend(host);
       relocate(deck, host.shadowRoot!);
     } else {
       relocate(deck, overlay);

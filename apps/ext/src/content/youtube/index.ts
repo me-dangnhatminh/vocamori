@@ -22,6 +22,7 @@ import { createPracticePlayback } from './practice-playback';
 import { createPlayerControls, playerButtonStyle } from './player-controls';
 import { createStudyDeck, lookupIsOpen } from './study-deck';
 import { createStudyGuide } from './study-guide';
+import focusStyles from './focus.css?inline';
 import { createStudyPanel } from './study-panel';
 import { chooseCaptionTrack, toggleCaptions, type TrackResult } from './caption-tracks';
 import {
@@ -342,7 +343,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   const drawer = document.createElement('aside');
   drawer.className = 'drawer off';
   drawer.id = 'vocamori-caption-drawer';
-  const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES);
+  const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES, closeDrawer);
   function wakeControls() {
     if (idleTimer !== undefined) clearTimeout(idleTimer);
     hud.setAttribute('data-idle', 'false');
@@ -713,7 +714,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     explicitSeek = liveCue !== cue;
     loopSubtitle = false;
     playback.sample(cue, liveCue);
-    if (slow && activeVideo) {
+    if (slow && activeVideo && playback.phase() === 'sample') {
       slowReplay = true;
       activeVideo.playbackRate = Math.max(0.5, subtitleSpeed * 0.75);
     }
@@ -1810,6 +1811,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   nativeStyle.textContent =
     playerButtonStyle +
     lessonVideoStyle +
+    focusStyles +
     '.vocamori-captions-active .ytp-caption-window-container{opacity:0!important;visibility:hidden!important}';
   document.documentElement.append(nativeStyle);
 
@@ -1904,7 +1906,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   document.addEventListener('keydown', handleShortcut, eventOptions);
   function handleShortcut(event: KeyboardEvent) {
-    if (event.key === 'Escape' && lookupIsOpen()) return;
+    if (event.key === 'Escape' && (lookupIsOpen() || event.defaultPrevented || event.isComposing)) return;
     if (event.key === 'Escape') view.cancel(true);
     else if ([' ', 'k', 'K', 'ArrowLeft', 'ArrowRight'].includes(event.key)) view.cancel();
     if (
@@ -1931,7 +1933,11 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       returnFromTools();
       return;
     }
-    if (event.key === 'Escape' && activeDrawerTab !== 'none' && (targets.includes(drawer) || targets.includes(hud))) {
+    if (
+      event.key === 'Escape' &&
+      activeDrawerTab !== 'none' &&
+      (panel.focused() || targets.includes(drawer) || targets.includes(hud))
+    ) {
       event.preventDefault();
       event.stopPropagation();
       if (!historyView?.dismissSearch()) backToLesson();

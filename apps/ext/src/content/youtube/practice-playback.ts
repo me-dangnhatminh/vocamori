@@ -56,6 +56,9 @@ export function createPracticePlayback(
   function play(next: 'sample' | 'search', start: number, end: number) {
     const player = video();
     if (!player || !available()) return;
+    // A watch-page interstitial can leave play() pending indefinitely.
+    const blocked = player.closest?.('#player')?.querySelector<HTMLElement>('#error-screen:not([hidden])');
+    if (blocked?.getClientRects().length) return stop('paused');
     startTime = start;
     deadline = end;
     setPhase(next);

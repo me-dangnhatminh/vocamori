@@ -453,3 +453,28 @@ button.guide-word:is(:hover, :focus-visible, .selecting) {
   border-top: 1px solid var(--color-study-line);
   padding-top: 10px;
 }
+:host([data-focus]) .study-deck {
+  height: 100%;
+}
+:host([data-focus]) .study-reading {
+  padding-block: 10px 4px;
+}
+:host([data-focus]) .study-source {
+  font-size: clamp(18px, min(2.4cqw, 2.7vh), 27px);
+  line-height: 1.4;
+}
+:host([data-focus]) .study-translation {
+  font-size: clamp(15px, min(1.9cqw, 2vh), 19px);
+  margin-top: 7px;
+}
+:host([data-focus]) .study-deck .exercise {
+  gap: 5px;
+  padding: 10px 14px;
+}
+:host([data-focus]) .study-deck .dictation-boxes {
+  max-height: max(70px, calc(33vh - 155px));
+  overflow: auto;
+}
+.drawer-head :is(.use-transcript, .caption-source) {
+  flex-basis: 100%;
+}

@@ -953,6 +953,59 @@ class Element {
   }
 }
 
+test('lesson focus keeps the player in place, stacks on resize and releases on exit or fullscreen', () => {
+  const source = readFileSync(resolve(root, 'apps/ext/src/content/youtube/study-panel.ts'), 'utf8');
+  const shim = createModuleShim();
+  const body = new Element(),
+    html = new Element(),
+    player = new Element(),
+    watch = new Element();
+  const below = new Element(),
+    secondary = new Element(),
+    drawer = new Element(),
+    overlay = new Element();
+  const window = { innerWidth: 1440, innerHeight: 900 };
+  const document = {
+    documentElement: html,
+    body,
+    fullscreenElement: null as Element | null,
+    createElement: (tag: string) => new Element(tag),
+  };
+  for (const node of [player, html, watch]) {
+    node.removeAttribute = (key: string) => delete node[key];
+    node.hasAttribute = (key: string) => node[key] !== undefined;
+  }
+  watch.append(player, below, secondary);
+  player.closest = () => watch;
+  watch.querySelector = (selector: string) => (selector === '#below' ? below : secondary);
+  below.getClientRects = () => [{}];
+  overlay.append(drawer);
+  drawer.getRootNode = () => drawer.parentElement;
+  runInNewContext(transformSync(source, { loader: 'ts', format: 'cjs' }).code, {
+    window,
+    document,
+    module: shim,
+    exports: shim.exports,
+  });
+  const panel = shim.exports.createStudyPanel(drawer, overlay, '', () => panel.restore());
+  panel.mount(player, 'vi', true);
+  assert.equal(html['data-vocamori-study'], 'deck');
+  assert.equal(player.parentElement, watch);
+  window.innerWidth = 390;
+  panel.mount(player, 'vi', true);
+  assert.equal(html['data-vocamori-study'], 'stack');
+  assert.equal(body.children.length, 1);
+  body.children[0].listeners.click();
+  assert.equal(html.hasAttribute('data-vocamori-study'), false);
+  assert.equal(player.hasAttribute('data-vocamori-player'), false);
+  assert.equal(body.children.length, 0);
+  panel.mount(player, 'en');
+  document.fullscreenElement = player;
+  assert.equal(panel.mount(player, 'en'), false);
+  assert.equal(drawer.parentElement, overlay);
+  assert.equal(panel.focused(), false);
+});
+
 function startCaptionFixture(caption = 'We learn together', savedSettings = {}, translationResponses = []) {
   const script = buildSync({
     stdin: {
@@ -1834,6 +1887,19 @@ function practiceFixture(mode: 'dictation' | 'shadowing', source = 'First phrase
   };
   return { ...fixture, hud, drawer, open, find, at };
 }
+test('a visible YouTube playback error keeps practice paused until the learner can replay', () => {
+  const { video, open, find } = practiceFixture('dictation');
+  let blocked = true;
+  video.closest = () => ({ querySelector: () => ({ getClientRects: () => (blocked ? [{}] : []) }) });
+  open();
+  assert.equal(video.paused, true);
+  assert.equal(find('turn-status')['data-phase'], 'paused');
+  blocked = false;
+  find('practice-replay').listeners.click();
+  assert.equal(video.paused, false);
+  assert.equal(find('turn-status')['data-phase'], 'sample');
+});
+
 for (const mode of ['dictation', 'shadowing'] as const) {
   test(mode + ' waits on a rolling boundary and blocks unintended resume until replay', () => {
     const { open, video, setCaption, find } = practiceFixture(mode);
