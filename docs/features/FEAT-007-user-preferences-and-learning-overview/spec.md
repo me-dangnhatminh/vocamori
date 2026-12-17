@@ -78,10 +78,13 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 
 - **Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
   - `readingLevel` accepts A1, A2, B1, B2, C1 or C2 for explanation depth.
+  - YouTube booleans include `youtubePause` (off), `youtubeBuffer`, `youtubeHighlights`, `youtubeForms` and `youtubePhrases` (on). Presets update individual fields together.
   - Booleans: `enabled`, `autoTranslateSelection`, `instantWordSelection`, `detectReadingSource`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.
   - Strict Enums:
     - `subtitleSpeed`: `0.5 | 0.75 | 1.0 | 1.25 | 1.5`
+    - `youtubeDisplay` accepts `full` (default), `progressive` or `listen`.
+    - `youtubeHover` accepts `off`, `saved` (default) or `all`.
     - `subtitleMode`: `"original" | "target" | "bilingual" | "multilingual" | "blur"`
     - `subtitleSecondaryLanguage`: one of the 11 `SUPPORTED_LANGUAGES` codes
     - `subtitleFontSize`: `"sm" | "md" | "lg"`

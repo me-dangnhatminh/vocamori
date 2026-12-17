@@ -773,3 +773,50 @@ test('a deleted identity requires its own confirmation and a conflicted batch ex
   assert.equal((await save({ word: 'memory', deletionId: 'bad' })).status, 400);
   assert.equal((await save({ word: 'memory', deletionId })).status, 200);
 });
+
+test('caption terms paginate by owner and language without requesting translations', async () => {
+  const filters = [];
+  const ranges = [];
+  const query = {
+    select(columns) {
+      assert.equal(columns, 'word,lexemes!inner(language_code,forms(form))');
+      return this;
+    },
+    eq(column, value) {
+      filters.push([column, value]);
+      return this;
+    },
+    order() {
+      return this;
+    },
+    range(start, end) {
+      ranges.push([start, end]);
+      return this;
+    },
+    async overrideTypes() {
+      return {
+        data: Array.from({ length: ranges.length === 1 ? 1000 : 1 }, () => ({
+          word: 'run',
+          lexemes: { language_code: 'en', forms: [{ form: 'run' }, { form: 'ran' }] },
+        })),
+      };
+    },
+  };
+  const server = loadServer({ userId: 'owner', database: { from: () => query } });
+  const path = 'https://example.com/api/words?view=caption-terms';
+  assert.equal((await server.handleListWordsRequest(new Request(path))).status, 400);
+  const result = await server.handleListWordsRequest(new Request(path + '&sourceLanguage=en&targetLanguage=vi'));
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  const body = await result.json();
+  assert.equal(body.groups.length, 1001);
+  assert.deepEqual(body.groups[0], ['run', 'ran']);
+  assert.deepEqual(ranges, [
+    [0, 999],
+    [1000, 1999],
+  ]);
+  assert.deepEqual(filters.slice(0, 3), [
+    ['user_id', 'owner'],
+    ['target_language_code', 'vi'],
+    ['lexemes.language_code', 'en'],
+  ]);
+});

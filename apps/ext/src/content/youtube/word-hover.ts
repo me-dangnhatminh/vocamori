@@ -1,0 +1,117 @@
+import { isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
+import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
+
+interface Environment {
+  current: () => HTMLVideoElement | null;
+  options: () => YoutubePreferences;
+  pair: () => { sourceLanguage: string; targetLanguage: string; engine: string; vi: boolean };
+  open: (word: string, context: string, node: HTMLElement) => void;
+}
+
+export function createWordHover(host: HTMLElement, env: Environment) {
+  const tip = document.createElement('div');
+  tip.className = 'caption-lookup';
+  tip.hidden = true;
+  const heading = document.createElement('strong');
+  const details = document.createElement('span');
+  const more = document.createElement('button');
+  more.type = 'button';
+  tip.append(heading, details, more);
+  let pauseTimer: ReturnType<typeof setTimeout> | undefined;
+  let lookupTimer: ReturnType<typeof setTimeout> | undefined;
+  let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+  let owner: HTMLVideoElement | null = null;
+  let version = 0;
+  let selected: { word: string; sentence: string; node: HTMLElement } | undefined;
+  function cancel(resume = false) {
+    version++;
+    if (pauseTimer !== undefined) clearTimeout(pauseTimer);
+    if (lookupTimer !== undefined) clearTimeout(lookupTimer);
+    if (leaveTimer !== undefined) clearTimeout(leaveTimer);
+    tip.hidden = true;
+    selected = undefined;
+    const video = owner;
+    owner = null;
+    if (resume && video && video === env.current() && video.paused && !video.seeking && !video.ended)
+      video.play()?.catch(() => {});
+  }
+  function leave() {
+    if (pauseTimer !== undefined) clearTimeout(pauseTimer);
+    if (lookupTimer !== undefined) clearTimeout(lookupTimer);
+    if (leaveTimer !== undefined) clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => cancel(true), 200);
+  }
+  function enter(node: HTMLElement, word: string, sentence: string, saved: boolean) {
+    const video = env.current();
+    if (!video) return;
+    const previous = owner;
+    cancel();
+    if (previous === video) owner = video;
+    const ticket = version;
+    const valid = () => ticket === version && video === env.current() && node.isConnected !== false && !video.seeking;
+    const { youtubePause, youtubeHover } = env.options();
+    if (youtubePause)
+      pauseTimer = setTimeout(() => {
+        if (valid() && !video.paused && !video.ended) {
+          owner = video;
+          video.pause();
+        }
+      }, 300);
+    if (youtubeHover === 'off' || (!saved && youtubeHover === 'saved')) return;
+    lookupTimer = setTimeout(() => {
+      if (!valid()) return;
+      const { sourceLanguage, targetLanguage, vi, engine } = env.pair();
+      selected = { node, word, sentence };
+      function display(data: DataRecord) {
+        if (!valid()) return;
+        heading.textContent = [word, data.phonetic, data.partOfSpeech]
+          .filter((x) => typeof x === 'string' && x !== 'unknown')
+          .join(' · ');
+        details.textContent =
+          typeof data.translation === 'string' ? data.translation : vi ? 'Chưa có nghĩa' : 'No translation';
+        more.textContent = vi ? 'Mở thẻ từ' : 'Open word card';
+        tip.hidden = false;
+        const rect = node.getBoundingClientRect(),
+          bounds = host.getBoundingClientRect();
+        const left = rect.left + rect.width / 2 - bounds.left - tip.offsetWidth / 2;
+        tip.style.left = Math.max(6, Math.min(left, bounds.width - tip.offsetWidth - 6)) + 'px';
+        const top = rect.top - bounds.top - tip.offsetHeight - 6;
+        tip.style.top =
+          (top >= 4 ? top : Math.max(4, Math.min(rect.bottom - bounds.top + 5, bounds.height - tip.offsetHeight))) +
+          'px';
+      }
+      const translate = () =>
+        send(
+          {
+            type: 'translate-selection',
+            hover: true,
+            text: word,
+            context: sentence,
+            sourceLanguage,
+            language: targetLanguage,
+            engine,
+          },
+          display,
+        );
+      if (saved) {
+        send(
+          { type: 'reading-tools', action: 'offline', item: { word, sourceLanguage, targetLanguage } },
+          (response) => {
+            if (!valid()) return;
+            if (isRecord(response.result)) display(response.result);
+            else if (!response.error) translate();
+          },
+        );
+      } else translate();
+    }, 400);
+  }
+  tip.addEventListener('pointerenter', () => {
+    if (leaveTimer !== undefined) clearTimeout(leaveTimer);
+  });
+  tip.addEventListener('pointerleave', leave);
+  more.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (selected) env.open(selected.word, selected.sentence, selected.node);
+  });
+  return { tip, cancel, enter, leave };
+}

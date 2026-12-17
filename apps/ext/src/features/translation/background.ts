@@ -268,8 +268,9 @@ export function createTranslationService() {
     language: string,
     preferredEngine: unknown = 'google',
     model?: string,
+    context?: string,
   ): Promise<string> => {
-    const res = await translateFull(source, sourceLanguage, language, preferredEngine, { model });
+    const res = await translateFull(source, sourceLanguage, language, preferredEngine, { model, context });
     return String(res.translation);
   };
 
@@ -402,13 +403,14 @@ export function createTranslationService() {
       throw new Error('Invalid caption or language');
     }
     const model = engine === 'siliconflow' ? await preferredModel() : undefined;
-    const key = JSON.stringify([engine, model || '', sourceLanguage, language, source]);
+    const context = engine === 'siliconflow' ? nearbyContext(message.context, source) : undefined;
+    const key = JSON.stringify([engine, model || '', sourceLanguage, language, source, context]);
     const cached = cache.get(key);
     if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
       return { translation: cached.translation, engine: cached.engine || engine };
     }
     if (cached) cache.delete(key);
-    const translation = await translate(source, sourceLanguage, language, engine, model || '');
+    const translation = await translate(source, sourceLanguage, language, engine, model || '', context);
     if (cache.size >= 300) cache.delete(cache.keys().next().value!);
     cache.set(key, { translation, engine, cachedAt: Date.now() });
     return { translation, engine };

@@ -57,6 +57,8 @@
       "required": ["type", "word", "rect"],
       "properties": {
         "type": { "const": "open-caption-word" },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" },
         "word": { "type": "string", "minLength": 1, "maxLength": 100 },
         "context": { "type": "string", "maxLength": 2000 },
         "rect": {
@@ -69,6 +71,16 @@
             "width": { "type": "number" }
           }
         }
+      }
+    },
+    {
+      "title": "GetCaptionTermsMessage",
+      "type": "object",
+      "required": ["type", "sourceLanguage", "targetLanguage"],
+      "properties": {
+        "type": { "const": "get-caption-terms" },
+        "sourceLanguage": { "type": "string" },
+        "targetLanguage": { "type": "string" }
       }
     },
     {
@@ -114,6 +126,7 @@
       "required": ["type", "source", "sourceLanguage", "language"],
       "properties": {
         "type": { "const": "translate-caption" },
+        "context": { "type": "string", "maxLength": 400 },
         "source": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "sourceLanguage": { "type": "string" },
         "language": { "type": "string" },
@@ -496,7 +509,9 @@
       "properties": {
         "type": {
           "enum": ["refresh-highlights", "reading-account-changed", "open-word-card", "get-page-vocabulary"]
-        }
+        },
+        "sourceLanguage": { "type": "string" },
+        "language": { "type": "string" }
       }
     }
   ]

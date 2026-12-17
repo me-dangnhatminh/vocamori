@@ -82,7 +82,19 @@ export interface UserPreferences {
   activeDeck: string;
 }
 
-export interface PreferenceSettings extends UserPreferences {
+export const YOUTUBE_DISPLAY = ['full', 'progressive', 'listen'] as const;
+export const YOUTUBE_HOVER = ['off', 'saved', 'all'] as const;
+export interface YoutubePreferences {
+  youtubeDisplay: (typeof YOUTUBE_DISPLAY)[number];
+  youtubeHover: (typeof YOUTUBE_HOVER)[number];
+  youtubePause: boolean;
+  youtubeBuffer: boolean;
+  youtubeHighlights: boolean;
+  youtubePhrases: boolean;
+  youtubeForms: boolean;
+}
+
+export interface PreferenceSettings extends UserPreferences, YoutubePreferences {
   translationEngine: TranslationEngineId;
   captionEngine: TranslationEngineId;
   enabled: boolean;
@@ -130,6 +142,13 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
   subtitleSecondaryLanguage: 'ja',
   subtitleFontSize: 'md',
   autoPauseSubtitle: false,
+  youtubeDisplay: 'full',
+  youtubeHover: 'saved',
+  youtubePause: false,
+  youtubeBuffer: true,
+  youtubeHighlights: true,
+  youtubePhrases: true,
+  youtubeForms: true,
   bilingualParagraphMode: false,
 };
 
@@ -216,6 +235,11 @@ const BOOLEAN_PREFERENCE_KEYS = new Set([
   'savedWordHoverTranslation',
   'newWordsEnabled',
   'autoPauseSubtitle',
+  'youtubePause',
+  'youtubeBuffer',
+  'youtubeHighlights',
+  'youtubePhrases',
+  'youtubeForms',
   'bilingualParagraphMode',
 ]);
 
@@ -272,6 +296,10 @@ function parsePreferenceSettings(value: unknown, reading: boolean): Record<strin
 }
 
 function parsePreferenceValue(key: string, setting: unknown): unknown {
+  if (key === 'youtubeDisplay' || key === 'youtubeHover') {
+    const values: readonly string[] = key === 'youtubeDisplay' ? YOUTUBE_DISPLAY : YOUTUBE_HOVER;
+    return typeof setting === 'string' && values.includes(setting) ? setting : null;
+  }
   if (key === 'readingLevel') return typeof setting === 'string' && /^[ABC][12]$/.test(setting) ? setting : null;
   if (key === 'recallSettings') {
     const settings = sanitizeRecallSettings(setting);

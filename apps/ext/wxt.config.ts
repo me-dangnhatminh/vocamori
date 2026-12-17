@@ -27,7 +27,7 @@ export default defineConfig({
   manifest: {
     minimum_chrome_version: '116',
     name: 'VocaMori — Bilingual captions',
-    version: '0.1.0.1',
+    version: '0.2.0.1',
     version_name: version,
     description: 'Learn with bilingual YouTube captions, selected text translation, and a personal vocabulary shelf.',
     icons: {

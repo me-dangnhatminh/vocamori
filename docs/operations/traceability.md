@@ -202,6 +202,8 @@ The entrypoints below exercise the shared rules through the installed Extension 
 
 ## Verification history
 
+**YouTube caption controls, 2026-12-17.** For `REQ-018`, `AC-005-43` through `AC-005-45`, [caption tests](../../apps/ext/tests/youtube-captions.test.ts) exercise buffer limits, seek, rolling CC, hover ownership, preferences and a 10,000-entry index. [API](../../apps/ext/tests/vocabulary-api.test.ts) and [worker](../../apps/ext/tests/vocabulary-sync.test.ts) tests cover `REQ-008` spelling groups and undo. A Chromium watch fixture verified advance translation, presets, click, reveal and resume. Local Supabase returned saved and canonical spellings only for the requested pair. Live YouTube timing remains unverified for this beta.
+
 **VocaMori deployment, 2026-12-17.** For `REQ-NFR-004` and `AC-001-11`, [deployment tests](../../infra/vercel/deployment.test.ts) check production and preview ZIP origins and reject an unexpected Vercel project, team, repository or production branch. The [SQL suite](../../supabase/tests/learning_center.sql) passed locally and on the newly migrated dev database using rollback fixtures.
 
 **VocaMori branding, 2026-12-17.** For `REQ-NFR-004` and `AC-001-11`, a local production build with the CI placeholder origin served `/vocamori-extension.zip`. The old URL returned HTTP 308 and following it yielded the same bytes as the build artifact. Chromium displayed the horizontal and stacked logos on light and dark backgrounds. Earlier entries use the names and paths from the versions tested.

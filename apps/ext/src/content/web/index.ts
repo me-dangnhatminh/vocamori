@@ -1,4 +1,5 @@
 import {
+  isSupportedLanguageCode,
   classifySelection,
   phraseGuide,
   readingForms,
@@ -385,7 +386,15 @@ export function startWebContent({
 
   const unsubscribeMessages = onRuntimeMessage((value, _sender, sendResponse) => {
     if (!isRecord(value)) return;
-    const message = value as { type?: string; words?: string[]; word?: string; context?: string; rect?: DOMRect };
+    const message = value as {
+      type?: string;
+      words?: string[];
+      word?: string;
+      context?: string;
+      rect?: DOMRect;
+      sourceLanguage?: string;
+      language?: string;
+    };
     if (message.type === 'reading-account-changed') {
       accountRevision++;
       deckRevision++;
@@ -401,7 +410,11 @@ export function startWebContent({
       return;
     }
     if (message?.type === 'refresh-highlights') setTerms(message.words || []);
-    if (message?.type === 'open-word-card' && message.word && isSingleWord(message.word)) {
+    if (
+      message?.type === 'open-word-card' &&
+      message.word &&
+      (isSingleWord(message.word) || classifySelection(message.word, sourceLanguage) === 'phrase')
+    ) {
       // The caption click's mouseup may have queued a page selection check.
       cancelSelectionLookup();
       if (!siteAllowed()) {
@@ -410,7 +423,11 @@ export function startWebContent({
       }
       hideHoverTip();
       expansion.clear();
-      showBubble(message.word, message.context || message.word, message.rect, true);
+      const pair =
+        isSupportedLanguageCode(message.sourceLanguage) && isSupportedLanguageCode(message.language)
+          ? { source: message.sourceLanguage, target: message.language }
+          : undefined;
+      showBubble(message.word, message.context || message.word, message.rect, true, false, pair);
       sendResponse({ ok: true });
     }
     if (message?.type === 'get-page-vocabulary') {
@@ -1769,10 +1786,14 @@ export function startWebContent({
     rect: Anchor | undefined,
     translateImmediately = false,
     nested = false,
+    captionPair?: { source: string; target: string },
   ) {
     if (!siteAllowed()) return;
     audio.stop();
-    if (!nested || !trail.length) resolvePair(text, context);
+    if (captionPair) {
+      sourceLanguage = captionPair.source;
+      targetLanguage = captionPair.target;
+    } else if (!nested || !trail.length) resolvePair(text, context);
     text = readingSurface(text, sourceLanguage);
     if (!nested) {
       trail.length = 0;

@@ -147,7 +147,39 @@ export async function handleListWordsRequest(request: Request): Promise<Response
       }
       return Response.json({ ids }, { headers: { 'cache-control': 'no-store' } });
     }
-    if (new URL(request.url).searchParams.get('view') === 'terms') {
+    const view = new URL(request.url).searchParams;
+    if (view.get('view') === 'caption-terms') {
+      const source = view.get('sourceLanguage') ?? '';
+      const target = view.get('targetLanguage') ?? '';
+      if (!LANGUAGE_CODES.has(source) || !LANGUAGE_CODES.has(target)) {
+        return Response.json({ error: 'Invalid caption languages' }, { status: 400 });
+      }
+      // Embed the public spellings via the lexeme foreign keys. No definitions,
+      // translations or contexts should cross the content-script boundary.
+      const groups: string[][] = [];
+      for (let page = 0; page < MAX_SCAN_PAGES; page++) {
+        const { data, error } = await account.database
+          .from('vocabs')
+          .select('word,lexemes!inner(language_code,forms(form))')
+          .eq('user_id', account.userId)
+          .eq('target_language_code', target)
+          .eq('lexemes.language_code', source)
+          .order('id', { ascending: true })
+          .range(page * 1000, page * 1000 + 999)
+          .overrideTypes<
+            { word: string; lexemes: { language_code: string; forms: { form: string }[] } }[],
+            { merge: false }
+          >();
+        if (error) return unavailable();
+        for (const row of data) {
+          if (row.lexemes.language_code === source)
+            groups.push([...new Set([row.word, ...row.lexemes.forms.map((f) => f.form)])]);
+        }
+        if (data.length < 1000) break;
+      }
+      return Response.json({ groups }, { headers: { 'cache-control': 'no-store' } });
+    }
+    if (view.get('view') === 'terms') {
       const words: string[] = [];
       const pageSize = 1000;
       for (let scan = 0, offset = 0; scan < MAX_SCAN_PAGES; scan++, offset += pageSize) {

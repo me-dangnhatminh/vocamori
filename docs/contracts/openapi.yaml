@@ -352,7 +352,7 @@ paths:
           description: Audio or configured rate-limit service unavailable
   /api/words:
     get:
-      summary: List saved words (paginated) or all lemmatized highlight terms (?view=terms)
+      summary: List saved words, matching IDs or highlight terms for the authenticated owner
       operationId: handleListWordsRequest
       security:
         - BearerAuth: []
@@ -362,7 +362,19 @@ paths:
           required: false
           schema:
             type: string
-            enum: [terms]
+            enum: [terms, matches, caption-terms]
+        - name: sourceLanguage
+          in: query
+          description: Required supported source language for caption-terms
+          schema: { type: string }
+        - name: targetLanguage
+          in: query
+          description: Required supported translation language for caption-terms and optional for matches
+          schema: { type: string }
+        - name: term
+          in: query
+          description: Required lookup spelling for matches
+          schema: { type: string, maxLength: 100 }
         - name: offset
           in: query
           required: false
@@ -404,7 +416,19 @@ paths:
             enum: [all, new, learning, due, review, mastered]
       responses:
         '200':
-          description: Paginated words or term array
+          description: Paginated words, matching IDs, terms or spelling groups for caption-terms
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    description: Only for caption-terms. Each row starts with the saved spelling followed by distinct forms. No translations or examples.
+                    type: array
+                    items:
+                      type: array
+                      minItems: 1
+                      items: { type: string }
         '400':
           description: Invalid offset, cursor or vocabulary filter
         '401':

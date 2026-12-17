@@ -104,6 +104,10 @@ function harness(initial, respond, initialSync = {}, hooks: Record<string, any> 
     withSavedWords: context.testWithSavedWordsMutation,
     withSyncQueue: context.testWithSyncQueueMutation,
     send: (message) => new Promise<any>((resolve) => onMessage(message, popup, resolve)),
+    captionTerms: (url = 'https://www.youtube.com/watch?v=abcdefghijk') =>
+      new Promise<any>((resolve) =>
+        onMessage({ type: 'get-caption-terms', sourceLanguage: 'en', targetLanguage: 'vi' }, { tab: { url } }, resolve),
+      ),
     highlights: () =>
       new Promise<any>((resolve) =>
         onMessage({ type: 'get-highlight-words' }, { tab: { url: 'https://example.com/' } }, resolve),
@@ -1350,4 +1354,36 @@ test('local homographs in the same account have independent review schedules', a
   assert.equal(listed.words.find((row) => row.partOfSpeech === 'verb').srs, undefined);
   assert.match((await send(grade)).error, /specific/);
   assert.equal((await send({ ...grade, wordIdentity: 'en\u0000record\u0000verb\u0000vi' })).srs.reps, 1);
+});
+
+test('caption snapshots share spelling requests, respect owner changes and reflect deletion and undo', async () => {
+  let requests = 0;
+  const { captionTerms, storage } = harness(
+    {
+      session,
+      savedWords: [
+        { word: 'local', ownerId: userId, translation: 'private' },
+        { word: 'other', ownerId: userId, sourceLanguage: 'ja' },
+        { word: 'guest', ownerId: null },
+      ],
+    },
+    async (path) => {
+      assert.equal(path, '/api/words?view=caption-terms&sourceLanguage=en&targetLanguage=vi');
+      requests++;
+      return ok({ groups: [['run', 'ran']] });
+    },
+  );
+  const read = async () => JSON.parse(JSON.stringify(await captionTerms()));
+  assert.ok((await captionTerms('https://example.org/')).error);
+  const expected = { groups: [['run', 'ran'], ['local']] };
+  assert.deepEqual(await Promise.all([read(), read()]), [expected, expected]);
+  storage.pendingUndoDeletions = [
+    { ownerId: userId, word: 'run', id: 'undo', wordId, revision, deadline: Date.now() + 5000 },
+  ];
+  assert.deepEqual(await read(), { groups: [['local']] });
+  storage.pendingUndoDeletions = [];
+  assert.deepEqual(await read(), expected);
+  assert.equal(requests, 1);
+  delete storage.session;
+  assert.deepEqual(await read(), { groups: [['guest']] });
 });

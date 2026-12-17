@@ -2728,3 +2728,25 @@ test('time updates within the same visible transcript segment skip player layout
   assert.ok(reads > 0);
   assert.equal(messages.at(-1).source, 'Third');
 });
+
+test('only playback warms nearby transcript translations without showing future lines or refetching at the boundary', async () => {
+  const { box, load, video, messages } = panelFixture([
+    ['0:10', 'Present'],
+    ['0:15', 'Next'],
+    ['0:50', 'Outside window'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  const translated = () => messages.filter((m) => m.type === 'translate-caption').map((m) => m.source);
+  assert.deepEqual(translated(), ['Present']);
+  video.paused = true;
+  video.listeners.timeupdate();
+  assert.deepEqual(translated(), ['Present']);
+  video.paused = false;
+  video.listeners.timeupdate();
+  assert.deepEqual(translated(), ['Present', 'Next']);
+  assert.equal(box.children[0].textContent, 'Present');
+  video.currentTime = 16;
+  video.listeners.timeupdate();
+  assert.equal(box.children[0].textContent, 'Next');
+  assert.deepEqual(translated(), ['Present', 'Next']);
+});

@@ -73,6 +73,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - **`BR-DICT-001`**: `/api/dictionary/audio` only proxies credential-free, default-port `https:` URLs on `api.dictionaryapi.dev` or `ssl.gstatic.com`; at most one redirect is followed after the same validation. Audio must have an audio MIME type and fit within 5 MiB. Responses carry attachment and nosniff headers.
 - **Text Length & Pattern Constraints**:
   - `POST /api/translate`: `text` must be `1..2000` NFC-trimmed chars (`translation/server.ts:5`).
+  - SiliconFlow caption translation may include adjacent text around a timed cue, capped at 400 characters. The cache distinguishes contexts. Other engines receive only the cue.
   - Extension `translate-caption`: `source` must be `1..2000` chars (`translation/background.ts:323`); cached in memory for 5 minutes (max 300 entries).
   - Extension `translate-selection`: `text` must be `1..2000` chars (`translation/background.ts:281`; see [`CONFLICT-002`](../../governance/conflicts.md#conflict-002-translation-character-limit-mismatch-1000-in-extension-selection-vs-2000-in-api--shared-catalog)).
   - `POST /api/dictionary`: `word` must match `/^\p{L}[\p{L}\p{M}'’\-]*$/u` and be `1..100` chars (`dictionary/server.ts:3, 18`).

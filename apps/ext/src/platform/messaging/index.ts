@@ -58,6 +58,10 @@ function runtimeErrorMessage(error: unknown): string {
     : message;
 }
 
+export function canListenForRuntimeMessages() {
+  return typeof chrome !== 'undefined' && !!chrome.runtime?.onMessage;
+}
+
 export function onRuntimeMessage(
   listener: (message: unknown, sender: ChromeMessageSender, respond: (response: unknown) => void) => boolean | void,
 ): () => void {
