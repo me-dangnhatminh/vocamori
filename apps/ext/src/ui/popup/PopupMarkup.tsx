@@ -340,6 +340,10 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
         <a href="https://dictionaryapi.dev/" target="_blank" rel="noreferrer">
           {'Dictionary source'}
         </a>
+        {' · '}
+        <a href="https://translate.google.com/" target="_blank" rel="noreferrer">
+          Google Translate
+        </a>
       </footer>
     </main>
   );

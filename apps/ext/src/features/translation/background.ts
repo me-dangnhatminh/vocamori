@@ -9,7 +9,7 @@ import {
   translateWithMyMemory,
   type DataRecord,
 } from '@vocamori/shared';
-import { API_BASE_URL } from '../../platform/api';
+import { API_BASE_URL, DeploymentChallenge } from '../../platform/api';
 import { apiRequest } from '../auth/session';
 import { readLocal, STORAGE_KEYS } from '../../platform/storage';
 import { readPreferences } from '../preferences/client';
@@ -224,7 +224,7 @@ export function createTranslationService() {
       );
     } catch (error) {
       extra?.signal?.throwIfAborted();
-      if (error instanceof TypeError) {
+      if (error instanceof TypeError || error instanceof DeploymentChallenge) {
         try {
           const direct = await directFallbackTranslate(
             source,
@@ -311,6 +311,7 @@ export function createTranslationService() {
       alternatives: txData?.alternatives || [],
       ...(await pronunciation(entry, word, sourceLanguage)),
       definitions: entry?.definitions || [],
+      dictionarySource: entry?.dictionarySource,
       lemma: entry?.lemma || '',
       synonyms: entry?.synonyms || [],
       dictionaryUnavailable: singleWord && sourceLanguage === 'en' ? dictionaryResult.status === 'rejected' : null,
@@ -377,6 +378,7 @@ export function createTranslationService() {
           analysis: txData?.analysis || analyzeSourceText(text),
           ...(await pronunciation(entry, text, sourceLanguage)),
           definitions: entry?.definitions || [],
+          dictionarySource: entry?.dictionarySource,
           lemma: entry?.lemma || '',
           synonyms: entry?.synonyms || [],
           dictionaryUnavailable: singleWord && sourceLanguage === 'en' ? dictionaryResult.status === 'rejected' : null,

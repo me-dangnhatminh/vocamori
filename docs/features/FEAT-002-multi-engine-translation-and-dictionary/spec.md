@@ -63,7 +63,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 ## 8. Functional Requirements
 
 - **`REQ-004`** uses the [supported languages and engines](../../product/requirements.md#product-constraints). The translation request selects an engine for fallback or enables `compare: true` for comparison.
-- **`REQ-005`**: Fall back to direct provider requests in the Extension (`directFallbackTranslate`, `fetchDirectDictionaryApi`) when the Next.js API is unreachable (`TypeError`).
+- **`REQ-005`**: Fall back to direct provider requests in the Extension (`directFallbackTranslate`, `fetchDirectDictionaryApi`) when a network failure or confirmed Vercel authentication wall prevents reaching the Next.js API.
 - **`REQ-006`**: Look up single English words (`POST /api/dictionary`) across candidate lemmas (`deriveLemmaCandidates`) and proxy pronunciation audio (`GET /api/dictionary/audio`).
 - **`REQ-007`**: Attach `analyzeSourceText(text)` summary (`wordCount`, `sentenceCount`, `estimatedLevel`, `keyTerms`, `grammarPatterns`) to translation responses.
 
@@ -89,18 +89,19 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 2. **Dictionary Lookup Flow (`POST /api/dictionary`)**:
    - Generates candidate base forms via `deriveLemmaCandidates(word)` (e.g., `"stories"` → `["stories", "story"]`).
    - Queries `https://api.dictionaryapi.dev/api/v2/entries/en/{candidate}` sequentially until an entry is found.
+   - On provider failure, try Google English definitions for the original word only. Confirmed misses do not trigger secondary lookup. Both the worker and server use [shared parsing](../../../packages/shared/src/linguistics/dictionary.ts).
    - Rewrites each `phonetics[].audio` URL to `/api/dictionary/audio?url=<encoded>` and returns `{ entry: { ...value, surfaceWord: word, lemma } }`.
 
 ## 11. Alternative Flows
 
 - **MyMemory Byte-Limit Chunking (`translation/server.ts:72-122`)**: When text exceeds 460 UTF-8 bytes, `splitTextByByteLimit` splits by sentence boundaries (or word boundaries for long sentences) into up to 5 chunks and translates each chunk via `api.mymemory.translated.net/get`.
-- **Extension Direct Browser Fallback (`translation/background.ts`)**: When `apiRequest("/api/translate")` throws a network `TypeError`, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error. When Microsoft is selected and the Web API is unreachable, direct fallback reports the actual engine that responds. Direct MyMemory requests split the complete text into chunks of at most 460 UTF-8 bytes, including long unspaced text, instead of silently dropping the remainder.
+- **Extension Direct Browser Fallback (`translation/background.ts`)**: When `apiRequest("/api/translate")` throws a network `TypeError` or the Preview returns a verified Vercel authentication challenge, the extension attempts `directFallbackTranslate` directly against Google GTX, MyMemory, or Lingva before surfacing a connection error. When Microsoft is selected and the Web API is unreachable, direct fallback reports the actual engine that responds. Direct MyMemory requests split the complete text into chunks of at most 460 UTF-8 bytes, including long unspaced text, instead of silently dropping the remainder.
 
 ## 12. Edge Cases
 
 - **Dictionary Unavailable During Word Lookup (`translation/background.ts:248-265`)**: `lookupWord` and `translateSelection` run translation and dictionary lookup via `Promise.allSettled`. If the dictionary fails but translation succeeds, the response still succeeds with `dictionaryUnavailable: true`.
 - **Audio Host Validation in Extension (`dictionary/background.ts:119`)**: `safePronunciationAudio` accepts `https:` URLs from `new URL(API_BASE_URL).hostname`, `api.dictionaryapi.dev`, and `ssl.gstatic.com`, upgrading protocol-relative `//` URLs to `https:`.
-- Dictionary provider requests have a six-second timeout per request. Audio lookup is also limited to 120 requests per minute per client.
+- Server dictionary requests share a six-second budget. Primary lookups use at most 3.8 seconds, leaving time for fallback. The worker uses eight seconds including transport. Audio lookup is also limited to 120 requests per minute per client.
 
 ## 13. Error Handling
 
@@ -131,6 +132,9 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - **`AC-002-15`** A supported context-aware request can include up to 400 nearby characters for SiliconFlow or explicit comparison with credentials. Other provider requests send the selection alone. Missing context is preferable to unrelated text.
 - **`AC-002-16`** For covered expressions such as “run a company”, distinguish the local sense, explanation and provider translation. A chosen meaning is used for a new Deck save. Quoted phrases and Japanese sentences retain the appropriate reading mode. Language detection is optional and never rewrites the configured pair.
 - **`AC-002-17`** English single-word lookups with a translation and missing IPA, including local saved words, can display exact-spelling US readings from the [packaged lexicon](../../../apps/ext/public/dictionary/NOTICE.txt). Load the compressed data on demand in the worker. Keep provider results, definition errors and audio controls independent.
+
+- **`AC-002-18`** Given a protected Preview, when Vercel challenges a lookup, use direct providers for translation and dictionary only. Retain the local account. Application denials and rate limits must not trigger this path.
+- **`AC-002-19`** Given a failed primary dictionary, when a secondary source provides valid English definitions within the same budget, return them with the lemma. Confirmed primary misses stay empty and an unresolved outage stays unavailable.
 
 ## 15. Related API/Data Contracts
 
@@ -173,7 +177,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 
 ## 19. Known Gaps
 
-The packaged IPA covers General American entries only. Multiple readings can occur for one spelling. No contextual pronunciation is inferred.
+Google definitions depend on provider availability and response format. The packaged IPA covers General American entries only. Multiple readings can occur for one spelling. No contextual pronunciation is inferred.
 
 - [Translation](../../../apps/web/src/features/translation/server.ts) and [dictionary lookup](../../../apps/web/src/features/dictionary/server.ts) depend on upstream availability, throttling and response quality. See [rate limiting](../../standards/security.md) and the [production outage policy](../../governance/conflicts.md#conflict-018-rate-limit-store-outage-policy).
 

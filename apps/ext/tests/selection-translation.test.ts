@@ -5,19 +5,25 @@ import { resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { createModuleShim } from '../../../scripts/testing/module-shim.ts';
 
-const bundle = buildSync({
-  entryPoints: [resolve(import.meta.dirname, '../src/features/translation/background.ts')],
-  bundle: true,
-  write: false,
-  format: 'cjs',
-  platform: 'browser',
-  target: 'chrome116',
-  define: { __VOCAMORI_API_ORIGIN__: '"https://vocamori.test"' },
-}).outputFiles[0].text;
+const buildWorker = (origin: string) =>
+  buildSync({
+    entryPoints: [resolve(import.meta.dirname, '../src/features/translation/background.ts')],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'browser',
+    target: 'chrome116',
+    define: { __VOCAMORI_API_ORIGIN__: JSON.stringify(origin) },
+  }).outputFiles[0].text;
 
+const bundle = buildWorker('https://vocamori.test');
+const preview = buildWorker('https://preview.vercel.app');
 const tab = { id: 9, url: 'https://news.reader.test/' };
 const ok = (data: object) => ({ ok: true, json: async () => data });
-function fixture(provider?: (url: string, init: RequestInit, input: Record<string, string>) => unknown) {
+function fixture(
+  provider?: (url: string, init: RequestInit, input: Record<string, string>) => unknown,
+  worker = bundle,
+) {
   const settings: Record<string, unknown> = {};
   const local: Record<string, unknown> = {};
   const calls: Array<{ url: string; body: Record<string, string>; signal: AbortSignal }> = [];
@@ -36,7 +42,9 @@ function fixture(provider?: (url: string, init: RequestInit, input: Record<strin
     runtime: { getURL: (path) => 'chrome-extension://test/' + path },
   };
   const shim = createModuleShim();
-  runInNewContext(bundle, {
+  runInNewContext(worker, {
+    setTimeout,
+    clearTimeout,
     module: shim,
     chrome,
     URL,
@@ -234,4 +242,47 @@ test('a primary provider can recover immediately after a fallback', async () => 
   assert.equal((await select('a sentence')).engine, 'google');
   assert.equal((await select('a sentence')).engine, 'google');
   assert.equal(calls.length, 2);
+});
+
+test('a Vercel challenge lets a clean Preview use direct captions and dictionary without retrying each cue', async () => {
+  const origin = 'https://preview.vercel.app';
+  let protectedDeployment = true;
+  const { calls, select, advance, service } = fixture((url, init) => {
+    if (url.startsWith(origin))
+      return protectedDeployment
+        ? { ok: false, status: 401, json: async () => ({ protection: { vercel_auth_enabled: true } }) }
+        : ok({ translation: 'recovered' });
+    assert.equal(init.headers, undefined);
+    if (url.startsWith('https://api.dictionaryapi.dev/')) return { ok: false, status: 403 };
+    const query = new URL(url).searchParams;
+    if (query.get('dt') === 'md') {
+      assert.equal(query.get('q'), 'ran');
+      return ok([...Array(12), [['verb', [['move quickly']], 'run']]]);
+    }
+    return ok([[['chạy']]]);
+  }, preview);
+  const caption = (source) =>
+    service.translateCaption(
+      { source, sourceLanguage: 'en', language: 'vi' },
+      { tab: { url: 'https://www.youtube.com/watch?v=abcdefghijk' } },
+    );
+  assert.equal((await caption('We ran.')).translation, 'chạy');
+  const word = await select('ran');
+  assert.equal(word.lemma, 'run');
+  assert.equal(word.dictionarySource, 'google');
+  assert.equal(word.dictionaryUnavailable, false);
+  assert.equal(word.translation, 'chạy');
+  assert.equal(calls.filter((x) => x.url.startsWith(origin)).length, 1);
+  advance(61000);
+  protectedDeployment = false;
+  assert.equal((await caption('We ran home.')).translation, 'recovered');
+});
+
+test('application denials and rate limits cannot enable direct lookup', async () => {
+  for (const status of [401, 403, 429, 503]) {
+    const { calls, select } = fixture(() => ({ ok: false, status, json: async () => ({ error: 'Denied' }) }), preview);
+    await assert.rejects(select('ran'));
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every((x) => x.url.startsWith('https://preview.vercel.app/api/')));
+  }
 });

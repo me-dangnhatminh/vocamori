@@ -123,6 +123,12 @@ export function startWebContent({
   bubble.setAttribute('aria-label', ui('Translation'));
   bubble.setAttribute('aria-live', 'polite');
   let anchor: Anchor | undefined;
+  let captionBox: HTMLElement | undefined;
+  function watchCaption(box?: HTMLElement) {
+    if (captionBox) measure?.unobserve(captionBox);
+    captionBox = box;
+    if (box) measure?.observe(box);
+  }
   let pinned = false;
   let moved = false;
   let passage: ReturnType<typeof passageCard> | undefined;
@@ -192,7 +198,23 @@ export function startWebContent({
       Boolean(hoverTip.querySelector('.word-move-picker, .word-delete-picker'))
     );
   }
-  document.documentElement.append(host);
+  // A browser fullscreen element is in the top layer, above every page z-index.
+  // Move the existing shadow host so the card, its handlers and Undo stay together.
+  function syncPlayerLayer() {
+    const full = document.fullscreenElement;
+    const player = full && document.getElementById('vocamori-extension-root')?.closest('#movie_player');
+    const parent = full && player && full.contains(player) ? full : document.documentElement;
+    if (host.parentElement !== parent) parent.append(host);
+    if (bubble.classList.contains('open')) positionBubble();
+  }
+  syncPlayerLayer();
+  document.addEventListener('fullscreenchange', syncPlayerLayer, eventOptions);
+  for (const name of ['click', 'dblclick', 'pointerdown', 'mousedown', 'keydown']) {
+    host.addEventListener(name, (event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+      if (document.fullscreenElement?.contains(host)) event.stopPropagation();
+    });
+  }
 
   function syncQueuedSentences() {
     sendRuntimeMessage({ type: 'sync-pending-sentences' });
@@ -454,7 +476,11 @@ export function startWebContent({
         isSupportedLanguageCode(message.sourceLanguage) && isSupportedLanguageCode(message.language)
           ? { source: message.sourceLanguage, target: message.language }
           : undefined;
-      showBubble(message.word, message.context || message.word, message.rect, true, false, pair);
+      syncPlayerLayer();
+      const box = document
+        .getElementById?.('vocamori-extension-root')
+        ?.shadowRoot?.querySelector<HTMLElement>('.caption');
+      showBubble(message.word, message.context || message.word, message.rect, true, false, pair, box ?? undefined);
       sendResponse({ ok: true });
     }
     if (message?.type === 'get-page-vocabulary') {
@@ -1223,7 +1249,10 @@ export function startWebContent({
         if (definitions.length) {
           const source = document.createElement('small');
           source.className = 'hover-source';
-          source.textContent = ui('Definitions · Free Dictionary API');
+          source.textContent =
+            result?.dictionarySource === 'google'
+              ? ui('Definitions · Google Translate')
+              : ui('Definitions · Free Dictionary API');
           container.append(source);
         }
       }
@@ -1768,7 +1797,7 @@ export function startWebContent({
   }
 
   function positionBubble() {
-    if (anchor && !moved && !pinned && bubble.isConnected) placeSelectionCard(bubble, anchor);
+    if (anchor && !moved && !pinned && bubble.isConnected) placeSelectionCard(bubble, anchor, captionBox);
     else keepCardInViewport(bubble);
   }
 
@@ -1813,6 +1842,7 @@ export function startWebContent({
     translateImmediately = false,
     nested = false,
     captionPair?: { source: string; target: string },
+    caption?: HTMLElement,
   ) {
     if (!siteAllowed()) return;
     audio.stop();
@@ -1825,6 +1855,7 @@ export function startWebContent({
       trail.length = 0;
       pinned = false;
       moved = false;
+      watchCaption(caption);
       anchor = rect;
     }
     pendingSelection = null;
@@ -1920,6 +1951,7 @@ export function startWebContent({
   }
 
   function closeBubble() {
+    watchCaption();
     expansion.clear();
     audio.stop();
     sourceLanguage = configuredSource;

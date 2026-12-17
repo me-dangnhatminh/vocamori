@@ -15,6 +15,7 @@ export interface Pronunciation {
 }
 
 export interface DictionaryResult {
+  dictionarySource?: 'google';
   phonetic: string;
   pronunciations: Partial<Record<EnglishAccent, Pronunciation>>;
   definitions: DictionaryDefinition[];
@@ -114,6 +115,7 @@ export function parseDictionaryEntry(entry: unknown, acceptAudio: (audio: string
       : '';
   const lemma = (typeof entry.lemma === 'string' && entry.lemma) || (typeof entry.word === 'string' ? entry.word : '');
   return {
+    ...(entry.dictionarySource === 'google' ? { dictionarySource: 'google' as const } : {}),
     phonetic,
     audio,
     pronunciations,
@@ -123,4 +125,54 @@ export function parseDictionaryEntry(entry: unknown, acceptAudio: (audio: string
     ...(lemma ? { lemma } : {}),
     ...(synonyms.size ? { synonyms: [...synonyms] } : {}),
   };
+}
+
+// The secondary source supplies definitions, never audio or a pronunciation
+// for a potentially different spelling (e.g. ran → run).
+function googleDefinitions(data: unknown, word: string) {
+  if (!Array.isArray(data) || !Array.isArray(data[12])) return null;
+  const meanings = [];
+  let lemma = '';
+  for (const group of data[12]) {
+    if (!Array.isArray(group) || typeof group[0] !== 'string' || !Array.isArray(group[1])) continue;
+    const definitions = [];
+    for (const sense of group[1]) {
+      if (!Array.isArray(sense) || typeof sense[0] !== 'string' || !sense[0].trim()) continue;
+      definitions.push({ definition: sense[0].trim().slice(0, 500) });
+      if (definitions.length === 3) break;
+    }
+    if (!definitions.length) continue;
+    if (typeof group[2] === 'string') lemma ||= group[2].trim().slice(0, 100);
+    meanings.push({ partOfSpeech: group[0].slice(0, 80), definitions });
+    if (meanings.length === 3) break;
+  }
+  return meanings.length ? { word: lemma || word, meanings } : null;
+}
+
+/** The caller owns I/O and cancellation. Only a confirmed 404 resolves to null. */
+export async function lookupEnglishEntry(
+  candidates: string[],
+  read: (url: string, secondary: boolean) => Promise<unknown>,
+): Promise<Record<string, unknown> | null> {
+  for (const candidate of candidates) {
+    try {
+      const data = await read(
+        'https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(candidate),
+        false,
+      );
+      if (data === null) continue;
+      if (Array.isArray(data) && isRecord(data[0]) && typeof data[0].word === 'string') {
+        return { ...data[0], lemma: data[0].word || candidate };
+      }
+    } catch {
+      // A provider outage affects the remaining spellings too.
+    }
+    const word = candidates[0]!;
+    const url =
+      'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=en&dt=md&q=' + encodeURIComponent(word);
+    const fallback = googleDefinitions(await read(url, true), word);
+    if (!fallback) throw new Error('Dictionary unavailable');
+    return { ...fallback, lemma: fallback.word, dictionarySource: 'google' };
+  }
+  return null;
 }

@@ -310,6 +310,7 @@ paths:
   /api/dictionary:
     post:
       summary: Look up English word definitions and phonetics with lemma fallback
+      description: On primary provider failure, try Google English definitions for the word within the original deadline. The fallback entry sets dictionarySource to google and has no audio.
       operationId: handleDictionaryLookupRequest
       responses:
         '200':

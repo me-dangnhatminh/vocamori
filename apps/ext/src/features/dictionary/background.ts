@@ -1,31 +1,30 @@
-import { deriveLemmaCandidates, parseDictionaryEntry, type DataRecord, type DictionaryResult } from '@vocamori/shared';
-import { API_BASE_URL, requestApiJson } from '../../platform/api';
+import {
+  deriveLemmaCandidates,
+  lookupEnglishEntry,
+  parseDictionaryEntry,
+  type DataRecord,
+  type DictionaryResult,
+} from '@vocamori/shared';
+import { API_BASE_URL, DeploymentChallenge, requestApiJson } from '../../platform/api';
 
-async function fetchDirectDictionaryApi(word: string, signal?: AbortSignal): Promise<DataRecord | null> {
-  let failed = false;
-  for (const candidate of deriveLemmaCandidates(word)) {
-    try {
-      signal?.throwIfAborted();
-      const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(candidate)}`, {
-        signal,
-      });
-      if (response.status === 404) continue;
-      if (!response.ok) throw new Error('Dictionary unavailable');
-      const payload = await response.json();
-      if (Array.isArray(payload) && payload[0] && typeof payload[0] === 'object') {
-        return { ...(payload[0] as DataRecord), lemma: candidate };
-      }
-    } catch {
-      signal?.throwIfAborted();
-      failed = true;
+async function fetchDirectDictionaryApi(word: string, signal: AbortSignal) {
+  const primary = AbortSignal.any([signal, AbortSignal.timeout(3800)]);
+  return lookupEnglishEntry(deriveLemmaCandidates(word), async (url, secondary) => {
+    const deadline = secondary ? signal : primary;
+    deadline.throwIfAborted();
+    const response = await fetch(url, { signal: deadline, credentials: 'omit', redirect: 'error' });
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (response.status === 404) return null;
+      throw new Error('Dictionary unavailable');
     }
-  }
-  if (failed) throw new Error('Dictionary unavailable');
-  return null;
+    return response.json();
+  });
 }
 
 export async function fetchDictionaryEntry(word: string, parent?: AbortSignal): Promise<DictionaryResult | null> {
-  const signal = parent && AbortSignal.any([parent, AbortSignal.timeout(8000)]);
+  const timeout = AbortSignal.timeout(8000);
+  const signal = parent ? AbortSignal.any([parent, timeout]) : timeout;
   let entryRecord: DataRecord | null = null;
   try {
     const result = await requestApiJson<DataRecord>('/api/dictionary', {
@@ -38,7 +37,7 @@ export async function fetchDictionaryEntry(word: string, parent?: AbortSignal): 
     }
   } catch (error) {
     signal?.throwIfAborted();
-    if (!(error instanceof TypeError)) throw error;
+    if (!(error instanceof TypeError || error instanceof DeploymentChallenge)) throw error;
     entryRecord = await fetchDirectDictionaryApi(word, signal);
   }
 

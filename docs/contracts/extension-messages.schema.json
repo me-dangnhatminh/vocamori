@@ -93,6 +93,7 @@
     },
     {
       "title": "TranslateSelectionMessage",
+      "description": "The response includes dictionarySource equal to google for secondary English definitions.",
       "type": "object",
       "required": ["type", "text", "sourceLanguage", "language"],
       "properties": {
@@ -110,6 +111,7 @@
     },
     {
       "title": "LookupWordMessage",
+      "description": "The response includes dictionarySource equal to google for secondary English definitions.",
       "type": "object",
       "required": ["type", "word", "sourceLanguage", "language"],
       "properties": {

@@ -226,8 +226,9 @@ test('dictionary lookup shares one deadline across fallback candidates', async (
     body: JSON.stringify({ word: 'running' }),
   });
   assert.equal((await server.handleDictionaryLookupRequest(request)).status, 503);
-  assert.equal(signals.length, 2);
+  assert.equal(signals.length, 3, 'two primary candidates and one secondary lookup');
   assert.equal(signals[0], signals[1]);
+  assert.notEqual(signals[1], signals[2], 'reserve time for the secondary source within the total budget');
 });
 
 test('dictionary lookup distinguishes a provider failure from a missing word', async () => {
@@ -581,4 +582,51 @@ test('sentence creation replays an existing client mutation', async () => {
   const result = await response.json();
   assert.equal(result.replayed, true);
   assert.equal(result.sentence.id, uuid);
+});
+
+test('an upstream challenge recovers English definitions without exposing context or substituting lemma audio', async () => {
+  const urls = [];
+  const server = load('dictionary/server.ts', null, {
+    fetch: async (url) => {
+      urls.push(new URL(url));
+      if (urls.length === 1) return new Response('Challenge', { status: 403 });
+      return Response.json([...Array(12), [null, ['verb', [[null], ['move quickly']], 'run']]]);
+    },
+  });
+  const response = await server.handleDictionaryLookupRequest(
+    new Request('http://localhost/api/dictionary', {
+      method: 'POST',
+      body: JSON.stringify({ word: 'ran', context: 'private text' }),
+    }),
+  );
+  assert.equal(response.status, 200);
+  const { entry } = await response.json();
+  assert.equal(entry.surfaceWord, 'ran');
+  assert.equal(entry.lemma, 'run');
+  assert.equal(entry.dictionarySource, 'google');
+  assert.equal(entry.meanings[0].definitions[0].definition, 'move quickly');
+  assert.equal(entry.phonetics, undefined);
+  assert.equal(urls.length, 2);
+  assert.equal(urls[1].hostname, 'translate.googleapis.com');
+  assert.equal(urls[1].searchParams.get('q'), 'ran');
+  assert.equal(urls[1].searchParams.has('context'), false);
+});
+
+test('cancelling dictionary lookup prevents any secondary request', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const server = load('dictionary/server.ts', null, {
+    fetch: async () => {
+      calls++;
+      controller.abort();
+      throw new Error('aborted');
+    },
+  });
+  const request = new Request('http://localhost/api/dictionary', {
+    method: 'POST',
+    signal: controller.signal,
+    body: JSON.stringify({ word: 'ran' }),
+  });
+  assert.equal((await server.handleDictionaryLookupRequest(request)).status, 503);
+  assert.equal(calls, 1);
 });
