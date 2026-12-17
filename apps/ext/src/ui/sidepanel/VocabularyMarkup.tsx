@@ -561,7 +561,9 @@ export function VocabularyMarkup({
                 <h2 id="website-access-title">{'Website access'}</h2>
               </header>
               <p className="subview-desc">
-                {'Choose where Lingora can highlight words and translate selections. Blocked sites also disable word cards.'}
+                {
+                  'Choose where Lingora can highlight words and translate selections. Blocked sites also disable word cards.'
+                }
               </p>
               <fieldset className="rule-mode">
                 <legend className="subview-section-title">{'Reading tools'}</legend>

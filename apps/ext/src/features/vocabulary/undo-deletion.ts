@@ -1,5 +1,6 @@
 import {
   canUndo,
+  readingForms,
   undoDeadline,
   UNDO_EXPIRED,
   isRecord,
@@ -144,6 +145,8 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender): P
     const word = typeof message.word === 'string' ? message.word.trim().normalize('NFC').toLocaleLowerCase() : '';
     const target = typeof message.targetLanguage === 'string' ? message.targetLanguage : undefined;
     if (!word || word.length > 100) throw new Error('Invalid word');
+    const source = typeof message.sourceLanguage === 'string' ? message.sourceLanguage : undefined;
+    const variants = new Set(source ? readingForms(word, source) : []);
     const owner = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId || null;
     const result = await handleVocabulary({ type: 'list-words' }, { url: chrome.runtime.getURL('vocabulary.html') });
     let complete = !owner;
@@ -171,7 +174,9 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender): P
         .filter(
           (item) =>
             typeof item.word === 'string' &&
-            (item.word.normalize('NFC').toLocaleLowerCase() === word ||
+            (!source || (item.sourceLanguage || 'en') === source) &&
+            (variants.has(item.word.normalize('NFC').toLowerCase()) ||
+              item.word.normalize('NFC').toLocaleLowerCase() === word ||
               (typeof item.id === 'string' && matchedIds.has(item.id))) &&
             (!target || (item.targetLanguage || 'vi') === target),
         )

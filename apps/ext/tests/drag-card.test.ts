@@ -60,3 +60,18 @@ test('dragging does not intercept card action buttons', () => {
   listeners.pointermove({ pointerId: 1, clientX: 150, clientY: 140 });
   assert.equal(card.style.left, undefined);
 });
+
+import { selectionPosition } from '../src/content/web/selection-position';
+
+test('a measured reading card avoids the selected line and respects the viewport edges', () => {
+  const card = { width: 352, height: 165 };
+  const viewport = { width: 920, height: 630 };
+  const top = { left: 215, top: 102, bottom: 126, width: 68 };
+  assert.equal(selectionPosition(top, card, viewport).top, 135);
+  assert.deepEqual(selectionPosition({ ...top, top: 540, bottom: 564, left: 840 }, card, viewport), {
+    left: 556,
+    top: 366,
+  });
+  const side = selectionPosition({ left: 10, width: 100, top: 86, bottom: 116 }, card, { width: 600, height: 236 });
+  assert.equal(side.left, 119);
+});

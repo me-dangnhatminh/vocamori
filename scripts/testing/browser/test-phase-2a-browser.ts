@@ -1178,7 +1178,8 @@ ${startupLog}`,
   await studio.evaluate(`(() => {
     const button = [...document.querySelectorAll(".transcript-list .lc-lookup-token")].find(button => button.textContent === "Hello");
     if (!button) throw new Error("Studio transcript lookup control unavailable");
-    button.scrollIntoView({ block: "nearest", behavior: "instant" });
+    // Leave room for the player to finish sizing above the transcript at 320px.
+    button.scrollIntoView({ block: "center", behavior: "instant" });
     button.focus({ preventScroll: true });
     button.click();
   })()`);
@@ -1595,6 +1596,73 @@ ${startupLog}`,
     });
     await waitFor(() => page.evaluate(`!!document.querySelector("#bubble-fixture") && !!${bubbleHost}`));
     await page.evaluate(`(() => {
+      const prompt=document.createElement('p');
+      prompt.id='reading-passage';
+      prompt.textContent='They decided to put off the meeting until next week.';
+      document.body.prepend(prompt);
+      getSelection().selectAllChildren(prompt);
+      prompt.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+    })()`);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector(".selection-trigger.open")`));
+    await page.evaluate(`${bubbleHost}.querySelector('.selection-trigger').click()`);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.long-translation')`));
+    assert.equal(
+      await page.evaluate(`(() => {
+      const root=${bubbleHost}, card=root.querySelector('.bubble');
+      const bounds=card.getBoundingClientRect(), selection=getSelection().getRangeAt(0).getBoundingClientRect();
+      return card.scrollWidth===card.clientWidth && bounds.top>=selection.bottom &&
+        [...root.querySelectorAll('.long-tools button')].every(b=>b.hidden||b.getBoundingClientRect().right<=bounds.right);
+    })()`),
+      true,
+      'Passage controls fit at 320px and leave the reading line visible',
+    );
+    await page.evaluate(`(() => {
+      const root=${bubbleHost};
+      root.querySelector('summary').click();
+      [...root.querySelectorAll('.term-chip')].find(el=>el.textContent==='put off').click();
+    })()`);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.phrase-card .hover-translation')`));
+    await page.evaluate(`${bubbleHost}.querySelector('.word-detail-button').click()`);
+    assert.equal(
+      await page.evaluate(`${bubbleHost}.querySelector('.phrase-example').textContent.includes('put something off')`),
+      true,
+    );
+    await page.call('Page.bringToFront');
+    await pressKey(page, 'Escape', 27);
+    await pressKey(page, 'Escape', 27);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.long-content details[open]')`));
+    assert.equal(await page.evaluate(`${bubbleHost}.activeElement.textContent`), 'put off');
+    await page.evaluate(`${bubbleHost}.querySelector('.source-token').click()`);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.word-card .hover-translation')`));
+    await pressKey(page, 'Escape', 27);
+    await page.evaluate(`${bubbleHost}.querySelector('.pin-card').click();document.dispatchEvent(new Event('scroll'))`);
+    assert.equal(await page.evaluate(`!!${bubbleHost}.querySelector('.bubble.long.open')`), true);
+    await pressKey(page, 'Escape', 27);
+    await page.evaluate(`(() => {
+      const text = document.querySelector('#reading-passage').firstChild;
+      const start = text.textContent.indexOf('off');
+      getSelection().setBaseAndExtent(text, start, text, start+3);
+      text.parentElement.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+    })()`);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.selection-trigger.open')`));
+    await page.evaluate(`${bubbleHost}.querySelector('.selection-trigger').click()`);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.expand-selection-toggle')`));
+    await page.evaluate(`${bubbleHost}.querySelector('.expand-selection-toggle').click()`);
+    for (const [action, expected] of [
+      ['phrase', 'put off'],
+      ['sentence', 'They decided to put off the meeting until next week.'],
+      ['undo', 'put off'],
+    ]) {
+      await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('[data-expand="${action}"]:enabled')`));
+      await page.evaluate(`${bubbleHost}.querySelector('[data-expand="${action}"]').click()`);
+      assert.equal(await page.evaluate('getSelection().toString()'), expected);
+    }
+    await pressKey(page, 'Escape', 27);
+    console.log('PASS: Selection expands to a phrase and sentence and Undo restores the original phrase.');
+    await page.evaluate(`document.querySelector('#reading-passage').remove()`);
+    console.log('PASS: Narrow reading, nested phrase and word lookup, focus restoration and pinning.');
+
+    await page.evaluate(`(() => {
       const prompt = document.querySelector("#bubble-fixture");
       getSelection().selectAllChildren(prompt);
       prompt.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
@@ -1609,6 +1677,8 @@ ${startupLog}`,
         `[...${bubbleHost}.querySelectorAll(".word-deck-select option")].some(option => option.value === "Bubble deck")`,
       ),
     );
+    await page.evaluate(`${bubbleHost}.querySelector('.deck-toggle').click()`);
+    assert.equal(await page.evaluate(`${bubbleHost}.querySelector('.word-deck-select').offsetWidth>0`), true);
     assert.equal(await page.evaluate(`${bubbleHost}.querySelector(".word-deck-select").value`), 'Browser deck');
     await page.evaluate(`(() => {
       const select = ${bubbleHost}.querySelector(".word-deck-select");
@@ -1652,6 +1722,52 @@ ${startupLog}`,
     (await words()).some((entry) => entry.word.toLowerCase() === 'exemplary' && entry.deck === 'Bubble deck'),
   );
   console.log('PASS: Shadow DOM word card selects an empty Deck, saves by keyboard offline, and syncs on reconnect.');
+
+  await waitFor(
+    () =>
+      page.evaluate(
+        `[...document.querySelectorAll('mark[data-lingora-highlight]')].some(m=>m.textContent.toLowerCase()==='exemplary')`,
+      ),
+    6000,
+    'saved term highlighted on the page',
+  );
+  const capturedWord = (await words()).find(
+    (entry) => entry.word.toLowerCase() === 'exemplary' && entry.deck === 'Bubble deck',
+  );
+  assert.ok(capturedWord?.id);
+  await studio.call('Page.navigate', { url: `${webOrigin}/learning/vocab?deck=Bubble%20deck` });
+  await waitFor(
+    () =>
+      studio.evaluate(
+        `document.querySelector('.rd-hero-actions button.primary:enabled') && document.body.innerText.toLowerCase().includes('exemplary')`,
+      ),
+    12000,
+    'the synced reading term in its Web Deck',
+  );
+  await studio.evaluate(`document.querySelector('.rd-hero-actions button.primary').click()`);
+  await waitFor(
+    () => studio.evaluate(`!!document.querySelector('.rd-reveal:enabled')`),
+    8000,
+    'the first Web flashcard',
+  );
+  await studio.evaluate(`document.querySelector('.rd-reveal').click()`);
+  await waitFor(
+    () =>
+      studio.evaluate(
+        `!!document.querySelector('.rd-grade-good:enabled') && document.body.innerText.includes('gương mẫu')`,
+      ),
+    8000,
+    'the saved Vietnamese meaning and grade control',
+  );
+  await studio.evaluate(`document.querySelector('.rd-grade-good').click()`);
+  await waitFor(
+    async () => (await words()).some((entry) => entry.id === capturedWord.id && entry.srs.reps === 1),
+    8000,
+    'the first Web grade on the captured term',
+  );
+  console.log(
+    'PASS: A highlighted web selection reaches its Deck, reveals its saved meaning and persists a Web Good grade.',
+  );
 
   // Keep the surface term highlighted even while its Vietnamese entry is temporarily hidden.
   const otherTarget = await fetch(`${webOrigin}/api/words`, {
@@ -2215,10 +2331,18 @@ ${startupLog}`,
   // Keep the target word in view even when the unfiltered first page is full.
   await studio.call('Emulation.clearDeviceMetricsOverride');
   console.log('PASS: Recall shared search and status filter keep the scoped empty state and keyboard order at 320px.');
-  const deckWordCount = () =>
-    studio.evaluate(
-      `Number([...document.querySelectorAll('.rd-side-row')].find(row => row.querySelector('span')?.textContent === 'Total Vocab')?.querySelector('strong')?.textContent)`,
+  // Recall unmounts its sidebar during refresh. Assert the first rendered count, including zero.
+  const deckWordCount = async () => {
+    const text = await waitFor(
+      () =>
+        studio.evaluate(
+          `[...document.querySelectorAll('.rd-side-row')].find(row => row.querySelector('span')?.textContent === 'Total Vocab')?.querySelector('strong')?.textContent`,
+        ),
+      1000,
+      'the Recall sidebar count',
     );
+    return Number(text);
+  };
   const countBeforeDelete = await deckWordCount();
   await studio.evaluate(`document.querySelector(${JSON.stringify(deleteSelector)}).click()`);
   await waitFor(() =>

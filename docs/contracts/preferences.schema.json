@@ -9,6 +9,8 @@
     "enabled": { "type": "boolean" },
     "autoTranslateSelection": { "type": "boolean" },
     "instantWordSelection": { "type": "boolean" },
+    "detectReadingSource": { "type": "boolean" },
+    "readingLevel": { "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
     "savedWordHoverTranslation": { "type": "boolean" },
     "sourceLanguage": { "type": "string", "maxLength": 100 },
     "targetLanguage": { "type": "string", "maxLength": 100 },

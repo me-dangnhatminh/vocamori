@@ -634,7 +634,7 @@ test('a delayed caption save cannot resume after leaving and returning to the sa
   );
 });
 
-test('web selection does not throw when extension context was invalidated', () => {
+function readingHarness() {
   class Element {
     [key: string]: any;
     constructor() {
@@ -648,6 +648,12 @@ test('web selection does not throw when extension context was invalidated', () =
         toggle: (name, force) => (force ? this.classes.add(name) : this.classes.delete(name)),
         contains: (name) => this.classes.has(name),
       };
+    }
+    set className(value) {
+      this.classes = new Set(value.split(/\s+/));
+    }
+    focus() {
+      root.children[0].shadowRoot.activeElement = this;
     }
     append(...children) {
       this.children.push(...children);
@@ -685,7 +691,7 @@ test('web selection does not throw when extension context was invalidated', () =
   paragraph.nodeType = 1;
   paragraph.innerText = 'A selected sentence.';
   const selection = {
-    toString: () => 'selected sentence',
+    toString: () => paragraph.innerText,
     rangeCount: 1,
     anchorNode: { parentElement: new Element() },
     getRangeAt: () => ({
@@ -709,14 +715,19 @@ test('web selection does not throw when extension context was invalidated', () =
     },
   };
   let invalidated = false;
+  let changeSettings;
+  const requests = [];
+  const keyboardTimers = new Map<number, () => void>();
+  let timer = 0;
   const chrome = {
     storage: {
       sync: { get: (defaults, callback) => callback({ ...defaults, autoTranslateSelection: true }) },
-      onChanged: { addListener: () => {} },
+      onChanged: { addListener: (listener) => (changeSettings = listener) },
     },
     runtime: {
       onMessage: { addListener: () => {} },
       sendMessage: (message, callback) => {
+        if (message.type === 'translate-selection') requests.push(message.text);
         if (invalidated) throw new Error('Extension context invalidated.');
         if (message.type === 'get-highlight-words') callback({ words: [] });
       },
@@ -736,14 +747,74 @@ test('web selection does not throw when extension context was invalidated', () =
       observe() {}
     },
     requestAnimationFrame: (callback) => callback(),
-    setTimeout: (callback) => callback(),
+    setTimeout: (callback, delay) => {
+      if (delay !== 300) return callback();
+      keyboardTimers.set(++timer, callback);
+      return timer;
+    },
+    clearTimeout: (id) => keyboardTimers.delete(id),
     innerWidth: 1200,
     innerHeight: 800,
   });
 
-  invalidated = true;
+  const shadow = root.children[0].shadowRoot;
+  const bubble = shadow.children[1];
+  return {
+    bubble,
+    shadow,
+    requests,
+    documentListeners,
+    keyboardTimers,
+    paragraph,
+    settings: (patch) => changeSettings(patch, 'sync'),
+    invalidate: () => (invalidated = true),
+  };
+}
+
+test('web selection waits for the last keyboard change and cancels pending work on Escape or site restriction', () => {
+  const { bubble, documentListeners, requests, settings, keyboardTimers, paragraph } = readingHarness();
+  const key = { key: 'ArrowRight', shiftKey: true };
+  documentListeners.keyup(key);
+  paragraph.innerText = 'A selected sentence with more words.';
+  documentListeners.keyup(key);
+  assert.equal(requests.length, 0);
+  assert.equal(keyboardTimers.size, 1);
+  for (const callback of keyboardTimers.values()) callback();
+  keyboardTimers.clear();
+  assert.deepEqual(requests, [paragraph.innerText]);
+  documentListeners.mouseup();
+  assert.equal(requests.length, 1, 'duplicate selection reuses the open result');
+  documentListeners.keyup(key);
+  documentListeners.keydown({ key: 'Escape' });
+  assert.equal(keyboardTimers.size, 0);
+  assert.equal(bubble.classList.contains('open'), false);
+  documentListeners.keyup(key);
+  settings({ siteMode: { newValue: 'whitelist' } });
+  assert.equal(keyboardTimers.size, 0);
+  documentListeners.mouseup();
+  assert.equal(requests.length, 1);
+});
+
+test('selection shortcut only captures an allowed lookup and rechecks site rules after changes', () => {
+  const { bubble, shadow, documentListeners, requests, settings } = readingHarness();
+  let prevented = 0;
+  const shortcut = { key: 'T', shiftKey: true, altKey: true, preventDefault: () => prevented++ };
+  settings({ autoTranslateSelection: { newValue: false } });
+  documentListeners.keydown(shortcut);
+  assert.equal(prevented, 1);
+  assert.equal(requests.length, 1);
+  assert.equal(shadow.activeElement, bubble);
+  settings({ siteRules: { newValue: { blacklist: ['example.com'], whitelist: [] } } });
+  assert.equal(bubble.classList.contains('open'), false);
+  documentListeners.keydown(shortcut);
+  assert.equal(prevented, 1);
+  assert.equal(requests.length, 1);
+});
+
+test('web selection does not throw when extension context was invalidated', () => {
+  const { bubble, invalidate, documentListeners } = readingHarness();
+  invalidate();
   assert.doesNotThrow(() => documentListeners.mouseup());
-  const bubble = root.children[0].shadowRoot.children[1];
   assert.equal(bubble.children[1].children[1].textContent, 'The extension was updated. Reload this page to continue.');
 });
 
@@ -874,6 +945,7 @@ test('selected word card saves with the heart and toggles known status separatel
   let saveFailure = true;
   let onStorageChanged;
   const playedAudio = [];
+  let stoppedAudio = 0;
   const chrome = {
     storage: {
       sync: {
@@ -894,6 +966,7 @@ test('selected word card saves with the heart and toggles known status separatel
       sendMessage: (message, callback) => {
         messages.push(message);
         if (message.type === 'get-highlight-words') callback({ words: highlightWords });
+        else if (message.type === 'reading-tools') callback?.({ result: null });
         else if (message.type === 'translate-selection')
           callback({
             translation: 'phút',
@@ -944,6 +1017,9 @@ test('selected word card saves with the heart and toggles known status separatel
       declare src: string;
       constructor(src) {
         this.src = src;
+      }
+      pause() {
+        stoppedAudio++;
       }
       play() {
         playedAudio.push(this.src);
@@ -1016,6 +1092,9 @@ test('selected word card saves with the heart and toggles known status separatel
   documentListeners.mouseup({ composedPath: () => [accent, bubble, root.children[0]] });
   assert.equal(bubble.classList.contains('open'), true, 'mouse-up inside the popup should not close it');
   speaker.listeners.click();
+  speaker.listeners.click();
+  assert.equal(stoppedAudio, 1, 'a second press stops instead of queueing');
+  assert.equal(playedAudio.length, 1);
   assert.equal(playedAudio[0], 'https://ssl.gstatic.com/dictionary/static/sounds/minutes--_gb_1.mp3');
 
   known.listeners.click();
@@ -1266,6 +1345,7 @@ test('manual selection mode shows a Lingora button before opening the lookup car
       sendMessage: (message, callback) => {
         messages.push(message);
         if (message.type === 'get-highlight-words') callback({ words: [] });
+        else if (message.type === 'reading-tools') callback?.({ result: null });
         else if (message.type === 'translate-selection')
           callback({
             translation: 'tinh tế',
@@ -1363,6 +1443,9 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   };
   documentListeners.pointerover({ target: mark });
   const hoverCard = shadow.children[2];
+  assert.equal(hoverCard.classList.contains('open'), false, 'hover yields to explicit selection');
+  documentListeners.mousedown({ composedPath: () => [paragraph, document] });
+  documentListeners.pointerover({ target: mark });
   assert.equal(hoverCard.querySelector('.hover-word').textContent, bubble.querySelector('.hover-word').textContent);
   assert.equal(hoverCard.querySelector('.hover-sense'), null);
   assert.equal(hoverCard.querySelector('.query-count').textContent, bubble.querySelector('.query-count').textContent);
@@ -1375,6 +1458,8 @@ test('manual selection mode shows a Lingora button before opening the lookup car
   hoverCard.listeners.pointerleave();
   assert.equal(hoverCard.classList.contains('open'), true, 'detail view stays open after pointer leaves hover card');
   hoverCard.querySelector('.word-back').listeners.click();
+  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  trigger.listeners.click();
 
   const known = bubble.querySelector('.known-status');
   known.listeners.click();
@@ -2022,6 +2107,14 @@ test('web vocabulary can be removed by heart and lookup counts are per word', as
   await send({ type: 'auth-state' }, { url: 'chrome-extension://test/popup.html' });
   for (let i = 0; i < 30 && storage.savedWords.length; i++) await new Promise<void>((resolve) => setImmediate(resolve));
   assert.equal(storage.savedWords.length, 0);
+  await send({
+    type: 'save-word',
+    item: { word: 'run', sourceLanguage: 'en', targetLanguage: 'vi', translation: 'chạy', context: 'I run.' },
+  });
+  const base = { type: 'list-word-deletion-candidates', word: 'ran', sourceLanguage: 'en', targetLanguage: 'vi' };
+  assert.equal((await send(base)).items[0]?.word, 'run');
+  assert.equal((await send({ ...base, sourceLanguage: 'fr' })).items.length, 0);
+  assert.equal((await send({ ...base, targetLanguage: 'ko' })).items.length, 0);
 });
 
 test("web vocabulary heart removes the signed-in user's cloud word", async () => {

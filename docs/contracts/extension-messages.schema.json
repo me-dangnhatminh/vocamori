@@ -5,6 +5,53 @@
   "description": "Machine-readable contract extracted from apps/ext/src/background/index.ts, apps/ext/src/features/*/background.ts, and apps/ext/src/content/web/index.ts.",
   "oneOf": [
     {
+      "title": "ReadingToolsMessage",
+      "type": "object",
+      "required": ["type", "action"],
+      "properties": {
+        "type": { "const": "reading-tools" },
+        "action": {
+          "enum": [
+            "history",
+            "load",
+            "record",
+            "enable",
+            "disable",
+            "clear",
+            "clear-notes",
+            "offline",
+            "sense",
+            "example"
+          ]
+        },
+        "expectedOwnerId": { "type": ["string", "null"] },
+        "item": {
+          "type": "object",
+          "required": ["word", "sourceLanguage", "targetLanguage"],
+          "properties": {
+            "word": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "translation": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "sourceLanguage": { "type": "string" },
+            "targetLanguage": { "type": "string" },
+            "context": { "type": "string" },
+            "lemma": { "type": "string" },
+            "partOfSpeech": { "type": "string" },
+            "saved": { "type": "boolean" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "enum": ["offline", "record", "sense", "example"] } } },
+          "then": { "required": ["item"] }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["record", "sense", "example"] } } },
+          "then": { "properties": { "item": { "required": ["translation"] } } }
+        }
+      ]
+    },
+    {
       "title": "OpenCaptionWordMessage",
       "type": "object",
       "required": ["type", "word", "rect"],
@@ -244,6 +291,7 @@
       "required": ["type", "word"],
       "properties": {
         "type": { "const": "list-word-deletion-candidates" },
+        "sourceLanguage": { "type": "string" },
         "word": { "type": "string", "minLength": 1, "maxLength": 100 },
         "targetLanguage": { "type": "string" }
       }

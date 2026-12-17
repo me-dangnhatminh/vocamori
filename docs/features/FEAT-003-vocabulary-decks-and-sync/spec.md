@@ -169,6 +169,9 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-28`** Given an empty Web Deck, when a learner selects Add first word from the library or Deck detail, the word editor opens for that Deck. Saving uses the selected Deck even when the default save destination differs.
 - **`AC-003-29`** Given eligible words, the Side Panel shelf displays the selected Deck’s practice count or a resume action. Selecting a different Deck resets the practice session. The shelf shows the saved meaning, review stage and due badge when applicable. At 320 px the navigation appears above the words. Popup search includes matches beyond the first 50 visible words and Load more appends the next batch.
 
+- **`AC-003-30`** Saving a phrase from the web card retains its surface text, phrase identity and chosen Deck. It follows word sync, deletion and review rules. Grades made before a remote ID exists remain local.
+- **`AC-003-31`** Saved form matching uses the source and target pair, the existing server form index and conservative local forms. Show the candidate when the surface differs or several identities match before moving or deleting. Additional meanings and examples are local notes and do not replace the Deck identity, grades or sync queue.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `/api/words`, `/api/words/{id}`, `/api/decks`, `/api/sentences`, `/api/sentences/{id}` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).

@@ -1,3 +1,4 @@
+import readingStyles from './reading.css?inline';
 import tokens from '@lingora/ui/tokens.css?inline';
 
 const darkBubbleTokens = `
@@ -44,24 +45,7 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .selection-trigger{position:fixed;display:none;place-items:center;pointer-events:auto;width:34px;height:34px;padding:4px;border:1px solid var(--color-border-default);border-radius:10px;background:var(--color-bg-surface);box-shadow:0 3px 12px rgb(0 0 0 / 14%);cursor:pointer;z-index:1}
 .selection-trigger.open{display:grid}
 .selection-trigger img{display:block;width:25px;height:25px;object-fit:contain}
-.bubble.long{box-sizing:border-box;width:min(680px,calc(100vw - 24px));max-height:min(560px,80vh);padding:0;background:var(--color-bg-surface);border-color:var(--color-border-default);border-radius:20px;box-shadow:0 12px 34px rgb(0 0 0 / 14%);font:15px/1.6 var(--font-fallback)}
-.long-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--color-bg-subtle);border-bottom:1px solid var(--color-border-subtle)}
-.long-brand{display:flex;align-items:center;gap:8px;flex:1;padding:0;border:0;background:transparent;color:var(--color-text-secondary);font:600 15px var(--font-fallback);text-align:left;cursor:pointer}
-.long-mark{display:block;width:24px;height:24px;object-fit:contain;flex:none}
-.long-tools{display:flex;align-items:center;gap:6px}
-.long-tool{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--color-text-muted);font-size:16px;cursor:pointer}
-.long-tool:hover{background:var(--color-bg-hover)}
-.long-tabs{display:flex;gap:6px;padding:8px 20px 0;background:var(--color-bg-subtle);border-bottom:1px solid var(--color-border-subtle)}
-.long-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--color-text-muted);padding:6px 10px;font:600 12px var(--font-fallback);cursor:pointer}
-.long-tab.active{color:var(--color-accent);border-bottom-color:var(--color-accent)}
-.long-content{padding:14px 22px 20px}
-.long-source{margin:0 0 10px;color:var(--color-text-secondary);font-size:15px;line-height:1.65;overflow-wrap:anywhere}
-.long-translation{margin:0;color:var(--color-text-primary);font-size:16.5px;font-weight:650;line-height:1.65;overflow-wrap:anywhere}
-.long-status{margin:0;color:var(--color-text-muted);font-size:13px}
-.long-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--color-border-subtle);font-size:11.5px;color:var(--color-text-muted)}
 .engine-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--radius-pill);background:var(--color-accent-soft);color:var(--color-accent);font-weight:700;font-size:11px;text-transform:uppercase}
-.analysis-box{margin-top:12px;padding:12px;border-radius:12px;background:var(--color-bg-raised);border:1px solid var(--color-border-subtle)}
-.analysis-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:12px;font-weight:700;color:var(--color-text-secondary)}
 .term-chips{display:flex;flex-wrap:wrap;gap:6px}
 .term-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;border:1px solid var(--color-accent-border);background:var(--color-bg-surface);color:var(--color-text-primary);font-size:12px;cursor:pointer}
 .term-chip:hover{border-color:var(--color-accent);background:var(--color-accent-soft)}
@@ -106,31 +90,12 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .bubble .long-head,.bubble .head,.bubble .hover-header{cursor:grab;touch-action:none;user-select:none}
 .bubble .long-head:active,.bubble .head:active,.bubble .hover-header:active{cursor:grabbing}
 .bubble button{cursor:pointer}
-.long-brand{cursor:grab}
-.drag-hint{color:var(--color-text-muted);font:11px Arial,sans-serif;white-space:nowrap}
-@media(max-width:480px){.drag-hint{display:none}
-.long-head{flex-wrap:wrap;row-gap:6px}
-.long-tools{flex-wrap:wrap;max-width:100%;margin-inline-start:auto}
-}
-.translate-logo{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--color-accent-border);border-radius:10px;background:var(--color-accent-soft);color:var(--color-accent);font:650 12px var(--font-fallback);transition:background .16s,border-color .16s,transform .16s}
-.translate-logo:hover{border-color:var(--color-accent-border);background:var(--color-accent-soft)}
-.translate-logo:active{transform:scale(.97)}
-.translate-logo:focus-visible,.long-tool:focus-visible,.sentence-save:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-.translate-logo svg,.long-tool svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.long-tool{width:32px;height:32px}
-.long-tool.sentence-save.active{color:var(--color-danger)}
-.long-tool.sentence-save.active svg{fill:currentColor}
-.long-tool:disabled{opacity:.45;cursor:default}
 .selection-trigger{width:36px;height:36px;padding:4px;border-color:var(--color-accent-border);border-radius:11px;background:var(--color-accent-soft);color:var(--color-accent);transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
 .selection-trigger:hover{border-color:var(--color-accent-border);background:var(--color-accent-soft);box-shadow:0 5px 15px rgb(101 64 208 / 22%);transform:translateY(-1px)}
 .selection-trigger img{display:block;width:25px;height:25px;object-fit:contain;border-radius:6px}
-.long-tool.translate-tool{width:36px;height:36px;padding:5px;border:1px solid var(--color-accent-border);border-radius:10px;background:var(--color-accent-soft);color:var(--color-accent);transition:background .16s,border-color .16s,box-shadow .16s,transform .16s}
-.long-tool.translate-tool:hover{border-color:var(--color-accent-border);background:var(--color-accent-soft);box-shadow:0 3px 9px rgb(101 64 208 / 16%);transform:translateY(-1px)}
-.long-tool.translate-tool img{display:block;width:24px;height:24px;object-fit:contain;border-radius:6px}
-.long-tool.translate-tool:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-.hover-tip.word-card,.bubble.word-card{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:min(440px,78vh);padding:18px 20px 16px;border:1px solid var(--color-border-default);border-radius:19px;background:var(--color-bg-surface);box-shadow:0 12px 34px rgb(0 0 0 / 16%);font:14px/1.5 var(--font-fallback)}
+.hover-tip.word-card,.bubble.word-card{box-sizing:border-box;width:min(352px,calc(100vw - 24px));max-height:min(440px,78vh,var(--available-height,100vh));padding:13px 16px 11px;border:1px solid var(--color-border-default);border-radius:19px;background:var(--color-bg-surface);box-shadow:0 12px 34px rgb(0 0 0 / 16%);font:14px/1.5 var(--font-fallback)}
 .word-card .hover-header{min-height:32px;gap:8px;flex-wrap:wrap}
-.word-card .hover-word{flex:1 1 100px;min-width:0;color:var(--color-text-primary);font-size:25px;font-weight:650;line-height:1.2;letter-spacing:-.035em}
+.word-card .hover-word{flex:1 1 64px;min-width:0;color:var(--color-text-primary);font-size:22px;font-weight:650;line-height:1.2;letter-spacing:-.035em}
 .word-card .hover-actions{flex:none;gap:4px}
 .word-card .word-move-status,.word-card .word-save-status{font-size:12px;color:var(--color-text-muted);overflow-wrap:anywhere}
 .word-save-status:empty{display:none}
@@ -149,7 +114,7 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .word-card button:focus-visible,.word-card summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 .word-card svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .word-card .saved-word-button.active svg{fill:currentColor}
-.word-card .pronunciation{gap:7px;margin:6px 0 16px;color:var(--color-text-muted);font-size:12px}
+.word-card .pronunciation{gap:7px;margin:0 0 9px;color:var(--color-text-muted);font-size:12px}
 .word-card .pronunciation button{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:7px;color:var(--color-text-muted)}
 .word-card .pronunciation button:hover{background:var(--color-bg-hover);color:var(--color-text-secondary)}
 .word-card .pronunciation svg{width:17px;height:17px}
@@ -168,7 +133,7 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .word-card .hover-definition{color:var(--color-text-secondary);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .word-card .hover-source{display:block;margin:3px 0 0;color:var(--color-text-muted);font-size:10px}
 .word-card .word-context{margin:11px 0 0;padding-top:10px;border-top:1px solid var(--color-border-subtle);color:var(--color-text-muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
-.word-card .lookup-footer{min-height:24px;margin-top:13px;padding-top:11px;border-top:1px solid var(--color-border-subtle)}
+.word-card .lookup-footer{min-height:24px;margin-top:9px;padding-top:7px;border-top:1px solid var(--color-border-subtle)}
 .word-card .query-count{min-height:23px;padding:2px 8px;border-radius:12px;background:var(--color-accent-soft);color:var(--color-accent);font-size:11px}
 .word-card .word-retry{padding:3px 6px;border-radius:6px;color:var(--color-accent)}
 .word-card .word-retry:hover{background:var(--color-accent-soft)}
@@ -180,7 +145,7 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .word-card .word-detail-button{display:inline-flex;align-items:center;gap:4px;padding:4px 5px;border:0;border-radius:7px;background:transparent;color:var(--color-accent);font:600 12px var(--font-fallback);cursor:pointer}
 .word-card .word-detail-button:hover{background:var(--color-accent-soft)}
 .word-card .word-detail-button svg{width:14px;height:14px}
-.hover-tip.word-card.word-detail-open,.bubble.word-card.word-detail-open{width:min(500px,calc(100vw - 24px));max-height:min(600px,85vh);padding:20px 24px}
+.hover-tip.word-card.word-detail-open,.bubble.word-card.word-detail-open{width:min(500px,calc(100vw - 24px));max-height:min(600px,85vh,var(--available-height,100vh));padding:20px 24px}
 .word-card.word-detail-open .hover-header{position:sticky;top:-20px;z-index:1;margin:-20px -24px 0;padding:14px 20px;background:var(--color-bg-surface);border-bottom:1px solid var(--color-border-subtle)}
 .word-card.word-detail-open .hover-word{font-size:14px;font-weight:650;letter-spacing:0}
 .word-card .word-back{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--color-text-muted);cursor:pointer}
@@ -201,4 +166,5 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 @media(max-width:380px){.hover-tip.word-card.word-detail-open,.bubble.word-card.word-detail-open{padding:16px}
 .word-card.word-detail-open .hover-header{top:-16px;margin:-16px -16px 0;padding:12px}
 }
-`;
+
+${readingStyles}`;

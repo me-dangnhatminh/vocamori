@@ -36,7 +36,7 @@ Shared normalizes legacy or malformed stored values for reads and validates whol
 
 Provides:
 
-1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes 26 whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`). Per-Deck Recall settings are stored on Web and the server, rather than Chrome sync storage.
+1. **Cross-Platform User Preferences Validation & Synchronization**: Validates and sanitizes the whitelisted preference keys (`sanitizePreferenceSettings` in `@lingora/shared/preferences`), migrates legacy `book`/`desk` keys, and synchronizes settings across `chrome.storage.sync`, `window.localStorage`, and `public.user_preferences` (`GET / PATCH /api/preferences`). Per-Deck Recall settings are stored on Web and the server, rather than Chrome sync storage.
 2. **Learning Center Overview Dashboard (`/home`)**: Displays real-time account progress metrics and recent activity (`GET /api/learning/overview` → `public.learning_overview()` RPC).
 
 ## 3. Goal
@@ -65,17 +65,20 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 
 ## 8. Functional Requirements
 
-- **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the 26 allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
+- **`REQ-021`**: Validate, sanitize (`sanitizePreferenceSettings`), merge, and sync the allowed preference keys via `GET / PATCH /api/preferences`, automatically migrating legacy `vocabularyBooks`/`vocabularyDesks` and `activeBook`/`activeDesk` keys.
 - **`REQ-022`**: Compute and display `wordCount`, `sentenceCount`, `deckCount`, `dueCount`, `newCount`, `masteredCount`, `reviewsLast7Days`, and the 12 most recent activities (`word`, `sentence`, `review`) at `/home` via `GET /api/learning/overview`.
 - **`REQ-024`** applies the [interface language preference](../../product/requirements.md#preferences-and-progress) to localized controls. See Known Gaps for remaining coverage.
 - When no preference is stored, selection auto-translation defaults to `false` and the highlight style defaults to `text-color`. Existing stored choices remain in effect.
 
 ## 9. Business Rules
 
+Manual is the default when `autoTranslateSelection` is false. With automatic lookup enabled, `instantWordSelection` defaults to false for existing users (phrases and passages only). True includes individual words. The Popup writes both flags in one patch.
+
 The existing `activeDeck` preference is also changed by lookup Deck pickers. Web refreshes it on focus and asks the linked Extension to sync it after a successful Web update; Extension changes use the existing owner-scoped preference queue.
 
-- **26 Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
-  - Booleans: `enabled`, `autoTranslateSelection`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
+- **Whitelisted Preference Keys (`packages/shared/src/preferences/index.ts`)**:
+  - `readingLevel` accepts A1, A2, B1, B2, C1 or C2 for explanation depth.
+  - Booleans: `enabled`, `autoTranslateSelection`, `instantWordSelection`, `detectReadingSource`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.
   - Strict Enums:
     - `subtitleSpeed`: `0.5 | 0.75 | 1.0 | 1.25 | 1.5`
@@ -139,6 +142,9 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-10`** Given the Extension Side Panel at 320 px in English or Vietnamese, when the learner opens Engines & Subtitles, the available labels and the current saved subtitle mode fit inside their controls.
 
 - **`AC-007-11`** Given a loaded overview, when Home opens, it offers all-due review if words are due, lesson selection if other words are saved and a video if the vocabulary is empty. While loading or after a failure, lesson selection remains available. [Practice paths](../../../apps/web/src/features/learning-center/PracticePaths.tsx) on Home and Learning include saved sentences, vocabulary and video lessons.
+
+- **`AC-007-12`** A previous automatic phrase setting retains manual single-word lookup until the learner chooses automatic lookup for all text.
+- **`AC-007-13`** The popup can set `readingLevel` (A1 through C2, initially B1) and `detectReadingSource` (initially off). Both use the validated preference patch. The local reading history switch is an account-scoped storage control and never synchronizes.
 
 ## 15. Related API/Data Contracts
 

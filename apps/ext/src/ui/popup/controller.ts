@@ -1,3 +1,4 @@
+import { mountReadingHistory } from './reading-history';
 import { mountPopupTabs } from './tabs';
 import { renderSavedWordDetails } from './saved';
 import { speakPronunciation } from '../../features/dictionary/pronunciation';
@@ -129,6 +130,23 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   }
 
   mountPopupTabs(document, eventOptions);
+  const readingLevel = qs<HTMLSelectElement>('#reading-level');
+  const detectReadingSource = qs('#detect-reading-source');
+  const refreshReading = mountReadingHistory(
+    qs<HTMLDetailsElement>('#reading-history'),
+    () => uiLanguage,
+    popupEvents.signal,
+  );
+  readingLevel.addEventListener(
+    'change',
+    () => void savePreference({ readingLevel: readingLevel.value }),
+    eventOptions,
+  );
+  detectReadingSource.addEventListener(
+    'change',
+    () => void savePreference({ detectReadingSource: detectReadingSource.checked }),
+    eventOptions,
+  );
   shelfStartLookup.addEventListener(
     'click',
     () => {
@@ -183,6 +201,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
 
   function renderLanguage(nextLanguage: UiLanguage) {
     uiLanguage = nextLanguage;
+    refreshReading();
     undoNotices.refreshLabels();
     interfaceLanguage.value = nextLanguage;
     localize(nextLanguage);
@@ -244,6 +263,8 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     if (popupEvents.signal.aborted) return;
     accent = settings.pronunciationAccent;
     enabled.checked = settings.enabled;
+    readingLevel.value = settings.readingLevel;
+    detectReadingSource.checked = settings.detectReadingSource;
     autoSelection = settings.autoTranslateSelection;
     instantWords = settings.instantWordSelection;
     renderSelectionMode();
@@ -261,7 +282,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     () => {
       autoSelection = selectionMode.value !== 'manual';
       instantWords = selectionMode.value === 'instant';
-      void savePreference({autoTranslateSelection: autoSelection, instantWordSelection: instantWords});
+      void savePreference({ autoTranslateSelection: autoSelection, instantWordSelection: instantWords });
     },
     eventOptions,
   );
@@ -666,6 +687,8 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
       const settings = changedPreferences(changes);
       if (settings.pronunciationAccent) accent = settings.pronunciationAccent;
       if (settings.uiLanguage) renderLanguage(settings.uiLanguage);
+      if (settings.readingLevel) readingLevel.value = settings.readingLevel;
+      if (settings.detectReadingSource !== undefined) detectReadingSource.checked = settings.detectReadingSource;
       if (settings.enabled !== undefined) enabled.checked = settings.enabled;
       if (settings.autoTranslateSelection !== undefined || settings.instantWordSelection !== undefined) {
         autoSelection = settings.autoTranslateSelection ?? autoSelection;
@@ -692,7 +715,10 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
       const { oldValue, newValue } = changes.session;
       const previousOwner = isRecord(oldValue) ? oldValue.userId : undefined;
       const nextOwner = isRecord(newValue) ? newValue.userId : undefined;
-      if (previousOwner !== nextOwner) resetLookup();
+      if (previousOwner !== nextOwner) {
+        resetLookup();
+        refreshReading();
+      }
       const revision = ++accountRevision;
       wordsRevision++;
       wordsLoaded = false;

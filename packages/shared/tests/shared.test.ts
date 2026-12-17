@@ -699,3 +699,98 @@ test('a phrase is one searchable lexical identity and one recall prompt', () => 
     'recall',
   ]);
 });
+
+test('selection boundaries preserve sentences and remove incidental punctuation only for vocabulary', () => {
+  assert.equal(shared.readingSurface(' “put off,”  '), 'put off');
+  assert.equal(shared.readingSurface(' “Time flies!” '), '“Time flies!”');
+  assert.equal(shared.classifySelection('Time flies'), 'sentence');
+  for (const full of ['今日はいい天気です。', '今日はいい天気です', '明天见！']) {
+    assert.equal(shared.classifySelection(full), 'sentence', full);
+    assert.equal(shared.selectedWordToken(full), null);
+  }
+  assert.equal(shared.classifySelection('東京', 'ja'), 'word');
+  assert.equal(shared.readingSurface('thành'.normalize('NFD'), 'vi'), 'thành');
+  assert.equal(shared.readingSurface('put off the meeting.'), 'put off the meeting.');
+});
+
+test('phrase matches include separated particles and bound the gap to an object', () => {
+  assert.equal(shared.phraseGuide('put it off,', 'vi').meaning, 'trì hoãn');
+  assert.equal(shared.phraseGuide('looked the word up').lemma, 'look up');
+  assert.equal(shared.contextualPhrase('word', 'I looked the word up.'), undefined);
+  assert.equal(shared.contextualPhrase('up', 'I looked the word up.'), 'looked the word up');
+  assert.equal(shared.phraseGuide('put the dog and ran off'), undefined);
+  assert.equal(shared.phraseGuide('look, it up'), undefined);
+  assert.deepEqual(shared.phrasesInContext('She put it off and looked the word up.'), [
+    'put it off',
+    'looked the word up',
+  ]);
+  assert.equal(shared.phraseGuide('take off', 'vi', 'en', 'Please take off your coat.').meaning, 'cởi, tháo ra');
+  assert.equal(shared.phraseGuide('took off', 'vi', 'en', 'The plane took off.').meaning, 'cất cánh');
+  assert.equal(shared.phraseGuide('took her coat off', 'vi').meaning, 'cởi, tháo ra');
+  assert.deepEqual(shared.readingInsight('decision', 'She made a difficult decision yesterday.').suggestions, [
+    'make a decision',
+    'a difficult decision',
+  ]);
+});
+
+test('context evidence ranks a single supported meaning and leaves ambiguous occurrences undecided', () => {
+  for (const [word, context, meaning] of [
+    ['run', 'I run every morning.', 'chạy bộ'],
+    ['runs', 'She runs a company.', 'điều hành'],
+    ['running', 'The program is running.', 'hoạt động'],
+    ['ran', 'We ran out of money.', 'dùng hết, cạn'],
+    ['bank', 'Sit on the river bank.', 'bờ sông'],
+    ['bank', 'Open a bank account.', 'ngân hàng'],
+    ['reluctant', 'She was reluctant to speak.', 'miễn cưỡng, ngần ngại'],
+    ['charge', 'Please charge your phone.', 'sạc điện'],
+  ]) {
+    const result = shared.readingInsight(word, context, 'en', 'vi');
+    assert.equal(result.meaning, meaning);
+    assert.ok(result.rationale && result.examples[0].translation && result.structures[0].pattern);
+    assert.ok(!result.alternatives.includes(meaning));
+  }
+  for (const sentence of [
+    'The bank is near the river bank.',
+    'Bank holiday.',
+    'He opened a bank account and walked to the bank.',
+  ]) {
+    assert.equal(shared.readingInsight('bank', sentence).meaning, undefined);
+  }
+  assert.equal(shared.readingInsight('run', 'I run every morning.', 'vi').partOfSpeech, undefined);
+  assert.equal(shared.readingInsight('running', 'The app is running.').lemma, 'run');
+  assert.ok(shared.readingInsight('run', 'run').alternatives.includes('manage'));
+  assert.deepEqual(shared.readingForms('Running'), ['running', 'run', 'ran', 'runs']);
+  assert.deepEqual(shared.readingForms('Running', 'vi'), ['running']);
+  assert.ok(shared.readingForms('put it off').includes('put off'));
+  assert.deepEqual(shared.readingForms('unknowns'), ['unknowns']);
+});
+
+test('reading language hints keep ambiguous words undecided and adapt grammar depth', () => {
+  for (const [text, expected] of [
+    ['Xin chào', 'vi'],
+    ['I run every morning.', 'en'],
+    ['こんにちは', 'ja'],
+    ['你好', 'zh'],
+    ['감사합니다', 'ko'],
+    ['bank', undefined],
+    ['123', undefined],
+  ]) {
+    assert.equal(shared.detectReadingLanguage(text), expected);
+  }
+  const grammar = (level: string) =>
+    shared.readingInsight('The engine is running.', '', 'en', 'vi', level).structures[0];
+  assert.equal(grammar('A1').pattern, grammar('C2').pattern);
+  assert.notEqual(grammar('A1').explanation, grammar('B1').explanation);
+  assert.notEqual(grammar('C2').explanation, grammar('B1').explanation);
+  assert.equal(shared.readingInsight('Had I known, I would have called.', '', 'en', 'en', 'C2').level, 'C1');
+});
+
+test('reading settings validate boolean and CEFR level as one patch', async () => {
+  const { sanitizePreferenceSettings, resolvePreferences } = await import('../src/preferences/index.ts');
+  const settings = { readingLevel: 'C1', detectReadingSource: true };
+  assert.deepEqual(sanitizePreferenceSettings(settings), settings);
+  assert.equal(sanitizePreferenceSettings({ ...settings, readingLevel: 'C4' }), null);
+  assert.equal(sanitizePreferenceSettings({ ...settings, detectReadingSource: 'yes' }), null);
+  assert.equal(resolvePreferences({ readingLevel: 0 }).readingLevel, 'B1');
+  assert.equal(resolvePreferences({}).detectReadingSource, false);
+});

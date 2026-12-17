@@ -134,11 +134,11 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
           </label>{' '}
           <label className="switch-row" htmlFor="auto-translate-selection">
             <span className="row-icon icon-purple" aria-hidden="true">
-              {'文A'}
+              <span data-lucide="bookOpen"></span>
             </span>{' '}
             <span className="switch-copy">
               <strong>{'Translate selections'}</strong>
-              <small>{'Select text and press Alt + Shift + T'}</small>
+              <small>{'Press Alt + Shift + T'}</small>
             </span>
             <select id="auto-translate-selection">
               <option value="manual">{'Manual'}</option>
@@ -157,6 +157,26 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
           </label>
         </section>
         <div className="settings-list card-surface">
+          <details className="reading-settings">
+            <summary>{'Reading assistance'}</summary>
+            <label className="switch-row" htmlFor="detect-reading-source">
+              <span className="switch-copy">
+                <strong>{'Detect reading language'}</strong>
+                <small>{'Uses the selected pair when unsure'}</small>
+              </span>
+              <input id="detect-reading-source" type="checkbox" role="switch" />
+            </label>
+            <label className="language-row" htmlFor="reading-level">
+              <span>{'Explanation level'}</span>
+              <select id="reading-level">
+                {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </details>
           <details className="engine-settings">
             <summary>
               <span className="row-icon icon-teal" aria-hidden="true">
@@ -293,6 +313,9 @@ export function PopupMarkup({ lookupResult }: { lookupResult?: ReactNode }) {
             <strong id="saved-title">{'Saved words'}</strong>
           </div>
         </div>
+        <details id="reading-history" className="card-surface">
+          <summary>{'Reading notes and history'}</summary>
+        </details>
         <input id="word-search" type="search" placeholder="Search saved words…" aria-label="Find a saved word" />
         <p id="shelf-status" className="feedback" role="status"></p>
         <button id="retry-shelf" className="btn-secondary" type="button" hidden={true}>

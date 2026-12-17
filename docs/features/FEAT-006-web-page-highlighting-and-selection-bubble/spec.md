@@ -33,7 +33,7 @@ The HTTP(S) entrypoint delegates to `content/web/`. Page scans and the native ca
 
 ## 2. Feature Overview
 
-Injected into `http://*/*` and `https://*/*` top-level frames (`apps/ext/entrypoints/web.content.ts` → `apps/ext/src/content/web/index.ts`), this feature scans DOM text nodes to highlight the learner's saved vocabulary (`<mark data-lingora-highlight="true">`) and optional suggested English words (`<mark data-lingora-new-word="true">`), renders an instant hover card over highlighted words, and displays a draggable Shadow DOM lookup card (Word Card or Long Sentence Analysis Card) when the learner selects text on a webpage.
+Injected into `http://*/*` and `https://*/*` top-level frames (`apps/ext/entrypoints/web.content.ts` → `apps/ext/src/content/web/index.ts`), this feature scans DOM text nodes to highlight the learner's saved vocabulary (`<mark data-lingora-highlight="true">`) and optional suggested English words (`<mark data-lingora-new-word="true">`), renders an instant hover card over highlighted words, and displays a draggable Shadow DOM lookup card (word, phrase or passage) when the learner selects text on a webpage.
 
 ## 3. Goal
 
@@ -47,7 +47,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - DOM text-node scanning, `<mark>` injection, and `MutationObserver` incremental highlighting (`apps/ext/src/content/web/index.ts`).
 - 6 highlight styles (`annotation`, `color`, `opacity`, `underline`, `bold`, `text-color`) and custom hex color in `apps/ext/src/features/highlighting/highlight.css`.
-- Shadow DOM selection trigger button, Word Card (compact + expanded Detail view), Hover Tip Card, and Long Sentence Card (`web.ts`, `web-bubble-styles.ts`, `web-bubble-helpers.ts`, `drag-card.ts`).
+- Shadow DOM selection trigger button, word and phrase cards, hover tips and passage cards (`web.ts`, `web-bubble-styles.ts`, `web-bubble-helpers.ts`, `drag-card.ts`).
 - Shared styles in the bubble's Shadow DOM supply the theme colors and control styling while the content script owns the existing DOM and interactions.
 - Per-word lookup frequency counter (`record-word-lookup`, `get-word-lookup-count` in `apps/ext/src/features/vocabulary/background.ts`).
 - Page vocabulary detection (`get-page-vocabulary` message used by the Side Panel `On page` scope).
@@ -65,16 +65,14 @@ Turn normal web reading into an interactive vocabulary-building experience where
 ## 8. Functional Requirements
 
 - **`REQ-019`**: Highlight saved vocabulary terms (`data-lingora-highlight`) and optional 8+ letter English candidate words (`data-lingora-new-word`) across DOM text nodes on allowed domains using the user's configured `highlightStyle` and `highlightColor`.
-- **`REQ-020`**: Provide Shadow DOM hover translation cards for highlighted words, manual/auto selection translation bubbles (Word Card vs. Long Sentence Card with CEFR & key-term chips), heart/known toggles, US/UK audio playback, and per-word lookup counters.
+- **`REQ-020`** covers manual, smart and instant selection lookup, hover, contextual suggestions, saving, listening and passage navigation. See [reading on the web](../../product/requirements.md#reading-on-the-web).
 - **`REQ-026` / `REQ-029`**: Word cards expose the active Deck and stage a five-second Undo when a saved word is removed.
 
 ## 9. Business Rules
 
 - **`BR-SITE-001`** applies the [domain matching rule](../../product/requirements.md#captions-and-site-access) through `siteAllowed` before running page tools.
-- **Selection Auto-Translate Rule (`web.ts:435`, `PopupMarkup.tsx:86`)**:
-  - Single-word selections (`selectedWordToken(text) !== null`) **always** show the small floating Lingora icon trigger button (`showSelectionTrigger`) first rather than opening the popup card immediately.
-  - Multi-word phrase/sentence selections open the Long Sentence Card immediately when `autoTranslateSelection === true`, or show the floating trigger button when `autoTranslateSelection === false`.
-  - With no saved setting, `autoTranslateSelection` is `false` and the default highlighting style is `text-color`.
+- **Selection translation.** [The preference pair](../FEAT-007-user-preferences-and-learning-overview/spec.md#9-business-rules) defaults to manual. Smart offers a button for individual words and opens phrases and passages directly. Instant also opens words. Alt+Shift+T explicitly looks up a selection. Key navigation settles for 300 ms. Selection lookup stays inactive until settings load. Site changes dismiss cards and clear pending actions. The website setting includes caption word cards, independently of video caption playback.
+  - The shared classifier recognizes a single letter-based token, short contiguous phrases up to six words, and passages. A clause indicator, sentence punctuation or more than 100 characters takes the passage path for multiword selections. Phrase matching uses a finite set of English and Vietnamese expressions and inflections. A phrase guide provides one usage example. Unknown short phrases still support translation, speech and Deck saving.
   - The word card groups its save control with the destination Deck picker. A saved word's picker displays its saved Deck when all matching entries share one, or indicates multiple Decks otherwise. When a surface word matches multiple saved entries, the learner chooses the specific entry to move; the request is scoped to the current owner. An open move picker is dismissed before a delete picker opens, and vice versa.
   - The sentence card toolbar provides save and copy controls; copy reports success or failure through a live status message.
 - **Ignored DOM elements.** Candidate discovery and highlighting share an exclusion for links, interactive form controls, scripts and styles, `code` and `pre`, page-owned marks, and editable regions. The editor check covers empty and `plaintext-only` attributes and inherited editing. When a region becomes editable, Lingora removes its own marks from that region and can highlight the text again when editing is disabled. Selection lookup skips editor selections. Learners can still select readable text inside links and code.
@@ -92,10 +90,16 @@ Turn normal web reading into an interactive vocabulary-building experience where
    - Each scan reuses its regular expression match buffer and clones a prepared highlight with the chosen style. A match covering a full text node can replace it with the highlight directly. Partial or multiple matches use a fragment to keep the surrounding text together.
    - A `MutationObserver` batches added/changed DOM nodes via `requestAnimationFrame` and highlights them incrementally.
 2. **Word Card & Hover Tip Flow**:
-   - Hovering `<mark data-lingora-highlight>` (when `savedWordHoverTranslation === true`) opens `hoverTip` (`renderWordCard`), checking `hoverCache` (max 300 entries) before sending `translate-selection`.
+   - After 300 ms on a saved highlight with no open selection, the reader first tries a unique, owner-scoped cached translation. A miss uses an independent lookup channel in the [translation worker](../FEAT-002-multi-engine-translation-and-dictionary/spec.md#14-acceptance-criteria).
    - Clicking a `<mark>` or clicking the selection trigger button on a single word opens `bubble` as a draggable Word Card (`makeDraggableCard`), increments the lookup counter (`record-word-lookup`), allows toggling Known (`☑`/`☐`) or Saved (`♥`), switching `US`/`UK` pronunciation, and expanding `"Chi tiết"` (`detail = true`) to view morphology, Free Dictionary definitions, examples, and page context.
-3. **Long Sentence Card Flow**:
-   - Selecting a phrase/sentence (`usesSentenceCard(text) === true`) opens `bubble.long`, sends `translate-selection` (`<= 2,000` chars), renders the translation, engine badge, CEFR level, clickable `"Key Vocabulary (Click to save)"` chips (`analyzeSourceText`), and a `"Save sentence"` button (`save-selection-sentence`).
+3. **Passage flow**
+   - A passage offers speech, copy, sentence save and pinning. Expand vocabulary or translation details as needed. The length-based English level is an estimate. Grammar notes use selected patterns. Comparison sends text to multiple services only on explicit request.
+   - Source words support arrow navigation. Opening a word or recommended phrase preserves passage state. Back or Escape restores the originating term, expanded sections and scroll. Pinning keeps the selection card visible when the page scrolls. Outside clicks dismiss it.
+
+4. **Adjust and study**
+   - Expand a captured selection inside one visible, unchanged prose block by adjacent word, recognized phrase, sentence or paragraph. Undo restores the preceding span. An editor, hidden text, changed DOM or a block over 16,384 UTF-16 units can disable expansion. The [selection limit](../../product/requirements.md#product-constraints) still applies.
+   - For supported contexts the local explanation distinguishes the suggested sense from provider output. The learner can choose the meaning used on a new save. The reading level controls three depths of explanation grouped by A, B and C. Local language detection is off by default and falls back to the configured pair.
+   - The detail card or passage exposes notes and a quick review of up to five recent terms from the same article and language pair. This exercise is independent of scheduled Deck grades. Local history defaults off. Keep up to 50 recent items per account and up to 100 explicitly added notes separately. Use origin plus path without query or fragment, and up to 400 context characters. The Popup provides separate deletion controls. Private tabs cannot use the article history service.
 
 ## 11. Alternative Flows
 
@@ -107,13 +111,13 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 13. Error Handling
 
-- Selection `> 2,000` chars: Ignored by `lookupSelection()` or rejected by background with `"Select up to 2,000 characters and check the language settings."`
+- Selections over 2,000 normalized characters show a local limit notice without sending a request.
 - Translation failure in card: Displays error message with a `"↻ Try again"` button (`word-retry`).
 
 ## 14. Acceptance Criteria
 
 - **`AC-006-01` (`observed`)**: **Given** saved terms `["minutes", "C++", "猫", "勉強"]` on an allowed webpage, **When** `highlightTree` and `wordsOnPage` scan the page text, **Then** exact Unicode tokens, symbol terms (`C++`), and unspaced CJK terms are matched and wrapped in `<mark data-lingora-highlight="true">`, while partial Latin substrings (e.g., `"learn"` inside `"relearn"`) are not matched.
-- **`AC-006-02` (`observed`)**: **Given** `autoTranslateSelection = true`, **When** a user selects a single word on a webpage, **Then** only the floating `.selection-trigger` icon appears; **When** the user selects a multi-word phrase, **Then** the `.bubble.long` translation card opens immediately.
+- **`AC-006-02` (`observed`)**: **Given** `autoTranslateSelection = true`, **When** a user selects a single word on a webpage, **Then** the icon appears unless instant word lookup is on. **When** the user selects a multi-word phrase, **Then** the corresponding phrase or passage card opens after selection settles.
 - **`AC-006-03` (`observed`)**: **Given** a single word looked up in the Word Card, **When** the user clicks the Heart (`♥`) button, **Then** it saves/removes the word in the active deck without altering the Known (`☑`) state, and **When** the user clicks the Known button, **Then** it updates `knownWords` without deleting the saved word.
 - **`AC-006-04` (`observed`)**: **Given** an open translation card, **When** the user drags `.long-head`, `.head`, or `.hover-header`, **Then** `makeDraggableCard` repositions the card within `[12px, viewport - size - 12px]` without intercepting clicks on action buttons inside the header.
 - **`AC-006-05` (`observed`)**: **Given** a normalized web selection of 2,000 characters, **When** the user selects it, **Then** the translation control is available; a selection over 2,000 characters does not issue a translation request.
@@ -130,9 +134,16 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - **`AC-006-11` (`observed`)** At 320 px, a translated passage card keeps all toolbar buttons inside its bounds and the Close button dismisses the card.
 
+- **`AC-006-12`** When a domain is excluded, the trigger, shortcut, hover and automatic translation stay inactive. Selection inside or across a native editor causes no lookup.
+- **`AC-006-13`** A supported expression such as “put off” offers a usage example and a vocabulary save. A word within “river bank” can offer the full phrase. A repeated word uses the sentence around the chosen occurrence.
+- **`AC-006-14`** At 320 px, a reader can drill into a passage term, return by keyboard, pin the card across page scrolls and dismiss it. Placement uses rendered bounds and available space.
+- **`AC-006-15`** From a selected term the learner can extend to either side, a phrase, a sentence or a paragraph and step back. Never include an editor or exceed the existing selection limit.
+- **`AC-006-16`** A brief pointer crossing triggers no lookup. After 300 ms hover prefers a unique local translation and yields to an open reading card. Repeated audio controls stop playback.
+- **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and the Popup can erase them. History and notes are partitioned by account, with no cross-page list in content scripts.
+
 ## 15. Related API/Data Contracts
 
-- Extension Messages: `get-highlight-words`, `refresh-highlights`, `open-word-card`, `get-page-vocabulary`, `translate-selection`, `record-word-lookup`, `get-word-lookup-count`, `save-word`, `delete-word`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
+- Extension Messages: `reading-tools`, `get-highlight-words`, `refresh-highlights`, `open-word-card`, `get-page-vocabulary`, `translate-selection`, `record-word-lookup`, `get-word-lookup-count`, `save-word`, `delete-word`, `save-selection-sentence`, `sync-pending-sentences` in [`docs/contracts/extension-messages.schema.json`](../../contracts/extension-messages.schema.json).
 
 ## 16. Dependencies
 
@@ -143,7 +154,9 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - `apps/ext/entrypoints/web.content.ts`
 - `apps/ext/src/content/web/index.ts`
-- `apps/ext/src/content/web/bubble-styles.ts`
+- `apps/ext/src/content/web/expand-selection.ts`, `insight.ts`, `reading-audio.ts`, `learning.ts`, `apps/ext/src/features/translation/learning-worker.ts` and `apps/ext/src/ui/popup/reading-history.ts`
+- `apps/ext/src/content/web/selection.ts`, `selection-position.ts`, `passage-card.ts`, `card-tools.ts` and `reading.css`
+- `packages/shared/src/linguistics/phrases.ts`
 - `apps/ext/src/content/web/bubble-helpers.ts`
 - `apps/ext/src/content/web/bubble-styles.ts`
 - `apps/ext/src/content/web/drag-card.ts`
@@ -152,6 +165,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 18. Test References
 
+- `apps/ext/tests/expand-selection.test.ts`, `apps/ext/tests/reading-study.test.ts`
+- `apps/ext/tests/reading-selection.test.ts`, `apps/ext/tests/selection-translation.test.ts` and `packages/shared/tests/shared.test.ts`
 - `apps/ext/tests/extension.test.ts`
 - `apps/ext/tests/extension-modules.test.ts`
 - `apps/ext/tests/drag-card.test.ts`
@@ -163,9 +178,11 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 ## 19. Known Gaps
 
+- Phrase boundaries and grammar notes are heuristic. The bilingual example list is intentionally limited. Translation quality and context use depend on the configured provider. A selection covering almost the entire viewport may still overlap the card.
+
 - `CONFLICT-004`: `bilingualParagraphMode` exists in `ALLOWED_PREFERENCE_KEYS` but is not implemented in `web.ts`.
 - A saved phrase divided among multiple text nodes by inline markup cannot be wrapped as one highlight.
-- The highlight list contains inflected forms as well as saved surface words, but word-card move/delete candidate lookup matches saved surface words. An inflected form can therefore appear saved while no exact candidate is available. Resolving it requires an owner-scoped form-to-lexeme mapping and an explicit choice when multiple entries match; the card must not guess an identity.
+- Local variant matching is limited to registered forms. Cloud form matches depend on the authenticated index. The card asks which record to move or remove for non-exact or ambiguous matches.
 - Browser verification of changing a saved word's Deck and keyboard navigation from page text into the hover card remains pending.
 
 ## 20. Open Questions

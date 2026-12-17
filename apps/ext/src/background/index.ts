@@ -3,6 +3,7 @@ import { createAuthService } from '../features/auth/background';
 import { handleStudioBridge } from '../features/learning-center/studio-bridge';
 import { handlePreferenceSync, syncPreferences } from '../features/preferences/background';
 import { createTranslationService } from '../features/translation/background';
+import { handleReading } from '../features/translation/learning-worker';
 import {
   broadcastHighlights,
   fetchAllWordsFromApi,
@@ -128,6 +129,8 @@ export function startBackground() {
     if (message.type === 'open-caption-word') return openCaptionWord(message, sender, respond);
 
     switch (message.type) {
+      case 'reading-tools':
+        return reply(handleReading(message, sender));
       case 'get-highlight-words':
         return reply(highlightVocabulary(sender));
       case 'translate-selection':

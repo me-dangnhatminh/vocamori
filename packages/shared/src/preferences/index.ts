@@ -88,6 +88,8 @@ export interface PreferenceSettings extends UserPreferences {
   enabled: boolean;
   autoTranslateSelection: boolean;
   instantWordSelection: boolean;
+  detectReadingSource: boolean;
+  readingLevel: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
   savedWordHoverTranslation: boolean;
   newWordsEnabled: boolean;
   siteMode: SiteMode;
@@ -105,6 +107,8 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
   enabled: true,
   autoTranslateSelection: false,
   instantWordSelection: false,
+  detectReadingSource: false,
+  readingLevel: 'B1',
   savedWordHoverTranslation: true,
   sourceLanguage: 'en',
   targetLanguage: 'vi',
@@ -208,6 +212,7 @@ const BOOLEAN_PREFERENCE_KEYS = new Set([
   'enabled',
   'autoTranslateSelection',
   'instantWordSelection',
+  'detectReadingSource',
   'savedWordHoverTranslation',
   'newWordsEnabled',
   'autoPauseSubtitle',
@@ -267,6 +272,7 @@ function parsePreferenceSettings(value: unknown, reading: boolean): Record<strin
 }
 
 function parsePreferenceValue(key: string, setting: unknown): unknown {
+  if (key === 'readingLevel') return typeof setting === 'string' && /^[ABC][12]$/.test(setting) ? setting : null;
   if (key === 'recallSettings') {
     const settings = sanitizeRecallSettings(setting);
     if (!settings) return null;

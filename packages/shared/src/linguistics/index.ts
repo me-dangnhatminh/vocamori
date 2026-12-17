@@ -5,11 +5,11 @@
 import type { TextAnalysisSummary } from '../types/index.ts';
 import { escapeRegExp } from '../utils/index.ts';
 
+import { CJK_CHAR, wordSegmenter } from './segments.ts';
+export { CJK_CHAR, segmentCaptionTokens, type CaptionSegmentToken } from './segments.ts';
+export * from './reading.ts';
 export * from './dictionary.ts';
 export * from './phrases.ts';
-
-/** Matches Han (Chinese/Kanji), Hiragana, or Katakana characters. */
-export const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 // Lookup candidates only: these do not change stored vocabulary identities.
 const IRREGULAR_LOOKUP_FORMS: Record<string, string> = {
@@ -163,52 +163,6 @@ export function lemmatizeEnglishWord(raw: string): string {
     return pick(word.slice(0, -1));
   }
   return word;
-}
-
-export interface CaptionSegmentToken {
-  text: string;
-  isWord: boolean;
-}
-
-const wordSegmenters = new Map<string, Intl.Segmenter>();
-
-function wordSegmenter(text: string, language?: string) {
-  if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return undefined;
-  const locale =
-    language && /^(?:ja|zh|ko)/i.test(language)
-      ? language
-      : /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
-        ? 'ja'
-        : 'zh';
-  let segmenter = wordSegmenters.get(locale);
-  if (!segmenter) {
-    segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
-    if (wordSegmenters.size < 8) wordSegmenters.set(locale, segmenter);
-  }
-  return segmenter;
-}
-
-/**
- * Segment subtitle/caption text into clickable word tokens and non-word separators.
- * Uses `Intl.Segmenter` automatically when CJK characters are present so Japanese/Chinese
- * sentences without spaces split cleanly into interactive words.
- */
-export function segmentCaptionTokens(text: string, language?: string): CaptionSegmentToken[] {
-  if (!text) return [];
-  const segmenter = CJK_CHAR.test(text) ? wordSegmenter(text, language) : undefined;
-  if (segmenter) {
-    return Array.from(segmenter.segment(text), (part) => ({
-      text: part.segment,
-      isWord: Boolean(part.isWordLike),
-    }));
-  }
-  return text
-    .split(/([\p{L}][\p{L}\p{M}'’\-]*)/gu)
-    .filter(Boolean)
-    .map((part) => ({
-      text: part,
-      isWord: /^[\p{L}][\p{L}\p{M}'’\-]*$/u.test(part),
-    }));
 }
 
 function matchingCjkCharacters(terms: readonly string[], text: string): Set<string> {

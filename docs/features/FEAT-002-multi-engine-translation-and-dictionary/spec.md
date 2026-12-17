@@ -126,6 +126,10 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - **`AC-002-12`** Given the Popup language controls or the landing caption example, when the learner opens a language list, the selectable options are English and Vietnamese. A saved Popup language outside this pair remains the current value until the learner chooses a replacement.
 - **`AC-002-13`** Given a Popup lookup, the learner can listen and choose a save destination above the definitions. English playback prefers the configured accent when dictionary audio is available. Saved rows use the browser voice for the saved source language without making another lookup.
 
+- **`AC-002-14`** Repeated selections share identical in-flight results. Successful, complete results without explicit keys or comparison remain eligible for reuse in worker memory for five minutes (100 entries), scoped by tab, hostname, account, text, context, language pair, engine and model. A newer selection supersedes older work, independently of hover. Site and owner changes invalidate work. Canceled calls must not start network fallbacks.
+- **`AC-002-15`** A supported context-aware request can include up to 400 nearby characters for SiliconFlow or explicit comparison with credentials. Other provider requests send the selection alone. Missing context is preferable to unrelated text.
+- **`AC-002-16`** For covered expressions such as “run a company”, distinguish the local sense, explanation and provider translation. A chosen meaning is used for a new Deck save. Quoted phrases and Japanese sentences retain the appropriate reading mode. Language detection is optional and never rewrites the configured pair.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).

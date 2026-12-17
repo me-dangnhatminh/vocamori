@@ -15,7 +15,10 @@ export async function checkLookupSite(sender: ChromeMessageSender) {
   const host = normalizeDomain(page);
   if (!host || (sender.url && normalizeDomain(sender.url) !== host)) throw new Error('Unsupported page');
   // A live Chrome tab always has a storage area. Do not allow a failed settings read.
-  const settings = chrome.storage?.sync || sender.tab?.id !== undefined ? await readSync(defaults) : defaults;
+  const settings =
+    (typeof chrome !== 'undefined' && chrome.storage?.sync) || sender.tab?.id !== undefined
+      ? await readSync(defaults)
+      : defaults;
   if (!siteAllowed(host, settings.siteMode, settings.siteRules)) throw new Error('Unsupported page');
   return { host, model: settings.siliconflowModel };
 }
@@ -31,7 +34,7 @@ export function createSelectionRequests() {
   const cache = new Map<string, { expires: number; result: DataRecord }>();
   let ready = Promise.resolve();
   let generation = 0;
-  if (chrome.storage?.onChanged) {
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
     onStorageChanged((changes, area) => {
       const owner = (value: unknown) => (isRecord(value) ? value.userId : undefined);
       if (
@@ -90,7 +93,9 @@ export function createSelectionRequests() {
     const task = ready.then(async () => {
       const [site, local] = await Promise.all([
         checkLookupSite(sender),
-        chrome.storage?.local || sender.tab?.id !== undefined ? readLocal(STORAGE_KEYS.session) : undefined,
+        (typeof chrome !== 'undefined' && chrome.storage?.local) || sender.tab?.id !== undefined
+          ? readLocal(STORAGE_KEYS.session)
+          : undefined,
       ]);
       if (snapshot !== generation) throw new Error('Selection changed');
       const scope = { ...site, ownerId: local?.session?.userId };

@@ -1,6 +1,10 @@
 type DragState = { id: number; x: number; y: number; left: number; top: number };
 
-export function makeDraggableCard(card: HTMLElement, viewport: () => { width: number; height: number }, onMove?: () => void) {
+export function makeDraggableCard(
+  card: HTMLElement,
+  viewport: () => { width: number; height: number },
+  onMove?: () => void,
+) {
   let drag: DragState | null = null;
 
   card.addEventListener('pointerdown', (event) => {

@@ -4,6 +4,7 @@ export { selectedWordToken };
 
 export function wordIcon(name: string) {
   const paths: Record<string, string> = {
+    stop: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
     pin: '<path d="m16 3 5 5-4 1-4 5 .5 3.5L6.5 10.5 10 11l5-4 1-4ZM9.5 14.5 3 21"/>',
     more: '<path d="M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2"/>',
     languages: '<path d="m5 8 6 6m-7 0 6-6 2-3H3m5-2v2m5 16 4-9 4 9m-7-2h6"/>',
@@ -39,10 +40,6 @@ export function abbreviatePartOfSpeech(value: string) {
     value ||
     'word'
   );
-}
-
-export function usesSentenceCard(text: string) {
-  return !isSingleWord(text);
 }
 
 export function isSingleWord(text: string) {

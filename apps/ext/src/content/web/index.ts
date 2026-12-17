@@ -1,6 +1,8 @@
 import {
-  classifySelection, phraseGuide, contextualPhrase,
-  resolveSpeechLocale,
+  classifySelection,
+  phraseGuide,
+  readingForms,
+  readingSurface,
   DEFAULT_PREFERENCES,
   libraryDecks,
   resolveSaveDeck,
@@ -22,17 +24,20 @@ import {
   readPreferencesWithCallback,
   saveContentPreferences,
 } from '../../features/preferences/client';
-import { markContext, readSelection, selectionNavigation, type ReadingSelection } from './selection';
-import {passageCard} from './passage-card';
-import {pinButton,cardButton,comparisonTools} from './card-tools';
-import {placeSelectionCard,type Anchor} from './selection-position';
-import {nearbyContext} from './selection';
+import { nearbyContext, markContext, readSelection, selectionNavigation, type ReadingSelection } from './selection';
+import { passageCard } from './passage-card';
+import { pinButton, cardButton, comparisonTools } from './card-tools';
+import { placeSelectionCard, type Anchor } from './selection-position';
 import { makeDraggableCard } from './drag-card';
 import { clearHighlights, discoverCandidates, highlightTree, isInEditableRegion } from './scan';
 import type { HighlightKind } from '../../features/highlighting/mark';
 import { WEB_BUBBLE_STYLES } from './bubble-styles';
 import { isStagedWord, mountUndoNotices } from '../../ui/undo-notices';
-import { speakPronunciation } from '../../features/dictionary/pronunciation';
+import { createReadingAudio } from './reading-audio';
+import { explainTerm, readingPair, senseTools } from './insight';
+import { createSelectionExpansion, EXPANSION_CSS } from './expand-selection';
+import { createReadingTools } from './learning';
+import learningStyles from './learning.css?inline';
 import { abbreviatePartOfSpeech, isSingleWord, wordIcon } from './bubble-helpers';
 
 export function startWebContent({
@@ -49,6 +54,8 @@ export function startWebContent({
     pronunciationAccent,
     autoTranslateSelection,
     instantWordSelection,
+    readingLevel,
+    detectReadingSource,
     savedWordHoverTranslation,
     activeDeck,
     newWordsEnabled,
@@ -57,6 +64,16 @@ export function startWebContent({
     highlightStyle,
     highlightColor,
   } = DEFAULT_PREFERENCES;
+  let configuredSource = sourceLanguage,
+    configuredTarget = targetLanguage;
+  const audio = createReadingAudio();
+  const reading = createReadingTools({ language: () => uiLanguage, open: followTerm });
+  const expansion = createSelectionExpansion((next) => {
+    anchor = next.rect;
+    showBubble(next.text, next.context, next.rect, true, true);
+    openedSelection = { request: requestId, text: next.text, context: next.context };
+  });
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   let deckRevision = 0,
     accountRevision = 0;
   let cardOwnerId: string | null | undefined;
@@ -76,7 +93,7 @@ export function startWebContent({
   let disposed = false;
   const listeners = onDispose ? new AbortController() : null;
   const eventOptions = { signal: listeners?.signal };
-  const hoverCache = new Map();
+
   const lingoraIconUrl = (() => {
     try {
       return chrome.runtime.getURL('lingora-app-icon.png');
@@ -97,7 +114,7 @@ export function startWebContent({
   const themeObserver = typeof MutationObserver === 'function' ? new MutationObserver(syncTheme) : null;
   themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const style = document.createElement('style');
-  style.textContent = WEB_BUBBLE_STYLES + undoCss;
+  style.textContent = WEB_BUBBLE_STYLES + learningStyles + EXPANSION_CSS + undoCss;
 
   const bubble = document.createElement('section');
   bubble.className = 'bubble';
@@ -105,17 +122,29 @@ export function startWebContent({
   bubble.tabIndex = -1;
   bubble.setAttribute('aria-label', ui('Translation'));
   bubble.setAttribute('aria-live', 'polite');
-  let anchor:Anchor|undefined;
-  let pinned=false;
-  let moved=false;
-  let passage: ReturnType<typeof passageCard>|undefined;
-  const trail: Array<()=>void>=[];
-  const pin=(value:boolean)=>{pinned=value;};
-  makeDraggableCard(bubble, () => ({ width: innerWidth, height: innerHeight }),()=>{moved=true});
-  const measure = typeof ResizeObserver === 'function'?new ResizeObserver(()=>{
-    if (bubble.classList.contains('open')) positionBubble();
-    if (hoverTip.classList.contains('open') && hoveredMark) placeSelectionCard(hoverTip,hoveredMark.getBoundingClientRect());
-  }):null;
+  let anchor: Anchor | undefined;
+  let pinned = false;
+  let moved = false;
+  let passage: ReturnType<typeof passageCard> | undefined;
+  const trail: Array<() => void> = [];
+  const pin = (value: boolean) => {
+    pinned = value;
+  };
+  makeDraggableCard(
+    bubble,
+    () => ({ width: innerWidth, height: innerHeight }),
+    () => {
+      moved = true;
+    },
+  );
+  const measure =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          if (bubble.classList.contains('open')) positionBubble();
+          if (hoverTip.classList.contains('open') && hoveredMark)
+            placeSelectionCard(hoverTip, hoveredMark.getBoundingClientRect());
+        })
+      : null;
 
   const refreshWordCard = new WeakMap<object, () => void>();
   const savedButtonRequests = new WeakMap<HTMLButtonElement, number>();
@@ -181,6 +210,8 @@ export function startWebContent({
       pronunciationAccent,
       autoTranslateSelection,
       instantWordSelection,
+      readingLevel,
+      detectReadingSource,
       savedWordHoverTranslation,
       activeDeck,
       newWordsEnabled,
@@ -189,6 +220,8 @@ export function startWebContent({
       highlightStyle,
       highlightColor,
     } = settings);
+    configuredSource = sourceLanguage;
+    configuredTarget = targetLanguage;
     preferencesReady = true;
     host.lang = uiLanguage;
     bubble.setAttribute('aria-label', ui('Translation'));
@@ -204,13 +237,17 @@ export function startWebContent({
       deckRevision++;
       hoverRequestId++;
       requestId++;
-      hoverCache.clear();
+
       const next = changes.session.newValue;
       const old = changes.session.oldValue;
       const owner = isRecord(next) && typeof next.userId === 'string' ? next.userId : null;
       const previousOwner = isRecord(old) && typeof old.userId === 'string' ? old.userId : null;
       cardOwnerId = owner;
-      if (owner !== previousOwner) activeDeck = DEFAULT_PREFERENCES.activeDeck;
+      if (owner !== previousOwner) {
+        reading.reset();
+        activeDeck = DEFAULT_PREFERENCES.activeDeck;
+        closeBubble();
+      }
       shadow.querySelectorAll('.word-save-status').forEach((status) => {
         status.textContent = '';
       });
@@ -244,20 +281,23 @@ export function startWebContent({
         }
         if (hoverTip.classList.contains('open')) refreshWordCard.get(hoverTip)?.();
       }
-      const nextSource = settings.sourceLanguage ?? sourceLanguage;
-      const nextTarget = settings.targetLanguage ?? targetLanguage;
+      const nextSource = settings.sourceLanguage ?? configuredSource;
+      const nextTarget = settings.targetLanguage ?? configuredTarget;
       const nextEngine = settings.translationEngine ?? translationEngine;
       if (
-        nextSource !== sourceLanguage ||
-        nextTarget !== targetLanguage ||
+        nextSource !== configuredSource ||
+        changes.readingLevel ||
+        changes.detectReadingSource ||
+        nextTarget !== configuredTarget ||
         nextEngine !== translationEngine ||
         changes.siliconflowModel
       ) {
         closeBubble();
-        hoverCache.clear();
+        configuredSource = sourceLanguage = nextSource;
+        configuredTarget = targetLanguage = nextTarget;
       }
-      sourceLanguage = nextSource;
-      targetLanguage = nextTarget;
+      readingLevel = settings.readingLevel ?? readingLevel;
+      detectReadingSource = settings.detectReadingSource ?? detectReadingSource;
       translationEngine = nextEngine;
       if (changes.targetLanguage) {
         deckRevision++;
@@ -298,8 +338,8 @@ export function startWebContent({
       siteMode = settings.siteMode ?? siteMode;
       siteRules = settings.siteRules ?? siteRules;
       if (changes.siteMode || changes.siteRules || changes.instantWordSelection || changes.autoTranslateSelection) {
+        reading.reset();
         closeBubble();
-        hoverCache.clear();
       }
       highlightStyle = settings.highlightStyle ?? highlightStyle;
       highlightColor = settings.highlightColor ?? highlightColor;
@@ -338,6 +378,7 @@ export function startWebContent({
         return;
       }
       hideHoverTip();
+      expansion.clear();
       showBubble(message.word, message.context || message.word, message.rect, true);
       sendResponse({ ok: true });
     }
@@ -370,6 +411,7 @@ export function startWebContent({
       cancelSelectionLookup();
       const word = (mark.textContent || '').trim();
       const context = markContext(mark);
+      expansion.capture(mark);
       showBubble(word, context, mark.getBoundingClientRect(), true);
     },
     eventOptions,
@@ -388,7 +430,7 @@ export function startWebContent({
     'keydown',
     (event) => {
       if (lookupShortcut(event)) return;
-      if(event.key!=='Escape'||event.defaultPrevented||event.isComposing)return;
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
       if (bubble.classList.contains('word-detail-open')) {
         bubble.querySelector<HTMLButtonElement>('.word-back')?.click();
         bubble.querySelector<HTMLButtonElement>('.word-detail-button')?.focus();
@@ -400,7 +442,9 @@ export function startWebContent({
   window.addEventListener?.(
     'resize',
     () => {
-      if (bubble.classList.contains('open')) keepCardInViewport(bubble);
+      if (bubble.classList.contains('open')) {
+        positionBubble();
+      }
       if (hoverTip.classList.contains('open')) keepCardInViewport(hoverTip);
     },
     eventOptions,
@@ -408,8 +452,12 @@ export function startWebContent({
   document.addEventListener(
     'scroll',
     (event) => {
-      if(event.composedPath?.().includes(host))return;
-      if(pinned && bubble.classList.contains('open')){ moved=true;hideHoverTip();return; }
+      if (event.composedPath?.().includes(host)) return;
+      if (pinned && bubble.classList.contains('open')) {
+        moved = true;
+        hideHoverTip();
+        return;
+      }
       closeBubble();
     },
     { ...eventOptions, capture: true },
@@ -457,6 +505,8 @@ export function startWebContent({
 
   onDispose?.(() => {
     disposed = true;
+    closeBubble();
+    reading.reset();
     cancelSelectionLookup();
     requestId++;
     hoverRequestId++;
@@ -523,7 +573,7 @@ export function startWebContent({
     clearHighlights();
     const allowed = siteAllowed();
     candidateTerms =
-      allowed && newWordsEnabled && sourceLanguage === 'en' && document.body
+      allowed && newWordsEnabled && configuredSource === 'en' && document.body
         ? discoverCandidates(document.body, terms, knownWords)
         : [];
     if (allowed) {
@@ -549,8 +599,16 @@ export function startWebContent({
   function lookupShortcut(event: KeyboardEvent): boolean {
     if (event.defaultPrevented || event.isComposing || event.composedPath?.().includes(host)) return false;
     if (selectionNavigation(event)) cancelSelectionLookup();
-    if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.key.toLowerCase() !== 't' ||
-      event.repeat || !siteAllowed()) return false;
+    if (
+      !event.altKey ||
+      !event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.key.toLowerCase() !== 't' ||
+      event.repeat ||
+      !siteAllowed()
+    )
+      return false;
     cancelSelectionLookup();
     if (!lookupSelection(true)) return false;
     event.preventDefault();
@@ -570,14 +628,21 @@ export function startWebContent({
       closeBubble();
       selectionLimit.style.left = Math.max(8, Math.min(innerWidth - 308, rect.left)) + 'px';
       selectionLimit.style.top = Math.max(8, Math.min(innerHeight - 72, rect.top - 60)) + 'px';
-      selectionLimit.textContent = uiLanguage === 'vi' ? 'Chọn tối đa 2.000 ký tự để dịch.' : 'Select up to 2,000 characters to translate.';
+      selectionLimit.textContent =
+        uiLanguage === 'vi' ? 'Chọn tối đa 2.000 ký tự để dịch.' : 'Select up to 2,000 characters to translate.';
       return true;
     }
     selectionLimit.textContent = '';
     hideHoverTip();
+    expansion.capture();
     const { text, context, word } = selected;
     if (immediate || (autoTranslateSelection && (!word || instantWordSelection))) {
-      if (openedSelection?.request === requestId && openedSelection.text === text && openedSelection.context === context) return true;
+      if (
+        openedSelection?.request === requestId &&
+        openedSelection.text === text &&
+        openedSelection.context === context
+      )
+        return true;
       showBubble(text, context, rect, true);
       openedSelection = { request: requestId, text, context };
     } else {
@@ -588,7 +653,7 @@ export function startWebContent({
 
   function showSelectionTrigger(selected: ReadingSelection) {
     requestId++;
-    trail.length=0;
+    trail.length = 0;
     bubble.classList.remove('open');
     pendingSelection = selected;
     const { rect } = selected;
@@ -600,60 +665,55 @@ export function startWebContent({
   }
 
   function showSavedWordTranslation(event: any) {
-    if (pinned && bubble.classList.contains('open')) return;
+    if (bubble.classList.contains('open') || selectionButton.classList.contains('open')) return;
     if (!siteAllowed() || !savedWordHoverTranslation || hoverTip.classList.contains('word-detail-open')) return;
     const mark = (event.target as Element | null)?.closest?.<HTMLElement>('mark[data-lingora-highlight]');
     if (!mark || mark === hoveredMark || isInEditableRegion(mark)) return;
+    hideHoverTip();
     hoveredMark = mark;
     const request = ++hoverRequestId;
-    const word = (mark.textContent || '').trim();
-    const context = markContext(mark);
-    const rect = mark.getBoundingClientRect();
-    const left = Math.max(12, Math.min(innerWidth - Math.min(380, innerWidth - 24) - 12, rect.left));
-    const below = rect.bottom + 7;
-    const estimatedHeight = Math.min(250, innerHeight * 0.7);
-    const top = below + estimatedHeight < innerHeight - 12 ? below : Math.max(12, rect.top - estimatedHeight - 8);
-    hoverTip.style.left = left + 'px';
-    hoverTip.style.top = top + 'px';
-    hoverTip.classList.add('open');
-    renderWordCard(hoverTip, word, context, null, 'Translating…', false);
-
-    const key = JSON.stringify([sourceLanguage, targetLanguage, translationEngine, word, context]);
-    if (hoverCache.has(key)) {
-      renderWordCard(hoverTip, word, context, hoverCache.get(key), '', false);
-      return;
-    }
-    sendRuntimeMessage(
-      {
-        type: 'translate-selection',
-        text: word,
-        context,
-        hover: true,
-        sourceLanguage,
-        language: targetLanguage,
-        engine: translationEngine,
-      },
-      (response) => {
-        if (request !== hoverRequestId || hoveredMark !== mark || !savedWordHoverTranslation) {
+    hoverTimer = setTimeout(() => {
+      if (request !== hoverRequestId || disposed || mark.isConnected === false || !siteAllowed()) return;
+      hoverTimer = undefined;
+      const word = (mark.textContent || '').trim();
+      const context = markContext(mark);
+      resolvePair(word, context);
+      hoverTip.classList.add('open');
+      renderWordCard(hoverTip, word, context, null, 'Translating…', false);
+      reading.offline({ word, sourceLanguage, targetLanguage }, (cached) => {
+        if (request !== hoverRequestId || hoveredMark !== mark || disposed) return;
+        if (cached) {
+          renderWordCard(hoverTip, word, context, cached);
           return;
         }
-        if (
-          response?.error ||
-          (!response?.translation &&
-            !(Array.isArray(response.definitions) && response.definitions.length) &&
-            !response?.phonetic)
-        ) {
-          renderWordCard(hoverTip, word, context, null, 'Translation unavailable', false);
-          return;
-        }
-        if (hoverCache.size >= 300) {
-          const oldest = hoverCache.keys().next().value;
-          if (oldest !== undefined) hoverCache.delete(oldest);
-        }
-        hoverCache.set(key, response);
-        renderWordCard(hoverTip, word, context, response, '', false);
-      },
-    );
+        sendRuntimeMessage(
+          {
+            type: 'translate-selection',
+            text: word,
+            context,
+            hover: true,
+            sourceLanguage,
+            language: targetLanguage,
+            engine: translationEngine,
+          },
+          (response) => {
+            if (request !== hoverRequestId || hoveredMark !== mark || !savedWordHoverTranslation) {
+              return;
+            }
+            if (
+              response?.error ||
+              (!response?.translation &&
+                !(Array.isArray(response.definitions) && response.definitions.length) &&
+                !response?.phonetic)
+            ) {
+              renderWordCard(hoverTip, word, context, null, 'Translation unavailable', false);
+              return;
+            }
+            renderWordCard(hoverTip, word, context, response, '', false);
+          },
+        );
+      });
+    }, 300);
   }
 
   function renderWordCard(
@@ -665,16 +725,33 @@ export function startWebContent({
     recordLookup = false,
     detail = false,
   ) {
-    const vi=uiLanguage==='vi';
-    const phrase=classifySelection(word,sourceLanguage)==='phrase';
-    const guide=phrase ? phraseGuide(word,uiLanguage,sourceLanguage):undefined;
-    container.classList.toggle('phrase-card',phrase);
-    const paired=!phrase && contextualPhrase(word,context,sourceLanguage);
+    const vi = uiLanguage === 'vi';
+    if (result && !result.translation && !error)
+      error = 'Translation unavailable. Check your connection and try again.';
+    const phrase = classifySelection(word, sourceLanguage) === 'phrase';
+    const guide = phrase ? phraseGuide(word, uiLanguage, sourceLanguage, context) : undefined;
+    container.classList.toggle('phrase-card', phrase);
+    const insight = result?.translation
+      ? explainTerm(word, context, sourceLanguage, targetLanguage, uiLanguage, readingLevel, result)
+      : undefined;
+    const studyItem = () => ({
+      word,
+      context,
+      translation: result.translation,
+      sourceLanguage,
+      targetLanguage,
+      lemma: result.lemma,
+      partOfSpeech: result.partOfSpeech,
+      expectedOwnerId: cardOwnerId,
+      meanings: insight?.choices,
+    });
+    if (recordLookup && result?.translation && container === bubble) reading.record(studyItem());
     refreshWordCard.set(container, () => renderWordCard(container, word, context, result, error, false, detail));
     const header = document.createElement('div');
     header.className = 'hover-header';
-    header.title=ui('Drag to move this card');
-    if(!detail && container===bubble && trail.length)header.append(cardButton(t(uiLanguage,'back'),'back',()=>trail.pop()?.()));
+    header.title = ui('Drag to move this card');
+    if (!detail && container === bubble && trail.length)
+      header.append(cardButton(t(uiLanguage, 'back'), 'back', () => trail.pop()?.()));
     if (detail) {
       const back = document.createElement('button');
       back.type = 'button';
@@ -691,7 +768,13 @@ export function startWebContent({
     }
     const label = document.createElement('strong');
     label.className = 'hover-word';
-    label.textContent = detail ? t(uiLanguage, 'wordDetails') : word;
+    label.textContent = detail
+      ? phrase
+        ? vi
+          ? 'Chi tiết cụm từ'
+          : 'Phrase details'
+        : t(uiLanguage, 'wordDetails')
+      : word;
     const actions = document.createElement('div');
     actions.className = 'hover-actions';
     const known = makeKnownButton(word);
@@ -715,20 +798,31 @@ export function startWebContent({
     initialOption.value = activeDeck;
     initialOption.textContent = activeDeck;
     deckSelect.append(initialOption);
-    const revealDeck=cardButton(ui('Save to Deck'),'arrow',()=>{
-      const opened=saveGroup.classList.toggle('selecting',!saveGroup.classList.contains('selecting'));
-      revealDeck.setAttribute('aria-expanded',String(opened));
-      if(opened)deckSelect.focus();
+    const revealDeck = cardButton(ui('Save to Deck'), 'arrow', () => {
+      const opened = saveGroup.classList.toggle('selecting', !saveGroup.classList.contains('selecting'));
+      revealDeck.setAttribute('aria-expanded', String(opened));
+      if (opened) deckSelect.focus();
     });
     revealDeck.classList.add('deck-toggle');
-    revealDeck.setAttribute('aria-expanded','false');
-    saveGroup.append(saved,revealDeck, deckSelect);
+    revealDeck.setAttribute('aria-expanded', 'false');
+    saveGroup.append(saved, revealDeck, deckSelect);
     actions.append(saveGroup);
-    if(container===bubble)actions.append(pinButton(uiLanguage,pinned,pin));
+    if (container === bubble) actions.append(pinButton(uiLanguage, pinned, pin));
     actions.append(close);
     header.append(label, actions);
     container.replaceChildren(header);
-    updateSavedButton(saved, word);
+    if (container !== hoverTip || detail) updateSavedButton(saved, word);
+    else {
+      saved.hidden = true;
+      revealDeck.hidden = true;
+      const manage = cardButton(vi ? 'Mở thẻ để quản lý' : 'Open to manage', 'arrow', () => {
+        if (!hoveredMark) return;
+        expansion.capture(hoveredMark);
+        showBubble(word, context, hoveredMark.getBoundingClientRect(), true);
+      });
+      saveGroup.append(manage);
+    }
+    if (!result && error === 'Translating…') saved.disabled = true;
     const renderDeckOptions = (names: readonly string[], selected: string) => {
       deckSelect.replaceChildren(
         ...names.map((name) => {
@@ -769,7 +863,7 @@ export function startWebContent({
       });
     };
     reloadCardDecks.set(deckSelect, loadCardDecks);
-    loadCardDecks();
+    if (container !== hoverTip || detail) loadCardDecks();
     deckSelect.addEventListener('change', () => {
       const chosen = deckSelect.value;
       const previous = deckSelect.dataset.savedDeck ?? activeDeck;
@@ -825,87 +919,91 @@ export function startWebContent({
         container.append(status);
       }
       status.textContent = '';
-      sendRuntimeMessage({ type: 'list-word-deletion-candidates', word, targetLanguage }, (response) => {
-        if (
-          deckSelect.isConnected === false ||
-          requestedAccount !== accountRevision ||
-          requestedRevision !== deckRevision
-        )
-          return;
-        if (
-          response.error ||
-          response.complete === false ||
-          !Array.isArray(response.items) ||
-          (response.ownerId !== null && typeof response.ownerId !== 'string')
-        ) {
-          restore(String(response.error || ui('Unable to move this word.')));
-          return;
-        }
-        const items = response.items.filter((item: unknown) => isRecord(item) && typeof item.word === 'string');
-        const move = (item: Record<string, any>, picker?: HTMLElement) => {
-          if (requestedAccount !== accountRevision || requestedRevision !== deckRevision) return;
-          picker?.querySelectorAll('button').forEach((option) => {
-            option.disabled = true;
-          });
-          sendRuntimeMessage(
-            { type: 'move-word', ...item, deck: chosen, expectedOwnerId: response.ownerId },
-            (result) => {
-              if (requestedAccount !== accountRevision || requestedRevision !== deckRevision) return;
-              if (result.error || !result.ok) {
+      sendRuntimeMessage(
+        { type: 'list-word-deletion-candidates', word, sourceLanguage, targetLanguage },
+        (response) => {
+          if (
+            deckSelect.isConnected === false ||
+            requestedAccount !== accountRevision ||
+            requestedRevision !== deckRevision
+          )
+            return;
+          if (
+            response.error ||
+            response.complete === false ||
+            !Array.isArray(response.items) ||
+            (response.ownerId !== null && typeof response.ownerId !== 'string')
+          ) {
+            restore(String(response.error || ui('Unable to move this word.')));
+            return;
+          }
+          const items = response.items.filter((item: unknown) => isRecord(item) && typeof item.word === 'string');
+          const move = (item: Record<string, any>, picker?: HTMLElement) => {
+            if (requestedAccount !== accountRevision || requestedRevision !== deckRevision) return;
+            picker?.querySelectorAll('button').forEach((option) => {
+              option.disabled = true;
+            });
+            sendRuntimeMessage(
+              { type: 'move-word', ...item, deck: chosen, expectedOwnerId: response.ownerId },
+              (result) => {
+                if (requestedAccount !== accountRevision || requestedRevision !== deckRevision) return;
+                if (result.error || !result.ok) {
+                  picker?.remove();
+                  restore(String(result.error || ui('Unable to move this word.')));
+                  return;
+                }
                 picker?.remove();
-                restore(String(result.error || ui('Unable to move this word.')));
-                return;
-              }
-              picker?.remove();
-              if (status)
-                status.textContent = uiLanguage === 'vi' ? `Đã chuyển từ sang ${chosen}.` : `Moved word to ${chosen}.`;
-              updateSavedButton(saved, word);
-              selectDestination(true);
-            },
-          );
-        };
-        if (!items.length) {
-          restore(ui('No saved words match this search.'));
-          return;
-        }
-        if (items.length === 1) {
-          move(items[0]);
-          return;
-        }
-        const picker = document.createElement('div');
-        picker.className = 'word-move-picker';
-        picker.setAttribute('role', 'group');
-        const label = uiLanguage === 'vi' ? 'Chọn từ cần chuyển' : 'Choose a saved word to move';
-        picker.setAttribute('aria-label', label);
-        const title = document.createElement('p');
-        title.textContent = label;
-        picker.append(title);
-        for (const item of items) {
-          const option = document.createElement('button');
-          option.type = 'button';
-          option.textContent = `${item.word} · ${item.lemma || item.word} · ${item.partOfSpeech || 'unknown'} · ${item.sourceLanguage || 'en'} → ${item.targetLanguage || 'vi'}`;
-          option.addEventListener('click', () => move(item, picker));
-          picker.append(option);
-        }
-        const cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.textContent = ui('Cancel');
-        cancel.addEventListener('click', () => {
-          picker.remove();
-          restore();
-          deckSelect.focus();
-        });
-        picker.append(cancel);
-        picker.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape') {
-            event.stopPropagation();
+                if (status)
+                  status.textContent =
+                    uiLanguage === 'vi' ? `Đã chuyển từ sang ${chosen}.` : `Moved word to ${chosen}.`;
+                updateSavedButton(saved, word);
+                selectDestination(true);
+              },
+            );
+          };
+          if (!items.length) {
+            restore(ui('No saved words match this search.'));
+            return;
+          }
+          if (items.length === 1 && items[0].word.toLocaleLowerCase() === word.toLocaleLowerCase()) {
+            move(items[0]);
+            return;
+          }
+          const picker = document.createElement('div');
+          picker.className = 'word-move-picker';
+          picker.setAttribute('role', 'group');
+          const label = uiLanguage === 'vi' ? 'Chọn từ cần chuyển' : 'Choose a saved word to move';
+          picker.setAttribute('aria-label', label);
+          const title = document.createElement('p');
+          title.textContent = label;
+          picker.append(title);
+          for (const item of items) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.textContent = `${item.word} · ${item.lemma || item.word} · ${item.partOfSpeech || 'unknown'} · ${item.sourceLanguage || 'en'} → ${item.targetLanguage || 'vi'}`;
+            option.addEventListener('click', () => move(item, picker));
+            picker.append(option);
+          }
+          const cancel = document.createElement('button');
+          cancel.type = 'button';
+          cancel.textContent = ui('Cancel');
+          cancel.addEventListener('click', () => {
             picker.remove();
             restore();
             deckSelect.focus();
-          }
-        });
-        container.append(picker);
-      });
+          });
+          picker.append(cancel);
+          picker.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              picker.remove();
+              restore();
+              deckSelect.focus();
+            }
+          });
+          container.append(picker);
+        },
+      );
     });
     if (detail) {
       const heading = document.createElement('h2');
@@ -914,11 +1012,12 @@ export function startWebContent({
       container.append(heading);
     }
 
-    if(phrase){
-      const type=document.createElement('div');
-      type.className='phrase-kind';
-      type.textContent=guide?.label||(vi?'Cụm từ':'Phrase');
-      type.append(cardButton(ui('Read selected text'),'speaker',()=>speakText(word,sourceLanguage)));
+    if (phrase) {
+      const type = document.createElement('div');
+      type.className = 'phrase-kind';
+      type.textContent = guide?.label || (vi ? 'Cụm từ' : 'Phrase');
+      const play = cardButton(ui('Read selected text'), 'speaker', () => audio.play(play, word, sourceLanguage, vi));
+      type.append(play);
       container.append(type);
     } else if (result) {
       renderPronunciation(word, result, container);
@@ -940,12 +1039,46 @@ export function startWebContent({
       message.textContent = ui(error);
       container.append(message);
     }
-    if (paired && container===bubble && !detail) {
-      const linked=document.createElement('button');
-      linked.type='button'; linked.className='related-phrase';
-      linked.textContent=(vi?'Trong cụm · ':'In phrase · ')+paired;
-      linked.addEventListener('click',()=>followTerm(paired,context,linked));
-      container.append(linked);
+    if (insight) {
+      const meta = [
+        result.offline ? (vi ? 'Đã lưu trên máy' : 'Saved on device') : '',
+        insight.local ? (vi ? 'Trong câu' : 'In context') : '',
+        !phrase && (insight.note.partOfSpeech || result.partOfSpeech)
+          ? abbreviatePartOfSpeech(insight.note.partOfSpeech || result.partOfSpeech)
+          : '',
+        insight.note.level ? '≈ ' + insight.note.level : '',
+      ].filter(Boolean);
+      if (meta.length) {
+        const caption = document.createElement('p');
+        caption.className = 'reading-meta';
+        caption.textContent = meta.join(' · ');
+        container.append(caption);
+      }
+      if (container === bubble) {
+        if (!detail)
+          for (const paired of insight.note.suggestions.slice(0, 3)) {
+            if (paired.toLowerCase() === word.toLowerCase()) continue;
+            const linked = document.createElement('button');
+            linked.type = 'button';
+            linked.className = 'related-phrase';
+            const hint = phraseGuide(paired, targetLanguage, sourceLanguage, context);
+            linked.textContent =
+              hint && sourceLanguage !== targetLanguage && ['vi', 'en'].includes(targetLanguage)
+                ? paired + ' · ' + hint.meaning
+                : paired;
+            linked.addEventListener('click', () => followTerm(paired, context, linked));
+            container.append(linked);
+          }
+        if (!guide || insight.local || insight.choices.length > 1) {
+          const controls = senseTools(insight, result, vi, (value) => {
+            const meaning = container.querySelector('.hover-translation');
+            if (meaning) meaning.textContent = value;
+            container.querySelector('.reading-study')?.replaceWith(reading.panel(studyItem()));
+          });
+          if (controls) container.append(controls);
+        }
+        if (detail) container.append(reading.panel(studyItem()));
+      }
     }
     const definitions = result?.definitions || [];
     const hasContext = Boolean(context && context.toLocaleLowerCase() !== word.toLocaleLowerCase());
@@ -968,54 +1101,58 @@ export function startWebContent({
         if (morphRow.children.length) container.append(morphRow);
       }
 
-      if(guide){
-        const example=document.createElement('section');
-        example.className='phrase-example';
-        const title=document.createElement('strong');
-        title.textContent=vi?'Một cách dùng':'Example usage';
+      if (guide) {
+        const example = document.createElement('section');
+        example.className = 'phrase-example';
+        const title = document.createElement('strong');
+        title.textContent = vi ? 'Một cách dùng' : 'Example usage';
         example.append(title);
-        for(const value of [guide.pattern,guide.meaning,guide.example,guide.exampleTranslation]){
-          const line=document.createElement('p');
-          line.textContent=value;
+        for (const value of [guide.pattern, guide.meaning, guide.example, guide.exampleTranslation]) {
+          const line = document.createElement('p');
+          line.textContent = value;
           example.append(line);
         }
         container.append(example);
       }
-      if(!phrase && sourceLanguage==='en'){
-      const sectionTitle = document.createElement('h3');
-      sectionTitle.className = 'word-detail-section-title';
-      sectionTitle.textContent = t(uiLanguage, 'englishDefinitions');
-      container.append(sectionTitle);
-      if (!definitions.length) {
-        const empty = document.createElement('p');
-        empty.className = 'word-detail-empty';
-        empty.textContent = t(uiLanguage, 'noDefinitions');
-        container.append(empty);
-      }
-      for (const definition of definitions) {
-        const sense = document.createElement('div');
-        sense.className = 'hover-sense';
-        const part = document.createElement('span');
-        part.className = 'hover-pos';
-        part.textContent = abbreviatePartOfSpeech(definition.partOfSpeech);
-        const meaning = document.createElement('span');
-        meaning.textContent = definition.definition;
-        meaning.className = 'hover-definition';
-        sense.append(part, meaning);
-        container.append(sense);
-        if (definition.example) {
-          const example = document.createElement('p');
-          example.className = 'word-detail-example';
-          example.textContent = `“${definition.example}”`;
-          container.append(example);
+      if (!phrase && sourceLanguage === 'en') {
+        const sectionTitle = document.createElement('h3');
+        sectionTitle.className = 'word-detail-section-title';
+        sectionTitle.textContent = t(uiLanguage, 'englishDefinitions');
+        container.append(sectionTitle);
+        if (!definitions.length) {
+          const empty = document.createElement('p');
+          empty.className = 'word-detail-empty';
+          empty.textContent = result?.dictionaryUnavailable
+            ? vi
+              ? 'Tạm thời không kết nối được từ điển.'
+              : 'Dictionary temporarily unavailable.'
+            : t(uiLanguage, 'noDefinitions');
+          container.append(empty);
         }
-      }
-      if (definitions.length) {
-        const source = document.createElement('small');
-        source.className = 'hover-source';
-        source.textContent = ui('Definitions · Free Dictionary API');
-        container.append(source);
-      }
+        for (const definition of definitions) {
+          const sense = document.createElement('div');
+          sense.className = 'hover-sense';
+          const part = document.createElement('span');
+          part.className = 'hover-pos';
+          part.textContent = abbreviatePartOfSpeech(definition.partOfSpeech);
+          const meaning = document.createElement('span');
+          meaning.textContent = definition.definition;
+          meaning.className = 'hover-definition';
+          sense.append(part, meaning);
+          container.append(sense);
+          if (definition.example) {
+            const example = document.createElement('p');
+            example.className = 'word-detail-example';
+            example.textContent = `“${definition.example}”`;
+            container.append(example);
+          }
+        }
+        if (definitions.length) {
+          const source = document.createElement('small');
+          source.className = 'hover-source';
+          source.textContent = ui('Definitions · Free Dictionary API');
+          container.append(source);
+        }
       }
       if (hasContext) {
         const sentence = document.createElement('p');
@@ -1035,12 +1172,19 @@ export function startWebContent({
     queryCount.append(countIcon, countValue);
     queryCount.title = t(uiLanguage, 'lookupCount');
     queryCount.setAttribute('aria-label', t(uiLanguage, 'lookupCount'));
-    if(!phrase) {
-      queryCount.hidden=!detail;
+    if (!phrase) {
+      queryCount.hidden = !detail;
       footer.append(queryCount);
-      if(word.length<=60)footer.append(known);
+      if (word.length <= 60) footer.append(known);
     }
-    if(detail && result)container.append(comparisonTools({text:word, context,sourceLanguage,language:targetLanguage,engine:translationEngine},uiLanguage,result.engine||translationEngine));
+    if (detail && result)
+      container.append(
+        comparisonTools(
+          { text: word, context, sourceLanguage, language: targetLanguage, engine: translationEngine },
+          uiLanguage,
+          result.engine || translationEngine,
+        ),
+      );
     if (error && error !== 'Translating…') {
       const retry = document.createElement('button');
       retry.type = 'button';
@@ -1079,6 +1223,12 @@ export function startWebContent({
       });
       footer.append(retry);
     }
+    if (guide && !detail && result) {
+      const pattern = document.createElement('span');
+      pattern.className = 'phrase-pattern';
+      pattern.textContent = guide.pattern;
+      footer.append(pattern);
+    }
     if (result && !detail) {
       const openDetail = document.createElement('button');
       openDetail.type = 'button';
@@ -1096,6 +1246,7 @@ export function startWebContent({
     saveStatus.className = 'word-save-status';
     saveStatus.setAttribute('role', 'status');
     container.append(footer, saveStatus);
+    if (container === bubble && !trail.length && !detail && result) expansion.mount(bubble, uiLanguage, sourceLanguage);
     setWordDetailMode(container, detail);
     if (result && !phrase) {
       sendRuntimeMessage({ type: recordLookup ? 'record-word-lookup' : 'get-word-lookup-count', word }, (response) => {
@@ -1120,8 +1271,8 @@ export function startWebContent({
       delete container.dataset.compactLeft;
       delete container.dataset.compactTop;
     }
-    if(container===bubble)positionBubble();
-    else if(hoveredMark)placeSelectionCard(hoverTip,hoveredMark.getBoundingClientRect());
+    if (container === bubble) positionBubble();
+    else if (hoveredMark) placeSelectionCard(hoverTip, hoveredMark.getBoundingClientRect());
     else keepCardInViewport(container);
   }
 
@@ -1164,14 +1315,7 @@ export function startWebContent({
       });
     }
     speak.addEventListener('click', () =>
-      speakPronunciation(
-        word,
-        result,
-        sourceLanguage,
-        currentAccent ?? pronunciationAccent,
-        () => {},
-        () => speak.isConnected !== false,
-      ),
+      audio.play(speak, word, sourceLanguage, uiLanguage === 'vi', result, currentAccent ?? pronunciationAccent),
     );
     update();
     row.append(accent, phonetic, speak);
@@ -1193,7 +1337,7 @@ export function startWebContent({
     button.classList.toggle('active', known);
     button.innerHTML = wordIcon(known ? 'known-active' : 'known');
     button.title = t(uiLanguage, known ? 'known' : 'markKnown');
-    button.append(document.createTextNode(uiLanguage==='vi'?'Đã biết':'Known'));
+    button.append(document.createTextNode(uiLanguage === 'vi' ? 'Đã biết' : 'Known'));
     button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', String(known));
   }
@@ -1227,12 +1371,18 @@ export function startWebContent({
         : t(uiLanguage, saved ? 'removeWord' : 'saveWord');
       button.setAttribute('aria-label', button.title);
       button.setAttribute('aria-pressed', String(saved));
+      if (!unavailable && classifySelection(word, sourceLanguage) === 'phrase') {
+        button.title =
+          uiLanguage === 'vi' ? (saved ? 'Xóa cụm từ' : 'Lưu cụm từ') : saved ? 'Remove phrase' : 'Save phrase';
+        button.setAttribute('aria-label', button.title);
+      }
       const select = button.closest?.('.word-save-group')?.querySelector<HTMLSelectElement>('.word-deck-select');
       const saving = button.dataset.saving === 'true';
       button.disabled = unavailable || saving;
       if (select) select.disabled = unavailable || saving;
     };
-    if (!terms.some((term) => term.toLocaleLowerCase() === word.toLocaleLowerCase())) {
+    const forms = readingForms(word, sourceLanguage);
+    if (!terms.some((term) => forms.includes(term.toLocaleLowerCase()))) {
       const select = button.closest?.('.word-save-group')?.querySelector<HTMLSelectElement>('.word-deck-select');
       if (select) {
         delete select.dataset.savedDeck;
@@ -1245,7 +1395,7 @@ export function startWebContent({
     const requestedAccount = accountRevision;
     const requestedTarget = targetLanguage;
     const requestedDeckRevision = deckRevision;
-    sendRuntimeMessage({ type: 'list-word-deletion-candidates', word, targetLanguage }, (response) => {
+    sendRuntimeMessage({ type: 'list-word-deletion-candidates', word, sourceLanguage, targetLanguage }, (response) => {
       if (
         button.isConnected === false ||
         savedButtonRequests.get(button) !== generation ||
@@ -1331,118 +1481,124 @@ export function startWebContent({
     if (saved) {
       const requestedAccount = accountRevision;
       const requestedTarget = targetLanguage;
-      sendRuntimeMessage({ type: 'list-word-deletion-candidates', word, targetLanguage }, (response) => {
-        if (
-          button.isConnected === false ||
-          requestedAccount !== accountRevision ||
-          requestedTarget !== targetLanguage ||
-          requestedRevision !== deckRevision
-        )
-          return;
-        if (
-          response.error ||
-          response.complete === false ||
-          !Array.isArray(response.items) ||
-          (response.ownerId !== null && typeof response.ownerId !== 'string')
-        ) {
-          fail(response.error || ui('Unable to identify this word.'));
-          return;
-        }
-        const items = response.items.filter((item: unknown) => isRecord(item) && typeof item.word === 'string');
-        const stage = (item: Record<string, any>, picker?: HTMLElement) => {
+      sendRuntimeMessage(
+        { type: 'list-word-deletion-candidates', word, sourceLanguage, targetLanguage },
+        (response) => {
           if (
+            button.isConnected === false ||
             requestedAccount !== accountRevision ||
             requestedTarget !== targetLanguage ||
             requestedRevision !== deckRevision
           )
             return;
-          button.disabled = true;
-          if (picker)
-            picker.querySelectorAll('button').forEach((option) => {
-              option.disabled = true;
-            });
-          sendRuntimeMessage({ type: 'stage-word-deletion', ...item, expectedOwnerId: response.ownerId }, (staged) => {
-            if (staged.error || !staged.operation) {
-              fail(staged.error);
-              if (picker)
-                picker.querySelectorAll('button').forEach((option) => {
-                  option.disabled = false;
-                });
-              const status = picker?.querySelector('.word-delete-error');
-              if (status) status.textContent = button.title;
+          if (
+            response.error ||
+            response.complete === false ||
+            !Array.isArray(response.items) ||
+            (response.ownerId !== null && typeof response.ownerId !== 'string')
+          ) {
+            fail(response.error || ui('Unable to identify this word.'));
+            return;
+          }
+          const items = response.items.filter((item: unknown) => isRecord(item) && typeof item.word === 'string');
+          const stage = (item: Record<string, any>, picker?: HTMLElement) => {
+            if (
+              requestedAccount !== accountRevision ||
+              requestedTarget !== targetLanguage ||
+              requestedRevision !== deckRevision
+            )
               return;
-            }
-            picker?.remove();
-            if (requestedAccount !== accountRevision || !host.isConnected) return;
-            if (isStagedWord(staged.operation)) {
-              undoNotices ??= mountUndoNotices(shadow, ui, () => {
-                const account = accountRevision;
-                sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
-                  if (disposed || accountRevision !== account || latest.error) return;
-                  // A different sense may already keep the same surface term highlighted.
-                  if (!setTerms(latest.words || [])) refreshVisibleSaveButtons();
-                });
+            button.disabled = true;
+            if (picker)
+              picker.querySelectorAll('button').forEach((option) => {
+                option.disabled = true;
               });
-              undoNotices.refresh();
-            }
-            button.disabled = false;
+            sendRuntimeMessage(
+              { type: 'stage-word-deletion', ...item, expectedOwnerId: response.ownerId },
+              (staged) => {
+                if (staged.error || !staged.operation) {
+                  fail(staged.error);
+                  if (picker)
+                    picker.querySelectorAll('button').forEach((option) => {
+                      option.disabled = false;
+                    });
+                  const status = picker?.querySelector('.word-delete-error');
+                  if (status) status.textContent = button.title;
+                  return;
+                }
+                picker?.remove();
+                if (requestedAccount !== accountRevision || !host.isConnected) return;
+                if (isStagedWord(staged.operation)) {
+                  undoNotices ??= mountUndoNotices(shadow, ui, () => {
+                    const account = accountRevision;
+                    sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
+                      if (disposed || accountRevision !== account || latest.error) return;
+                      // A different sense may already keep the same surface term highlighted.
+                      if (!setTerms(latest.words || [])) refreshVisibleSaveButtons();
+                    });
+                  });
+                  undoNotices.refresh();
+                }
+                button.disabled = false;
+                sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
+                  if (!latest.error) {
+                    setTerms(latest.words || []);
+                    updateSavedButton(button, word);
+                  }
+                });
+              },
+            );
+          };
+          if (items.length === 1 && items[0].word.toLocaleLowerCase() === word.toLocaleLowerCase()) {
+            stage(items[0]);
+            return;
+          }
+          if (!items.length) {
+            fail(ui('No saved words match this search.'));
             sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
-              if (!latest.error) {
-                setTerms(latest.words || []);
-                updateSavedButton(button, word);
-              }
+              if (!latest.error) setTerms(latest.words || []);
             });
-          });
-        };
-        if (items.length === 1) {
-          stage(items[0]);
-          return;
-        }
-        if (!items.length) {
-          fail(ui('No saved words match this search.'));
-          sendRuntimeMessage({ type: 'get-highlight-words' }, (latest) => {
-            if (!latest.error) setTerms(latest.words || []);
-          });
-          return;
-        }
-        container.querySelector('.word-delete-picker')?.remove();
-        const picker = document.createElement('div');
-        picker.className = 'word-delete-picker';
-        picker.setAttribute('role', 'group');
-        picker.setAttribute('aria-label', uiLanguage === 'vi' ? 'Chọn từ cần xóa' : 'Choose a saved word to remove');
-        const title = document.createElement('p');
-        title.textContent = uiLanguage === 'vi' ? 'Chọn từ cần xóa' : 'Choose a saved word to remove';
-        picker.append(title);
-        for (const item of items) {
-          const option = document.createElement('button');
-          option.type = 'button';
-          option.textContent = `${item.word} · ${item.lemma || item.word} · ${item.partOfSpeech || 'unknown'} · ${item.sourceLanguage || 'en'} → ${item.targetLanguage || 'vi'}`;
-          option.addEventListener('click', () => stage(item, picker));
-          picker.append(option);
-        }
-        const cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.textContent = ui('Cancel');
-        cancel.addEventListener('click', () => {
-          picker.remove();
-          button.focus();
-        });
-        picker.append(cancel);
-        const status = document.createElement('p');
-        status.className = 'word-delete-error';
-        status.setAttribute('role', 'alert');
-        picker.append(status);
-        picker.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape') {
-            event.stopPropagation();
+            return;
+          }
+          container.querySelector('.word-delete-picker')?.remove();
+          const picker = document.createElement('div');
+          picker.className = 'word-delete-picker';
+          picker.setAttribute('role', 'group');
+          picker.setAttribute('aria-label', uiLanguage === 'vi' ? 'Chọn từ cần xóa' : 'Choose a saved word to remove');
+          const title = document.createElement('p');
+          title.textContent = uiLanguage === 'vi' ? 'Chọn từ cần xóa' : 'Choose a saved word to remove';
+          picker.append(title);
+          for (const item of items) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.textContent = `${item.word} · ${item.lemma || item.word} · ${item.partOfSpeech || 'unknown'} · ${item.sourceLanguage || 'en'} → ${item.targetLanguage || 'vi'}`;
+            option.addEventListener('click', () => stage(item, picker));
+            picker.append(option);
+          }
+          const cancel = document.createElement('button');
+          cancel.type = 'button';
+          cancel.textContent = ui('Cancel');
+          cancel.addEventListener('click', () => {
             picker.remove();
             button.focus();
-          }
-        });
-        container.append(picker);
-        button.disabled = false;
-        picker.querySelector<HTMLButtonElement>('button')?.focus();
-      });
+          });
+          picker.append(cancel);
+          const status = document.createElement('p');
+          status.className = 'word-delete-error';
+          status.setAttribute('role', 'alert');
+          picker.append(status);
+          picker.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              picker.remove();
+              button.focus();
+            }
+          });
+          container.append(picker);
+          button.disabled = false;
+          picker.querySelector<HTMLButtonElement>('button')?.focus();
+        },
+      );
       return;
     }
     const requestedAccount = accountRevision;
@@ -1490,6 +1646,16 @@ export function startWebContent({
           if (status) status.textContent = ui(message);
           return;
         }
+        if (result?.translation)
+          reading.record({
+            word,
+            context,
+            translation: result.translation,
+            sourceLanguage: requestedSource,
+            targetLanguage: requestedTarget,
+            saved: true,
+            expectedOwnerId,
+          });
         setTerms([...terms, word]);
         if (!currentCard) return;
         if (status) status.textContent = response.pending ? t(uiLanguage, 'savedLocally') : ui('Saved');
@@ -1505,6 +1671,10 @@ export function startWebContent({
     const mark = (event.target as Element | null)?.closest?.('mark[data-lingora-highlight]');
     if (mark && mark !== hoveredMark) return;
     if (mark && event.relatedTarget && mark.contains(event.relatedTarget)) return;
+    if (hoverTimer !== undefined) {
+      hideHoverTip();
+      return;
+    }
     const current = hoveredMark;
     setTimeout(() => {
       if (hoveredMark === current && !hoverTipHovered && !isHoverTipBusy()) {
@@ -1514,6 +1684,9 @@ export function startWebContent({
   }
 
   function hideHoverTip() {
+    if (hoverTimer !== undefined) clearTimeout(hoverTimer);
+    hoverTimer = undefined;
+    if (hoveredMark) audio.stop();
     hoverTipHovered = false;
     hoveredMark = null;
     hoverRequestId++;
@@ -1521,78 +1694,141 @@ export function startWebContent({
     hoverTip.classList.remove('word-detail-open');
   }
 
-  function positionBubble(){
-    if(anchor && !moved && !pinned)placeSelectionCard(bubble,anchor);
+  function positionBubble() {
+    if (anchor && !moved && !pinned && bubble.isConnected) placeSelectionCard(bubble, anchor);
     else keepCardInViewport(bubble);
   }
 
   // Keep the original DOM and its handlers so returning to a passage preserves
   // its translation, expanded notes, save state, keyboard position and scroll.
-  function followTerm(term:string, context:string, trigger:HTMLElement){
-    const nodes=Array.from(bubble.childNodes);
-    const previousClasses=bubble.className;
-    const previousPassage=passage;
-    const previousRefresh=refreshWordCard.get(bubble);
-    const scroll=bubble.scrollTop;
-    trail.push(()=>{
+  function followTerm(term: string, context: string, trigger: HTMLElement) {
+    const nodes = Array.from(bubble.childNodes);
+    const previousClasses = bubble.className;
+    const previousPassage = passage;
+    const previousRefresh = refreshWordCard.get(bubble);
+    const scroll = bubble.scrollTop;
+    trail.push(() => {
+      audio.stop();
       requestId++;
-      passage=previousPassage;
-      bubble.className=previousClasses;
+      passage = previousPassage;
+      bubble.className = previousClasses;
       bubble.replaceChildren(...nodes);
-      if(previousRefresh)refreshWordCard.set(bubble,previousRefresh);
+      if (previousRefresh) refreshWordCard.set(bubble, previousRefresh);
       else refreshWordCard.delete(bubble);
-      const backPin=bubble.querySelector('.pin-card');
-      backPin?.replaceWith(pinButton(uiLanguage,pinned,pin));
+      const backPin = bubble.querySelector('.pin-card');
+      backPin?.replaceWith(pinButton(uiLanguage, pinned, pin));
       refreshVisibleSaveButtons();
       positionBubble();
-      bubble.scrollTop=scroll;
-      trigger.focus({preventScroll:true});
+      bubble.scrollTop = scroll;
+      trigger.focus({ preventScroll: true });
     });
-    const offset=Number(trigger.dataset.offset??context.indexOf(term));
-    showBubble(term,nearbyContext(context,term,offset),anchor,true,true);
-    bubble.focus({preventScroll:true});
+    const offset = Number(trigger.dataset.offset ?? context.indexOf(term));
+    showBubble(term, offset < 0 ? context : nearbyContext(context, term, offset), anchor, true, true);
+    bubble.focus({ preventScroll: true });
   }
 
-  function showBubble(text:string,context:string,rect:Anchor|undefined,translateImmediately=false,nested=false){
-    if(!siteAllowed())return;
-    if(!nested){trail.length=0;pinned=false;moved=false;anchor=rect;}
-    pendingSelection=null;
+  function resolvePair(text: string, context: string) {
+    const pair = readingPair(context || text, configuredSource, configuredTarget, detectReadingSource);
+    sourceLanguage = pair.source;
+    targetLanguage = pair.target;
+  }
+
+  function showBubble(
+    text: string,
+    context: string,
+    rect: Anchor | undefined,
+    translateImmediately = false,
+    nested = false,
+  ) {
+    if (!siteAllowed()) return;
+    audio.stop();
+    if (!nested || !trail.length) resolvePair(text, context);
+    text = readingSurface(text, sourceLanguage);
+    if (!nested) {
+      trail.length = 0;
+      pinned = false;
+      moved = false;
+      anchor = rect;
+    }
+    pendingSelection = null;
     hideHoverTip();
     selectionButton.classList.remove('open');
     bubble.replaceChildren();
-    const sentence=classifySelection(text,sourceLanguage)==='sentence';
-    bubble.className=sentence?'bubble long open':'bubble word-card open';
-    bubble.scrollTop=0;
-    passage=undefined;
-    if(sentence){
+    const sentence = classifySelection(text, sourceLanguage) === 'sentence';
+    bubble.className = sentence ? 'bubble long open' : 'bubble word-card open';
+    bubble.scrollTop = 0;
+    passage = undefined;
+    if (sentence) {
       refreshWordCard.delete(bubble);
-      passage=passageCard(bubble,{text,context,sourceLanguage,language:targetLanguage,engine:translationEngine},{
-        lang:uiLanguage,pinned,pin,close:closeBubble,
-        speak:()=>speakText(text,sourceLanguage),
-        retry:()=>translateSelection(text,context),
-        follow:(term,trigger)=>followTerm(term,text,trigger)
-      });
-    }else renderWordCard(bubble,text,context,null,'Translating…');
+      passage = passageCard(
+        bubble,
+        { text, context, sourceLanguage, language: targetLanguage, engine: translationEngine },
+        {
+          lang: uiLanguage,
+          pinned,
+          pin,
+          close: closeBubble,
+          speak: (button) => audio.play(button, text, sourceLanguage, uiLanguage === 'vi'),
+          level: readingLevel,
+          study: (translation) => {
+            const item = {
+              word: text,
+              context: context || text,
+              translation,
+              sourceLanguage,
+              targetLanguage,
+              expectedOwnerId: cardOwnerId,
+            };
+            reading.record(item);
+            return reading.panel(item);
+          },
+          retry: () => translateSelection(text, context),
+          follow: (term, trigger) => followTerm(term, text, trigger),
+        },
+      );
+      if (!trail.length) expansion.mount(bubble, uiLanguage, sourceLanguage);
+    } else renderWordCard(bubble, text, context, null, 'Translating…');
     positionBubble();
-    if(translateImmediately||autoTranslateSelection)translateSelection(text,context);
+    if (translateImmediately || autoTranslateSelection) translateSelection(text, context);
   }
 
-  function translateSelection(text:string,context:string) {
-    const currentRequest=++requestId;
+  function translateSelection(text: string, context: string) {
+    const currentRequest = ++requestId;
     passage?.loading();
-    sendRuntimeMessage({type:'translate-selection',text,context,sourceLanguage,language:targetLanguage,engine:translationEngine},response=>{
-      if(currentRequest!==requestId||!bubble.classList.contains('open'))return;
-      if(typeof response.error==='string'){
-        if(passage)passage.fail(response.error);
-        else renderWordCard(bubble,text,context,null,response.error);
-      }else if(passage)passage.ready(response);
-      else {
-        const phrase=classifySelection(text,sourceLanguage)==='phrase';
-        const result=phrase?{...response,partOfSpeech:'phrase',lemma:phraseGuide(text,uiLanguage,sourceLanguage)?.lemma||text}:response;
-        renderWordCard(bubble,text,context,result,'',true);
-      }
-      positionBubble();
-    });
+    sendRuntimeMessage(
+      {
+        type: 'translate-selection',
+        text,
+        context,
+        sourceLanguage,
+        language: targetLanguage,
+        engine: translationEngine,
+      },
+      (response) => {
+        if (currentRequest !== requestId || !bubble.classList.contains('open')) return;
+        if (typeof response.error === 'string') {
+          if (passage) passage.fail(response.error);
+          else
+            reading.offline({ word: text, sourceLanguage, targetLanguage }, (cache) => {
+              if (currentRequest !== requestId || !bubble.classList.contains('open')) return;
+              renderWordCard(bubble, text, context, cache, cache ? '' : String(response.error), !!cache);
+              positionBubble();
+            });
+        } else if (passage) passage.ready(response);
+        else {
+          const phrase = classifySelection(text, sourceLanguage) === 'phrase';
+          const result = phrase
+            ? {
+                ...response,
+                partOfSpeech: 'phrase',
+                lemma: phraseGuide(text, uiLanguage, sourceLanguage)?.lemma || text,
+              }
+            : response;
+          renderWordCard(bubble, text, context, result, '', true);
+        }
+        positionBubble();
+      },
+    );
   }
 
   function createLingoraIcon(className: any) {
@@ -1606,21 +1842,18 @@ export function startWebContent({
     return icon;
   }
 
-  function speakText(text: any, language: any) {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = resolveSpeechLocale(language);
-    window.speechSynthesis.speak(utterance);
-  }
-
   function closeBubble() {
+    expansion.clear();
+    audio.stop();
+    sourceLanguage = configuredSource;
+    targetLanguage = configuredTarget;
     cancelSelectionLookup();
-    selectionLimit.textContent='';
-    openedSelection=undefined;
-    pinned=false;
-    moved=false;
-    trail.length=0;
-    passage=undefined;
+    selectionLimit.textContent = '';
+    openedSelection = undefined;
+    pinned = false;
+    moved = false;
+    trail.length = 0;
+    passage = undefined;
     requestId++;
     pendingSelection = null;
     bubble.classList.remove('open');
