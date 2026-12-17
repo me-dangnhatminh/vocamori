@@ -38,9 +38,11 @@ function load(path, account, extra = {}) {
     clearTimeout,
     process: { env: { SILICONFLOW_API_KEY: 'server-secret' } },
     require: (name) =>
-      name === '@vocamori/shared'
-        ? shared.exports
-        : { userClient: async () => account, authClient: () => ({ auth: account.auth }) },
+      name === './confirmation'
+        ? { confirmationOptions: async () => undefined }
+        : name === '@vocamori/shared'
+          ? shared.exports
+          : { userClient: async () => account, authClient: () => ({ auth: account.auth }) },
     ...extra,
   });
   return module.exports;

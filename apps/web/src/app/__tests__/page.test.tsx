@@ -48,3 +48,26 @@ it.each([
     expect(screen.getByRole('button', { name: `${save} subtle` })).toHaveAttribute('aria-pressed', 'false');
   },
 );
+
+it.each([
+  ['access_token=untrusted&refresh_token=untrusted&type=signup', 'Sign in to continue after email verification.'],
+  ['error=access_denied&error_code=otp_expired&error_description=untrusted', 'This link is invalid or has expired.'],
+])('removes Auth fragment %s without importing or displaying credentials', (fragment, message) => {
+  state.uiLanguage = 'en';
+  window.history.replaceState({}, '', '/?source=email#' + fragment);
+  render(<LandingPage />);
+  expect(window.location.hash).toBe('');
+  expect(window.location.search).toBe('?source=email');
+  expect(screen.getByRole('dialog')).toHaveTextContent(message);
+  expect(document.body).not.toHaveTextContent('untrusted');
+  expect(JSON.stringify(window.localStorage)).not.toContain('untrusted');
+  window.history.replaceState({}, '', '/');
+});
+
+it('leaves ordinary fragment links alone', () => {
+  window.history.replaceState({}, '', '/#features');
+  render(<LandingPage />);
+  expect(window.location.hash).toBe('#features');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  window.history.replaceState({}, '', '/');
+});

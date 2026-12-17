@@ -989,6 +989,10 @@ const pairs: readonly (readonly [string, string])[] = [
   ['Email not confirmed', 'Email chưa được xác nhận'],
   ['User already registered', 'Email này đã được đăng ký'],
   ['Enter a valid email and password (at least 6 characters)', 'Nhập email hợp lệ và mật khẩu có ít nhất 6 ký tự'],
+  [
+    'Email registration is temporarily unavailable. Please try again later.',
+    'Đăng ký qua email tạm thời gián đoạn. Vui lòng thử lại sau.',
+  ],
   ['Authentication service unavailable', 'Dịch vụ đăng nhập không khả dụng'],
   ['Session expired', 'Phiên đăng nhập đã hết hạn'],
   ['Sign in required', 'Cần đăng nhập'],

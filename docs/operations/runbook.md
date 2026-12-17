@@ -186,10 +186,11 @@ The [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) b
 
 ### 4.1 Environment Variables
 
-Both hosted databases are separate Supabase Marketplace resources in Singapore. Set only the two server variables below for each target, using different values for Preview and Production. The app does not need a direct Marketplace connection or database administrator credentials. Development on a laptop or Codespace uses local Docker. CI uses disposable local data. Keep Preview access protected and review untrusted contributions before authorizing a build.
+Both hosted databases are separate Supabase Marketplace resources in Singapore. Set the three required server variables below for each target, using different values for Preview and Production. The app does not need a direct Marketplace connection or database administrator credentials. Development on a laptop or Codespace uses local Docker. CI uses disposable local data. Keep Preview access protected and review untrusted contributions before authorizing a build.
 
 | Variable                                             | Required                                                         | Scope             | Description                                                                                                                                                                                                                                                                       |
 | :--------------------------------------------------- | :--------------------------------------------------------------- | :---------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_SITE_URL`                                      | Hosted only                                                      | `apps/web` Server | HTTPS root URL including the trailing slash. Use the primary production domain on Production. All Previews use the stable develop branch domain because they share the dev Auth project.                                                                                          |
 | `SUPABASE_URL`                                       | Yes                                                              | `apps/web` Server | Supabase project HTTPS URL, from the assigned project.                                                                                                                                                                                                                            |
 | `SUPABASE_PUBLISHABLE_KEY`                           | Yes                                                              | `apps/web` Server | Supabase anon / publishable key from the assigned project. Application queries use the signed-in user's token and RLS; never use `service_role`.                                                                                                                                  |
 | `EXTENSION_API_ORIGIN`                               | Override; required for local release builds without `VERCEL_URL` | Web build         | The [origin selector](../../apps/web/scripts/extension-origin.ts) ignores overrides on Preview. Production accepts an explicit HTTPS override. A local extension build defaults to `http://localhost:3000`, which release packaging rejects.                                      |
@@ -223,6 +224,19 @@ The [HTTPS test](../../scripts/testing/browser/test-https-release.ts) uses a tem
 1. Check that the GitHub integration points to the repository in the [manifest](../../infra/vercel/project.json) and that the [Vercel system variables](https://vercel.com/docs/environment-variables/system-environment-variables) are exposed. Keep Functions near the databases.
 2. Rotate each environment's URL and publishable key together if a database is replaced. Redeploy that target. Use the Supabase dashboard to set the matching Web origin and allowed redirects for email confirmation. Keep the auth settings separate.
 3. Use `Verify VocaMori` as a required status check where repository rules allow. CI does not deploy the database. Apply reviewed migrations independently to each target using a scoped Supabase session. Check the project ref and migration history, run `supabase db push --dry-run --skip-vault` against the linked project and verify the proposed list before applying. Never reset a hosted database.
+
+#### Verify email confirmations before release
+
+Set **Authentication → URL Configuration → Site URL** and add the exact same HTTPS root under **Redirect URLs** in each Supabase project. Match that target's `AUTH_SITE_URL`. Keep loopback URLs in local Docker only. Avoid wildcard redirects. [Supabase redirect behavior](https://supabase.com/docs/guides/auth/redirect-urls) can send a rejected destination to Site URL.
+
+Run these checks from the workspace after provisioning, changing a domain or replacing a project, and before tagging a release.
+
+```sh
+vercel env run -p vocamori -e preview -- bun run check:auth
+vercel env run -p vocamori -e production -- bun run check:auth
+```
+
+The [check](../../scripts/supabase/check-auth-redirect.ts) uses an invalid verification token to inspect both the default and requested destinations without following redirects, creating users or sending mail. A failure blocks release. The API also checks the requested destination before registration and shares successful checks for up to one minute per server instance. Failed checks return HTTP 503 for sign-up and are retried on the next attempt. After repair, confirm the checks pass and test a new link in a controlled inbox. Never log a confirmation URL or token.
 
 ### 4.3 Vercel Build Configuration
 

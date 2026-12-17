@@ -213,6 +213,7 @@ paths:
   /api/auth/session:
     post:
       summary: Sign in, sign up, refresh session, or sign out
+      description: Hosted sign-up uses a server-configured, verified email destination. Caller-supplied redirect URLs are ignored.
       operationId: handleSessionRequest
       responses:
         '200':
@@ -259,7 +260,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: Authentication or configured rate-limit service unavailable
+          description: Authentication or configured rate-limit service unavailable, or unsafe signup redirect
           content:
             application/json:
               schema:

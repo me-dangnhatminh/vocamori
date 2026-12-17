@@ -85,7 +85,7 @@ export default function LandingPage() {
   const [authBusy, setAuthBusy] = useState(false);
   const authModalRef = useModalFocus(showAuthModal, authBusy, () => setShowAuthModal(false));
   const [authError, setAuthError] = useState('');
-  const [confirmationRequired, setConfirmationRequired] = useState(false);
+  const [confirmation, setConfirmation] = useState<'sent' | 'returned' | 'invalid' | null>(null);
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [authDestination, setAuthDestination] = useState('/home');
   const [emailInput, setEmailInput] = useState('');
@@ -93,6 +93,17 @@ export default function LandingPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const ownerRef = useRef(user?.id);
   ownerRef.current = user?.id;
+
+  useEffect(() => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const hasSession = fragment.has('access_token') || fragment.has('refresh_token');
+    const failed = fragment.has('error') || fragment.has('error_code');
+    if (!hasSession && !failed) return;
+    // A fragment is untrusted. Remove it without importing credentials or echoing error text.
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    setConfirmation(failed ? 'invalid' : 'returned');
+    setShowAuthModal(true);
+  }, []);
 
   useEffect(() => {
     if (!sessionReady) return;
@@ -203,7 +214,7 @@ export default function LandingPage() {
   function changeAuthMode(mode: 'sign-in' | 'sign-up') {
     setAuthMode(mode);
     setAuthError('');
-    setConfirmationRequired(false);
+    setConfirmation(null);
     setPasswordInput('');
     setPasswordVisible(false);
   }
@@ -213,13 +224,13 @@ export default function LandingPage() {
     if (authBusy) return;
     setAuthBusy(true);
     setAuthError('');
-    setConfirmationRequired(false);
+    setConfirmation(null);
     try {
       if (authMode === 'sign-in') {
         await signIn(emailInput.trim(), passwordInput);
       } else if (!(await signUp(emailInput.trim(), passwordInput))) {
         changeAuthMode('sign-in');
-        setConfirmationRequired(true);
+        setConfirmation('sent');
         return;
       }
       setShowAuthModal(false);
@@ -609,7 +620,23 @@ export default function LandingPage() {
                   {ui(authError)}
                 </p>
               )}
-              {confirmationRequired && (
+              {confirmation === 'returned' && (
+                <p role="status">
+                  {copy(
+                    'Sign in to continue after email verification.',
+                    'Đăng nhập để tiếp tục sau khi xác thực email.',
+                  )}
+                </p>
+              )}
+              {confirmation === 'invalid' && (
+                <p className="auth-error" role="alert">
+                  {copy(
+                    'This link is invalid or has expired. Try signing in or open your latest email.',
+                    'Liên kết không hợp lệ hoặc đã hết hạn. Hãy thử đăng nhập hoặc mở email mới nhất.',
+                  )}
+                </p>
+              )}
+              {confirmation === 'sent' && (
                 <p role="status">
                   {copy(
                     'Check your email to confirm your account. Then sign in here.',

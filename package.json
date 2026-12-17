@@ -16,6 +16,7 @@
     "check": "bun run gulp check",
     "docs": "bun scripts/docs/cli.ts",
     "check:docs": "bun scripts/docs/validate-docs.ts",
+    "check:auth": "bun scripts/supabase/check-auth-redirect.ts",
     "check:vercel": "bun infra/vercel/sync.ts --validate",
     "typecheck": "bun run typecheck:tests && bun run --filter '@vocamori/*' typecheck",
     "typecheck:tests": "bun run --bun tsc -p tsconfig.tests.json",

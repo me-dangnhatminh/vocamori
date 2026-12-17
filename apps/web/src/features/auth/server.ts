@@ -1,4 +1,5 @@
 import { authClient } from '../../lib/supabase/server';
+import { confirmationOptions } from './confirmation';
 import type { Session } from '@vocamori/shared';
 
 export async function handleSessionRequest(request: Request): Promise<Response> {
@@ -60,9 +61,20 @@ export async function handleSessionRequest(request: Request): Promise<Response> 
     ) {
       return Response.json({ error: 'Enter a valid email and password (at least 6 characters)' }, { status: 400 });
     }
+    let options;
+    if (action === 'sign-up') {
+      try {
+        options = await confirmationOptions(process.env);
+      } catch {
+        return Response.json(
+          { error: 'Email registration is temporarily unavailable. Please try again later.' },
+          { status: 503 },
+        );
+      }
+    }
     const result =
       action === 'sign-up'
-        ? await auth.signUp({ email, password })
+        ? await auth.signUp({ email, password, options })
         : await auth.signInWithPassword({ email, password });
     if (result.error) return Response.json({ error: result.error.message }, { status: 400 });
     if (!result.data.session) return Response.json({ confirmationRequired: true });
