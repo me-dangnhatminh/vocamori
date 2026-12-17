@@ -20,6 +20,8 @@ import { openHistory, type HistoryCue, type PracticeMode } from './drawers';
 import { openPractice } from './practice-view';
 import { createPracticePlayback } from './practice-playback';
 import { createPlayerControls, playerButtonStyle } from './player-controls';
+import { createStudyDeck, lookupIsOpen } from './study-deck';
+import { createStudyGuide } from './study-guide';
 import { createStudyPanel } from './study-panel';
 import { chooseCaptionTrack, toggleCaptions, type TrackResult } from './caption-tracks';
 import {
@@ -178,16 +180,32 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   const translated = document.createElement('div');
   translated.className = 'translation';
   box.append(original, translated);
-  const view = createCaptionView(host, box, original, () => ({
-    ...preferences,
-    language: sourceLanguage,
-    target: targetLanguage,
-    ui: uiLanguage,
-    engine: preferences.translationEngine,
-    current: !practiceCue && !armedMode && !collapsed && !document.hidden && isCurrentPlayer() ? activeVideo : null,
-    allowed: siteAllowed('www.youtube.com', preferences.siteMode, preferences.siteRules),
-    targetOnly: subtitleMode === 'target',
-  }));
+  const view = createCaptionView(
+    host,
+    box,
+    original,
+    () => ({
+      ...preferences,
+      language: sourceLanguage,
+      target: targetLanguage,
+      ui: uiLanguage,
+      engine: preferences.translationEngine,
+      current: !practiceCue && !armedMode && !collapsed && !document.hidden && isCurrentPlayer() ? activeVideo : null,
+      allowed: siteAllowed('www.youtube.com', preferences.siteMode, preferences.siteRules),
+      targetOnly: subtitleMode === 'target',
+    }),
+    () => {
+      if (historyView) {
+        historyView();
+        scheduleLayout();
+      }
+    },
+  );
+  const guide = createStudyGuide(
+    view,
+    () => preferences,
+    () => sourceLanguage,
+  );
   function renderWords(text: string, previousLength = 0, keep = false) {
     const line = activeVideo && transcript.length ? lineAt(transcript, activeVideo.currentTime) : undefined;
     view.render(text, line ? { start: line.time, end: line.end } : undefined, previousLength, keep);
@@ -291,6 +309,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     autoPauseSubtitle = patch.autoPauseSubtitle ?? autoPauseSubtitle;
     translationRevealed = false;
     view.refresh();
+    exerciseView?.sync();
     refreshDisplay();
     refreshHudState();
     void saveContentPreferences(patch).catch(() => {});
@@ -391,6 +410,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
 
   function detachActivePlayer() {
+    deck.clear();
+    stopGuide();
     view.detach();
     translations.reset();
     playerGeneration++;
@@ -449,6 +470,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       controls.detach();
       integrated = false;
       panel.setVisible(false);
+      deck.hide();
+      stopGuide();
       if (activePlayer?.classList.contains('ad-showing')) playback.interrupted();
       else playback.hold();
       exerciseView?.suspend();
@@ -468,7 +491,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     }
     host.style.display = 'flex';
     integrated = controls.mount(activePlayer);
-    const docked = panel.mount(activePlayer, uiLanguage);
+    const hadDeck = deck.active();
+    const docked = panel.mount(activePlayer, uiLanguage, hadDeck);
     panelTools.hidden = integrated || !docked;
     hud.hidden = (integrated || docked) && !toolsOpen;
     updateTranscriptOffer();
@@ -486,6 +510,25 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       return false;
     }
     panel.setVisible(true);
+    const reading =
+      activeDrawerTab === 'transcript' &&
+      preferences.youtubeDisplay === 'full' &&
+      !armedMode &&
+      (subtitleMode === 'bilingual' || subtitleMode === 'original' || subtitleMode === 'multilingual');
+    const writing = activeDrawerTab === 'dictation' ? exerciseView : undefined;
+    if (!collapsed && !toolsOpen && (reading || writing)) {
+      const cue = writing ? practiceCue : (liveCue ?? cueHistory.at(-1) ?? null);
+      deck.update(
+        activePlayer,
+        activeVideo,
+        docked,
+        writing,
+        cue,
+        subtitleMode === 'original' ? '' : cue === liveCue ? translated.textContent || '' : cue?.translation || '',
+      );
+    } else deck.clear();
+    if (docked && deck.active() !== hadDeck) panel.mount(activePlayer, uiLanguage, deck.active());
+    startGuide();
     updateToolbarScroll();
     setNativeCaptionsHidden(!collapsed && !box.classList.contains('off'));
     return true;
@@ -523,6 +566,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         playback.tick();
         if (!collapsed && host.style.display !== 'none') {
           view.tick(video.currentTime);
+          historyView?.tick(video);
+          deck.tick();
           if (!transcript.length || lineAt(transcript, video.currentTime)?.time === liveCue?.time) prepare(video);
         }
         // An unchanged timestamped segment needs no player layout or DOM scan.
@@ -540,6 +585,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         view.cancel();
         translations.interrupt();
         listening.onSeek();
+        historyView?.onSeek(video.currentTime);
         if (playback.onSeeking()) exerciseView?.suspend();
         externalSeek = true;
         // The loop itself seeks to the cue start. A scrub elsewhere takes priority,
@@ -580,12 +626,21 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       },
       { ...listenerOptions, capture: true },
     );
-    video.addEventListener('ended', playback.ended, listenerOptions);
+    video.addEventListener(
+      'ended',
+      () => {
+        historyView?.tick(video);
+        playback.ended();
+      },
+      listenerOptions,
+    );
     video.addEventListener(
       'pause',
       () => {
         translations.stopAhead();
         if (video.paused) {
+          stopGuide();
+          deck.tick();
           finishSlowReplay();
           if (!video.ended) playback.interrupted();
         }
@@ -597,7 +652,11 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       'play',
       () => {
         view.cancel();
-        if (!video.paused && host.style.display !== 'none') playback.onPlay();
+        if (!video.paused && host.style.display !== 'none') {
+          playback.onPlay();
+          deck.tick();
+          startGuide();
+        }
         wakeControls();
       },
       listenerOptions,
@@ -752,6 +811,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
 
   function leaveExercise() {
+    stopGuide();
+    deck.clear();
     if (transcriptStatus === 'loading') forgetTranscript();
     if (armedMode || practiceCue) playback.hold();
     playback.reset();
@@ -808,6 +869,17 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
 
   const drawerOptions = {
+    view,
+    guide,
+    clock: () => activeVideo?.currentTime ?? 0,
+    showTranslation: () => subtitleMode !== 'original',
+    toggleTranslation: () => setYoutube({ subtitleMode: subtitleMode === 'original' ? 'bilingual' : 'original' }),
+    beginRange(time: number) {
+      loopSubtitle = false;
+      seek(time, true);
+    },
+    preferences: () => preferences,
+    setYoutube,
     drawer,
     language: () => uiLanguage,
     current: () => liveCue,
@@ -875,6 +947,39 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         ?.catch(() => {});
     },
   };
+
+  const deck = createStudyDeck(drawerOptions, shadow, YOUTUBE_OVERLAY_STYLES, {
+    move: seekNeighbor,
+    replay: replayCurrentCue,
+    rate: (rate) => applyPlaybackSpeed(rate, true),
+    speed: () => subtitleSpeed,
+    back: backToLesson,
+  });
+  let guideFrame: number | undefined;
+  function stopGuide() {
+    if (guideFrame !== undefined) window.cancelAnimationFrame?.(guideFrame);
+    guideFrame = undefined;
+  }
+  function startGuide() {
+    if (
+      !activeVideo ||
+      activeVideo.paused ||
+      !historyView ||
+      !transcript.length ||
+      guideFrame !== undefined ||
+      !window.requestAnimationFrame ||
+      document.hidden ||
+      host.style.display === 'none'
+    )
+      return;
+    guideFrame = window.requestAnimationFrame(() => {
+      guideFrame = undefined;
+      if (!activeVideo || !historyView || activePlayer?.classList.contains('ad-showing')) return;
+      historyView.tick(activeVideo);
+      deck.tick();
+      startGuide();
+    });
+  }
 
   function isCurrentPlayer() {
     return (
@@ -1078,6 +1183,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
       exerciseView = openPractice(drawerOptions, tab, cue, (selected) => {
         practiceCue = selected;
+        scheduleLayout();
         getVideoElement()?.pause?.();
         playLine(selected);
         refreshHudState();
@@ -1156,6 +1262,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     'R',
     'Loop current caption (R)',
     () => {
+      historyView?.stopRange();
       explicitSeek = false;
       loopSubtitle = !loopSubtitle;
     },
@@ -1797,6 +1904,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   document.addEventListener('keydown', handleShortcut, eventOptions);
   function handleShortcut(event: KeyboardEvent) {
+    if (event.key === 'Escape' && lookupIsOpen()) return;
     if (event.key === 'Escape') view.cancel(true);
     else if ([' ', 'k', 'K', 'ArrowLeft', 'ArrowRight'].includes(event.key)) view.cancel();
     if (
@@ -1859,6 +1967,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     else if (key === 'd') seekNeighbor(1);
     else if (key === 'q') toggleAutoPause();
     else if (key === 'r') {
+      historyView?.stopRange();
       explicitSeek = false;
       loopSubtitle = !loopSubtitle;
       refreshHudState();
@@ -1945,6 +2054,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       requestId++;
       lastSecondaryTranslation = '';
     }
+    if (viewChanged) exerciseView?.sync();
     if (viewChanged || mustTranslate || settings.subtitleMode) {
       view.refresh();
       refreshDisplay();
@@ -2154,7 +2264,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       source === lastSource &&
       (!source || !!liveCue?.fromTranscript === fromTranscript) &&
       (!timed || timed.time === liveCue?.time);
-    const watchBoundary = !practiceCue && !armedMode && lastSource && !explicitSeek && !moved && !extending;
+    const watchBoundary =
+      !historyView?.looping() && !practiceCue && !armedMode && lastSource && !explicitSeek && !moved && !extending;
     if (!video.seeking) externalSeek = false;
     if (!same) {
       if (
@@ -2302,6 +2413,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     if (playback.phase() === 'search' && !extending && playback.found(historyEntry)) freshLine = historyEntry;
     historyView?.();
     exerciseView?.sync();
+    if (activeDrawerTab !== 'none') updateOverlayLayout();
     if (repeated && !repeated.translationError && repeated.translation && repeated.translation !== '…') {
       lastTranslation = repeated.translation;
       updateTranslatedDisplay();

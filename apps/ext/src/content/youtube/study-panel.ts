@@ -31,7 +31,7 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     companion = root = undefined;
   }
 
-  function mount(player: HTMLElement, lang: string) {
+  function mount(player: HTMLElement, lang: string, withDeck = false) {
     const watch = player.closest?.('ytd-watch-flexy');
     if (drawer.classList.contains('off')) lastFocus = undefined;
     if (!watch || document.fullscreenElement || drawer.classList.contains('off')) {
@@ -67,7 +67,10 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     companion.setAttribute('data-theme', document.documentElement.hasAttribute('dark') ? 'dark' : 'light');
     companion.setAttribute('data-dock', side ? 'side' : 'below');
     const height = side
-      ? Math.min(frame.height, window.innerHeight - 100)
+      ? Math.min(
+          frame.height + (withDeck ? Math.min(300, Math.max(218, window.innerHeight * 0.26)) + 12 : 0),
+          window.innerHeight - 88,
+        )
       : Math.min(470, window.innerHeight - frame.height - 100);
     companion.style.height = Math.max(295, Math.round(height)) + 'px';
     if (companion.parentElement !== slot) {

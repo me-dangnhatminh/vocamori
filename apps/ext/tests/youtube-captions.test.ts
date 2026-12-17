@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { segmentCaptionTokens, sanitizePreferenceSettings } from '@vocamori/shared';
+import { splitDraft, indexTerms, readingProgress, selectedPhrase } from '../src/content/youtube/study-model.ts';
 import { captionIndex } from '../src/content/youtube/word-index.ts';
 import {
   createTranslationBuffer,
@@ -199,4 +200,38 @@ test('hover resumes only its own pause, ignores brief crossings and suppresses l
   hover.cancel();
   advance(250);
   assert.equal(video.paused, true);
+});
+
+test('caption drags preserve phrase order and respect punctuation and sentence boundaries', () => {
+  const tokens = segmentCaptionTokens('I ran into an old friend, yesterday.', 'en');
+  const ix = (text: string) => tokens.findIndex((token) => token.text === text);
+  assert.equal(selectedPhrase(tokens, ix('ran'), ix('into'), 'en'), 'ran into');
+  assert.equal(selectedPhrase(tokens, ix('friend'), ix('old'), 'en'), 'old friend');
+  assert.equal(selectedPhrase(tokens, ix('friend'), ix('yesterday'), 'en'), undefined);
+  assert.equal(selectedPhrase(tokens, ix('I'), ix('ran'), 'en'), undefined);
+  assert.equal(selectedPhrase(tokens, ix('ran'), ix('ran'), 'en'), undefined);
+});
+
+test('switching to boxes keeps skipped words and extra text in the draft', () => {
+  assert.deepEqual(splitDraft('A  long sentence', 3), ['A', '', 'long sentence']);
+  assert.deepEqual(splitDraft('A\nB', 3), ['A', 'B', '']);
+});
+
+test('study guide follows media time when paused or rewound and keeps the fill bounded', () => {
+  assert.deepEqual(
+    [1, 3, 5, 8, 4].map((t) => readingProgress(t, 3, 7)),
+    [0, 0, 0.5, 1, 0.25],
+  );
+  assert.equal(readingProgress(10, 5, 5), 0);
+});
+
+test('vocabulary counts distinct cues and keeps saved phrase boundaries and timestamps', () => {
+  const cues = ['Wait, wait!', 'Wait here. Look up, look up.', 'Look up.'].map((source, time) => ({
+    source,
+    time,
+    translation: '',
+  }));
+  const match = captionIndex([['look up']], 'en', true, true);
+  assert.deepEqual([...indexTerms(cues, 'en', match, true)], [['look up', [cues[1], cues[2]]]]);
+  assert.deepEqual(indexTerms(cues, 'en', match, false).get('wait'), [cues[0], cues[1]]);
 });

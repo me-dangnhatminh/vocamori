@@ -17,6 +17,7 @@ import {
 } from './drawers';
 import { followingLine } from './lesson';
 import type { PracticePhase } from './practice-playback';
+import { createDictation } from './dictation';
 import { createRecorder } from './recorder';
 
 // Follow word boundaries so a typo or omitted punctuation doesn't shift the rest of the line.
@@ -98,7 +99,13 @@ export function openPractice(
   function remember() {
     cue.drafts ??= {};
     if (input.value && !checked && !revealed) cue.drafts[mode] = input.value;
-    else delete cue.drafts[mode];
+    else {
+      delete cue.drafts[mode];
+      if (dictation && (checked || revealed)) {
+        delete cue.boxDraft;
+        delete cue.boxCursor;
+      }
+    }
   }
   const check = document.createElement('button');
   check.type = 'submit';
@@ -143,13 +150,26 @@ export function openPractice(
     if (!element.getBoundingClientRect || !drawer.getBoundingClientRect) return;
     const bounds = drawer.getBoundingClientRect();
     const rect = element.getBoundingClientRect();
+    if (!drawer.contains(element)) {
+      const scroller = body.parentElement;
+      if (scroller) {
+        const bounds = scroller.getBoundingClientRect(),
+          rect = element.getBoundingClientRect();
+        if (rect.top < bounds.top) scroller.scrollTop += rect.top - bounds.top - 4;
+        else if (rect.bottom > bounds.bottom) scroller.scrollTop += rect.bottom - bounds.bottom + 4;
+      }
+      return;
+    }
     const top = bounds.top + (drawer.children[0]?.clientHeight || 0);
     if (rect.top < top || rect.height >= bounds.bottom - top - 8) drawer.scrollTop += rect.top - top - 4;
     else if (rect.bottom > bounds.bottom - 4) drawer.scrollTop += rect.bottom - bounds.bottom + 4;
   }
   function focusInput() {
-    input.focus?.({ preventScroll: true });
-    showInDrawer(input);
+    if (editor) showInDrawer(editor.focus());
+    else {
+      input.focus?.({ preventScroll: true });
+      showInDrawer(input);
+    }
   }
   function replayAttempt(slow = false) {
     replay(cue, slow);
@@ -264,7 +284,7 @@ export function openPractice(
   }
   const next = button('hud-btn practice-next', advance);
   const clue = button('hud-btn practice-hint', () => {
-    hint = !hint;
+    hint = editor?.hint() ?? false;
     update();
     focusInput();
   });
@@ -275,8 +295,9 @@ export function openPractice(
     }
     options.pause();
     revealed = true;
+    editor?.clearHint();
     update();
-    input.focus?.({ preventScroll: true });
+    focusInput();
     showInDrawer(result);
   });
   actions.append(again, next, clue, answer);
@@ -301,10 +322,27 @@ export function openPractice(
   }
   const keys = document.createElement('div');
   keys.className = 'practice-keys';
-  if (dictation) body.append(keys);
+  const editor = dictation
+    ? createDictation(options, copy, () => cue, input, mask, form, body, edited, onEnter)
+    : undefined;
+  let previous: HTMLButtonElement | undefined;
+  if (dictation) {
+    previous = button('hud-btn practice-prev', () => {
+      const lines = cue.fromTranscript ? options.timeline() : options.history;
+      const prior = lines.reduce<HistoryCue | undefined>(
+        (last, line) => (line.time < cue.time && (!last || line.time > last.time) ? line : last),
+        undefined,
+      );
+      if (prior) switchTo(prior);
+    });
+    previous.textContent = copy('Previous', 'Câu trước');
+    actions.append(previous);
+    body.append(translation, keys);
+  }
   body.append(status);
   drawer.append(body);
   function retry() {
+    editor?.reset();
     input.value = '';
     remember();
     checked = revealed = hint = false;
@@ -350,6 +388,19 @@ export function openPractice(
                 : ui(score.feedback),
             });
       if ('correctCount' in score) {
+        let position = 0,
+          assisted = 0;
+        for (const token of score.tokens) {
+          if (token.status === 'extra') continue;
+          if (token.status === 'correct' && cue.hints?.has(position)) assisted++;
+          position++;
+        }
+        if (cue.hints?.size)
+          line.textContent +=
+            copy(' · Independent ', ' · Tự điền ') +
+            (score.correctCount - assisted) +
+            copy(' · Assisted ', ' · Có gợi ý ') +
+            assisted;
         line.title = copy('Close spellings earn half a point.', 'Từ gần đúng được tính nửa điểm.');
         line.textContent += ' · ' + copy('Score ', 'Điểm ') + score.accuracyScore + '%';
       }
@@ -415,7 +466,7 @@ export function openPractice(
       stamp(cue.time) +
       '   ·   ' +
       copy('Line ', 'Câu ') +
-      turnNumber +
+      (cue.fromTranscript ? options.timeline().indexOf(cue) + 1 || turnNumber : turnNumber) +
       (dictation ? copy(' · ' + wordCount + (wordCount === 1 ? ' word' : ' words'), ' · ' + wordCount + ' từ') : '') +
       '  ·  ' +
       message +
@@ -443,6 +494,22 @@ export function openPractice(
     body.setAttribute('data-done', String(done));
     prompt.hidden = dictation;
     input.readOnly = seeking;
+    if (previous)
+      previous.disabled =
+        seeking || !(cue.fromTranscript ? options.timeline() : options.history).some((line) => line.time < cue.time);
+    editor?.sync();
+    if (editor) {
+      translation.hidden =
+        done ||
+        !options.preferences().youtubeDictationTranslation ||
+        !cue.translation ||
+        !!cue.translationError ||
+        cue.translation === '…';
+      translation.textContent = translation.hidden ? '' : cue.translation;
+      if (editor.boxes())
+        keys.textContent =
+          copy('Space to advance · Tab to skip · ', 'Cách để tiếp tục · Tab để bỏ qua · ') + keys.textContent;
+    }
     check.disabled = !input.value?.trim() || done;
   }
   function update() {
@@ -481,23 +548,24 @@ export function openPractice(
     feedback();
   }
   function submit() {
-    if (!input.value.trim() || checked || revealed) return;
+    if (!input.value.trim() || checked || revealed || input.readOnly) return;
     options.pause();
     const evaluate = dictation ? evaluateDictationAttempt : evaluateShadowingAttempt;
     attemptScore = evaluate(cue.source, input.value.trim());
     cue.score = attemptScore.accuracyScore;
     checked = true;
+    editor?.clearHint();
     revealed = false;
     remember();
     update();
-    input.focus?.({ preventScroll: true });
+    focusInput();
     showInDrawer(result);
   }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     submit();
   });
-  input.addEventListener('keydown', (event) => {
+  function onEnter(event: KeyboardEvent) {
     if (
       event.keyCode !== 229 &&
       !event.altKey &&
@@ -511,8 +579,14 @@ export function openPractice(
       else if (checked || revealed) advance();
       else submit();
     }
-  });
+  }
+  input.addEventListener('keydown', onEnter);
   input.addEventListener('input', () => {
+    editor?.editingText();
+    edited();
+  });
+  function edited() {
+    hint = false;
     if (checked || revealed) {
       checked = revealed = false;
       update();
@@ -521,12 +595,14 @@ export function openPractice(
       sync();
     }
     remember();
-  });
+  }
   update();
   return {
+    body,
+    switchTo,
     sync,
     update,
-    canGrow: () => !input.value && !checked && !revealed && !hint,
+    canGrow: () => !input.value && !checked && !revealed && !cue.hints?.size && !hint,
     refreshPrompt: () => {
       if (dictation) wordCount = evaluateDictationAttempt(cue.source, '').totalCount;
       update();
@@ -561,6 +637,7 @@ export function openPractice(
       sync();
     },
     dispose: () => {
+      editor?.dispose();
       resize?.disconnect();
       stopAuto();
       remember();

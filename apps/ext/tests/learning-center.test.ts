@@ -2807,3 +2807,72 @@ test('Subtitles opens the visible track on paused native CC and keeps uncovered 
   video.listeners.seeked();
   assert.equal(box.children[0].textContent, 'Unseen');
 });
+
+test('Dictation keeps a shared draft through dots, boxes, assisted scoring and retry', () => {
+  const { open, find, storageListener, video } = practiceFixture('dictation', 'First phrase here.');
+  open();
+  const input = find('practice-input');
+  input.value = 'First ';
+  input.listeners.input();
+  storageListener({ youtubeDictationBoxes: { newValue: true }, youtubeDictationStrict: { newValue: true } }, 'sync');
+  const boxes = find('dictation-boxes');
+  const [first, second, third] = boxes.children;
+  assert.equal(input.hidden, true);
+  assert.equal(first.value, 'First');
+  assert.equal(second.value, '');
+  assert.doesNotMatch(second['aria-label'], /phrase/);
+  second.listeners.focus();
+  find('practice-hint').listeners.click();
+  assert.equal(second.placeholder, 'p…');
+  find('practice-hint').listeners.click();
+  assert.equal(second.placeholder, 'phrase');
+  assert.equal(input.value, 'First ');
+  second.value = 'retry';
+  second.listeners.input({});
+  second.listeners.keydown({ key: ' ', preventDefault() {} });
+  assert.equal(second['aria-invalid'], 'true');
+  second.value = 'phrase';
+  second.listeners.input({});
+  third.value = 'here';
+  third.listeners.input({});
+  assert.equal(input.value, 'First phrase here');
+  const enter = { key: 'Enter', preventDefault() {} };
+  third.listeners.keydown({ ...enter, isComposing: true });
+  assert.equal(find('practice-result').textContent, '');
+  third.listeners.keydown(enter);
+  assert.match(find('practice-result').textContent, /Independent 2.*Assisted 1.*100%/);
+  assert.equal(video.paused, true);
+  find('practice-reveal').listeners.click();
+  assert.equal(input.value, '');
+  assert.ok(boxes.children.every((field) => !field.value));
+  storageListener({ youtubeDictationBoxes: { newValue: false } }, 'sync');
+  assert.equal(input.hidden, false);
+  assert.equal(find('mask-remaining').textContent, '••••• •••••• ••••.');
+});
+
+test('A–B selection normalizes reversed lines, repeats the last boundary and yields to scrubbing', async () => {
+  const { drawer, load, video } = panelFixture([
+    ['0:00', 'One'],
+    ['0:05', 'Two'],
+    ['0:10', 'Three'],
+    ['0:15', 'Four'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  const bar = drawer.children[0].children.find((node) => node.classList.contains('study-toolbar'));
+  const loop = bar.children[1];
+  loop.listeners.click();
+  const play = (i: number) => drawer.children[2].children[i].children[0].listeners.click();
+  play(2);
+  play(1);
+  assert.equal(video.currentTime, 5);
+  assert.equal(loop['aria-pressed'], 'true');
+  video.paused = false;
+  video.currentTime = 15;
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 5);
+  video.currentTime = 17;
+  video.listeners.seeking();
+  assert.equal(loop['aria-pressed'], 'false');
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 17);
+});

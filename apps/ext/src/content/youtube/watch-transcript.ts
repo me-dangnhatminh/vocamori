@@ -54,7 +54,7 @@ export function parseSegments(rows: Iterable<HTMLElement>, duration: number) {
   return lines;
 }
 
-export function firstAfter(lines: TranscriptLine[], time: number) {
+export function firstAfter(lines: readonly { time: number }[], time: number) {
   let low = 0,
     high = lines.length;
   while (low < high) {

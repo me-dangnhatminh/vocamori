@@ -17,8 +17,15 @@ interface ViewState extends YoutubePreferences {
   targetOnly: boolean;
 }
 
-export function createCaptionView(host: HTMLElement, box: HTMLElement, original: HTMLElement, state: () => ViewState) {
+export function createCaptionView(
+  host: HTMLElement,
+  box: HTMLElement,
+  original: HTMLElement,
+  state: () => ViewState,
+  changed?: () => void,
+) {
   let revision = 0;
+  let version = 0;
   let pair = '';
   let groups: string[][] = [];
   let match = captionIndex([], '', true, true);
@@ -68,8 +75,10 @@ export function createCaptionView(host: HTMLElement, box: HTMLElement, original:
   }
   function reindex() {
     const s = state();
+    version++;
     match = captionIndex(groups, s.language, s.youtubeForms, s.youtubePhrases);
     mark();
+    changed?.();
   }
   function reset() {
     revision++;
@@ -178,6 +187,13 @@ export function createCaptionView(host: HTMLElement, box: HTMLElement, original:
   }
   return {
     tip: hover.tip,
+    version: () => version,
+    match: (pieces: typeof tokens) => match(pieces),
+    open,
+    enter: (node: HTMLElement, term: string, text: string, saved: boolean) => {
+      if (state().allowed) hover.enter(node, term, text, saved);
+    },
+    leave: hover.leave,
     connect,
     render,
     tick,

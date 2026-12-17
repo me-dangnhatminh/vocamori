@@ -110,16 +110,20 @@ export function subtitleWindow<T extends Row>(
   }
   function go(i: number, instant = false) {
     if (i < 0 || i >= cues.length) return;
-    const y = offsets[i]!,
-      bottom = offsets[i + 1]!;
+
     const h = height();
-    if (!instant && y >= top() && (bottom <= top() + h || (bottom - y >= h && y - top() < 1))) return;
+    // Keep one line of context above the active sentence when both fit.
+    // A tall translation must never push the current sentence below the fold.
     const destination = () =>
       Math.max(
         0,
-        Math.min(offsets[cues.length]! - h, offsets[i]! - Math.max(0, (h - (offsets[i + 1]! - offsets[i]!)) * 0.38)),
+        Math.min(
+          offsets[cues.length]! - h,
+          offsets[i]! - Math.min(offsets[i]! - (offsets[i - 1] ?? 0), Math.max(0, h - (offsets[i + 1]! - offsets[i]!))),
+        ),
       );
     const target = destination();
+    if (!instant && Math.abs(target - top()) < 1) return;
     const smooth =
       !instant &&
       Math.abs(target - top()) < h &&

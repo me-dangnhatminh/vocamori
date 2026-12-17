@@ -83,6 +83,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.
   - Strict Enums:
     - `subtitleSpeed`: `0.5 | 0.75 | 1.0 | 1.25 | 1.5`
+    - `youtubeGuide` selects `progress` (default), `word` or `line` for timed lessons. Live captions without timing retain sentence focus.
+    - `youtubeDictationBoxes`, `youtubeDictationStrict`, `youtubeDictationSound` and `youtubeDictationTranslation` default to false. Strict checking applies to box navigation with Space. `youtubeDictationVolume` is an integer percentage from 0 to 100, default 25. The YouTube sender may sync these settings. Drafts, answers and hints stay in the tab.
     - `youtubeDisplay` accepts `full` (default), `progressive` or `listen`.
     - `youtubeHover` accepts `off`, `saved` (default) or `all`.
     - `subtitleMode`: `"original" | "target" | "bilingual" | "multilingual" | "blur"`

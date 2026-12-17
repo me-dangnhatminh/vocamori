@@ -76,6 +76,12 @@
       "type": "string",
       "enum": ["sm", "md", "lg"]
     },
+    "youtubeDictationBoxes": { "type": "boolean" },
+    "youtubeDictationStrict": { "type": "boolean" },
+    "youtubeDictationSound": { "type": "boolean" },
+    "youtubeDictationTranslation": { "type": "boolean" },
+    "youtubeDictationVolume": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "youtubeGuide": { "type": "string", "enum": ["progress", "word", "line"] },
     "youtubeDisplay": { "type": "string", "enum": ["full", "progressive", "listen"] },
     "youtubeHover": { "type": "string", "enum": ["off", "saved", "all"] },
     "youtubePause": { "type": "boolean" },

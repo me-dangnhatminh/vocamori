@@ -87,6 +87,12 @@ export const YOUTUBE_HOVER = ['off', 'saved', 'all'] as const;
 export interface YoutubePreferences {
   youtubeDisplay: (typeof YOUTUBE_DISPLAY)[number];
   youtubeHover: (typeof YOUTUBE_HOVER)[number];
+  youtubeDictationBoxes: boolean;
+  youtubeDictationStrict: boolean;
+  youtubeDictationSound: boolean;
+  youtubeDictationTranslation: boolean;
+  youtubeDictationVolume: number;
+  youtubeGuide: 'progress' | 'word' | 'line';
   youtubePause: boolean;
   youtubeBuffer: boolean;
   youtubeHighlights: boolean;
@@ -144,6 +150,12 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
   autoPauseSubtitle: false,
   youtubeDisplay: 'full',
   youtubeHover: 'saved',
+  youtubeDictationBoxes: false,
+  youtubeDictationStrict: false,
+  youtubeDictationSound: false,
+  youtubeDictationTranslation: false,
+  youtubeDictationVolume: 25,
+  youtubeGuide: 'progress',
   youtubePause: false,
   youtubeBuffer: true,
   youtubeHighlights: true,
@@ -235,6 +247,10 @@ const BOOLEAN_PREFERENCE_KEYS = new Set([
   'savedWordHoverTranslation',
   'newWordsEnabled',
   'autoPauseSubtitle',
+  'youtubeDictationBoxes',
+  'youtubeDictationStrict',
+  'youtubeDictationSound',
+  'youtubeDictationTranslation',
   'youtubePause',
   'youtubeBuffer',
   'youtubeHighlights',
@@ -296,6 +312,10 @@ function parsePreferenceSettings(value: unknown, reading: boolean): Record<strin
 }
 
 function parsePreferenceValue(key: string, setting: unknown): unknown {
+  if (key === 'youtubeGuide')
+    return setting === 'progress' || setting === 'word' || setting === 'line' ? setting : null;
+  if (key === 'youtubeDictationVolume')
+    return typeof setting === 'number' && Number.isInteger(setting) && setting >= 0 && setting <= 100 ? setting : null;
   if (key === 'youtubeDisplay' || key === 'youtubeHover') {
     const values: readonly string[] = key === 'youtubeDisplay' ? YOUTUBE_DISPLAY : YOUTUBE_HOVER;
     return typeof setting === 'string' && values.includes(setting) ? setting : null;
