@@ -82,9 +82,11 @@ export interface UserPreferences {
   activeDeck: string;
 }
 
-export const YOUTUBE_DISPLAY = ['full', 'progressive', 'listen'] as const;
+export const YOUTUBE_INKS = ['mint', 'sky', 'rose'] as const;
+export const YOUTUBE_DISPLAY = ['karaoke', 'full', 'progressive', 'listen'] as const;
 export const YOUTUBE_HOVER = ['off', 'saved', 'all'] as const;
 export interface YoutubePreferences {
+  youtubeInk: (typeof YOUTUBE_INKS)[number];
   youtubeDisplay: (typeof YOUTUBE_DISPLAY)[number];
   youtubeHover: (typeof YOUTUBE_HOVER)[number];
   youtubeDictationBoxes: boolean;
@@ -152,7 +154,8 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
   subtitleSecondaryLanguage: 'ja',
   subtitleFontSize: 'md',
   autoPauseSubtitle: false,
-  youtubeDisplay: 'full',
+  youtubeInk: 'mint',
+  youtubeDisplay: 'karaoke',
   youtubeHover: 'saved',
   youtubeDictationBoxes: false,
   youtubeDictationStrict: false,
@@ -326,6 +329,7 @@ function parsePreferenceValue(key: string, setting: unknown): unknown {
   if (key === 'youtubeAnchor')
     return setting === 'top' || setting === 'second' || setting === 'center' ? setting : null;
   if (key === 'youtubeTheme') return setting === 'auto' || setting === 'light' || setting === 'dark' ? setting : null;
+  if (key === 'youtubeInk') return YOUTUBE_INKS.find((ink) => ink === setting) ?? null;
   if (key === 'youtubeGuide')
     return setting === 'progress' || setting === 'word' || setting === 'line' || setting === 'off' ? setting : null;
   if (key === 'youtubeDictationVolume')

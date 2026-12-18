@@ -518,7 +518,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     panel.setVisible(true);
     const reading =
       activeDrawerTab === 'transcript' &&
-      preferences.youtubeDisplay === 'full' &&
+      (preferences.youtubeDisplay === 'full' || preferences.youtubeDisplay === 'karaoke') &&
       !armedMode &&
       (subtitleMode === 'bilingual' || subtitleMode === 'original' || subtitleMode === 'multilingual');
     const writing = exerciseView;
@@ -977,11 +977,21 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     if (guideFrame !== undefined) window.cancelAnimationFrame?.(guideFrame);
     guideFrame = undefined;
   }
+  function hasGuide() {
+    return (
+      historyView ||
+      exerciseView?.speaking ||
+      (!collapsed &&
+        view.animating() &&
+        !box.classList.contains('off') &&
+        host.getAttribute('data-study-deck') === null)
+    );
+  }
   function startGuide() {
     if (
       !activeVideo ||
       activeVideo.paused ||
-      (!historyView && !exerciseView?.speaking) ||
+      !hasGuide() ||
       !transcript.length ||
       guideFrame !== undefined ||
       !window.requestAnimationFrame ||
@@ -991,8 +1001,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       return;
     guideFrame = window.requestAnimationFrame(() => {
       guideFrame = undefined;
-      if (!activeVideo || (!historyView && !exerciseView?.speaking) || activePlayer?.classList.contains('ad-showing'))
-        return;
+      if (!activeVideo || !hasGuide() || activePlayer?.classList.contains('ad-showing')) return;
+      view.tick(activeVideo.currentTime);
       historyView?.tick(activeVideo);
       exerciseView?.tick();
       deck.tick();

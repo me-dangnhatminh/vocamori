@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { resolve } from 'node:path';
 import { buildSync } from 'esbuild';
-import { segmentCaptionTokens, sanitizePreferenceSettings } from '@vocamori/shared';
+import { currentFlow, flowPatch, flows } from '../src/content/youtube/caption-options.ts';
+import { createWordFill } from '../src/content/youtube/word-fill.ts';
+import { DEFAULT_PREFERENCES, segmentCaptionTokens, sanitizePreferenceSettings } from '@vocamori/shared';
 import {
   practiceExcerpt,
   splitDraft,
@@ -94,10 +96,53 @@ test('caption settings validate presets and reject unknown values', () => {
     youtubeBuffer: true,
   };
   assert.deepEqual(sanitizePreferenceSettings(fields), fields);
-  assert.equal(sanitizePreferenceSettings({ youtubeDisplay: 'karaoke' }), null);
-  assert.equal(sanitizePreferenceSettings({ youtubeHover: true }), null);
-  assert.equal(sanitizePreferenceSettings({ youtubePause: 'false' }), null);
+  for (const invalid of [
+    { youtubeDisplay: 'invalid' },
+    { youtubeInk: 'url(example)' },
+    { youtubeHover: true },
+    { youtubePause: 'false' },
+  ])
+    assert.equal(sanitizePreferenceSettings(invalid), null);
 });
+test('Karaoke defaults to mint and every caption choice round trips without changing ink', () => {
+  assert.equal(currentFlow(DEFAULT_PREFERENCES), 'karaoke');
+  assert.equal(DEFAULT_PREFERENCES.youtubeInk, 'mint');
+  for (const mode of flows) {
+    const patch = { youtubeInk: 'rose' as const, ...flowPatch(mode) };
+    assert.deepEqual(sanitizePreferenceSettings(patch), patch);
+    assert.equal(currentFlow({ ...DEFAULT_PREFERENCES, ...patch }), mode);
+    assert.equal(patch.youtubeInk, 'rose');
+  }
+  assert.equal(currentFlow({ ...DEFAULT_PREFERENCES, youtubeDisplay: 'full' }), 'full');
+});
+
+test('Karaoke fills a partial word by length, rewinds and supports word, line and static display', () => {
+  const fill: string[] = [];
+  const words = ['go', 'home'].map(
+    (textContent, i) =>
+      ({
+        textContent,
+        style: {
+          setProperty: (name: string, value: string) => {
+            assert.equal(name, '--read');
+            fill[i] = value;
+          },
+        },
+      }) as unknown as HTMLElement,
+  );
+  const paint = createWordFill(words);
+  paint(readingProgress(15, 10, 16), 'progress');
+  assert.deepEqual(fill, ['100%', '75%']);
+  paint(readingProgress(11, 10, 16), 'progress');
+  assert.deepEqual(fill, ['50%', '0%']);
+  paint(1, 'word');
+  assert.deepEqual(fill, ['0%', '100%']);
+  paint(0, 'line');
+  assert.deepEqual(fill, ['100%', '100%']);
+  paint(1, 'off');
+  assert.deepEqual(fill, ['0%', '0%']);
+});
+
 const bundle = buildSync({
   stdin: {
     contents: `import {createWordHover} from './word-hover';import {createTranslationBuffer} from './translation-buffer';Object.assign(globalThis,{createWordHover,createTranslationBuffer});`,

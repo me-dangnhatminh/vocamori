@@ -2,6 +2,7 @@ import { segmentCaptionTokens, type YoutubePreferences } from '@vocamori/shared'
 import type { HistoryCue } from './drawers';
 import type { createCaptionView } from './caption-view';
 
+import { createWordFill } from './word-fill';
 import { readingProgress, selectedPhrase } from './study-model';
 
 type GuideMode = YoutubePreferences['youtubeGuide'];
@@ -18,7 +19,7 @@ export function createStudyGuide(
     if (runs.get(node)?.key === key && node.querySelector?.('.guide-word')) return;
     const tokens = segmentCaptionTokens(cue.source, language()),
       matches = view.match(tokens);
-    let total = 0;
+
     let anchor: number | undefined;
     const selectable = new Map<number, HTMLElement>();
     function resetSelection() {
@@ -29,7 +30,7 @@ export function createStudyGuide(
     if (interactive) {
       node.onpointercancel = node.onpointerleave = node.onpointerup = resetSelection;
     }
-    const words: Array<{ node: HTMLElement; start: number; size: number; fill: number }> = [];
+    const words: HTMLElement[] = [];
     const pieces = tokens.map(({ text, isWord }, i) => {
       if (!isWord) return document.createTextNode(text);
       const word: HTMLElement = document.createElement(interactive ? 'button' : 'span');
@@ -64,43 +65,19 @@ export function createStudyGuide(
         });
         word.addEventListener('pointerleave', view.leave);
       }
-      const size = Math.max(2, Array.from(text).length);
-      words.push({ node: word, start: total, size, fill: -1 });
-      total += size;
+      words.push(word);
       return word;
     });
     node.replaceChildren(...pieces);
-    runs.set(node, {
-      key,
-      paint(progress, mode) {
-        const position = progress * total;
-        for (const w of words) {
-          const fraction = (position - w.start) / w.size;
-          const fill =
-            mode === 'off'
-              ? 0
-              : mode === 'line'
-                ? 100
-                : mode === 'word'
-                  ? fraction >= 0 && (fraction < 1 || (position === total && w === words.at(-1)))
-                    ? 100
-                    : 0
-                  : Math.round(100 * Math.max(0, Math.min(1, fraction)));
-          if (w.fill !== fill) {
-            w.node.style.setProperty('--read', fill + '%');
-            w.fill = fill;
-          }
-        }
-      },
-    });
+    runs.set(node, { key, paint: createWordFill(words) });
   }
   function paint(node: HTMLElement, cue: HistoryCue, time: number, active: boolean) {
+    const { youtubeGuide, youtubeInk } = prefs();
+    if (active && node.getAttribute('data-ink') !== youtubeInk) node.setAttribute('data-ink', youtubeInk);
     const end = cue.end;
     const timed = active && cue.fromTranscript && end !== undefined && end > cue.time;
     const progress = timed ? readingProgress(time, cue.time, end) : 0;
-    runs
-      .get(node)
-      ?.paint(progress, active && prefs().youtubeGuide !== 'off' ? (timed ? prefs().youtubeGuide : 'line') : 'off');
+    runs.get(node)?.paint(progress, active && youtubeGuide !== 'off' ? (timed ? youtubeGuide : 'line') : 'off');
   }
   return { render, paint };
 }

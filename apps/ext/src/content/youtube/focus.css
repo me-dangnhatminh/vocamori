@@ -52,6 +52,11 @@ html[data-vocamori-study]
 html[data-vocamori-study] #player:has([data-vocamori-player]) > #error-screen:not([hidden]) {
   z-index: 2147483602 !important;
 }
+/* The positioned container can have zero height. YouTube normally sizes the
+   absolute video in pixels, but our percentage sizing needs a definite parent. */
+html[data-vocamori-study] #movie_player[data-vocamori-player] .html5-video-container {
+  height: 100% !important;
+}
 html[data-vocamori-study] #movie_player[data-vocamori-player] video.html5-main-video {
   inset: 0 !important;
   width: 100% !important;

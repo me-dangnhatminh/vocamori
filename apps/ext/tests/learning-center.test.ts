@@ -930,6 +930,9 @@ class Element {
   setAttribute(name, value) {
     this[name] = value;
   }
+  removeAttribute(name) {
+    delete this[name];
+  }
   getAttribute(name) {
     return this[name] ?? null;
   }
@@ -2302,6 +2305,8 @@ test('an explicit YouTube transcript follows playback, seeks and repeated lines,
   video.currentTime = 3;
   video.listeners.seeked();
   assert.equal(box.children[0].textContent, 'First');
+  assert.equal(box.children[0].getAttribute('data-ink'), 'mint');
+  assert.equal(box.children[0].children[0].style['--read'], '30%');
   documentListeners['yt-navigate-start']();
   assert.equal(box.children[0].textContent, '');
   assert.equal(box.children[1].textContent, '');

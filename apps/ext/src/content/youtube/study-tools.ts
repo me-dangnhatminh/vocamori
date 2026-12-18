@@ -1,4 +1,5 @@
-import { type YoutubePreferences } from '@vocamori/shared';
+import { YOUTUBE_INKS } from '@vocamori/shared';
+import { currentFlow, flowNames, flowPatch, flows, inkNames } from './caption-options';
 import { button, stamp, type DrawerOptions, type HistoryCue } from './drawers';
 
 import { indexTerms } from './study-model';
@@ -21,18 +22,6 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
   const menu = document.createElement('div');
   menu.className = 'study-menu guide-menu';
   menu.hidden = true;
-  const mode = document.createElement('select');
-  for (const key of ['progress', 'word', 'line', 'off']) {
-    const item = document.createElement('option');
-    item.value = key;
-    mode.append(item);
-  }
-  mode.addEventListener('change', () =>
-    options.setYoutube({ youtubeGuide: mode.value as YoutubePreferences['youtubeGuide'] }),
-  );
-  const title = document.createElement('label'),
-    description = document.createElement('span');
-  title.append(description, mode);
   const note = document.createElement('small');
   const highlight = button('hud-btn', () =>
     options.setYoutube({ youtubeHighlights: !options.preferences().youtubeHighlights }),
@@ -70,7 +59,25 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
   const overlay = button('hud-btn', () =>
     options.setYoutube({ youtubeOverlay: !options.preferences().youtubeOverlay }),
   );
-  menu.append(translation, overlay, pause, highlight, title);
+  menu.append(translation, overlay, pause, highlight);
+  choice(
+    'Original line',
+    'Dòng gốc',
+    flows,
+    flows.map((v) => flowNames(false)[v]),
+    flows.map((v) => flowNames(true)[v]),
+    () => currentFlow(options.preferences()),
+    (value) => options.setYoutube(flowPatch(value)),
+  );
+  choice(
+    'Highlight color',
+    'Màu tô',
+    YOUTUBE_INKS,
+    YOUTUBE_INKS.map((v) => inkNames(false)[v]),
+    YOUTUBE_INKS.map((v) => inkNames(true)[v]),
+    () => options.preferences().youtubeInk,
+    (youtubeInk) => options.setYoutube({ youtubeInk }),
+  );
   choice(
     'Hover lookup',
     'Tra khi rê chuột',
@@ -273,17 +280,6 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
       : range
         ? stamp(range.start) + ' – ' + stamp(range.end)
         : '';
-    description.textContent = label('Highlight', 'Tô sáng');
-    const labels = [
-      label('Progress', 'Tiến trình'),
-      label('Word', 'Từng từ'),
-      label('Line', 'Cả câu'),
-      label('Off', 'Tắt'),
-    ];
-    labels.forEach((text, i) => {
-      mode.children[i]!.textContent = text;
-    });
-    mode.value = options.preferences().youtubeGuide;
     choices.forEach((f) => f());
     overlay.textContent = label('Also show on video', 'Hiện cả trên video');
     overlay.setAttribute('aria-pressed', String(options.preferences().youtubeOverlay));

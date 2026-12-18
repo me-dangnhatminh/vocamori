@@ -48,6 +48,28 @@
   margin-top: 10px;
   white-space: pre-line;
 }
+/* Paired inks keep the overlay legible on its dark scrim even in light lessons. */
+[data-ink='mint'] {
+  --ink-dark: #50edbb;
+  --ink-light: #00705b;
+}
+[data-ink='sky'] {
+  --ink-dark: #69ccff;
+  --ink-light: #005caa;
+}
+[data-ink='rose'] {
+  --ink-dark: #ff93bc;
+  --ink-light: #ac1753;
+}
+:host([data-dock][data-theme='light']) [data-ink] {
+  --reading-ink: var(--ink-light);
+}
+.original[data-ink] .word:not(:hover, :focus-visible) {
+  background: linear-gradient(90deg, var(--ink-dark) var(--read, 0%), white var(--read, 0%));
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
 .guide-word {
   display: inline;
   font: inherit;
@@ -56,14 +78,17 @@
   color: transparent;
   background: linear-gradient(
     90deg,
-    var(--color-study-accent-hover) var(--read, 0%),
+    var(--reading-ink, var(--ink-dark, var(--color-study-accent-hover))) var(--read, 0%),
     var(--color-study-text) var(--read, 0%)
   );
   background-clip: text;
 }
 .guide-word.learned {
-  text-decoration: underline 2px var(--primitive-warning);
+  text-decoration: underline 2px #ffc963;
   text-underline-offset: 0.22em;
+}
+:host([data-dock][data-theme='light']) .guide-word.learned {
+  text-decoration-color: var(--primitive-warning);
 }
 button.guide-word {
   cursor: pointer;
@@ -329,6 +354,7 @@ button.guide-word:is(:hover, :focus-visible, .selecting) {
   grid-column: 1/-1;
 }
 @media (forced-colors: active) {
+  .original[data-ink] .word:not(:hover, :focus-visible),
   .guide-word {
     color: CanvasText;
   }
