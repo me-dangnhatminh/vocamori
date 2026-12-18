@@ -4,8 +4,8 @@ title: VocaMori Operations, Local Development & Deployment Runbook
 type: runbook
 status: draft
 owner: operations
-version: 1.0.0
-last_reviewed: 2026-12-17
+version: 1.0.1
+last_reviewed: 2026-12-18
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -18,7 +18,7 @@ related_docs:
 
 # `docs/operations/runbook.md` — Operations & Deployment Runbook
 
-Start with the [local quickstart](../../README.md). See the [workspace scripts](../../package.json), [extension packaging checks](../../apps/ext/scripts/package-extension.ts), [Supabase configuration](../../supabase/config.toml) and [Web build settings](../../apps/web/vercel.json) for the implementation.
+To run VocaMori locally, check the prerequisites below and follow the [setup instructions](#2-local-development-setup). See the [workspace scripts](../../package.json), [extension packaging checks](../../apps/ext/scripts/package-extension.ts), [Supabase configuration](../../supabase/config.toml) and [Web build settings](../../apps/web/vercel.json) for the implementation.
 
 ---
 
@@ -121,7 +121,7 @@ bun run dev
 
 - `dev` delegates to `dev:web`, which runs `bun run supabase:env` before starting the Web workspace.
 - `write-local-supabase-env.ts` reads `bun run --bun supabase status --output json` and writes `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `apps/web/.env.local` with file mode `0600`.
-- Next.js starts on `http://localhost:3000`.
+- Open the [local preview](http://localhost:3000/#preview) and select **subtle** to save the word in this browser.
 
 ### 2.3 Build & Load the Chrome Extension Locally
 
@@ -135,6 +135,7 @@ bun run build:ext
   1. Open `chrome://extensions`.
   2. Enable **Developer mode**.
   3. Click **Load unpacked** and select `apps/ext/.output/chrome-mv3/`.
+  4. Open a web page and select a phrase to try the translation.
 
 ### 2.4 Cross-Surface Browser Smoke Test
 
