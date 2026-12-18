@@ -728,6 +728,16 @@ ${startupLog}`,
     ),
     [1, false, false, true],
   );
+  assert.equal(
+    await page.evaluate(`(() => {
+    const line = ${automaticRoot}.querySelector('.original');
+    const words = [...line.querySelectorAll('.word')];
+    return line.dataset.ink==='mint' && words.every(word=>!word.disabled && word.offsetWidth>0)
+      && words.some(word=>{const fill=parseFloat(word.style.getPropertyValue('--read'));return fill>0 && fill<100});
+  })()`),
+    true,
+    'Timed captions show the entire line with a partial Karaoke fill after seeking',
+  );
   console.log('PASS: Empty CC uses the watch transcript once without opening Learn or leaving a panel open.');
 
   // Model both current nested controls and the legacy flat bar. Dispatch real
@@ -1200,13 +1210,22 @@ ${startupLog}`,
     const below=document.createElement('div');
     below.id='below';
     watch.append(secondary,below);
+    // Mirror the real player: the absolutely positioned video contributes no intrinsic height.
+    const video=document.querySelector('#movie_player video');
+    const container=document.createElement('div');
+    container.className='html5-video-container';
+    container.style.position='relative';
+    video.classList.add('html5-main-video');
+    video.before(container);
+    container.append(video);
     ${ytShadow}.querySelector('[data-control=history]').click();
   })()`);
   await waitFor(() => page.evaluate(`${panelHost}?.parentElement.id==='secondary'`));
   assert.equal(
     await page.evaluate(`(() => {
     const player=document.querySelector('#movie_player'), frame=player.getBoundingClientRect();
-    return !player.querySelector('video').classList.contains('vocamori-lesson-video') &&
+    return frame.height > 0 && player.querySelector('video').getBoundingClientRect().height === frame.height &&
+      !player.querySelector('video').classList.contains('vocamori-lesson-video') &&
       frame.right <= ${panelHost}.getBoundingClientRect().left &&
       ${lesson}.querySelector('.history-item:not([hidden]) .hud-btn').offsetWidth > 0;
   })()`),
@@ -1302,6 +1321,8 @@ ${startupLog}`,
   await waitFor(() => phaseIs('turn'));
   await page.evaluate(`${lesson}.querySelector('.mode-speak').click()`);
   assert.equal(await page.evaluate(`${lesson}.querySelector('.exercise > .cue-orig').textContent`), 'Now say this');
+  // Shadowing opens on the exercise. Enter activates Next only when that button has focus.
+  await page.evaluate(`${lesson}.querySelector('.voice-next').focus()`);
   assert.equal(await page.evaluate(`${lesson}.activeElement.classList.contains('voice-next')`), true);
   await pressKey(page, 'Enter', 13);
   await waitFor(() => page.evaluate(`${lesson}.querySelector('.exercise > .cue-orig').textContent==='My next line'`));

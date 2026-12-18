@@ -142,6 +142,7 @@ const YOUTUBE_CONTENT_PREFERENCES = new Set([
   'youtubeDictationTranslation',
   'youtubeDictationVolume',
   'youtubeGuide',
+  'youtubeInk',
   'youtubeSpeakingWait',
   'youtubeAnchor',
   'youtubeTheme',

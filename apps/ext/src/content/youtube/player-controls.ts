@@ -1,11 +1,12 @@
 import {
-  YOUTUBE_DISPLAY,
+  YOUTUBE_INKS,
   YOUTUBE_HOVER,
   type YoutubePreferences,
   SUBTITLE_LANGUAGE_MODES,
   SUBTITLE_SPEED_OPTIONS,
   type SubtitleLanguageMode,
 } from '@vocamori/shared';
+import { currentFlow, flowNames, flowPatch, flows, inkNames } from './caption-options';
 import { markPaths } from '@vocamori/ui/assets/mark.ts';
 
 const mark = encodeURIComponent(
@@ -166,7 +167,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     actions.youtube({
       subtitleMode: 'bilingual',
       autoPauseSubtitle: false,
-      youtubeDisplay: listening ? 'listen' : 'full',
+      ...flowPatch(listening ? 'listen' : 'karaoke'),
       youtubeHover: listening ? 'off' : study ? 'all' : 'saved',
       youtubePause: study,
       youtubeHighlights: !listening,
@@ -180,7 +181,8 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
   const mode = setting('mode', SUBTITLE_LANGUAGE_MODES, actions.mode);
   const speeds = SUBTITLE_SPEED_OPTIONS.map(String);
   const speed = setting('speed', speeds, (value) => actions.rate(Number(value)));
-  const flow = setting('flow', YOUTUBE_DISPLAY, (youtubeDisplay) => actions.youtube({ youtubeDisplay }));
+  const flow = setting('flow', flows, (value) => actions.youtube(flowPatch(value)));
+  const ink = setting('ink', YOUTUBE_INKS, (youtubeInk) => actions.youtube({ youtubeInk }));
   const hover = setting('hover', YOUTUBE_HOVER, (youtubeHover) => actions.youtube({ youtubeHover }));
   function toggle(
     key: 'youtubePause' | 'youtubeHighlights' | 'youtubeBuffer' | 'youtubeForms' | 'youtubePhrases',
@@ -291,12 +293,13 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       blur: vi ? 'Làm mờ bản dịch' : 'Blur translation',
     });
     const y = s.youtube;
+    const display = currentFlow(y);
     const defaults = s.mode === 'bilingual' && !s.pause && y.youtubeBuffer && y.youtubeForms && y.youtubePhrases;
     const choice = !defaults
       ? 'custom'
-      : y.youtubeDisplay === 'full' && y.youtubeHighlights && y.youtubePause && y.youtubeHover === 'all'
+      : display === 'karaoke' && y.youtubeHighlights && y.youtubePause && y.youtubeHover === 'all'
         ? 'study'
-        : y.youtubeDisplay === 'full' && y.youtubeHighlights && !y.youtubePause && y.youtubeHover === 'saved'
+        : display === 'karaoke' && y.youtubeHighlights && !y.youtubePause && y.youtubeHover === 'saved'
           ? 'watch'
           : y.youtubeDisplay === 'listen' && !y.youtubeHighlights && !y.youtubePause && y.youtubeHover === 'off'
             ? 'listen'
@@ -312,16 +315,9 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       },
       s.practicing,
     );
-    flow(
-      vi ? 'Dòng gốc' : 'Original line',
-      y.youtubeDisplay,
-      {
-        full: vi ? 'Trọn câu' : 'Full line',
-        progressive: vi ? 'Hiện dần (ước tính)' : 'Gradual (estimated)',
-        listen: vi ? 'Ẩn đến khi nhấn' : 'Tap to reveal',
-      },
-      s.practicing || s.mode === 'target',
-    );
+    const disabled = s.practicing || s.mode === 'target';
+    flow(vi ? 'Dòng gốc (ước tính)' : 'Original (estimated)', display, flowNames(vi), disabled);
+    ink(vi ? 'Màu tô' : 'Highlight color', y.youtubeInk, inkNames(vi), disabled);
     hover(
       vi ? 'Tra khi rê chuột' : 'Quick lookup',
       y.youtubeHover,

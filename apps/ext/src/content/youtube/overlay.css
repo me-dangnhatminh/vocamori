@@ -486,7 +486,7 @@
 }
 
 .word.saved {
-  text-decoration: underline 2px #48dfba;
+  text-decoration: underline 2px #ffc963;
   text-underline-offset: 4px;
 }
 .word.spoken:not(:hover) {

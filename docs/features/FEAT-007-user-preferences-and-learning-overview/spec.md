@@ -87,7 +87,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
     - `youtubeAnchor` selects `top`, `second` (default) or `center` for following the active line. `youtubeTheme` follows YouTube in `auto` (default) or selects `light` or `dark`. `youtubeOverlay` defaults to false and optionally mirrors captions over the video in Watch.
     - `youtubeSpeakingWait` uses 0 (default) for an adaptive interval or 3, 5, 8, 10 or 15 seconds after the sample. Timing preferences never enable automatic recording or hands-free mode.
     - `youtubeDictationBoxes`, `youtubeDictationStrict`, `youtubeDictationSound` and `youtubeDictationTranslation` default to false. Strict checking applies to box navigation with Space. `youtubeDictationVolume` is an integer percentage from 0 to 100, default 25. The YouTube sender may sync these settings. Drafts, answers and hints stay in the tab.
-    - `youtubeDisplay` accepts `full` (default), `progressive` or `listen`.
+    - `youtubeDisplay` accepts `karaoke` (default), `full` (static overlay), `progressive` or `listen`. Karaoke follows `youtubeGuide` on timed video captions. Preserve explicit saved display choices.
+    - `youtubeInk` selects `mint` (default), `sky` or `rose` for the reading guide and Karaoke. Use light ink over video and adapt to the lesson theme elsewhere.
     - `youtubeHover` accepts `off`, `saved` (default) or `all`.
     - `subtitleMode`: `"original" | "target" | "bilingual" | "multilingual" | "blur"`
     - `subtitleSecondaryLanguage`: one of the 11 `SUPPORTED_LANGUAGES` codes

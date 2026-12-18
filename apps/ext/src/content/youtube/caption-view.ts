@@ -4,6 +4,8 @@ import {
   onRuntimeMessage,
   sendRuntimeMessageWithCallback as send,
 } from '../../platform/messaging';
+import { createWordFill } from './word-fill';
+import { readingProgress } from './study-model';
 import { captionIndex } from './word-index';
 import { createWordHover } from './word-hover';
 
@@ -32,6 +34,7 @@ export function createCaptionView(
   let tokens: ReturnType<typeof segmentCaptionTokens> = [];
   let matches = new Map<number, string>();
   let buttons = new Map<number, HTMLButtonElement>();
+  let karaoke: ((time: number) => void) | undefined;
   let progressive: { start: number; end: number } | undefined;
   let revealed = false;
   let sentence = '';
@@ -117,9 +120,9 @@ export function createCaptionView(
     load();
   }
 
-  // Transcript timestamps describe segments, not individual words. This
-  // opt-in reading guide reveals chunks without claiming speech alignment.
+  // Only gradual display hides words. Karaoke leaves every button available.
   function tick(time: number) {
+    karaoke?.(time);
     if (!progressive || !buttons.size) return;
     const fraction = (time - progressive.start) / (progressive.end - progressive.start);
     const visible = Math.max(1, Math.floor(fraction * buttons.size) + 1);
@@ -139,6 +142,8 @@ export function createCaptionView(
     const s = state();
     tokens = segmentCaptionTokens(text, s.language);
     buttons = new Map();
+    if (karaoke) original.removeAttribute('data-ink');
+    karaoke = undefined;
     progressive = undefined;
     box.classList.remove('waiting-words');
     if (s.youtubeDisplay === 'listen' && !revealed && !s.targetOnly) {
@@ -182,6 +187,17 @@ export function createCaptionView(
       return button;
     });
     original.replaceChildren(...nodes);
+    if (
+      s.youtubeDisplay === 'karaoke' &&
+      s.youtubeGuide !== 'off' &&
+      !s.targetOnly &&
+      timing &&
+      timing.end > timing.start
+    ) {
+      original.setAttribute('data-ink', s.youtubeInk);
+      const paint = createWordFill(buttons.values());
+      karaoke = (time) => paint(readingProgress(time, timing.start, timing.end), s.youtubeGuide);
+    }
     mark();
     tick(s.current?.currentTime ?? 0);
   }
@@ -197,6 +213,7 @@ export function createCaptionView(
     connect,
     render,
     tick,
+    animating: () => !!karaoke,
     cancel: hover.cancel,
     refresh() {
       hover.cancel();
@@ -209,6 +226,8 @@ export function createCaptionView(
       sentence = '';
       tokens = [];
       buttons.clear();
+      if (karaoke) original.removeAttribute('data-ink');
+      karaoke = undefined;
       progressive = undefined;
       reset();
     },
