@@ -50,3 +50,22 @@ export function indexTerms<T extends { source: string }>(
   }
   return terms;
 }
+
+// Only segment boundaries are available. Include one word either side
+// and pad the estimate to avoid clipping the sound being practised.
+export function practiceExcerpt<T extends { time: number; end?: number; fromTranscript?: boolean }>(
+  cue: T,
+  words: string[],
+  at: number,
+) {
+  if (!cue.fromTranscript || cue.end === undefined || cue.end <= cue.time || !words[at]) return cue;
+  const from = Math.max(0, at - 1),
+    to = Math.min(words.length, at + 2);
+  const weight = (n: number) => words.slice(0, n).reduce((sum, w) => sum + Math.max(2, Array.from(w).length), 0);
+  const unit = (cue.end - cue.time) / weight(words.length);
+  return {
+    ...cue,
+    time: Math.max(cue.time, cue.time + unit * weight(from) - 0.22),
+    end: Math.min(cue.end, cue.time + unit * weight(to) + 0.22),
+  };
+}

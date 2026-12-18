@@ -15,7 +15,7 @@ export function createStudyGuide(
   function render(node: HTMLElement, cue: HistoryCue, interactive = false) {
     const settings = prefs();
     const key = [view.version(), language(), settings.youtubeHighlights, interactive, cue.source].join('/');
-    if (runs.get(node)?.key === key) return;
+    if (runs.get(node)?.key === key && node.querySelector?.('.guide-word')) return;
     const tokens = segmentCaptionTokens(cue.source, language()),
       matches = view.match(tokens);
     let total = 0;
@@ -77,13 +77,15 @@ export function createStudyGuide(
         for (const w of words) {
           const fraction = (position - w.start) / w.size;
           const fill =
-            mode === 'line'
+            mode === 'off'
               ? 0
-              : mode === 'word'
-                ? fraction >= 0 && (fraction < 1 || (position === total && w === words.at(-1)))
-                  ? 100
-                  : 0
-                : Math.round(100 * Math.max(0, Math.min(1, fraction)));
+              : mode === 'line'
+                ? 100
+                : mode === 'word'
+                  ? fraction >= 0 && (fraction < 1 || (position === total && w === words.at(-1)))
+                    ? 100
+                    : 0
+                  : Math.round(100 * Math.max(0, Math.min(1, fraction)));
           if (w.fill !== fill) {
             w.node.style.setProperty('--read', fill + '%');
             w.fill = fill;
@@ -96,7 +98,9 @@ export function createStudyGuide(
     const end = cue.end;
     const timed = active && cue.fromTranscript && end !== undefined && end > cue.time;
     const progress = timed ? readingProgress(time, cue.time, end) : 0;
-    runs.get(node)?.paint(progress, timed ? prefs().youtubeGuide : 'line');
+    runs
+      .get(node)
+      ?.paint(progress, active && prefs().youtubeGuide !== 'off' ? (timed ? prefs().youtubeGuide : 'line') : 'off');
   }
   return { render, paint };
 }

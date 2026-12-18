@@ -2942,3 +2942,48 @@ test('A–B selection normalizes reversed lines, repeats the last boundary and y
   video.listeners.timeupdate();
   assert.equal(video.currentTime, 17);
 });
+
+test('dictation keeps digits masked and hides punctuation-adjacent answers during editing', () => {
+  const { open, find } = practiceFixture('dictation', 'On January 1st, 2026.');
+  open();
+  assert.equal(find('mask-remaining').textContent, '•• ••••••• •••, ••••.');
+  const input = find('practice-input');
+  input.value = 'On January ';
+  input.listeners.input();
+  assert.equal(find('mask-remaining').textContent, '•••, ••••.');
+});
+
+test('shadowing hides the source on request, compares typed attempts and scopes progress to the same line', () => {
+  const { open, find, video } = practiceFixture('shadowing', 'A long journey');
+  open();
+  const input = find('practice-input');
+  find('voice-eye').listeners.click();
+  assert.equal(find('speaking')['data-blind'], 'true');
+  find('voice-eye').listeners.click();
+  find('voice-text').listeners.click();
+  const enter = { key: 'Enter', preventDefault() {} };
+  input.value = 'A journey';
+  input.listeners.keydown(enter);
+  assert.match(find('spoken-result').textContent, /Text match/);
+  assert.match(find('diff-missing').textContent, /long/);
+  find('diff-missing').listeners.click();
+  assert.equal(video.currentTime, 12);
+  find('practice-reveal').listeners.click();
+  input.value = 'A long journey';
+  input.listeners.keydown(enter);
+  assert.match(find('spoken-result').textContent, /100%.*vs last try/);
+});
+
+test('shadowing allows deleting a temporary recording while staying on the same sentence', async () => {
+  const voice = voiceFixture();
+  const pending = voice.record.listeners.click({ isTrusted: true });
+  voice.grant();
+  await pending;
+  voice.expire();
+  await Promise.resolve();
+  assert.equal(voice.rec.preview.hidden, false);
+  voice.rec.preview.children[2].listeners.click();
+  assert.equal(voice.rec.preview.hidden, true);
+  assert.equal(voice.rec.empty.hidden, false);
+  assert.equal(voice.counts().revoked, 1);
+});

@@ -1,3 +1,4 @@
+import { clipPeaks } from './voice-wave';
 import type { UiLanguage } from '@vocamori/shared';
 
 // Keep both the stream and the playback URL out of the shared page DOM.
@@ -27,6 +28,28 @@ export function createRecorder(
   both.className = 'hud-btn voice-compare';
   both.addEventListener('click', () => playBoth?.());
   panel.append(record, listen, status, fallback, both, cancel);
+  const preview = document.createElement('div'),
+    wave = document.createElement('div'),
+    duration = document.createElement('span'),
+    remove = document.createElement('button');
+  preview.className = 'clip-preview';
+  wave.className = 'clip-wave';
+  remove.type = 'button';
+  remove.className = 'hud-btn clip-delete';
+  remove.setAttribute('data-icon', 'delete');
+  remove.addEventListener('click', () => {
+    reset();
+    record.focus?.({ preventScroll: true });
+  });
+  preview.append(wave, duration, remove);
+  const empty = document.createElement('button');
+  empty.className = 'hud-btn voice-empty';
+  empty.disabled = true;
+  empty.setAttribute('data-icon', 'shadow');
+  panel.append(preview, empty);
+  let started = 0,
+    seconds = 0;
+  let clock: ReturnType<typeof setInterval> | undefined;
   const supported =
     typeof MediaRecorder !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   let state: 'ready' | 'pending' | 'recording' | 'finishing' | 'failed' | 'noDevice' | 'playing' | 'playError' =
@@ -68,6 +91,12 @@ export function createRecorder(
     record.setAttribute('aria-disabled', String(record.disabled || state === 'pending' || state === 'finishing'));
     record.setAttribute('data-icon', recording ? 'stop' : 'mic');
     record.setAttribute('aria-pressed', String(recording));
+    empty.hidden = !!audio;
+    empty.title = copy('No recording yet', 'Chưa có bản thu');
+    empty.setAttribute('aria-label', empty.title);
+    preview.hidden = !audio;
+    remove.title = copy('Delete recording', 'Xóa bản thu');
+    remove.setAttribute('aria-label', remove.title);
     record.textContent = recording
       ? copy('Stop recording', 'Dừng ghi')
       : state === 'pending'
@@ -79,7 +108,7 @@ export function createRecorder(
     cancel.textContent = copy('Cancel', 'Hủy');
     listen.hidden = !audio || recording || record.disabled;
     both.hidden = !playBoth || listen.hidden || state === 'playing';
-    both.textContent = copy('Original then mine', 'Nghe mẫu rồi nghe tôi');
+    both.textContent = copy('Original then mine', 'Nghe mẫu rồi nghe bản thu');
     listen.textContent = state === 'playing' ? copy('Stop', 'Dừng phát') : copy('My recording', 'Nghe bản ghi');
     fallback.textContent = comparing
       ? copy('Hide text input', 'Ẩn ô nhập')
@@ -87,11 +116,19 @@ export function createRecorder(
     fallback.setAttribute('aria-expanded', String(comparing));
     fallback.hidden = recording || state === 'pending';
     listen.setAttribute('data-icon', state === 'playing' ? 'stop' : 'play');
-    const detail = message();
+    record.title = record.textContent + ' (Enter)';
+    record.setAttribute('aria-label', record.title);
+    listen.title = listen.textContent;
+    listen.setAttribute('aria-label', listen.title);
+    const detail = recording
+      ? copy('Recording ', 'Đang thu ') + Math.floor((Date.now() - started) / 1000) + ' / 30 s'
+      : message();
     if (status.textContent !== detail) status.textContent = detail;
   }
 
   function stopInput() {
+    if (clock !== undefined) clearInterval(clock);
+    clock = undefined;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     if (recorder?.state === 'recording') recorder.stop();
@@ -106,6 +143,8 @@ export function createRecorder(
       URL.revokeObjectURL(audio.src);
       audio = undefined;
     }
+    wave.replaceChildren();
+    duration.textContent = '';
     state = 'ready';
     render();
   }
@@ -125,7 +164,7 @@ export function createRecorder(
     reset();
     record.focus?.({ preventScroll: true });
   });
-  record.addEventListener('click', async (event) => {
+  async function toggle(event: Event) {
     if (!event.isTrusted || !supported || state === 'pending' || state === 'finishing') return;
     if (state === 'recording') return interrupt();
     reset();
@@ -157,13 +196,39 @@ export function createRecorder(
         if (generation !== attempt) return;
         stopInput();
         if (chunks.length) {
-          const url = URL.createObjectURL(new Blob(chunks, { type: capture.mimeType }));
-          audio = new Audio(url);
+          const blob = new Blob(chunks, { type: capture.mimeType });
+          const take = (audio = new Audio(URL.createObjectURL(blob)));
+          seconds = Math.max(0, (Date.now() - started) / 1000);
+          duration.textContent = seconds.toFixed(1) + ' s';
+          if (typeof OfflineAudioContext !== 'undefined')
+            void clipPeaks(blob)
+              .then((peaks) => {
+                if (take !== audio) return;
+                seconds = peaks.duration;
+                duration.textContent = seconds.toFixed(1) + ' s';
+                const bars = peaks.levels.map((level) => {
+                  const bar = document.createElement('i');
+                  bar.style.height = level + 'px';
+                  return bar;
+                });
+                wave.replaceChildren(...bars);
+                take.ontimeupdate = () => {
+                  if (take === audio)
+                    bars.forEach((bar, i) =>
+                      bar.classList.toggle('played', i * seconds < take.currentTime * bars.length),
+                    );
+                };
+              })
+              .catch(() => {
+                /* Recording playback is still available without a decoder. */
+              });
           state = 'ready';
         } else state = 'failed';
         render();
       };
+      started = Date.now();
       capture.start();
+      if (typeof setInterval !== 'undefined') clock = setInterval(() => render(), 1000);
       state = 'recording';
       timer = setTimeout(interrupt, 30000);
     } catch (error) {
@@ -173,7 +238,8 @@ export function createRecorder(
       state = error instanceof Error && error.name === 'NotFoundError' ? 'noDevice' : 'failed';
     }
     render();
-  });
+  }
+  record.addEventListener('click', toggle);
   function playMine() {
     if (!audio) return;
     if (state === 'playing') return interrupt();
@@ -197,5 +263,5 @@ export function createRecorder(
     render(compare());
   });
   render();
-  return { panel, render, reset, interrupt, supported, playMine };
+  return { panel, render, reset, interrupt, supported, playMine, record, listen, empty, toggle, preview, both };
 }

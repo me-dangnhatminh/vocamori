@@ -29,6 +29,7 @@ export function createWordHover(host: HTMLElement, env: Environment) {
     if (lookupTimer !== undefined) clearTimeout(lookupTimer);
     if (leaveTimer !== undefined) clearTimeout(leaveTimer);
     tip.hidden = true;
+    if (host.shadowRoot && tip.parentNode && tip.parentNode !== host.shadowRoot) host.shadowRoot.append(tip);
     selected = undefined;
     const video = owner;
     owner = null;
@@ -70,15 +71,22 @@ export function createWordHover(host: HTMLElement, env: Environment) {
         details.textContent =
           typeof data.translation === 'string' ? data.translation : vi ? 'Chưa có nghĩa' : 'No translation';
         more.textContent = vi ? 'Mở thẻ từ' : 'Open word card';
+        // The reading deck lives in a separate shadow root below the player.
+        // Position its quick card in the same coordinate space as the word.
+        const root = node.getRootNode?.() as ShadowRoot | undefined;
+        const below = root?.host?.id === 'vocamori-study-deck';
+        const owner = below ? root : host.shadowRoot;
+        if (owner && tip.parentNode !== owner) owner.append(tip);
         tip.hidden = false;
         const rect = node.getBoundingClientRect(),
-          bounds = host.getBoundingClientRect();
+          bounds = (below ? root.host : host).getBoundingClientRect();
         const left = rect.left + rect.width / 2 - bounds.left - tip.offsetWidth / 2;
         tip.style.left = Math.max(6, Math.min(left, bounds.width - tip.offsetWidth - 6)) + 'px';
         const top = rect.top - bounds.top - tip.offsetHeight - 6;
         tip.style.top =
-          (top >= 4 ? top : Math.max(4, Math.min(rect.bottom - bounds.top + 5, bounds.height - tip.offsetHeight))) +
-          'px';
+          (top >= 4 || (below && rect.top >= tip.offsetHeight + 10)
+            ? top
+            : Math.max(4, Math.min(rect.bottom - bounds.top + 5, bounds.height - tip.offsetHeight))) + 'px';
       }
       const translate = () =>
         send(

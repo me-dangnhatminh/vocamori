@@ -61,7 +61,7 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     companion = root = undefined;
   }
 
-  function mount(player: HTMLElement, lang: string, withDeck = false) {
+  function mount(player: HTMLElement, lang: string, withDeck = false, theme = 'auto') {
     const watch = player.closest?.('ytd-watch-flexy');
     if (drawer.classList.contains('off')) lastFocus = undefined;
     if (!watch || document.fullscreenElement || drawer.classList.contains('off')) {
@@ -104,7 +104,10 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
       root.append(style);
     }
     if (companion.lang !== lang) companion.lang = lang;
-    companion.setAttribute('data-theme', document.documentElement.hasAttribute('dark') ? 'dark' : 'light');
+    companion.setAttribute(
+      'data-theme',
+      theme !== 'auto' ? theme : document.documentElement.hasAttribute('dark') ? 'dark' : 'light',
+    );
     companion.setAttribute('data-dock', side ? 'side' : 'below');
     if (!focus) {
       const height = side

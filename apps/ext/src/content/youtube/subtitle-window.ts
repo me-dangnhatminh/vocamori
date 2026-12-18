@@ -9,6 +9,7 @@ export function subtitleWindow<T extends Row>(
   follow: HTMLButtonElement,
   create: (cue: HistoryCue) => T,
   paint: (item: T, cue: HistoryCue, current: boolean) => void,
+  anchor: () => 'top' | 'second' | 'center' = () => 'second',
 ) {
   let cues: HistoryCue[] = [];
   let positions = new Map<HistoryCue, number>();
@@ -16,6 +17,7 @@ export function subtitleWindow<T extends Row>(
   let sizes = new WeakMap<HistoryCue, number>();
   const mounted = new Map<number, T>();
   let current = -1;
+  let alignment = anchor();
   let following = true;
   let filtering = false;
   let frame: number | undefined;
@@ -119,7 +121,15 @@ export function subtitleWindow<T extends Row>(
         0,
         Math.min(
           offsets[cues.length]! - h,
-          offsets[i]! - Math.min(offsets[i]! - (offsets[i - 1] ?? 0), Math.max(0, h - (offsets[i + 1]! - offsets[i]!))),
+          offsets[i]! -
+            Math.min(
+              alignment === 'top'
+                ? 0
+                : alignment === 'center'
+                  ? Math.max(0, (h - (offsets[i + 1]! - offsets[i]!)) / 2)
+                  : offsets[i]! - (offsets[i - 1] ?? 0),
+              Math.max(0, h - (offsets[i + 1]! - offsets[i]!)),
+            ),
         ),
       );
     const target = destination();
@@ -229,6 +239,10 @@ export function subtitleWindow<T extends Row>(
       focus((positions.get(cue) ?? 0) + step);
     },
     update(next: HistoryCue[], live: HistoryCue | undefined, searching: boolean) {
+      if (alignment !== anchor()) {
+        alignment = anchor();
+        if (following && !filtering && current >= 0) go(current, true);
+      }
       const changed = next !== cues;
       if (changed) {
         if (active) clear();

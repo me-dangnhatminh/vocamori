@@ -4,7 +4,13 @@ import { runInNewContext } from 'node:vm';
 import { resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { segmentCaptionTokens, sanitizePreferenceSettings } from '@vocamori/shared';
-import { splitDraft, indexTerms, readingProgress, selectedPhrase } from '../src/content/youtube/study-model.ts';
+import {
+  practiceExcerpt,
+  splitDraft,
+  indexTerms,
+  readingProgress,
+  selectedPhrase,
+} from '../src/content/youtube/study-model.ts';
 import { captionIndex } from '../src/content/youtube/word-index.ts';
 import {
   createTranslationBuffer,
@@ -234,4 +240,21 @@ test('vocabulary counts distinct cues and keeps saved phrase boundaries and time
   const match = captionIndex([['look up']], 'en', true, true);
   assert.deepEqual([...indexTerms(cues, 'en', match, true)], [['look up', [cues[1], cues[2]]]]);
   assert.deepEqual(indexTerms(cues, 'en', match, false).get('wait'), [cues[0], cues[1]]);
+});
+
+test('a phrase replay includes context, stays inside its timed sentence and falls back to full live CC', () => {
+  const cue = {
+    time: 15,
+    end: 24,
+    source: 'I met an old friend at the station',
+    translation: '',
+    fromTranscript: true,
+  };
+  const words = cue.source.split(' ');
+  const clip = practiceExcerpt(cue, words, 3);
+  assert.ok(clip.time > cue.time && clip.end! < cue.end && clip.end! > clip.time);
+  assert.equal(practiceExcerpt(cue, words, 0).time, cue.time);
+  assert.equal(practiceExcerpt(cue, words, words.length - 1).end, cue.end);
+  const live = { ...cue, fromTranscript: false };
+  assert.equal(practiceExcerpt(live, words, 1), live);
 });

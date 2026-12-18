@@ -828,3 +828,23 @@ test('dictation settings validate atomically and do not accept arbitrary audio l
   assert.equal(shared.sanitizePreferenceSettings({ ...patch, youtubeGuide: 'fast' }), null);
   assert.equal(shared.sanitizePreferenceSettings({ ...patch, youtubeDictationBoxes: 1 }), null);
 });
+
+test('only known lesson display choices and safe speaking intervals are synced', () => {
+  const patch = {
+    youtubeGuide: 'off',
+    youtubeAnchor: 'center',
+    youtubeTheme: 'dark',
+    youtubeOverlay: true,
+    youtubeSpeakingWait: 8,
+  };
+  assert.deepEqual(shared.sanitizePreferenceSettings(patch), patch);
+  for (const invalid of [
+    { youtubeGuide: 'raw' },
+    { youtubeAnchor: 2 },
+    { youtubeTheme: 'system' },
+    { youtubeOverlay: 1 },
+    { youtubeSpeakingWait: 20 },
+    { youtubeSpeakingWait: '3' },
+  ])
+    assert.equal(shared.sanitizePreferenceSettings(invalid), null);
+});

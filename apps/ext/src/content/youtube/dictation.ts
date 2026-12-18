@@ -186,6 +186,7 @@ export function createDictation(
         const pos =
           fields.slice(0, cursor).reduce((sum, field) => sum + field.value.length + 1, 0) +
           (fields[cursor]?.selectionStart ?? 0);
+        if (pos > input.value.length) input.value = input.value.padEnd(pos);
         input.setSelectionRange?.(pos, pos);
       }
       if (changed) {
@@ -199,7 +200,9 @@ export function createDictation(
     }
     slots.hidden = !boxes;
     mask.hidden = input.hidden = boxes;
-    summary.textContent = copy('Dictation settings', 'Cài đặt nghe chép');
+    summary.title = copy('Dictation settings', 'Cài đặt nghe chép');
+    summary.setAttribute('aria-label', summary.title);
+    summary.setAttribute('data-icon', 'sliders');
     controls.forEach((update) => update());
     for (const field of fields) field.readOnly = input.readOnly;
   }

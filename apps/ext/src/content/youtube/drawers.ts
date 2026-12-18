@@ -18,6 +18,7 @@ export interface HistoryCue {
   translationError?: boolean;
   request?: number;
   score?: number;
+  spokenScore?: number;
   saved?: boolean;
   saveState?: 'pending' | 'failed';
   boxDraft?: string[];
@@ -29,6 +30,11 @@ export type PracticeMode = 'dictation' | 'shadowing';
 export interface DrawerOptions {
   save: (cue: HistoryCue) => void;
   clock: () => number;
+  speed: () => number;
+  rate: (value: number) => void;
+  layout: () => void;
+  font: () => 'sm' | 'md' | 'lg';
+  resizeText: (value: 'sm' | 'md' | 'lg') => void;
   showTranslation: () => boolean;
   toggleTranslation: () => void;
   view: ReturnType<typeof createCaptionView>;
@@ -337,7 +343,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
       action.setAttribute('aria-label', label + ' · ' + stamp(cue.time));
     }
   }
-  const timeline = subtitleWindow(list, follow, createRow, paint);
+  const timeline = subtitleWindow(list, follow, createRow, paint, () => options.preferences().youtubeAnchor);
   let filtered: HistoryCue[] = [];
   function update() {
     currentRun = undefined;
@@ -604,6 +610,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     },
     looping: tools.looping,
     stopRange: tools.cancel,
+    range: tools.range,
     onSeek: tools.onSeek,
     dispose() {
       drawer.classList.remove('show-terms');

@@ -1,0 +1,491 @@
+/* The deck has its own container, independent of the YouTube viewport. */
+.study-deck {
+  container-type: inline-size;
+}
+.study-deck[data-blind='true'] .study-source {
+  visibility: hidden;
+}
+.study-deck[data-size='sm'] .study-source {
+  font-size: 18px;
+}
+.study-deck[data-size='lg'] .study-source {
+  font-size: clamp(23px, 3cqw, 32px);
+}
+.study-deck[data-size='sm'] .study-translation {
+  font-size: 14px;
+}
+.study-deck[data-size='lg'] .study-translation {
+  font-size: 20px;
+}
+.study-reading {
+  min-height: 0;
+}
+.study-controls {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.study-controls select {
+  margin-left: auto;
+  border-radius: 20px;
+  height: 36px;
+}
+.study-controls .deck-play {
+  width: 52px;
+  border-radius: 24px;
+}
+.study-controls .deck-dictate,
+.study-controls .deck-ab {
+  display: inline-flex;
+  width: auto;
+  padding: 0 12px;
+  border-radius: 22px;
+}
+.study-controls .hud-btn[aria-pressed='true'],
+.study-controls .deck-dictate {
+  background: var(--color-study-accent-soft);
+  color: var(--color-study-accent-hover);
+}
+.study-controls .hud-btn:hover:enabled,
+.voice-sample .hud-btn:hover:enabled {
+  background: var(--color-study-accent);
+  color: var(--color-study-on-accent);
+}
+.study-controls span {
+  padding-inline: 6px;
+  font-size: 12px;
+}
+@container (max-width:680px) {
+  .study-controls {
+    padding: 8px;
+    gap: 4px;
+  }
+  .study-controls .deck-dictate {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 36px;
+  }
+  .study-controls span {
+    display: none;
+  }
+}
+@container (max-width:450px) {
+  .study-controls .hud-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .study-controls .deck-ab {
+    padding: 0;
+  }
+  .study-controls {
+    padding: 5px;
+    gap: 2px;
+  }
+}
+.drawer .study-menu {
+  max-height: min(60dvh, 460px);
+  scrollbar-width: thin;
+}
+.drawer .guide-menu label {
+  margin-top: 0;
+  padding-block: 3px;
+}
+.drawer .guide-menu .hud-btn {
+  font-size: 14px;
+  min-height: 36px;
+}
+.dictation-settings summary {
+  list-style: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 100%;
+  display: grid;
+  place-items: center;
+}
+.dictation-settings summary::before {
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+}
+.dictation-settings[open] summary {
+  margin-left: auto;
+  background: var(--color-study-accent-soft);
+}
+.deck-check,
+.exit-writing {
+  display: none;
+}
+.study-deck .exercise .deck-check,
+.study-deck .exit-writing {
+  display: inline-flex;
+}
+.study-deck .exercise .dictation-row > button,
+.study-deck .exercise .practice-keys {
+  display: none;
+}
+.study-deck .exercise .practice-input-row.dictation-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  gap: 0;
+}
+.study-deck .dictation-row .dictation-boxes {
+  grid-column: 1;
+  align-items: center;
+  padding: 5px;
+}
+.study-deck .dictation-box {
+  border-color: transparent;
+  background: var(--color-study-workspace);
+  font-size: clamp(16px, 2.1cqw, 22px);
+  line-height: 1.3;
+}
+.study-deck .dictation-box:focus {
+  background: var(--color-study-surface);
+}
+.study-deck .dictation-box[aria-invalid='true'] {
+  border-color: var(--primitive-danger);
+}
+.study-deck .exercise {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 6px;
+  padding: 12px;
+}
+.study-deck .exercise .turn-status {
+  min-height: 22px;
+  padding: 0 42px 0 0;
+  flex: none;
+}
+.study-deck .exercise .practice-input-row {
+  margin-top: auto;
+}
+.study-deck .exercise .practice-actions {
+  margin-top: auto;
+  order: 5;
+  flex: none;
+}
+.study-deck .exercise .practice-actions button {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 22px;
+  order: 0;
+  white-space: nowrap;
+}
+.study-deck .exercise .practice-actions .practice-next {
+  order: 3;
+}
+.study-deck .exercise .practice-actions .practice-prev {
+  order: -4;
+}
+.study-deck .exercise .practice-actions .practice-replay {
+  order: -3;
+  color: var(--color-study-on-accent);
+  background: var(--color-study-accent);
+}
+.study-deck .exercise .practice-actions :is(.practice-prev, .practice-replay, .practice-hint, .practice-skip) {
+  font-size: 0;
+  gap: 0;
+  padding: 0;
+}
+.study-deck .exercise .practice-actions :is(.practice-prev, .practice-replay, .practice-hint, .practice-skip)::before {
+  width: 18px;
+  height: 18px;
+}
+.study-deck .exercise .practice-actions .practice-skip {
+  order: 4;
+}
+.study-deck .exercise .practice-actions .deck-check {
+  order: 2;
+  background: var(--color-study-accent-soft);
+  color: var(--color-study-accent-hover);
+}
+.study-deck .exercise .practice-actions .exit-writing {
+  order: 6;
+}
+.study-deck .exercise .model-translation {
+  font-size: clamp(15px, 1.8cqw, 19px);
+}
+.study-deck .dictation-settings {
+  right: 10px;
+  top: 6px;
+}
+.study-deck .dictation-settings[open] .study-menu {
+  max-height: min(36vh, 300px);
+}
+@container (max-width:565px) {
+  .study-deck .exercise .practice-actions button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .study-deck .exercise .practice-actions :is(.practice-reveal, .exit-writing) {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-height: 649px) {
+  .study-deck .dictation-settings[open] {
+    position: static;
+    margin-left: auto;
+  }
+  .study-deck .dictation-settings[open] .study-menu {
+    max-height: 130px;
+  }
+}
+/* Keep the speaking actions fixed below the transcript as feedback grows upward. */
+.speaking {
+  gap: 7px;
+  outline: none;
+  align-content: start;
+  padding: 12px 14px;
+  background: var(--color-study-surface);
+}
+.has-timeline .speaking {
+  order: 4;
+  flex: none;
+  max-height: calc(100% - 88px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--color-study-line);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -6px 18px #0000000a;
+}
+.speaking > .cue-orig {
+  background: var(--color-study-workspace);
+  border-radius: 13px;
+  font-size: 17px;
+  padding: 12px;
+  min-height: 0;
+  max-height: 6lh;
+  line-height: 1.5;
+}
+.speaking .model-translation {
+  min-height: 0;
+  max-height: 3lh;
+  font-size: 14px;
+  margin: 0;
+  padding-inline: 10px;
+}
+.speaking .practice-result {
+  order: -9;
+  background: var(--color-study-workspace);
+  padding: 10px;
+  border-radius: 12px;
+}
+.speaking .practice-result:empty {
+  display: none;
+}
+.speaking .turn-status {
+  font-size: 12px;
+}
+.speaking .voice-sample {
+  order: 6;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 2px;
+  position: sticky;
+  bottom: 0;
+  background: var(--color-study-surface);
+  padding-block: 5px;
+}
+.speaking .voice-sample .hud-btn {
+  order: 0;
+  min-width: 0;
+  flex: 0 1 39px;
+  width: 39px;
+  min-height: 38px;
+  gap: 0;
+  padding: 0;
+  font-size: 0;
+  border-radius: 30px;
+  background: transparent;
+  color: var(--color-study-secondary);
+}
+.speaking .voice-sample .voice-rate {
+  font-size: 12px;
+}
+.speaking .voice-sample :is(.model-play, .voice-play, .voice-empty) {
+  background: var(--color-study-hover);
+  color: var(--color-study-accent-hover);
+}
+.speaking .voice-sample .voice-record {
+  flex-basis: 48px;
+  min-height: 48px;
+  background: var(--color-study-accent);
+  color: var(--color-study-on-accent);
+}
+.speaking .voice-sample .voice-record[aria-pressed='true'] {
+  background: var(--primitive-danger);
+  color: var(--primitive-white);
+}
+.speaking .voice-record::before {
+  width: 23px;
+  height: 23px;
+}
+.speaking .voice-sample .voice-meaning[aria-pressed='true'] {
+  color: var(--color-study-accent-hover);
+  background: var(--color-study-accent-soft);
+}
+.speaking .voice-next::after {
+  display: none;
+}
+.speaking .voice-extras,
+.speaking .voice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+}
+.speaking .voice-extras {
+  order: 3;
+}
+.speaking .voice {
+  display: contents;
+}
+.speaking .voice p {
+  order: 7;
+  width: 100%;
+  text-align: center;
+  margin: 0;
+  font-size: 12px;
+}
+.speaking .voice :is(.voice-text, .voice-cancel) {
+  order: 8;
+  justify-self: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--color-study-secondary);
+}
+.speaking .voice-compare {
+  background: var(--color-study-accent-soft);
+  color: var(--color-study-accent-hover);
+}
+.speaking .practice-actions {
+  justify-content: center;
+}
+.speaking .voice-extras button {
+  font-size: 12px;
+}
+.clip-preview,
+.clip-wave {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.clip-preview {
+  padding: 4px 6px 4px 12px;
+  border-radius: 12px;
+  background: var(--color-study-workspace);
+  font-size: 13px;
+}
+.clip-wave {
+  height: 30px;
+  gap: 2px;
+  flex: 1;
+}
+.clip-wave i {
+  flex: 1;
+  background: var(--color-study-line-strong);
+  border-radius: 3px;
+}
+.clip-wave i.played,
+.spoken-result {
+  color: var(--color-study-accent-hover);
+  font-weight: 600;
+}
+.clip-wave i.played {
+  background: currentColor;
+}
+.spoken-correct {
+  color: var(--color-study-accent-hover);
+}
+.spoken-close,
+.spoken-wrong,
+.spoken-missing {
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 4px;
+}
+.spoken-close {
+  color: var(--primitive-warning);
+}
+.spoken-wrong {
+  color: var(--primitive-danger);
+}
+.spoken-missing {
+  color: var(--color-study-secondary);
+  text-decoration-style: dashed;
+}
+.speaking[data-blind='true'] .practice-result {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud-btn {
+    transition:
+      background-color 0.14s,
+      color 0.14s;
+  }
+}
+:host([data-dock='below']) .caption-lookup {
+  max-height: 70%;
+  box-shadow: 0 4px 18px #0002;
+}
+:host([data-theme='light']) .caption-lookup :is(strong, button) {
+  color: var(--color-study-accent-hover);
+}
+:host([data-theme='light']) :is(.study-controls, .study-menu, .dictation-settings, .exercise, .study-toolbar) {
+  --color-study-hover: #eff4f2;
+  --color-study-workspace: #f1f5f4;
+}
+:host([data-theme='light']) .hidden-word {
+  background: #d3e2de;
+}
+.writing-tools {
+  display: none;
+}
+.study-deck .writing-tools {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  right: 54px;
+  top: 7px;
+}
+.study-deck .writing-tools .hud-btn,
+.voice-extras select {
+  font-size: 12px;
+  color: var(--color-study-secondary);
+  border-radius: 18px;
+  border: none;
+  background: var(--color-study-hover);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.study-deck .writing-tools [aria-pressed='true'] {
+  background: var(--color-study-accent-soft);
+  color: var(--color-study-accent-hover);
+}
+.study-deck .exercise .turn-status {
+  padding-right: 175px;
+}
+.voice-extras:has(.voice-auto:not([aria-pressed='true']), .voice-auto[hidden]) select {
+  display: none;
+}
+.speaking .voice-sample .voice-next {
+  height: 38px;
+}
+.speaking:has(.voice-record[aria-pressed='true']) .voice-sample .voice-record {
+  background: var(--primitive-danger);
+}
+@container (max-width:540px) {
+  .study-deck .writing-tools .writing-range {
+    display: none;
+  }
+  .study-deck .exercise .turn-status {
+    padding-right: 100px;
+  }
+}

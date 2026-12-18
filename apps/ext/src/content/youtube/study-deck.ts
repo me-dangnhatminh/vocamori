@@ -1,5 +1,5 @@
 import { maskDictationPrompt, SUBTITLE_SPEED_OPTIONS } from '@vocamori/shared';
-import { button, stamp, type DrawerOptions, type HistoryCue } from './drawers';
+import { button, lineSave, stamp, type DrawerOptions, type HistoryCue } from './drawers';
 import type { openPractice } from './practice-view';
 import { firstAfter } from './watch-transcript';
 import { subtitleWindow } from './subtitle-window';
@@ -15,6 +15,7 @@ type Practice = ReturnType<typeof openPractice>;
 // editor, reset its selection or replace the scoring target during playback.
 function practiceRail(options: DrawerOptions, exercise: Practice) {
   const { drawer } = options;
+  let currentText: HTMLElement | undefined;
   const list = document.createElement('div');
   list.className = 'history-list practice-lines';
   const follow = button('hud-btn follow-practice', () => timeline.follow());
@@ -25,7 +26,7 @@ function practiceRail(options: DrawerOptions, exercise: Practice) {
     follow,
     (line) => {
       const row = document.createElement('div'),
-        play = button('cue-row', () => exercise.switchTo(line));
+        play = button('cue-row', () => exercise.chooseLine(line));
       row.className = 'history-item';
       const time = document.createElement('span'),
         text = document.createElement('span'),
@@ -41,7 +42,8 @@ function practiceRail(options: DrawerOptions, exercise: Practice) {
     ({ row, play, text, meaning }, line, active) => {
       row.setAttribute('data-selected', String(active));
       play.setAttribute('aria-current', String(active));
-      const masked = active && options.preferences().youtubeDictationBoxes;
+      const hidden = active && (!exercise.speaking || exercise.masked());
+      const masked = hidden && (exercise.speaking || options.preferences().youtubeDictationBoxes);
       if (masked) {
         text.replaceChildren(
           ...line.source.split(/\s+/u).map((word) => {
@@ -51,27 +53,44 @@ function practiceRail(options: DrawerOptions, exercise: Practice) {
             return part;
           }),
         );
-      } else text.textContent = active ? maskDictationPrompt(line.source).replace(/\p{N}/gu, '•') : line.source;
-      meaning.textContent = active && !options.preferences().youtubeDictationTranslation ? '' : line.translation;
+      } else if (exercise.speaking && active) {
+        currentText = text;
+        options.guide.render(text, line);
+      } else text.textContent = hidden ? maskDictationPrompt(line.source).replace(/\p{N}/gu, '•') : line.source;
+      meaning.textContent =
+        active && !(exercise.speaking ? exercise.translated() : options.preferences().youtubeDictationTranslation)
+          ? ''
+          : line.translation;
       if (active)
         play.setAttribute('aria-label', (options.language() === 'vi' ? 'Nghe lại ' : 'Replay ') + stamp(line.time));
       else play.removeAttribute('aria-label');
     },
+    () => options.preferences().youtubeAnchor,
   );
   let last: HistoryCue | undefined,
     track: HistoryCue[] | undefined,
     prior = '';
   return {
+    tick(cue: HistoryCue) {
+      if (currentText) options.guide.paint(currentText, cue, options.clock(), true);
+    },
     update(cue: HistoryCue) {
       const p = options.preferences();
-      const key = [cue.translation, p.youtubeDictationBoxes, p.youtubeDictationTranslation, options.language()].join(
-        '/',
-      );
+      const key = [
+        cue.translation,
+        exercise.masked(),
+        exercise.translated(),
+        p.youtubeAnchor,
+        p.youtubeDictationBoxes,
+        p.youtubeDictationTranslation,
+        options.language(),
+      ].join('/');
       if (last === cue && track === options.timeline() && prior === key) return;
+      currentText = undefined;
       last = cue;
       track = options.timeline();
       prior = key;
-      follow.textContent = options.language() === 'vi' ? 'Về câu đang chép' : 'Current exercise';
+      follow.textContent = options.language() === 'vi' ? 'Về câu đang học' : 'Current exercise';
       timeline.update(track, cue, false);
     },
     dispose() {
@@ -90,8 +109,7 @@ export function createStudyDeck(
   actions: {
     move: (step: 1 | -1) => void;
     replay: () => void;
-    rate: (value: number) => void;
-    speed: () => number;
+    range: () => { active: () => boolean; available: () => boolean; toggle: () => void } | undefined;
     back: () => void;
   },
 ) {
@@ -114,7 +132,7 @@ export function createStudyDeck(
     option.textContent = value + '×';
     speed.append(option);
   });
-  speed.addEventListener('change', () => actions.rate(Number(speed.value)));
+  speed.addEventListener('change', () => options.rate(Number(speed.value)));
   const play = button('hud-btn deck-play', () => {
     if (video?.paused) void video.play()?.catch(() => {});
     else video?.pause();
@@ -122,7 +140,12 @@ export function createStudyDeck(
   const prev = button('hud-btn', () => actions.move(-1));
   const next = button('hud-btn', () => actions.move(1));
   const replay = button('hud-btn', actions.replay);
-  controls.append(counter, prev, play, next, replay, speed);
+  const ab = button('hud-btn deck-ab', () => actions.range()?.toggle());
+  ab.textContent = 'A–B';
+  const translate = button('hud-btn deck-translate', options.toggleTranslation);
+  const save = lineSave(options, () => active!);
+  const dictate = button('hud-btn deck-dictate', () => options.start('dictation'));
+  controls.append(play, prev, next, replay, counter, ab, speed, translate, save.control, dictate);
   reading.append(text, translation);
   deck.append(reading, controls);
   for (const type of ['click', 'dblclick', 'keyup']) deck.addEventListener(type, (e) => e.stopPropagation());
@@ -153,6 +176,7 @@ export function createStudyDeck(
   function clear() {
     restore();
     if (video) {
+      options.view.cancel();
       deck.remove();
       host?.remove();
       host = undefined;
@@ -162,7 +186,27 @@ export function createStudyDeck(
     if (overlay.host?.hasAttribute('data-study-deck')) overlay.host.removeAttribute('data-study-deck');
   }
   function tick() {
-    if (!video || exercise) return;
+    if (!video || (exercise && !exercise.speaking)) return;
+    if (exercise && active) rail?.tick(active);
+    if (!exercise) {
+      const clock = stamp(video.currentTime) + (Number.isFinite(video.duration) ? ' / ' + stamp(video.duration) : '');
+      if (counter.textContent !== clock) counter.textContent = clock;
+      const range = actions.range();
+      const available = !!range?.available();
+      if (ab.hidden === available) ab.hidden = !available;
+      const pressed = String(!!range?.active());
+      if (ab.getAttribute('aria-pressed') !== pressed) {
+        ab.setAttribute('aria-pressed', pressed);
+        ab.title =
+          pressed === 'true'
+            ? options.language() === 'vi'
+              ? 'Dừng lặp'
+              : 'Stop loop'
+            : options.language() === 'vi'
+              ? 'Chọn đoạn lặp'
+              : 'Select loop';
+      }
+    }
     if (active) guide.paint(text, active, video.currentTime, true);
     const icon = video.paused ? 'play' : 'pause';
     if (play.getAttribute('data-icon') !== icon) {
@@ -201,8 +245,13 @@ export function createStudyDeck(
     const split = !docked && overlay.host.getAttribute('data-split') === 'true' && rect.height >= 560;
     if (!side && !split) return clear();
     if (exercise !== writing) restore();
+    if (writing?.masked())
+      deck.setAttribute('aria-label', options.language() === 'vi' ? 'Đã ẩn câu gốc' : 'Source hidden');
+    else deck.removeAttribute('aria-label');
     video = media;
     active = cue;
+    deck.setAttribute('data-size', options.font());
+    deck.setAttribute('data-blind', String(!!writing?.masked()));
     if (side) {
       if (!host) {
         host = document.createElement('div');
@@ -214,7 +263,12 @@ export function createStudyDeck(
         host.attachShadow({ mode: 'open' }).append(style);
       }
       host.toggleAttribute('data-focus', focus);
-      const theme = document.documentElement.hasAttribute('dark') ? 'dark' : 'light';
+      const theme =
+        options.preferences().youtubeTheme !== 'auto'
+          ? options.preferences().youtubeTheme
+          : document.documentElement.hasAttribute('dark')
+            ? 'dark'
+            : 'light';
       if (host.getAttribute('data-theme') !== theme) host.setAttribute('data-theme', theme);
       // The watch metadata column can trap popovers under player notices.
       // Only move our own host. The native player remains in its watch tree.
@@ -226,7 +280,7 @@ export function createStudyDeck(
       host?.remove();
       host = undefined;
     }
-    if (!overlay.host.hasAttribute('data-study-deck')) overlay.host.setAttribute('data-study-deck', '');
+    overlay.host.toggleAttribute('data-study-deck', !!writing || !options.preferences().youtubeOverlay);
     deck.hidden = false;
     if (split) {
       const inset =
@@ -235,14 +289,20 @@ export function createStudyDeck(
         12;
       media.style.setProperty('--vocamori-height', Math.max(90, rect.height - inset) + 'px');
     }
-    reading.hidden = controls.hidden = !!writing;
+    reading.hidden = !!writing && !writing.speaking;
+    controls.hidden = !!writing;
     if (writing) {
       if (!exercise) {
         exercise = writing;
-        relocate(writing.body, deck);
+        if (!writing.speaking) relocate(writing.body, deck);
         rail = practiceRail(options, writing);
       }
       rail?.update(cue);
+      if (!writing.speaking) return;
+      meaning = writing.translated() ? cue.translation : '';
+      guide.render(text, cue);
+      if (translation.textContent !== meaning) translation.textContent = meaning;
+      tick();
       return;
     }
     const vi = options.language() === 'vi';
@@ -250,11 +310,27 @@ export function createStudyDeck(
     if (translation.textContent !== meaning) translation.textContent = meaning;
     const track = options.timeline();
     const index = cue.fromTranscript ? firstAfter(track, cue.time) - 1 : -1;
-    counter.textContent = index >= 0 ? (vi ? 'Câu ' : 'Line ') + (index + 1) + ' / ' + track.length : stamp(cue.time);
-    counter.title = vi ? 'Tiến trình từ được ước tính theo thời gian câu' : 'Word progress estimated from line timing';
-    speed.value = String(actions.speed());
+    save.refresh();
+    dictate.textContent = vi ? 'Nghe chép' : 'Dictation';
+    translate.setAttribute('aria-pressed', String(options.showTranslation()));
+    counter.title =
+      (index >= 0 ? index + 1 + ' / ' + track.length + ' · ' : '') +
+      (vi ? 'Tiến trình từ được ước tính theo thời gian câu' : 'Word progress estimated from line timing');
+    speed.value = String(options.speed());
     speed.setAttribute('aria-label', vi ? 'Tốc độ' : 'Speed');
     for (const [btn, icon, title] of [
+      [
+        translate,
+        'translate',
+        options.showTranslation()
+          ? vi
+            ? 'Ẩn bản dịch'
+            : 'Hide translation'
+          : vi
+            ? 'Hiện bản dịch'
+            : 'Show translation',
+      ],
+      [dictate, 'dictate', dictate.textContent],
       [prev, 'prev', vi ? 'Câu trước' : 'Previous'],
       [next, 'next', vi ? 'Câu sau' : 'Next'],
       [replay, 'replay', vi ? 'Nghe lại' : 'Replay'],

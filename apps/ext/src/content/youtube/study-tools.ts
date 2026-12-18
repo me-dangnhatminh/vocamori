@@ -22,7 +22,7 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
   menu.className = 'study-menu guide-menu';
   menu.hidden = true;
   const mode = document.createElement('select');
-  for (const key of ['progress', 'word', 'line']) {
+  for (const key of ['progress', 'word', 'line', 'off']) {
     const item = document.createElement('option');
     item.value = key;
     mode.append(item);
@@ -39,7 +39,75 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
   );
   const translation = button('hud-btn', options.toggleTranslation);
   const pause = button('hud-btn', () => options.setYoutube({ youtubePause: !options.preferences().youtubePause }));
-  menu.append(translation, pause, highlight, title, note);
+  const choices: Array<() => void> = [];
+  function choice<T extends string>(
+    en: string,
+    vi: string,
+    values: readonly T[],
+    english: string[],
+    vietnamese: string[],
+    get: () => T,
+    set: (value: T) => void,
+  ) {
+    const row = document.createElement('label'),
+      name = document.createElement('span'),
+      select = document.createElement('select');
+    const items = values.map((value) => {
+      const opt = document.createElement('option');
+      opt.value = value;
+      select.append(opt);
+      return opt;
+    });
+    select.addEventListener('change', () => set(select.value as T));
+    choices.push(() => {
+      name.textContent = label(en, vi);
+      items.forEach((opt, i) => (opt.textContent = label(english[i]!, vietnamese[i]!)));
+      select.value = get();
+    });
+    row.append(name, select);
+    menu.append(row);
+  }
+  const overlay = button('hud-btn', () =>
+    options.setYoutube({ youtubeOverlay: !options.preferences().youtubeOverlay }),
+  );
+  menu.append(translation, overlay, pause, highlight, title);
+  choice(
+    'Hover lookup',
+    'Tra khi rê chuột',
+    ['off', 'saved', 'all'] as const,
+    ['Off', 'Saved', 'All'],
+    ['Tắt', 'Đã lưu', 'Tất cả'],
+    () => options.preferences().youtubeHover,
+    (youtubeHover) => options.setYoutube({ youtubeHover }),
+  );
+  choice(
+    'Current line',
+    'Câu đang phát',
+    ['top', 'second', 'center'] as const,
+    ['Top', 'Second', 'Center'],
+    ['Dòng đầu', 'Dòng 2', 'Giữa'],
+    () => options.preferences().youtubeAnchor,
+    (youtubeAnchor) => options.setYoutube({ youtubeAnchor }),
+  );
+  choice(
+    'Font size',
+    'Cỡ chữ',
+    ['sm', 'md', 'lg'] as const,
+    ['Small', 'Medium', 'Large'],
+    ['Nhỏ', 'Vừa', 'Lớn'],
+    options.font,
+    options.resizeText,
+  );
+  choice(
+    'Theme',
+    'Giao diện',
+    ['auto', 'light', 'dark'] as const,
+    ['YouTube', 'Light', 'Dark'],
+    ['YouTube', 'Sáng', 'Tối'],
+    () => options.preferences().youtubeTheme,
+    (youtubeTheme) => options.setYoutube({ youtubeTheme }),
+  );
+  menu.append(note);
   const vocabulary = document.createElement('div');
   vocabulary.className = 'lesson-vocabulary';
   const all = button('hud-btn term-filter', () => {
@@ -141,6 +209,7 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
     choosing = true;
     showTerms = false;
     refresh();
+    options.layout();
   });
   const message = document.createElement('span');
   message.setAttribute('role', 'status');
@@ -150,6 +219,7 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
     range = first = undefined;
     choosing = false;
     refresh();
+    options.layout();
   }
   function replay(cue: HistoryCue) {
     if (!choosing) {
@@ -204,11 +274,19 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
         ? stamp(range.start) + ' – ' + stamp(range.end)
         : '';
     description.textContent = label('Highlight', 'Tô sáng');
-    const labels = [label('Progress', 'Tiến trình'), label('Word', 'Từng từ'), label('Line', 'Cả câu')];
+    const labels = [
+      label('Progress', 'Tiến trình'),
+      label('Word', 'Từng từ'),
+      label('Line', 'Cả câu'),
+      label('Off', 'Tắt'),
+    ];
     labels.forEach((text, i) => {
       mode.children[i]!.textContent = text;
     });
     mode.value = options.preferences().youtubeGuide;
+    choices.forEach((f) => f());
+    overlay.textContent = label('Also show on video', 'Hiện cả trên video');
+    overlay.setAttribute('aria-pressed', String(options.preferences().youtubeOverlay));
     note.textContent = label(
       'Estimated from line timing. Live CC uses line focus.',
       'Ước tính theo thời gian câu. CC trực tiếp chỉ tô câu.',
@@ -263,6 +341,7 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
     dispose() {
       ticket++;
     },
+    range: { toggle: () => ab.click(), active: () => !!range || choosing, available: () => !bar.hidden && !ab.hidden },
     looping: () => !!range,
     cancel,
   };

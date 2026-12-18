@@ -92,7 +92,11 @@ export interface YoutubePreferences {
   youtubeDictationSound: boolean;
   youtubeDictationTranslation: boolean;
   youtubeDictationVolume: number;
-  youtubeGuide: 'progress' | 'word' | 'line';
+  youtubeGuide: 'progress' | 'word' | 'line' | 'off';
+  youtubeSpeakingWait: number;
+  youtubeAnchor: 'top' | 'second' | 'center';
+  youtubeOverlay: boolean;
+  youtubeTheme: 'auto' | 'dark' | 'light';
   youtubePause: boolean;
   youtubeBuffer: boolean;
   youtubeHighlights: boolean;
@@ -156,6 +160,10 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
   youtubeDictationTranslation: false,
   youtubeDictationVolume: 25,
   youtubeGuide: 'progress',
+  youtubeSpeakingWait: 0,
+  youtubeAnchor: 'second',
+  youtubeOverlay: false,
+  youtubeTheme: 'auto',
   youtubePause: false,
   youtubeBuffer: true,
   youtubeHighlights: true,
@@ -247,6 +255,7 @@ const BOOLEAN_PREFERENCE_KEYS = new Set([
   'savedWordHoverTranslation',
   'newWordsEnabled',
   'autoPauseSubtitle',
+  'youtubeOverlay',
   'youtubeDictationBoxes',
   'youtubeDictationStrict',
   'youtubeDictationSound',
@@ -312,8 +321,13 @@ function parsePreferenceSettings(value: unknown, reading: boolean): Record<strin
 }
 
 function parsePreferenceValue(key: string, setting: unknown): unknown {
+  if (key === 'youtubeSpeakingWait')
+    return typeof setting === 'number' && [0, 3, 5, 8, 10, 15].includes(setting) ? setting : null;
+  if (key === 'youtubeAnchor')
+    return setting === 'top' || setting === 'second' || setting === 'center' ? setting : null;
+  if (key === 'youtubeTheme') return setting === 'auto' || setting === 'light' || setting === 'dark' ? setting : null;
   if (key === 'youtubeGuide')
-    return setting === 'progress' || setting === 'word' || setting === 'line' ? setting : null;
+    return setting === 'progress' || setting === 'word' || setting === 'line' || setting === 'off' ? setting : null;
   if (key === 'youtubeDictationVolume')
     return typeof setting === 'number' && Number.isInteger(setting) && setting >= 0 && setting <= 100 ? setting : null;
   if (key === 'youtubeDisplay' || key === 'youtubeHover') {
