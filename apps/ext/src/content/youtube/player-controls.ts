@@ -7,12 +7,20 @@ import {
   type SubtitleLanguageMode,
 } from '@vocamori/shared';
 import { currentFlow, flowNames, flowPatch, flows, inkNames } from './caption-options';
+import { themes } from '@vocamori/ui/tokens';
 import { markPaths } from '@vocamori/ui/assets/mark.ts';
 
 const mark = encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 50 412 412">${markPaths.map(({ fill, d }) => `<path fill="${fill}" d="${d}"/>`).join('')}</svg>`,
 );
 export const playerButtonStyle = `
+html[data-vocamori-study] {
+  --vm-page: ${themes.light.bgPage};
+  --vm-primary: ${themes.light.actionPrimary};
+}
+html[data-vocamori-study]:has(#vocamori-study-panel[data-theme="dark"]) {
+  --vm-page: ${themes.dark.bgPage};
+}
 #movie_player .ytp-right-controls .vocamori-control {
   position:relative; flex:none; width:var(--vocamori-button-size,40px); height:var(--vocamori-button-height,100%);
   vertical-align:top; padding:0; border:0; background:transparent; cursor:pointer;
@@ -25,7 +33,7 @@ export const playerButtonStyle = `
 #movie_player .vocamori-control[data-off="true"]::before {opacity:.55;filter:grayscale(1)}
 #movie_player .vocamori-control:focus-visible {outline:2px solid white;outline-offset:-4px;border-radius:8px}
 #movie_player .vocamori-control[aria-expanded="true"]::after {
-  content:"";position:absolute;bottom:5%;left:30%;width:40%;height:3px;background:#48dfba;border-radius:4px;
+  content:"";position:absolute;bottom:5%;left:30%;width:40%;height:3px;background:${themes.dark.actionPrimary};border-radius:4px;
 }`;
 
 type Source = 'auto' | 'cc' | 'transcript';

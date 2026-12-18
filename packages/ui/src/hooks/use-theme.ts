@@ -28,7 +28,10 @@ export function applyTheme(theme: ThemeMode): 'light' | 'dark' | 'study' {
         ? 'dark'
         : 'light'
       : theme;
-  document.documentElement.dataset.theme = resolved;
+  const root = document.documentElement;
+  root.dataset.theme = resolved;
+  if (theme === 'system') root.dataset.systemTheme = '';
+  else delete root.dataset.systemTheme;
   try {
     if (theme === 'system') window.localStorage.removeItem(THEME_STORAGE_KEY);
     else window.localStorage.setItem(THEME_STORAGE_KEY, resolved);
@@ -46,7 +49,18 @@ export function useTheme(initialTheme: 'light' | 'dark' | 'study' = 'light') {
     const synchronize = () => setThemeState(getActiveTheme());
     synchronize();
     window.addEventListener(THEME_CHANGE_EVENT, synchronize);
-    return () => window.removeEventListener(THEME_CHANGE_EVENT, synchronize);
+    const scheme = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const followSystem = () => {
+      const root = document.documentElement;
+      if (root.dataset.systemTheme === undefined) return;
+      root.dataset.theme = scheme.matches ? 'dark' : 'light';
+      synchronize();
+    };
+    scheme?.addEventListener?.('change', followSystem);
+    return () => {
+      window.removeEventListener(THEME_CHANGE_EVENT, synchronize);
+      scheme?.removeEventListener?.('change', followSystem);
+    };
   }, []);
 
   const setTheme = useCallback((next: ThemeMode) => {

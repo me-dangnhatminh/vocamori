@@ -18,7 +18,7 @@
     },
     "apps/ext": {
       "name": "@vocamori/extension",
-      "version": "0.3.0-beta.4",
+      "version": "0.3.0-beta.5",
       "dependencies": {
         "@vocamori/learning-ui": "workspace:*",
         "@vocamori/shared": "workspace:*",
@@ -37,12 +37,12 @@
     },
     "apps/web": {
       "name": "@vocamori/web",
-      "version": "0.3.0-beta.4",
+      "version": "0.3.0-beta.5",
       "dependencies": {
+        "@supabase/supabase-js": "^2.118.0",
         "@vocamori/learning-ui": "workspace:*",
         "@vocamori/shared": "workspace:*",
         "@vocamori/ui": "workspace:*",
-        "@supabase/supabase-js": "^2.118.0",
         "lucide-react": "^1.61.0",
         "next": "^15.5.29",
         "react": "^19.1.0",
@@ -290,16 +290,6 @@
 
     "@ladybugdb/core-win32-x64": ["@ladybugdb/core-win32-x64@0.22.0", "", { "os": "win32", "cpu": "x64" }, "sha512-A7XW4cQYXQjfizF+yook55fSppdF07vUzwhi9d3ER1Z1CnkrzmECAF5DIwaDQ+jFAgwUCCEcJ7kQ9HrnYtZ6Zg=="],
 
-    "@vocamori/extension": ["@vocamori/extension@workspace:apps/ext"],
-
-    "@vocamori/learning-ui": ["@vocamori/learning-ui@workspace:packages/learning-ui"],
-
-    "@vocamori/shared": ["@vocamori/shared@workspace:packages/shared"],
-
-    "@vocamori/ui": ["@vocamori/ui@workspace:packages/ui"],
-
-    "@vocamori/web": ["@vocamori/web@workspace:apps/web"],
-
     "@modelcontextprotocol/sdk": ["@modelcontextprotocol/sdk@1.32.2", "", { "dependencies": { "@hono/node-server": "2.1.11", "ajv": "8.20.0", "ajv-formats": "3.0.1", "content-type": "1.0.5", "cors": "2.8.6", "cross-spawn": "7.0.6", "eventsource": "3.0.7", "eventsource-parser": "3.1.1", "express": "5.3.0", "express-rate-limit": "8.7.6", "hono": "4.13.24", "jose": "6.2.13", "json-schema-typed": "8.0.2", "pkce-challenge": "5.0.2", "raw-body": "3.0.2", "zod-to-json-schema": "3.25.2" }, "peerDependencies": { "@cfworker/json-schema": "^4.1.1", "zod": "^3.25 || ^4.0" }, "optionalPeers": ["@cfworker/json-schema"] }, "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw=="],
 
     "@next/env": ["@next/env@15.5.29", "", {}, "sha512-9SrTiTsgORa+KfhlXXAGC1eSs847E+d2MQTPUX+n7R5XA8g/B6ZitfL6GoYHNMLwG3Hzs1wjDH0/ME5WrGMqBQ=="],
@@ -451,6 +441,16 @@
     "@vitest/spy": ["@vitest/spy@4.1.12", "", {}, "sha512-RGq9x4JNGNTZHEJxvN0oSiJjeSCExm0n2gZKKJZHY9cX5AVA6M7VJILBT3ZJ/tJ/0J9uWT7fETV9/btoi//vSg=="],
 
     "@vitest/utils": ["@vitest/utils@4.1.12", "", { "dependencies": { "@vitest/pretty-format": "4.1.12", "convert-source-map": "^2.0.0", "tinyrainbow": "^3.1.0" } }, "sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA=="],
+
+    "@vocamori/extension": ["@vocamori/extension@workspace:apps/ext"],
+
+    "@vocamori/learning-ui": ["@vocamori/learning-ui@workspace:packages/learning-ui"],
+
+    "@vocamori/shared": ["@vocamori/shared@workspace:packages/shared"],
+
+    "@vocamori/ui": ["@vocamori/ui@workspace:packages/ui"],
+
+    "@vocamori/web": ["@vocamori/web@workspace:apps/web"],
 
     "@webext-core/fake-browser": ["@webext-core/fake-browser@2.0.1", "", { "dependencies": { "@wxt-dev/browser": "0.3.6", "lodash.merge": "4.6.2" } }, "sha512-4x5z1z8F0KU8ShF4ForXJ8qnA8oZTy7HYjI91Mbpdzp3H3hU9HR6TNPUxfWtSpFz2FwgEircuJKQg0qFIn6RLg=="],
 

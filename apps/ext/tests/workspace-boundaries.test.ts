@@ -93,3 +93,18 @@ test('apps never import another app', () => {
     }
   }
 });
+
+test('app styles consume the shared brand tokens instead of embedding primary colors', () => {
+  for (const directory of [...sourceRoots, 'packages/learning-ui/src']) {
+    const base = resolve(root, directory);
+    for (const name of readdirSync(base, { recursive: true, encoding: 'utf8' })) {
+      if (!/\.(css|tsx?)$/.test(name) || name.includes('__tests__')) continue;
+      const source = readFileSync(resolve(base, name), 'utf8');
+      assert.doesNotMatch(
+        source,
+        /#(?:075d60|48dfba|064d40|78ebcf|a3aefc|ffb7b2|096de8|b9c2ff)(?:[0-9a-f]{2})?\b|var\(--color-legacy-blue\)/i,
+        name,
+      );
+    }
+  }
+});

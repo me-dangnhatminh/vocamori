@@ -121,16 +121,18 @@ export function HeaderBar() {
 ### 3.3. Chế độ giao diện (Themes)
 
 - **Light Mode (Mặc định):** `:root` hoặc `[data-theme="light"]`
-- **Dark Mode:** `[data-theme="dark"]` hoặc `.dark` (tự động đổi toàn bộ semantic colors & shadows).
+- **Dark Mode:** `[data-theme="dark"]`. Khi chưa chọn giao diện, Web, Popup và Side Panel theo chế độ sáng hoặc tối của thiết bị.
 - **Study Surface (Bề mặt học từ vựng / Subtitle Dock):** `[data-surface="study"]` hoặc sử dụng biến `--color-study-*`.
 
 ---
 
 ## 4. Sử dụng Components
 
+[Forest & Mint](src/styles/tokens.css) dùng xanh đậm trên nền sáng và xanh bạc hà trên nền tối. Nút chính dùng cặp `--color-action-primary` và `--color-action-on-primary`, trạng thái di chuột dùng `--color-action-primary-hover`, viền bàn phím dùng `--color-focus`. Giữ màu Karaoke, đánh dấu từ, kết quả bài tập và lịch ôn theo chức năng riêng.
+
 ### 4.1. Brand `<Logo />`
 
-Biểu tượng VocaMori ghép hai trang sách màu kem với hai chiếc lá trên nền xanh rừng. [Hình lá và trang sách](src/assets/mark.ts) dùng chung cho [Logo](src/components/brand/Logo.tsx) và nút trên YouTube. Ba tệp SVG trong [assets](src/assets/) được phân phối cùng [Web](../../apps/web/public/assets/) và [Extension](../../apps/ext/public/). Logo ngang và dọc dùng `color-scheme` của ảnh để đổi màu chữ mà vẫn giữ màu biểu tượng.
+Biểu tượng VocaMori ghép hai trang sách màu kem với hai chiếc lá trên nền xanh rừng. [Hình lá và trang sách](src/assets/mark.ts) dùng chung cho [Logo](src/components/brand/Logo.tsx) và nút trên YouTube. Chỉ sửa ba tệp SVG tại [assets](src/assets/). Khi chạy dev hoặc build, [script đồng bộ](../../scripts/sync-brand-assets.ts) sao chép chúng vào [Web](../../apps/web/public/assets/) và [Extension](../../apps/ext/public/). Git bỏ qua các bản sao này. Các tệp PNG vẫn nằm riêng theo kích thước Chrome và Apple yêu cầu. Logo ngang và dọc dùng `color-scheme` của ảnh để đổi màu chữ mà vẫn giữ màu biểu tượng.
 
 ```tsx
 import { Logo } from "@vocamori/ui";

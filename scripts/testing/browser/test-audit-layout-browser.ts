@@ -22,7 +22,25 @@ const browser = [process.env.CHROME_BIN, '/opt/google/chrome/chrome', '/usr/bin/
 );
 if (!browser) throw new Error('Set CHROME_BIN to an installed Chrome or Chromium executable.');
 const css = (path) => readFileSync(join(root, path), 'utf8');
-const tokens = css('packages/ui/src/styles/tokens.css') + css('apps/ext/src/ui/study.css');
+const tokens = css('packages/ui/src/styles/tokens.css');
+const brand = `<!doctype html><meta charset="utf-8"><style>${tokens}
+${css('packages/ui/src/styles/components.css')}
+${css('apps/web/src/styles/global.css')}
+${css('apps/web/src/styles/web-ui-theme.css')}
+${css('apps/web/src/app/landing.css')}
+${css('apps/web/src/features/preferences/settings.css')}
+${css('apps/web/src/features/learning-center/recall-deck.css')}
+${css('apps/web/src/features/learning-center/youtube-learning.css')}
+</style>
+<main class="landing-page landing-start"><button class="landing-button landing-button-primary">Start</button></main>
+<main class="lc-shell lc-home-page"><a class="lc-nav-link active">Home</a></main>
+<main class="lc-shell lc-settings-page"><a class="lc-nav-link active">Settings</a><button class="lg-btn lg-btn-primary">Save</button></main>
+<main class="recall-page"><button class="rd-button primary">Review</button></main>
+<main class="lc-shell lc-youtube-page"><button class="btn-solid">Open video</button>
+<div class="lc-transcript-sidebar"><div class="transcript-cue-item"><button class="tc-source lc-transcript-line">Line</button></div></div>
+<div class="yt-mode-picker"><div class="yt-mode-switcher"><button class="yt-mode-btn"><span>Practice</span><small>Listen</small></button></div></div>
+<div class="lc-cue-settings"><div class="subtitle-config-bar"><span class="config-label">Size</span></div></div>
+</main>`;
 const popup = `<!doctype html><meta charset="utf-8"><style>${tokens}\n${css('apps/ext/src/ui/popup/styles.css')}</style>${renderUiMarkup('popup.html')}`;
 const sidePanel = `<!doctype html><meta charset="utf-8"><style>${tokens}\n${css('apps/ext/src/ui/sidepanel/styles.css')}</style>${renderUiMarkup('vocabulary.html')}`;
 const studio = `<!doctype html><meta charset="utf-8"><style>${css('apps/web/src/styles/global.css')}\n${css('apps/web/src/features/learning-center/youtube-learning.css')}</style>
@@ -127,8 +145,32 @@ async function main() {
   }
   for (const theme of ['light', 'dark']) {
     const withTheme = (html: string) => html.replace('<!doctype html>', `<!doctype html><html data-theme="${theme}">`);
+    await load(withTheme(brand), 1180, 770);
+    const action = await textContrast('.landing-button-primary', '.landing-button-primary');
+    assert.ok(action.ratio >= 4.5, theme + ' primary action');
+    for (const selector of [
+      '.lc-home-page .active',
+      '.lc-settings-page .active',
+      '.lg-btn-primary',
+      '.rd-button.primary',
+      '.btn-solid',
+    ]) {
+      assert.deepEqual(await textContrast(selector, selector), action, theme + ' ' + selector);
+    }
+    for (const [text, panel] of [
+      ['.tc-source', '.lc-transcript-sidebar'],
+      ['.yt-mode-btn span', '.yt-mode-switcher'],
+      ['.yt-mode-btn small', '.yt-mode-switcher'],
+      ['.config-label', '.subtitle-config-bar'],
+    ]) {
+      const sample = await textContrast(text, panel);
+      assert.ok(sample.ratio >= 4.5, theme + ' ' + text + ' ' + JSON.stringify(sample));
+    }
     for (const width of [320, 368]) {
       await load(withTheme(popup), width, 800);
+      const lookup = await textContrast('.quick-lookup-form button', '.quick-lookup-form button');
+      assert.equal(lookup.background, action.background, theme + ' Popup');
+      assert.equal(lookup.foreground, action.foreground);
       const tabs = await textContrast('.popup-tab:not(.active)', '.popup-tabs');
       assert.ok(tabs.ratio >= 4.5, `${theme} inactive tabs: ${JSON.stringify(tabs)}`);
       assert.match(
@@ -145,6 +187,7 @@ async function main() {
     await load(withTheme(sidePanel), 320, 800);
     await evaluate('document.querySelector("#practice-start").hidden = false');
     const start = await textContrast('#practice-start', '#practice-start');
+    assert.deepEqual(start, action, theme + ' Side Panel');
     assert.ok(start.ratio >= 4.5, `${theme} practice button: ${JSON.stringify(start)}`);
     assert.equal(
       await evaluate(

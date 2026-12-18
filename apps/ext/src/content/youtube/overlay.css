@@ -521,14 +521,14 @@
   font: 500 15px/1.4 var(--font-fallback);
 }
 .caption-lookup strong {
-  color: #a6ed8a;
+  color: var(--primitive-leaf);
 }
 .caption-lookup button,
 .original .listen-reveal {
-  color: #adf5e0;
+  color: var(--color-study-accent-hover);
   font: 600 14px/1.5 var(--font-fallback);
   border: 0;
-  background: #48dfba20;
+  background: var(--color-study-accent-soft);
   border-radius: 8px;
   cursor: pointer;
   padding: 5px 12px;

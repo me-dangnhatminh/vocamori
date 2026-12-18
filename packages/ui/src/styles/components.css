@@ -457,6 +457,7 @@
   height: 0.8rem;
 }
 .lg-switch-btn[aria-checked='true'] .lg-switch-thumb {
+  background-color: var(--color-action-on-primary);
   transform: translateX(1.05rem);
 }
 .lg-switch-btn[data-size='sm'][aria-checked='true'] .lg-switch-thumb {

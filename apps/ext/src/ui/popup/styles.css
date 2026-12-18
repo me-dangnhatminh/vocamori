@@ -116,8 +116,10 @@ a:focus-visible {
 }
 
 .open-vocabulary-pill:hover,
-.open-vocabulary:hover {
-  opacity: 0.92;
+.open-vocabulary:hover,
+.quick-lookup-form button:hover:not(:disabled),
+.auth-actions button:hover:not(:disabled) {
+  background: var(--color-action-primary-hover);
 }
 
 .open-vocabulary-pill:active,
@@ -501,7 +503,7 @@ a:focus-visible {
   height: 21px;
   margin: 0;
   border-radius: 999px;
-  background: #d5d1e0;
+  background: var(--color-border-strong);
   transition: background 0.2s ease;
   cursor: pointer;
 }
@@ -524,6 +526,7 @@ a:focus-visible {
 }
 
 .switch-row input:checked::after {
+  background: var(--color-action-on-primary);
   transform: translateX(16px);
 }
 

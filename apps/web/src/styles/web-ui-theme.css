@@ -1,7 +1,5 @@
 /* Shared visual language for the remaining web routes. Page layout lives in global.css. */
-.lc-home-page,
-.lc-learning-page,
-.lc-youtube-page {
+.lc-shell {
   --ink: var(--color-study-text);
   --muted: var(--color-study-secondary);
   --surface: var(--color-study-surface);
@@ -23,56 +21,36 @@
 .lc-home-page :is(a, button, input, select, textarea):focus-visible,
 .lc-learning-page :is(a, button, input, select, textarea):focus-visible,
 .landing-page :is(a, button, input, select, textarea):focus-visible {
-  outline: 2px solid var(--color-study-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
 
-.lc-home-page .lc-nav,
-.lc-learning-page .lc-nav,
-.lc-youtube-page .lc-nav {
+.lc-shell .lc-nav {
   border-color: var(--color-study-line);
   background: var(--color-study-surface);
-}
-.lc-home-page .lc-nav-brand img,
-.lc-learning-page .lc-nav-brand img,
-.lc-youtube-page .lc-nav-brand img {
-  color-scheme: dark;
 }
 .lc-nav-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
-.lc-home-page .lc-nav-link,
-.lc-learning-page .lc-nav-link,
-.lc-youtube-page .lc-nav-link {
+.lc-shell .lc-nav-link {
   color: var(--color-study-secondary);
 }
-.lc-home-page .lc-nav-link:hover,
-.lc-home-page .lc-nav-link:focus-visible,
-.lc-learning-page .lc-nav-link:hover,
-.lc-learning-page .lc-nav-link:focus-visible,
-.lc-youtube-page .lc-nav-link:hover,
-.lc-youtube-page .lc-nav-link:focus-visible {
+.lc-shell .lc-nav-link:is(:hover, :focus-visible) {
   color: var(--color-study-text);
   background: var(--color-study-hover);
 }
-.lc-home-page .lc-nav-link.active,
-.lc-learning-page .lc-nav-link.active,
-.lc-youtube-page .lc-nav-link.active {
+.lc-shell .lc-nav-link.active {
   color: var(--color-study-on-accent);
   background: var(--color-study-accent);
 }
-.lc-home-page .lc-nav-signout,
-.lc-learning-page .lc-nav-signout,
-.lc-youtube-page .lc-nav-signout {
+.lc-shell .lc-nav-signout {
   color: var(--color-study-secondary);
   border-color: var(--color-study-line);
   background: var(--color-study-raised);
 }
-.lc-home-page .lc-nav-signout:hover,
-.lc-learning-page .lc-nav-signout:hover,
-.lc-youtube-page .lc-nav-signout:hover,
+.lc-shell .lc-nav-signout:hover,
 .lc-nav-theme:hover {
   color: var(--color-study-text);
   background: var(--color-study-hover);
@@ -740,18 +718,18 @@
 .lc-language-select {
   min-height: 34px;
   padding: 6px 30px 6px 10px;
-  color: var(--color-study-text);
-  background: var(--color-study-raised);
-  border: 1px solid var(--color-study-line);
+  color: var(--color-text-primary);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
   border-radius: 8px;
 }
 .lc-language-select:focus-visible {
-  outline: 2px solid var(--color-study-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* Explicit light appearance for Learning Center. The player itself stays dark. */
-:root[data-theme='light'] :is(.lc-home-page, .lc-learning-page, .lc-youtube-page, .lc-word-popover) {
+/* Light workspace palette. The player itself stays dark. */
+:root[data-theme='light'] :is(.lc-shell, .recall-page, .lc-word-popover) {
   --color-study-page: var(--color-study-light-page);
   --color-study-workspace: var(--color-study-light-workspace);
   --color-study-surface: var(--color-study-light-surface);
@@ -766,9 +744,6 @@
   --color-study-accent-hover: var(--color-study-light-accent-hover);
   --color-study-accent-soft: var(--color-study-light-accent-soft);
   --color-study-on-accent: var(--color-study-light-on-accent);
-  color-scheme: light;
-}
-:root[data-theme='light'] :is(.lc-home-page, .lc-learning-page, .lc-youtube-page) .lc-nav-brand img {
   color-scheme: light;
 }
 :root[data-theme='light'] .lc-home-page .lc-home-feature,
@@ -804,23 +779,12 @@
   :is(
     .lc-shadow-toolbar button,
     .lc-controls-left > button,
-    .lc-controls-center > button,
+    .lc-controls-center > button:not(.lc-shadow-record),
     .lc-video-switcher > summary,
     .yt-mode-picker .yt-mode-btn,
     .lc-transcript-row-actions button
   ):hover {
   background: var(--color-study-hover);
-  color: var(--color-study-text);
-}
-:root[data-theme='light']
-  .lc-youtube-page
-  :is(
-    .lc-shadow-toolbar .lc-shadow-record,
-    .lc-controls-center > .lc-shadow-record,
-    .lc-dictation-footer button,
-    .yt-mode-picker > summary
-  ) {
-  background: var(--color-study-raised);
   color: var(--color-study-text);
 }
 :root[data-theme='light']
@@ -851,13 +815,6 @@
 }
 :root[data-theme='light'] .lc-youtube-page .lc-dictation-letter.is-mismatch {
   color: var(--color-danger);
-}
-:root[data-theme='light'] .lc-youtube-page .btn-solid {
-  color: var(--color-study-on-accent);
-  background: var(--color-study-accent);
-}
-:root[data-theme='light'] .lc-youtube-page .btn-solid:hover {
-  background: var(--color-study-accent-hover);
 }
 :root[data-theme='light'] .lc-youtube-page .lc-catalog-url-controls input {
   background: var(--color-study-surface);

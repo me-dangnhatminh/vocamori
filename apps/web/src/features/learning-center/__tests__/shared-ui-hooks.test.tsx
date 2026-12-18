@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.systemTheme;
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe('shared UI hooks', () => {
@@ -66,6 +68,31 @@ describe('shared UI hooks', () => {
     view.unmount();
     fireEvent.pointerDown(document.body);
     expect(onOutside).toHaveBeenCalledOnce();
+  });
+
+  it('follows system color changes until the learner chooses a theme', () => {
+    const scheme = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal('matchMedia', () => scheme);
+    const root = document.documentElement;
+    root.dataset.theme = 'light';
+    root.dataset.systemTheme = '';
+    const { result } = renderHook(() => useTheme());
+    const change = (matches: boolean) =>
+      act(() => {
+        scheme.matches = matches;
+        scheme.dispatchEvent(new Event('change'));
+      });
+    change(true);
+    expect(result.current.theme).toBe('dark');
+    expect(root.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('lingora-theme')).toBeNull();
+    act(() => result.current.setTheme('dark'));
+    change(false);
+    expect(result.current.theme).toBe('dark');
+    act(() => result.current.setTheme('system'));
+    expect(result.current.theme).toBe('light');
+    change(true);
+    expect(result.current.theme).toBe('dark');
   });
 
   it('hydrates a saved theme and shares persisted changes between controls', () => {

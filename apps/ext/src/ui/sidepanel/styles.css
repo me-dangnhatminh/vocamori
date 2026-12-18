@@ -597,7 +597,7 @@ button.bento-card:hover {
   height: 22px;
   margin: 0;
   border-radius: 999px;
-  background: #d5d1e0;
+  background: var(--color-border-strong);
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -623,6 +623,7 @@ button.bento-card:hover {
 
 #site-toggle:checked::after,
 #new-words-enabled:checked::after {
+  background: var(--color-action-on-primary);
   transform: translateX(18px);
 }
 
@@ -1574,7 +1575,7 @@ button.bento-card:hover {
 
 .vocamori-radio-row input[type='radio']:checked::after {
   content: '✓';
-  color: #ffffff;
+  color: var(--color-action-on-primary);
   font-size: 12px;
   font-weight: 800;
   line-height: 1;
@@ -1740,7 +1741,7 @@ button.bento-card:hover {
   font-weight: 600;
 }
 #batch-move {
-  color: var(--color-bg-surface);
+  color: var(--color-action-on-primary);
   background: var(--color-action-primary);
 }
 #batch-delete {

@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import '@vocamori/ui/styles.css';
 import '@vocamori/learning-ui/styles.css';
-import '../study.css';
 import './styles.css';
 import '../../features/highlighting/highlight.css';
 import { mountVocabulary } from './controller';
