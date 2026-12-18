@@ -953,6 +953,59 @@ class Element {
   }
 }
 
+test('lesson focus keeps the player in place, stacks on resize and releases on exit or fullscreen', () => {
+  const source = readFileSync(resolve(root, 'apps/ext/src/content/youtube/study-panel.ts'), 'utf8');
+  const shim = createModuleShim();
+  const body = new Element(),
+    html = new Element(),
+    player = new Element(),
+    watch = new Element();
+  const below = new Element(),
+    secondary = new Element(),
+    drawer = new Element(),
+    overlay = new Element();
+  const window = { innerWidth: 1440, innerHeight: 900 };
+  const document = {
+    documentElement: html,
+    body,
+    fullscreenElement: null as Element | null,
+    createElement: (tag: string) => new Element(tag),
+  };
+  for (const node of [player, html, watch]) {
+    node.removeAttribute = (key: string) => delete node[key];
+    node.hasAttribute = (key: string) => node[key] !== undefined;
+  }
+  watch.append(player, below, secondary);
+  player.closest = () => watch;
+  watch.querySelector = (selector: string) => (selector === '#below' ? below : secondary);
+  below.getClientRects = () => [{}];
+  overlay.append(drawer);
+  drawer.getRootNode = () => drawer.parentElement;
+  runInNewContext(transformSync(source, { loader: 'ts', format: 'cjs' }).code, {
+    window,
+    document,
+    module: shim,
+    exports: shim.exports,
+  });
+  const panel = shim.exports.createStudyPanel(drawer, overlay, '', () => panel.restore());
+  panel.mount(player, 'vi', true);
+  assert.equal(html['data-vocamori-study'], 'deck');
+  assert.equal(player.parentElement, watch);
+  window.innerWidth = 390;
+  panel.mount(player, 'vi', true);
+  assert.equal(html['data-vocamori-study'], 'stack');
+  assert.equal(body.children.length, 1);
+  body.children[0].listeners.click();
+  assert.equal(html.hasAttribute('data-vocamori-study'), false);
+  assert.equal(player.hasAttribute('data-vocamori-player'), false);
+  assert.equal(body.children.length, 0);
+  panel.mount(player, 'en');
+  document.fullscreenElement = player;
+  assert.equal(panel.mount(player, 'en'), false);
+  assert.equal(drawer.parentElement, overlay);
+  assert.equal(panel.focused(), false);
+});
+
 function startCaptionFixture(caption = 'We learn together', savedSettings = {}, translationResponses = []) {
   const script = buildSync({
     stdin: {
@@ -1834,6 +1887,19 @@ function practiceFixture(mode: 'dictation' | 'shadowing', source = 'First phrase
   };
   return { ...fixture, hud, drawer, open, find, at };
 }
+test('a visible YouTube playback error keeps practice paused until the learner can replay', () => {
+  const { video, open, find } = practiceFixture('dictation');
+  let blocked = true;
+  video.closest = () => ({ querySelector: () => ({ getClientRects: () => (blocked ? [{}] : []) }) });
+  open();
+  assert.equal(video.paused, true);
+  assert.equal(find('turn-status')['data-phase'], 'paused');
+  blocked = false;
+  find('practice-replay').listeners.click();
+  assert.equal(video.paused, false);
+  assert.equal(find('turn-status')['data-phase'], 'sample');
+});
+
 for (const mode of ['dictation', 'shadowing'] as const) {
   test(mode + ' waits on a rolling boundary and blocks unintended resume until replay', () => {
     const { open, video, setCaption, find } = practiceFixture(mode);
@@ -2806,4 +2872,118 @@ test('Subtitles opens the visible track on paused native CC and keeps uncovered 
   video.currentTime = 18;
   video.listeners.seeked();
   assert.equal(box.children[0].textContent, 'Unseen');
+});
+
+test('Dictation keeps a shared draft through dots, boxes, assisted scoring and retry', () => {
+  const { open, find, storageListener, video } = practiceFixture('dictation', 'First phrase here.');
+  open();
+  const input = find('practice-input');
+  input.value = 'First ';
+  input.listeners.input();
+  storageListener({ youtubeDictationBoxes: { newValue: true }, youtubeDictationStrict: { newValue: true } }, 'sync');
+  const boxes = find('dictation-boxes');
+  const [first, second, third] = boxes.children;
+  assert.equal(input.hidden, true);
+  assert.equal(first.value, 'First');
+  assert.equal(second.value, '');
+  assert.doesNotMatch(second['aria-label'], /phrase/);
+  second.listeners.focus();
+  find('practice-hint').listeners.click();
+  assert.equal(second.placeholder, 'p…');
+  find('practice-hint').listeners.click();
+  assert.equal(second.placeholder, 'phrase');
+  assert.equal(input.value, 'First ');
+  second.value = 'retry';
+  second.listeners.input({});
+  second.listeners.keydown({ key: ' ', preventDefault() {} });
+  assert.equal(second['aria-invalid'], 'true');
+  second.value = 'phrase';
+  second.listeners.input({});
+  third.value = 'here';
+  third.listeners.input({});
+  assert.equal(input.value, 'First phrase here');
+  const enter = { key: 'Enter', preventDefault() {} };
+  third.listeners.keydown({ ...enter, isComposing: true });
+  assert.equal(find('practice-result').textContent, '');
+  third.listeners.keydown(enter);
+  assert.match(find('practice-result').textContent, /Independent 2.*Assisted 1.*100%/);
+  assert.equal(video.paused, true);
+  find('practice-reveal').listeners.click();
+  assert.equal(input.value, '');
+  assert.ok(boxes.children.every((field) => !field.value));
+  storageListener({ youtubeDictationBoxes: { newValue: false } }, 'sync');
+  assert.equal(input.hidden, false);
+  assert.equal(find('mask-remaining').textContent, '••••• •••••• ••••.');
+});
+
+test('A–B selection normalizes reversed lines, repeats the last boundary and yields to scrubbing', async () => {
+  const { drawer, load, video } = panelFixture([
+    ['0:00', 'One'],
+    ['0:05', 'Two'],
+    ['0:10', 'Three'],
+    ['0:15', 'Four'],
+  ]);
+  await load().listeners.click({ isTrusted: true });
+  const bar = drawer.children[0].children.find((node) => node.classList.contains('study-toolbar'));
+  const loop = bar.children[1];
+  loop.listeners.click();
+  const play = (i: number) => drawer.children[2].children[i].children[0].listeners.click();
+  play(2);
+  play(1);
+  assert.equal(video.currentTime, 5);
+  assert.equal(loop['aria-pressed'], 'true');
+  video.paused = false;
+  video.currentTime = 15;
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 5);
+  video.currentTime = 17;
+  video.listeners.seeking();
+  assert.equal(loop['aria-pressed'], 'false');
+  video.listeners.timeupdate();
+  assert.equal(video.currentTime, 17);
+});
+
+test('dictation keeps digits masked and hides punctuation-adjacent answers during editing', () => {
+  const { open, find } = practiceFixture('dictation', 'On January 1st, 2026.');
+  open();
+  assert.equal(find('mask-remaining').textContent, '•• ••••••• •••, ••••.');
+  const input = find('practice-input');
+  input.value = 'On January ';
+  input.listeners.input();
+  assert.equal(find('mask-remaining').textContent, '•••, ••••.');
+});
+
+test('shadowing hides the source on request, compares typed attempts and scopes progress to the same line', () => {
+  const { open, find, video } = practiceFixture('shadowing', 'A long journey');
+  open();
+  const input = find('practice-input');
+  find('voice-eye').listeners.click();
+  assert.equal(find('speaking')['data-blind'], 'true');
+  find('voice-eye').listeners.click();
+  find('voice-text').listeners.click();
+  const enter = { key: 'Enter', preventDefault() {} };
+  input.value = 'A journey';
+  input.listeners.keydown(enter);
+  assert.match(find('spoken-result').textContent, /Text match/);
+  assert.match(find('diff-missing').textContent, /long/);
+  find('diff-missing').listeners.click();
+  assert.equal(video.currentTime, 12);
+  find('practice-reveal').listeners.click();
+  input.value = 'A long journey';
+  input.listeners.keydown(enter);
+  assert.match(find('spoken-result').textContent, /100%.*vs last try/);
+});
+
+test('shadowing allows deleting a temporary recording while staying on the same sentence', async () => {
+  const voice = voiceFixture();
+  const pending = voice.record.listeners.click({ isTrusted: true });
+  voice.grant();
+  await pending;
+  voice.expire();
+  await Promise.resolve();
+  assert.equal(voice.rec.preview.hidden, false);
+  voice.rec.preview.children[2].listeners.click();
+  assert.equal(voice.rec.preview.hidden, true);
+  assert.equal(voice.rec.empty.hidden, false);
+  assert.equal(voice.counts().revoked, 1);
 });

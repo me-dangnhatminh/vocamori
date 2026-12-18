@@ -1,0 +1,102 @@
+/* Keep the watch tree laid out so the official transcript stays available.
+   No YouTube node (in particular the playing video) is moved or replaced. */
+html[data-vocamori-study] {
+  --vm-gap: 12px;
+  --vm-rail: clamp(396px, 25vw, 500px);
+  --vm-bottom: 0px;
+  --vm-page: #f3f5f5;
+  overflow: hidden !important;
+}
+html[dark][data-vocamori-study] {
+  --vm-page: #111514;
+}
+html[data-vocamori-study='deck'] {
+  --vm-bottom: clamp(230px, 33dvh, 360px);
+}
+html[data-vocamori-study] body {
+  overflow: hidden !important;
+  visibility: hidden !important;
+}
+html[data-vocamori-study] body::before {
+  content: '';
+  position: fixed;
+  visibility: visible;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--vm-page);
+}
+html[data-vocamori-study] #vocamori-web-tools-root {
+  visibility: visible !important;
+}
+html[data-vocamori-study] :is(#vocamori-study-panel, #vocamori-study-deck, #vocamori-exit-study) {
+  visibility: visible !important;
+  position: fixed !important;
+  margin: 0 !important;
+  z-index: 2147483604 !important;
+}
+html[data-vocamori-study]
+  :is(#movie_player[data-vocamori-player], #player:has([data-vocamori-player]) > #error-screen:not([hidden])) {
+  position: fixed !important;
+  visibility: visible !important;
+  inset: var(--vm-gap) auto auto var(--vm-gap) !important;
+  width: calc(100vw - var(--vm-rail) - 3 * var(--vm-gap)) !important;
+  height: calc(100dvh - var(--vm-bottom) - 2 * var(--vm-gap)) !important;
+  z-index: 2147483601 !important;
+  margin: 0 !important;
+  background: black;
+  border-radius: 14px;
+  overflow: hidden;
+}
+/* YouTube mounts playback and sign-in notices beside the player. */
+html[data-vocamori-study] #player:has([data-vocamori-player]) > #error-screen:not([hidden]) {
+  z-index: 2147483602 !important;
+}
+html[data-vocamori-study] #movie_player[data-vocamori-player] video.html5-main-video {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+html[data-vocamori-study] #vocamori-study-panel {
+  inset: var(--vm-gap) var(--vm-gap) auto auto !important;
+  width: var(--vm-rail) !important;
+  height: calc(100dvh - 2 * var(--vm-gap)) !important;
+}
+html[data-vocamori-study] #vocamori-study-deck {
+  inset: auto auto var(--vm-gap) var(--vm-gap) !important;
+  width: calc(100vw - var(--vm-rail) - 3 * var(--vm-gap)) !important;
+  height: calc(var(--vm-bottom) - var(--vm-gap)) !important;
+}
+html[data-vocamori-study] #vocamori-exit-study {
+  inset: calc(var(--vm-gap) + 10px) auto auto calc(var(--vm-gap) + 10px);
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  color: white;
+  background: #101414bf;
+  font:
+    26px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+html[data-vocamori-study] #vocamori-exit-study:is(:hover, :focus-visible) {
+  background: #00635c;
+  outline: 2px solid white;
+}
+html[data-vocamori-study='stack'] {
+  --vm-gap: 8px;
+  --vm-picture: min(54vw, 40dvh);
+}
+html[data-vocamori-study='stack']
+  :is(#movie_player[data-vocamori-player], #player:has([data-vocamori-player]) > #error-screen:not([hidden])) {
+  width: calc(100vw - 2 * var(--vm-gap)) !important;
+  height: var(--vm-picture) !important;
+}
+html[data-vocamori-study='stack'] #vocamori-study-panel {
+  inset: auto var(--vm-gap) var(--vm-gap) auto !important;
+  width: calc(100vw - 2 * var(--vm-gap)) !important;
+  height: calc(100dvh - var(--vm-picture) - 3 * var(--vm-gap)) !important;
+}

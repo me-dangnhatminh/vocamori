@@ -812,3 +812,39 @@ test('review confirmation needs a complete schedule for the graded word', () => 
     assert.equal(shared.parseReviewSchedule({ ...response, ...invalid }, 'first'), null);
   }
 });
+
+test('dictation settings validate atomically and do not accept arbitrary audio levels', () => {
+  const patch = {
+    youtubeDictationBoxes: true,
+    youtubeDictationStrict: true,
+    youtubeDictationSound: true,
+    youtubeDictationTranslation: false,
+    youtubeDictationVolume: 0,
+    youtubeGuide: 'word',
+  };
+  assert.deepEqual(shared.sanitizePreferenceSettings(patch), patch);
+  for (const value of [-1, 101, 3.2, '50', true])
+    assert.equal(shared.sanitizePreferenceSettings({ ...patch, youtubeDictationVolume: value }), null);
+  assert.equal(shared.sanitizePreferenceSettings({ ...patch, youtubeGuide: 'fast' }), null);
+  assert.equal(shared.sanitizePreferenceSettings({ ...patch, youtubeDictationBoxes: 1 }), null);
+});
+
+test('only known lesson display choices and safe speaking intervals are synced', () => {
+  const patch = {
+    youtubeGuide: 'off',
+    youtubeAnchor: 'center',
+    youtubeTheme: 'dark',
+    youtubeOverlay: true,
+    youtubeSpeakingWait: 8,
+  };
+  assert.deepEqual(shared.sanitizePreferenceSettings(patch), patch);
+  for (const invalid of [
+    { youtubeGuide: 'raw' },
+    { youtubeAnchor: 2 },
+    { youtubeTheme: 'system' },
+    { youtubeOverlay: 1 },
+    { youtubeSpeakingWait: 20 },
+    { youtubeSpeakingWait: '3' },
+  ])
+    assert.equal(shared.sanitizePreferenceSettings(invalid), null);
+});

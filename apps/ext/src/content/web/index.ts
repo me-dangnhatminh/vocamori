@@ -531,6 +531,8 @@ export function startWebContent({
     (event) => {
       if (lookupShortcut(event)) return;
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      // Consume Escape once so a second listener cannot also dismiss a lesson.
+      if (bubble.classList.contains('open')) event.preventDefault?.();
       if (bubble.classList.contains('word-detail-open')) {
         bubble.querySelector<HTMLButtonElement>('.word-back')?.click();
         bubble.querySelector<HTMLButtonElement>('.word-detail-button')?.focus();

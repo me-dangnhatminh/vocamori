@@ -1,7 +1,9 @@
 import tokens from '@vocamori/ui/tokens.css?inline';
 import { lucideIcon } from '../../ui/icons';
+import controls from './learning-controls.css?inline';
 import styles from './overlay.css?inline';
 import lessonStyles from './lesson.css?inline';
+import deckStyles from './study.css?inline';
 import practiceStyles from './practice.css?inline';
 
 const glyphs = {
@@ -19,7 +21,12 @@ const glyphs = {
   pause: 'pause',
   loop: 'repeat',
   shadow: 'audioLines',
-  dictate: 'pencil',
+  dictate: 'keyboard',
+  translate: 'languages',
+  eye: 'eye',
+  hint: 'lightbulb',
+  sliders: 'slidersHorizontal',
+  delete: 'trash2',
   history: 'bookOpen',
   tools: 'settings',
   save: 'bookmark',
@@ -33,4 +40,4 @@ const icons = Object.entries(glyphs)
       `:is([data-control="${control}"],[data-icon="${control}"])::before{content:"";mask:url("data:image/svg+xml,${encodeURIComponent(lucideIcon(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}") center/contain no-repeat}`,
   )
   .join('');
-export const YOUTUBE_OVERLAY_STYLES = tokens + styles + lessonStyles + practiceStyles + icons;
+export const YOUTUBE_OVERLAY_STYLES = tokens + styles + lessonStyles + practiceStyles + deckStyles + controls + icons;

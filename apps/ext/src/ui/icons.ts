@@ -79,6 +79,17 @@ const LUCIDE_ICONS: Record<string, IconNode[]> = {
   ],
 };
 Object.assign(LUCIDE_ICONS, {
+  slidersHorizontal: [['path', { d: 'M3 4h4m4 0h10M7 2v4M3 12h12m4 0h2m-6-2v4M3 20h6m4 0h8M9 18v4' }]],
+  languages: [['path', { d: 'M2 5h12M7 2h1v3m3 0c-1 6-4 10-9 12M5 8c1 3 3 5 6 7m1 7 5-12 5 12m-8-4h6' }]],
+  eye: [
+    ['path', { d: 'M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12' }],
+    ['circle', { cx: '12', cy: '12', r: '3' }],
+  ],
+  lightbulb: [['path', { d: 'M9 18h6m-5 4h4M9 14c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7Z' }]],
+  keyboard: [
+    ['rect', { x: '2', y: '4', width: '20', height: '16', rx: '2' }],
+    ['path', { d: 'M6 8h.1M10 8h.1M14 8h.1M18 8h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 16h8' }],
+  ],
   plus: [['path', { d: 'M5 12h14M12 5v14' }]],
   trash2: [['path', { d: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5' }]],
   folderInput: [

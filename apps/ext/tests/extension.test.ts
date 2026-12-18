@@ -1247,7 +1247,14 @@ test('selected word card saves with the heart and toggles known status separatel
   trigger.listeners.click();
   documentListeners.keydown({ key: 'Escape', defaultPrevented: true });
   assert.equal(bubble.classList.contains('open'), true, 'the page can consume Escape');
-  documentListeners.keydown({ key: 'Escape' });
+  let consumed = false;
+  documentListeners.keydown({
+    key: 'Escape',
+    preventDefault() {
+      consumed = true;
+    },
+  });
+  assert.equal(consumed, true, 'closing the card must not also exit a YouTube lesson');
   assert.equal(bubble.classList.contains('open'), false, 'unhandled Escape closes the card');
 });
 

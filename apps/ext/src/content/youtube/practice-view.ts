@@ -1,4 +1,5 @@
 import {
+  SUBTITLE_SPEED_OPTIONS,
   evaluateDictationAttempt,
   evaluateShadowingAttempt,
   maskDictationPrompt,
@@ -15,8 +16,11 @@ import {
   type HistoryCue,
   type PracticeMode,
 } from './drawers';
+import { firstAfter } from './watch-transcript';
 import { followingLine } from './lesson';
 import type { PracticePhase } from './practice-playback';
+import { createDictation } from './dictation';
+import { spokenFeedback } from './spoken-feedback';
 import { createRecorder } from './recorder';
 
 // Follow word boundaries so a typo or omitted punctuation doesn't shift the rest of the line.
@@ -53,6 +57,50 @@ export function openPractice(
   const save = lineSave(options, () => cue);
   drawer.children[0]!.append(save.control);
   let hint = false;
+  let hideOriginal = false,
+    showMeaning = false;
+  let rangeStart: HistoryCue | undefined, rangeEnd: HistoryCue | undefined;
+  const range = button('hud-btn writing-range', () => {
+    if (rangeStart) rangeStart = rangeEnd = undefined;
+    else {
+      options.pause();
+      rangeStart = cue;
+    }
+    sync();
+    focusInput();
+  });
+  function chooseLine(line: HistoryCue) {
+    if (rangeStart && !rangeEnd) {
+      rangeEnd = line;
+      if (rangeStart.time > rangeEnd.time) [rangeStart, rangeEnd] = [rangeEnd, rangeStart];
+      switchTo(rangeStart);
+    } else if (line === cue) replayAttempt();
+    else switchTo(line);
+  }
+  let lastScore: number | undefined;
+  const visibility = button('hud-btn voice-eye', () => {
+    hideOriginal = !hideOriginal;
+    sync();
+    options.layout();
+  });
+  const meaning = button('hud-btn voice-meaning', () => {
+    showMeaning = !showMeaning;
+    sync();
+    options.layout();
+  });
+  visibility.setAttribute('data-icon', 'eye');
+  meaning.setAttribute('data-icon', 'translate');
+  const rate = button('hud-btn voice-rate', () => {
+    const rates: readonly number[] = SUBTITLE_SPEED_OPTIONS;
+    options.rate(rates[(rates.indexOf(options.speed()) + 1) % rates.length]!);
+    sync();
+  });
+  function toggleSample() {
+    if (options.phase() === 'sample') {
+      stopAuto();
+      options.pause();
+    } else replayAttempt();
+  }
   const continuous = !options.search.review && !options.search.saved && !options.search.query;
   let handsFree = false;
   let turnDelay = 0;
@@ -98,7 +146,13 @@ export function openPractice(
   function remember() {
     cue.drafts ??= {};
     if (input.value && !checked && !revealed) cue.drafts[mode] = input.value;
-    else delete cue.drafts[mode];
+    else {
+      delete cue.drafts[mode];
+      if (dictation && (checked || revealed)) {
+        delete cue.boxDraft;
+        delete cue.boxCursor;
+      }
+    }
   }
   const check = document.createElement('button');
   check.type = 'submit';
@@ -131,7 +185,7 @@ export function openPractice(
     if (!dictation) return;
     const draft = input.value || '';
     prefix.textContent = draft;
-    remaining.textContent = checked || revealed ? '' : remainingPrompt(cue.source, draft, hint);
+    remaining.textContent = checked || revealed ? '' : remainingPrompt(cue.source, draft, hint).replace(/\p{N}/gu, '•');
     syncScroll();
   }
   const result = document.createElement('div');
@@ -143,23 +197,36 @@ export function openPractice(
     if (!element.getBoundingClientRect || !drawer.getBoundingClientRect) return;
     const bounds = drawer.getBoundingClientRect();
     const rect = element.getBoundingClientRect();
+    if (!drawer.contains(element)) {
+      const scroller = body.parentElement;
+      if (scroller) {
+        const bounds = scroller.getBoundingClientRect(),
+          rect = element.getBoundingClientRect();
+        if (rect.top < bounds.top) scroller.scrollTop += rect.top - bounds.top - 4;
+        else if (rect.bottom > bounds.bottom) scroller.scrollTop += rect.bottom - bounds.bottom + 4;
+      }
+      return;
+    }
     const top = bounds.top + (drawer.children[0]?.clientHeight || 0);
     if (rect.top < top || rect.height >= bounds.bottom - top - 8) drawer.scrollTop += rect.top - top - 4;
     else if (rect.bottom > bounds.bottom - 4) drawer.scrollTop += rect.bottom - bounds.bottom + 4;
   }
   function focusInput() {
-    input.focus?.({ preventScroll: true });
-    showInDrawer(input);
+    if (editor) showInDrawer(editor.focus());
+    else {
+      input.focus?.({ preventScroll: true });
+      showInDrawer(input);
+    }
   }
   function replayAttempt(slow = false) {
     replay(cue, slow);
     if (!form.hidden) focusInput();
-    else (checked ? next : proceed).focus?.({ preventScroll: true });
+    else body.focus?.({ preventScroll: true });
   }
   const again = button('hud-btn practice-replay', () => replayAttempt());
   again.setAttribute('data-icon', 'volume');
   const slow = button('hud-btn practice-slow', () => replayAttempt(true));
-  const model = button('hud-btn model-play', () => replayAttempt());
+  const model = button('hud-btn model-play', toggleSample);
   model.setAttribute('data-icon', 'volume');
   const recorder = dictation
     ? undefined
@@ -184,7 +251,7 @@ export function openPractice(
         },
       );
   form.hidden = !!recorder && !input.value;
-  const proceed = button('hud-btn active voice-next', () => goForward(nextObserved()));
+  const proceed = button('hud-btn active voice-next', () => (checked ? advance() : goForward(nextObserved())));
   const skip = button('hud-btn practice-skip', () => goForward(nextObserved()));
   const more = button('hud-btn listen-more', () => {
     options.more();
@@ -200,6 +267,10 @@ export function openPractice(
   });
   function goForward(target: HistoryCue | undefined) {
     if (options.phase() === 'search') return options.cancelSearch();
+    if (target === cue) {
+      replayAttempt();
+      return;
+    }
     if (target) return switchTo(target);
     if (options.phase() === 'end') return options.back();
     if (!continuous) return options.resume();
@@ -209,15 +280,22 @@ export function openPractice(
   }
   again.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
   function remainingLine() {
-    if (continuous) return nextObserved();
+    if (rangeEnd || continuous) return nextObserved();
     const pool = options.search.saved ? options.history.filter((line) => line.saved) : options.history;
     return followingLine(pool, cue, options.search.review);
   }
   function nextObserved() {
+    if (rangeStart && rangeEnd) {
+      const lines = options.timeline();
+      return cue.time >= rangeEnd.time ? rangeStart : lines[firstAfter(lines, cue.time)];
+    }
     // Follow chronological order even when replay has moved a row to the top of History.
     if (continuous && cue.fromTranscript && options.transcript().count) {
-      // A seek may have left a much later line in history. Let the media clock
-      // reveal the next segment before jumping to an unrelated retained line.
+      // A manual seek can leave a much later cue in History. Step through the
+      // timed track without retaining unseen lines or treating gaps as speech.
+      const lines = options.timeline();
+      const nextIndex = firstAfter(lines, cue.time);
+      if (lines[nextIndex - 1] === cue) return lines[nextIndex];
       return options.history.find((line) => line.fromTranscript && line.time === cue.end);
     }
     return options.history
@@ -238,6 +316,11 @@ export function openPractice(
   function advance() {
     if (options.phase() === 'search') return options.cancelSearch();
     const live = nextLine();
+    if (rangeEnd && live === cue) {
+      retry();
+      replayAttempt();
+      return;
+    }
     if (!live && (checked || revealed)) {
       goForward(undefined);
       return;
@@ -246,12 +329,15 @@ export function openPractice(
     switchTo(live);
   }
   function switchTo(target: HistoryCue) {
+    if (rangeStart && (!rangeEnd || target.time < rangeStart.time || target.time > rangeEnd.time))
+      rangeStart = rangeEnd = undefined;
     cancelTimer();
     compareAfter = false;
     turnNumber++;
     remember();
     recorder?.reset();
     cue = target;
+    lastScore = undefined;
     checked = revealed = hint = false;
     input.value = cue.drafts?.[mode] ?? '';
     form.hidden = !!recorder && !input.value;
@@ -260,11 +346,11 @@ export function openPractice(
     update();
     drawer.scrollTop = 0;
     if (!form.hidden) focusInput();
-    else proceed.focus?.({ preventScroll: true });
+    else body.focus?.({ preventScroll: true });
   }
   const next = button('hud-btn practice-next', advance);
   const clue = button('hud-btn practice-hint', () => {
-    hint = !hint;
+    hint = editor?.hint() ?? false;
     update();
     focusInput();
   });
@@ -275,8 +361,9 @@ export function openPractice(
     }
     options.pause();
     revealed = true;
+    editor?.clearHint();
     update();
-    input.focus?.({ preventScroll: true });
+    focusInput();
     showInDrawer(result);
   });
   actions.append(again, next, clue, answer);
@@ -287,9 +374,35 @@ export function openPractice(
     body.classList.add('speaking');
     const sample = document.createElement('div');
     sample.className = 'voice-sample';
-    sample.append(model, slow);
-    body.append(translation);
-    body.append(sample, recorder.panel, proceed, auto);
+    const backLine = button('hud-btn voice-prev', previousLine);
+    backLine.setAttribute('data-icon', 'prev');
+    backLine.title = copy('Previous line', 'Câu trước') + ' (←)';
+    backLine.setAttribute('aria-label', backLine.title);
+    proceed.setAttribute('data-icon', 'next');
+    sample.append(rate, backLine, model, recorder.record, recorder.listen, recorder.empty, proceed, meaning);
+    const interval = document.createElement('select');
+    interval.title = copy('Speaking time after the sample', 'Thời gian chờ nói sau câu mẫu');
+    interval.setAttribute('aria-label', interval.title);
+    for (const seconds of [0, 3, 5, 8, 10, 15]) {
+      const option = document.createElement('option');
+      option.value = String(seconds);
+      option.textContent = seconds ? seconds + ' s' : copy('Auto', 'Tự động');
+      interval.append(option);
+    }
+    interval.value = String(options.preferences().youtubeSpeakingWait);
+    interval.addEventListener('change', () => {
+      options.setYoutube({ youtubeSpeakingWait: Number(interval.value) });
+      if (handsFree) replayAttempt();
+    });
+    const extras = document.createElement('div');
+    extras.className = 'voice-extras';
+    extras.append(visibility, slow, auto, interval);
+    body.append(translation, recorder.panel, extras, sample);
+    body.tabIndex = -1;
+    body.addEventListener('click', (event) => {
+      if (event.detail && (event.target as HTMLElement).closest?.('button') && form.hidden)
+        body.focus?.({ preventScroll: true });
+    });
     body.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.altKey || event.target === input)
         return;
@@ -301,10 +414,49 @@ export function openPractice(
   }
   const keys = document.createElement('div');
   keys.className = 'practice-keys';
-  if (dictation) body.append(keys);
+  const editor = dictation
+    ? createDictation(options, copy, () => cue, input, mask, form, body, edited, onEnter)
+    : undefined;
+  let previous: HTMLButtonElement | undefined;
+  function previousLine() {
+    const lines = cue.fromTranscript ? options.timeline() : options.history;
+    const prior = lines.reduce<HistoryCue | undefined>(
+      (last, line) => (line.time < cue.time && (!last || line.time > last.time) ? line : last),
+      undefined,
+    );
+    if (rangeStart === cue && rangeEnd) switchTo(rangeEnd);
+    else if (prior) switchTo(prior);
+  }
+  if (dictation) {
+    previous = button('hud-btn practice-prev', previousLine);
+    for (const [control, icon] of [
+      [previous, 'prev'],
+      [skip, 'next'],
+      [clue, 'hint'],
+      [answer, 'eye'],
+      [check, 'check'],
+    ] as const)
+      control.setAttribute('data-icon', icon);
+    previous.textContent = copy('Previous', 'Câu trước');
+    actions.append(previous);
+    const exit = button('hud-btn exit-writing', options.back);
+    exit.setAttribute('data-icon', 'close');
+    exit.textContent = copy('Exit', 'Thoát');
+    exit.title = copy('Exit dictation', 'Thoát nghe chép') + ' (Esc)';
+    const submitButton = button('hud-btn deck-check', () => form.requestSubmit());
+    submitButton.setAttribute('data-icon', 'check');
+    submitButton.textContent = ui('Check');
+    submitButton.title = submitButton.textContent + ' (Enter)';
+    actions.append(submitButton, exit);
+    const tools = document.createElement('div');
+    tools.className = 'writing-tools';
+    tools.append(range, rate);
+    body.append(translation, keys, tools);
+  }
   body.append(status);
   drawer.append(body);
   function retry() {
+    editor?.reset();
     input.value = '';
     remember();
     checked = revealed = hint = false;
@@ -314,6 +466,13 @@ export function openPractice(
   function feedback() {
     result.replaceChildren();
     if (!checked && !revealed) return;
+    if (!dictation && attemptScore && 'wordsToPractice' in attemptScore) {
+      spokenFeedback(prompt, result, cue, attemptScore, lastScore, language() === 'vi', (line) => {
+        stopAuto();
+        replay(line);
+      });
+      return;
+    }
     const expected = document.createElement('div');
     expected.className = 'cue-orig';
     // Keep the original punctuation and spacing, including unsegmented scripts.
@@ -350,6 +509,19 @@ export function openPractice(
                 : ui(score.feedback),
             });
       if ('correctCount' in score) {
+        let position = 0,
+          assisted = 0;
+        for (const token of score.tokens) {
+          if (token.status === 'extra') continue;
+          if (token.status === 'correct' && cue.hints?.has(position)) assisted++;
+          position++;
+        }
+        if (cue.hints?.size)
+          line.textContent +=
+            copy(' · Independent ', ' · Tự điền ') +
+            (score.correctCount - assisted) +
+            copy(' · Assisted ', ' · Có gợi ý ') +
+            assisted;
         line.title = copy('Close spellings earn half a point.', 'Từ gần đúng được tính nửa điểm.');
         line.textContent += ' · ' + copy('Score ', 'Điểm ') + score.accuracyScore + '%';
       }
@@ -411,11 +583,13 @@ export function openPractice(
     }[phase];
     const message =
       done && (phase === 'paused' || phase === 'turn') ? copy('Ready to continue', 'Sẵn sàng sang câu tiếp') : state;
+    const track = cue.fromTranscript ? options.timeline() : undefined;
+    const position = track ? firstAfter(track, cue.time) : 0;
     const text =
       stamp(cue.time) +
       '   ·   ' +
       copy('Line ', 'Câu ') +
-      turnNumber +
+      (track?.[position - 1] === cue ? position : turnNumber) +
       (dictation ? copy(' · ' + wordCount + (wordCount === 1 ? ' word' : ' words'), ' · ' + wordCount + ' từ') : '') +
       '  ·  ' +
       message +
@@ -431,9 +605,9 @@ export function openPractice(
     skip.hidden = done;
     skip.textContent = seeking ? copy('Stop searching', 'Dừng tìm') : copy('Skip', 'Bỏ qua');
     next.disabled = !done && isSelected(target);
-    next.hidden = !done && (continuous || isSelected(target));
-    proceed.hidden = done || !form.hidden;
-    proceed.textContent = forward(!!nextObserved()) + (form.hidden ? ' ↵' : '');
+    next.hidden = (!dictation && done) || (!done && (continuous || isSelected(target)));
+    proceed.hidden = false;
+    proceed.textContent = forward(!!(checked ? target : nextObserved()));
     next.textContent = done ? forward(!!target) : copy('Switch to live line', 'Chuyển sang câu đang phát');
     next.setAttribute('aria-keyshortcuts', done ? 'Enter' : '');
     next.title = done ? next.textContent + ' (Enter)' : next.textContent;
@@ -441,9 +615,66 @@ export function openPractice(
     keys.textContent = copy('Ctrl / ⌘ + Enter to replay', 'Ctrl / ⌘ + Enter để nghe lại');
     check.hidden = done;
     body.setAttribute('data-done', String(done));
-    prompt.hidden = dictation;
+    prompt.hidden = dictation || hideOriginal;
+    if (recorder) {
+      translation.hidden = !showMeaning || !cue.translation || !!cue.translationError || cue.translation === '…';
+      translation.textContent = translation.hidden ? '' : cue.translation;
+      visibility.title = hideOriginal ? copy('Show original', 'Hiện câu gốc') : copy('Hide original', 'Ẩn câu gốc');
+      meaning.title = showMeaning ? copy('Hide translation', 'Ẩn bản dịch') : copy('Show translation', 'Hiện bản dịch');
+      visibility.setAttribute('aria-pressed', String(hideOriginal));
+      meaning.setAttribute('aria-pressed', String(showMeaning));
+      model.setAttribute('data-icon', phase === 'sample' ? 'pause' : 'volume');
+
+      model.title = (phase === 'sample' ? copy('Pause', 'Tạm dừng') : copy('Play original', 'Nghe mẫu')) + ' (Space)';
+      rate.textContent = options.speed() + '×';
+      rate.title = copy('Playback speed', 'Tốc độ phát');
+      proceed.title = proceed.textContent + ' (→)';
+      for (const btn of [visibility, meaning, model, proceed]) btn.setAttribute('aria-label', btn.title);
+      body.setAttribute('data-blind', String(hideOriginal));
+    }
     input.readOnly = seeking;
+    if (previous)
+      previous.disabled =
+        seeking ||
+        (!(rangeStart === cue && rangeEnd) &&
+          !(track ? position > 1 : options.history.some((line) => line.time < cue.time)));
+    editor?.sync();
+    if (editor) {
+      translation.hidden =
+        done ||
+        !options.preferences().youtubeDictationTranslation ||
+        !cue.translation ||
+        !!cue.translationError ||
+        cue.translation === '…';
+      translation.textContent = translation.hidden ? '' : cue.translation;
+      if (editor.boxes())
+        keys.textContent =
+          copy('Space to advance · Tab to skip · ', 'Cách để tiếp tục · Tab để bỏ qua · ') + keys.textContent;
+    }
     check.disabled = !input.value?.trim() || done;
+    if (editor) {
+      rate.textContent = options.speed() + '×';
+      rate.title = copy('Playback speed', 'Tốc độ phát');
+      range.hidden = !cue.fromTranscript || !continuous;
+      range.setAttribute('aria-pressed', String(!!rangeStart));
+      range.textContent =
+        rangeEnd && rangeStart
+          ? stamp(rangeStart.time) + '–' + stamp(rangeEnd.time) + ' ×'
+          : rangeStart
+            ? copy('Select last line', 'Chọn câu cuối')
+            : 'A–B';
+      range.title = rangeStart ? copy('Cancel range', 'Hủy đoạn lặp') : copy('Repeat from this line', 'Lặp từ câu này');
+      const submit = actions.querySelector?.<HTMLButtonElement>('.deck-check');
+      if (submit) {
+        submit.disabled = check.disabled;
+        submit.hidden = done;
+      }
+      again.setAttribute('data-icon', phase === 'sample' ? 'replay' : 'play');
+      for (const control of [previous!, skip, clue, answer]) {
+        control.title = control.textContent || '';
+        control.setAttribute('aria-label', control.title);
+      }
+    }
   }
   function update() {
     setTitle(ui(dictation ? 'Dictation' : 'Shadowing') + ' · ' + stamp(cue.time));
@@ -454,11 +685,14 @@ export function openPractice(
     slow.textContent = copy('Play slower', 'Nghe chậm');
     slow.title = copy('Slow down for this replay only', 'Chỉ giảm tốc độ cho lần nghe này');
     const count = wordCount;
-    prompt.textContent = dictation
-      ? copy('Listen and type · ' + count + (count === 1 ? ' word' : ' words'), 'Nghe và nhập lại · ' + count + ' từ')
-      : cue.source;
-    translation.hidden = !cue.translation || cue.translationError === true || cue.translation === '…' || checked;
-    translation.textContent = translation.hidden ? '' : cue.translation;
+    if (dictation || !cue.fromTranscript)
+      prompt.textContent = dictation
+        ? copy('Listen and type · ' + count + (count === 1 ? ' word' : ' words'), 'Nghe và nhập lại · ' + count + ' từ')
+        : cue.source;
+    if (recorder && !checked && cue.fromTranscript) {
+      options.guide.render(prompt, cue);
+      options.guide.paint(prompt, cue, options.clock(), true);
+    }
     prompt.className = dictation ? 'cue-orig dictation-prompt' : 'cue-orig';
     updateMask();
     const inputLabel = dictation
@@ -481,23 +715,28 @@ export function openPractice(
     feedback();
   }
   function submit() {
-    if (!input.value.trim() || checked || revealed) return;
+    if (!input.value.trim() || checked || revealed || input.readOnly) return;
     options.pause();
     const evaluate = dictation ? evaluateDictationAttempt : evaluateShadowingAttempt;
     attemptScore = evaluate(cue.source, input.value.trim());
+    if (recorder) {
+      lastScore = cue.spokenScore;
+      cue.spokenScore = attemptScore.accuracyScore;
+    }
     cue.score = attemptScore.accuracyScore;
     checked = true;
+    editor?.clearHint();
     revealed = false;
     remember();
     update();
-    input.focus?.({ preventScroll: true });
+    focusInput();
     showInDrawer(result);
   }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     submit();
   });
-  input.addEventListener('keydown', (event) => {
+  function onEnter(event: KeyboardEvent) {
     if (
       event.keyCode !== 229 &&
       !event.altKey &&
@@ -511,8 +750,14 @@ export function openPractice(
       else if (checked || revealed) advance();
       else submit();
     }
-  });
+  }
+  input.addEventListener('keydown', onEnter);
   input.addEventListener('input', () => {
+    editor?.editingText();
+    edited();
+  });
+  function edited() {
+    hint = false;
     if (checked || revealed) {
       checked = revealed = false;
       update();
@@ -521,12 +766,40 @@ export function openPractice(
       sync();
     }
     remember();
-  });
+  }
   update();
   return {
+    body,
+    chooseLine,
+    speaking: !!recorder,
+    masked: () => hideOriginal,
+    translated: () => showMeaning,
+    tick() {
+      if (recorder && !checked && cue.fromTranscript) options.guide.paint(prompt, cue, options.clock(), true);
+    },
+    shortcut(event: KeyboardEvent) {
+      if (!recorder || !event.isTrusted || event.isComposing || !form.hidden) return false;
+      if (!event.composedPath?.().includes(body)) return false;
+      const target = event.composedPath?.()[0] as HTMLElement | undefined;
+      if (
+        target?.tagName === 'BUTTON' &&
+        target.matches?.(':focus-visible') &&
+        (event.key === 'Enter' || event.key === ' ')
+      )
+        return false;
+      if (event.key === 'Enter' && recorder.supported) void recorder.toggle(event);
+      else if (event.key === ' ') toggleSample();
+      else if (event.key === 'ArrowLeft') previousLine();
+      else if (event.key === 'ArrowRight') proceed.click();
+      else return false;
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    },
+    switchTo,
     sync,
     update,
-    canGrow: () => !input.value && !checked && !revealed && !hint,
+    canGrow: () => !input.value && !checked && !revealed && !cue.hints?.size && !hint,
     refreshPrompt: () => {
       if (dictation) wordCount = evaluateDictationAttempt(cue.source, '').totalCount;
       update();
@@ -539,7 +812,9 @@ export function openPractice(
         compareAfter = false;
         recorder?.playMine();
       } else if (handsFree && phase === 'turn' && form.hidden && !checked && !revealed) {
-        const ms = Math.min(15000, Math.max(3000, ((cue.end ?? cue.time + 3) - cue.time) * 1250 + 800));
+        const ms =
+          options.preferences().youtubeSpeakingWait * 1000 ||
+          Math.min(15000, Math.max(3000, ((cue.end ?? cue.time + 3) - cue.time) * 1250 + 800));
         status.style.setProperty('--turn-duration', ms + 'ms');
         status.classList.add('counting');
         turnDelay = Math.ceil(ms / 1000);
@@ -561,6 +836,7 @@ export function openPractice(
       sync();
     },
     dispose: () => {
+      editor?.dispose();
       resize?.disconnect();
       stopAuto();
       remember();
@@ -568,7 +844,7 @@ export function openPractice(
     },
     showInput: () => {
       if (!form.hidden) focusInput();
-      else proceed.focus?.({ preventScroll: true });
+      else body.focus?.({ preventScroll: true });
     },
   };
 }

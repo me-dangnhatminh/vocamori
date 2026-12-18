@@ -1,0 +1,480 @@
+:host([data-study-deck]) .caption {
+  display: none;
+}
+.study-deck,
+.study-menu,
+.lesson-vocabulary {
+  color: var(--color-study-text);
+  background: var(--color-study-surface);
+  font: 14px/1.5 var(--font-fallback);
+  text-align: left;
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+}
+.study-deck {
+  border: 1px solid var(--color-study-line);
+  border-radius: 16px;
+  height: clamp(218px, 26vh, 300px);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+:host([data-split='true']) .study-deck {
+  position: absolute;
+  left: 10px;
+  bottom: var(--vocamori-bottom-clearance);
+  width: calc(100% - var(--vocamori-rail) - 10px);
+  height: clamp(148px, 26cqh, 230px);
+  border-color: transparent;
+}
+.study-reading {
+  flex: 1;
+  overflow: auto;
+  align-content: safe center;
+  text-align: center;
+  padding: 18px 24px 8px;
+}
+.study-source {
+  font-size: clamp(19px, 2.45cqw, 27px);
+  font-weight: 600;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.study-translation {
+  font-size: clamp(15px, 1.9cqw, 19px);
+  color: var(--color-study-secondary);
+  margin-top: 10px;
+  white-space: pre-line;
+}
+.guide-word {
+  display: inline;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  color: transparent;
+  background: linear-gradient(
+    90deg,
+    var(--color-study-accent-hover) var(--read, 0%),
+    var(--color-study-text) var(--read, 0%)
+  );
+  background-clip: text;
+}
+.guide-word.learned {
+  text-decoration: underline 2px var(--primitive-warning);
+  text-underline-offset: 0.22em;
+}
+button.guide-word {
+  cursor: pointer;
+  user-select: none;
+}
+button.guide-word:is(:hover, :focus-visible, .selecting) {
+  background: var(--color-study-accent-soft);
+  color: var(--color-study-accent-hover);
+  border-radius: 4px;
+}
+.study-controls {
+  display: grid;
+  grid-template-columns: 1fr repeat(4, auto) 1fr;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 16px;
+  color: var(--color-study-secondary);
+  font-size: 13px;
+}
+.study-controls select,
+.study-menu select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 6px;
+  border: none;
+  background: var(--color-study-hover);
+  border-radius: 10px;
+  justify-self: end;
+}
+.study-controls .hud-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-study-hover);
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.study-controls .deck-play,
+.study-controls button:hover {
+  background: var(--color-study-accent);
+  color: var(--color-study-on-accent);
+}
+.study-controls button::before,
+.study-toolbar .guide-toggle::before {
+  display: block;
+  background: currentColor;
+  width: 18px;
+  height: 18px;
+  mask-size: contain;
+}
+.study-toolbar {
+  order: 4;
+  display: flex;
+  align-items: center;
+  flex: 1 0 100%;
+  border-top: 1px solid var(--color-study-line);
+  gap: 6px;
+  color: var(--color-study-secondary);
+  font-size: 13px;
+  position: relative;
+}
+.study-toolbar .guide-toggle {
+  margin-inline-start: auto;
+}
+.study-toolbar [aria-pressed='true'],
+.study-menu [aria-pressed='true'] {
+  color: var(--color-study-accent-hover);
+  background: var(--color-study-accent-soft);
+}
+.lesson-vocabulary {
+  overflow: auto;
+  padding: 8px 14px;
+  overscroll-behavior: contain;
+}
+.lesson-vocabulary details {
+  border-bottom: 1px solid var(--color-study-line);
+  padding-block: 7px;
+}
+.lesson-vocabulary summary,
+.dictation-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 5px;
+}
+.study-menu {
+  z-index: 6;
+  padding: 10px;
+  border: 1px solid var(--color-study-line);
+  border-radius: 14px;
+  box-shadow: 0 6px 26px #0002;
+  width: min(310px, 100%);
+  overflow: auto;
+  max-height: 45vh;
+}
+.guide-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+}
+.study-menu label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+.study-menu label:hover {
+  background: var(--color-study-hover);
+  border-radius: 8px;
+}
+.study-menu small {
+  display: block;
+  color: var(--color-study-secondary);
+  padding: 4px 7px;
+}
+.study-menu input {
+  cursor: pointer;
+  accent-color: var(--color-study-accent);
+  max-width: 45%;
+}
+.study-menu input[type='checkbox'] {
+  appearance: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 15px;
+  background: var(--color-study-secondary);
+  margin: 0;
+  padding: 3px;
+  flex: none;
+}
+.study-menu input[type='checkbox']:checked {
+  background: var(--color-study-accent);
+}
+.study-menu input[type='checkbox']::after {
+  display: block;
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+}
+.study-menu input[type='checkbox']:checked::after {
+  transform: translateX(14px);
+}
+.dictation-settings {
+  order: -5;
+  justify-self: end;
+  font-size: 13px;
+  color: var(--color-study-accent-hover);
+}
+.dictation-settings summary {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--color-study-hover);
+}
+.dictation-settings[open] {
+  width: min(310px, 100%);
+}
+.dictation-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.dictation-box {
+  border: 1px solid var(--color-study-line);
+  background: var(--color-study-hover);
+  color: var(--color-study-text);
+  caret-color: var(--color-study-accent-hover);
+  font: 500 18px/1.5 var(--font-fallback);
+  padding: 5px 3px;
+  max-width: 100%;
+  border-radius: 8px;
+  text-align: center;
+}
+.dictation-box:focus {
+  outline: 2px solid var(--color-study-accent);
+  background: var(--color-study-surface);
+}
+.dictation-box[aria-invalid='true'] {
+  border-color: var(--primitive-danger);
+}
+.hidden-word {
+  background: var(--color-study-line-strong);
+  display: inline-block;
+  vertical-align: middle;
+  height: 1em;
+  margin: 2px;
+  border-radius: 4px;
+}
+.word-hint {
+  color: var(--color-study-accent-hover);
+  text-align: center;
+  font-size: 14px;
+}
+.word-hint:empty {
+  display: none;
+}
+.study-deck .exercise {
+  position: relative;
+  gap: 8px;
+  align-content: safe center;
+  min-height: 100%;
+  padding: 14px 18px;
+}
+.study-deck .turn-status {
+  min-height: 26px;
+  padding-inline-end: 155px;
+}
+.study-deck .dictation-settings {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 3;
+}
+.study-deck .dictation-settings[open] {
+  max-width: calc(100% - 28px);
+}
+.study-deck .dictation-settings .study-menu {
+  max-height: 170px;
+}
+.study-deck .exercise .practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.study-deck .exercise .practice-actions button {
+  width: auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  background: var(--color-study-hover);
+}
+.study-deck .dictation-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.study-deck .practice-input-row .active {
+  width: auto;
+  grid-column: 2;
+  grid-row: 1;
+}
+.study-deck .dictation-row :is(.practice-input, .cue-mask) {
+  min-height: calc(2lh + 22px);
+  font-size: 18px;
+}
+.study-deck .dictation-row .dictation-boxes {
+  grid-column: 1;
+  grid-row: 1;
+}
+.study-deck .model-translation {
+  text-align: center;
+}
+.practice-lines .history-item {
+  grid-template-columns: 1fr;
+}
+.practice-lines .cue-row {
+  grid-column: 1/-1;
+}
+@media (forced-colors: active) {
+  .guide-word {
+    color: CanvasText;
+  }
+}
+:host([data-dock='below']) .study-deck .exercise {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+}
+.study-deck .exercise .practice-actions button:is(.active, [aria-pressed='true']),
+.study-deck .exercise .practice-actions button:hover {
+  background: var(--color-study-accent);
+  color: var(--color-study-on-accent);
+}
+.study-deck .dictation-boxes {
+  padding: 4px;
+}
+.study-deck .turn-status {
+  order: -6;
+}
+.study-deck .exercise .practice-actions {
+  order: 1;
+}
+.study-deck .exercise .practice-result {
+  order: 2;
+}
+.study-deck .exercise .practice-keys {
+  order: 3;
+}
+.study-deck .practice-result:not(:empty) ~ .practice-keys,
+.show-terms .follow-lines,
+.show-terms .timeline-count {
+  display: none;
+}
+.drawer .study-toolbar .guide-toggle {
+  letter-spacing: 2px;
+  font-size: 15px;
+}
+.drawer .study-toolbar .guide-toggle::before {
+  display: none;
+}
+.study-deck .exercise .practice-actions .practice-prev {
+  order: -3;
+}
+.study-deck .dictation-row:has(.dictation-boxes:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.study-deck .dictation-row:has(.dictation-boxes:not([hidden])) button {
+  justify-self: center;
+  grid-row: 2;
+  grid-column: 1;
+  min-height: 32px;
+  z-index: 1;
+}
+.study-deck .dictation-row:has(.dictation-boxes:not([hidden])) {
+  gap: 5px;
+}
+@container (min-width:740px) {
+  .study-deck .dictation-row:has(.dictation-boxes:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .study-deck .dictation-row:has(.dictation-boxes:not([hidden])) button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+@media (min-height: 650px) {
+  :host([data-dock]) .study-deck:has(.dictation-settings[open]) {
+    overflow: visible;
+  }
+  :host([data-dock]) .study-deck .dictation-settings .study-menu {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    right: 0;
+    max-height: 235px;
+  }
+}
+.study-deck .dictation-row button {
+  white-space: nowrap;
+  min-width: 110px;
+}
+.dictation-row .dictation-boxes {
+  grid-row: 1;
+}
+.study-deck .exercise .practice-actions .practice-prev:disabled {
+  opacity: 0.6;
+}
+.study-deck .exercise .practice-actions {
+  padding-block: 2px;
+}
+.study-deck .exercise .practice-input-row button:focus-visible,
+.study-deck .hud-btn:focus-visible,
+.guide-word:focus-visible {
+  outline: 2px solid var(--color-study-accent-hover);
+  outline-offset: 2px;
+}
+.drawer.original-only .history-item .cue-trans {
+  display: none;
+}
+.drawer .guide-menu .hud-btn {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guide-menu button::after {
+  content: '';
+  width: 30px;
+  height: 17px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 9px center, white 5px, transparent 6px) var(--color-study-secondary);
+}
+.guide-menu button[aria-pressed='true']::after {
+  background: radial-gradient(circle at 21px center, white 5px, transparent 6px) var(--color-study-accent);
+}
+.guide-menu .hud-btn[aria-pressed='true'] {
+  color: var(--color-study-text);
+  background: none;
+}
+.guide-menu label {
+  margin-top: 6px;
+  border-top: 1px solid var(--color-study-line);
+  padding-top: 10px;
+}
+:host([data-focus]) .study-deck {
+  height: 100%;
+}
+:host([data-focus]) .study-reading {
+  padding-block: 10px 4px;
+}
+:host([data-focus]) .study-source {
+  font-size: clamp(18px, min(2.4cqw, 2.7vh), 27px);
+  line-height: 1.4;
+}
+:host([data-focus]) .study-translation {
+  font-size: clamp(15px, min(1.9cqw, 2vh), 19px);
+  margin-top: 7px;
+}
+:host([data-focus]) .study-deck .exercise {
+  gap: 5px;
+  padding: 10px 14px;
+}
+:host([data-focus]) .study-deck .dictation-boxes {
+  max-height: max(70px, calc(33vh - 155px));
+  overflow: auto;
+}
+.drawer-head :is(.use-transcript, .caption-source) {
+  flex-basis: 100%;
+}

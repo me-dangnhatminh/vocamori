@@ -1,4 +1,7 @@
-import { translateFixedUi, type UiLanguage } from '@vocamori/shared';
+import { translateFixedUi, type YoutubePreferences, type UiLanguage } from '@vocamori/shared';
+import { studyTools } from './study-tools';
+import type { createStudyGuide } from './study-guide';
+import type { createCaptionView } from './caption-view';
 import type { PracticePhase } from './practice-playback';
 import type { TrackResult } from './caption-tracks';
 import { subtitleWindow } from './subtitle-window';
@@ -15,13 +18,30 @@ export interface HistoryCue {
   translationError?: boolean;
   request?: number;
   score?: number;
+  spokenScore?: number;
   saved?: boolean;
   saveState?: 'pending' | 'failed';
+  boxDraft?: string[];
+  boxCursor?: number;
+  hints?: Map<number, number>;
   drafts?: Partial<Record<PracticeMode, string>>;
 }
 export type PracticeMode = 'dictation' | 'shadowing';
 export interface DrawerOptions {
   save: (cue: HistoryCue) => void;
+  clock: () => number;
+  speed: () => number;
+  rate: (value: number) => void;
+  layout: () => void;
+  font: () => 'sm' | 'md' | 'lg';
+  resizeText: (value: 'sm' | 'md' | 'lg') => void;
+  showTranslation: () => boolean;
+  toggleTranslation: () => void;
+  view: ReturnType<typeof createCaptionView>;
+  guide: ReturnType<typeof createStudyGuide>;
+  beginRange: (time: number) => void;
+  preferences: () => YoutubePreferences;
+  setYoutube: (patch: Partial<YoutubePreferences>) => void;
   drawer: HTMLElement;
   language: () => UiLanguage;
   close: () => void;
@@ -158,7 +178,7 @@ export function modeSwitch(options: DrawerOptions, active?: PracticeMode) {
 }
 
 export function openHistory(options: DrawerOptions, practice: (mode: PracticeMode, cue: HistoryCue) => void) {
-  const { drawer, language, replay, current, search: filter, history } = options;
+  const { drawer, language, current, search: filter, history } = options;
   const setTitle = header(options);
   const search = document.createElement('input');
   search.type = 'search';
@@ -242,11 +262,13 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   const counter = document.createElement('div');
   counter.className = 'timeline-count';
   heading.append(browse, counter);
+  const tools = studyTools(options, heading, list);
+  let currentRun: { source: HTMLElement; cue: HistoryCue } | undefined;
   const rows = new Map<HistoryCue, ReturnType<typeof createRow>>();
   function createRow(cue: HistoryCue) {
     const row = document.createElement('div');
     row.className = 'history-item';
-    const play = button('cue-row', () => replay(cue));
+    const play = button('cue-row', () => tools.replay(cue));
     const time = document.createElement('span');
     time.className = 'cue-time';
     time.textContent = stamp(cue.time);
@@ -282,7 +304,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
         }
       }
     });
-    return { row, play, meaning, dictate, shadow, badge, save };
+    return { row, play, source, meaning, dictate, shadow, badge, save };
   }
   let timed = false;
   function paint(item: ReturnType<typeof createRow>, cue: HistoryCue, active: boolean) {
@@ -290,6 +312,11 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     const ui = (text: string) => translateFixedUi(text, language());
     const { row, play, meaning, dictate, shadow, badge, save } = item;
     save.refresh();
+    if (timed) {
+      options.guide.render(item.source, cue);
+      if (active) currentRun = { source: item.source, cue };
+      options.guide.paint(item.source, cue, active ? options.clock() : 0, active);
+    }
     const draft = !!(cue.drafts?.dictation || cue.drafts?.shadowing);
     const status = [
       draft ? (vi ? 'Đang làm' : 'Draft') : '',
@@ -316,9 +343,11 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
       action.setAttribute('aria-label', label + ' · ' + stamp(cue.time));
     }
   }
-  const timeline = subtitleWindow(list, follow, createRow, paint);
+  const timeline = subtitleWindow(list, follow, createRow, paint, () => options.preferences().youtubeAnchor);
   let filtered: HistoryCue[] = [];
   function update() {
+    currentRun = undefined;
+    tools.refresh(searching);
     const trackLines = options.timeline();
     timed = trackLines.length > 0;
     const lines = timed ? trackLines : history;
@@ -574,8 +603,19 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   else if (history.length || timeline.active()) find.focus?.({ preventScroll: true });
   else (heading.children[1] as HTMLButtonElement).focus?.({ preventScroll: true });
   return Object.assign(update, {
-    dismissSearch,
+    dismissSearch: () => tools.dismiss() || dismissSearch(),
+    tick(video: HTMLVideoElement) {
+      tools.tick(video);
+      if (currentRun) options.guide.paint(currentRun.source, currentRun.cue, video.currentTime, true);
+    },
+    looping: tools.looping,
+    stopRange: tools.cancel,
+    range: tools.range,
+    onSeek: tools.onSeek,
     dispose() {
+      drawer.classList.remove('show-terms');
+      drawer.classList.remove('original-only');
+      tools.dispose();
       timeline.dispose();
       drawer.onscroll = null;
       drawer.classList.remove('has-timeline');
