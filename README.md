@@ -1,27 +1,18 @@
-# <img src="packages/ui/src/assets/vocamori-logo-horizontal.svg" width="254" alt="VocaMori" />
+# <img src="packages/ui/src/assets/vocamori-logo-horizontal.svg" width="216" alt="VocaMori" />
 
-VocaMori gồm ứng dụng web và tiện ích Chrome giúp bạn xem YouTube với phụ đề song ngữ, tra từ và ôn lại từ mới trong câu gốc.
+Xem YouTube với phụ đề song ngữ. Bấm vào từ mới để tra nghĩa và lưu cả câu.
 
-![Phụ đề Anh–Việt với từ “subtle” được tô sáng và dịch là “tinh tế”](docs/assets/bilingual-captions.png)
+[**Cài tiện ích Chrome**](https://vocamori.vercel.app/#extension) · [Thử lưu từ trên&nbsp;web](https://vocamori.vercel.app/#preview)
 
-## Chạy tại máy
+[![Giao diện học trên YouTube với video mẫu, phụ đề Karaoke và bản chép lời Anh–Việt](docs/assets/youtube.png)](docs/assets/youtube.png)
 
-Dùng phiên bản Bun ghi trong [`package.json`](package.json) và khởi động Docker.
+## Một câu, ba cách học
 
-```sh
-bun install --frozen-lockfile
-bun run supabase:start
-bun run dev
-```
-
-Mở [bản thử trên localhost:3000](http://localhost:3000/#preview) và bấm **subtle** trong phụ đề để lưu từ vào trình duyệt.
-
-## Thử tiện ích Chrome
-
-1. Mở terminal thứ hai và chạy `bun run build:ext`.
-2. Vào `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** rồi mở thư mục `apps/ext/.output/chrome-mv3/`.
-3. Mở một trang web và chọn một cụm từ để thử dịch.
+| Nghe chép                                                                      | Nói nhại                                                                                 | Ôn từ                                                                                                |
+| :----------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| Nghe và gõ lại từng từ.                                                        | So bản thu với câu mẫu.                                                                  | Ôn _details_ trong câu gốc.                                                                          |
+| [![Điền bốn từ đầu của câu](docs/assets/writing.png)](docs/assets/writing.png) | [![Nghe câu mẫu rồi nghe bản thu](docs/assets/shadowing.png)](docs/assets/shadowing.png) | [![Thẻ details, nghĩa là chi tiết, kèm câu trong video](docs/assets/card.png)](docs/assets/card.png) |
 
 ---
 
-[Tài liệu](docs/README.md) · [Vận hành và triển khai](docs/operations/runbook.md) · [Hướng dẫn cho AI](AGENTS.md)
+[Chạy trên máy](docs/operations/runbook.md#2-local-development-setup) · [Tài liệu dự án](docs/README.md)

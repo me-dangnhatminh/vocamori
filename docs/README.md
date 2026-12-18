@@ -4,8 +4,8 @@ title: Tài liệu VocaMori
 type: index
 status: draft
 owner: architecture-governance
-version: 1.0.0
-last_reviewed: 2026-12-13
+version: 1.0.1
+last_reviewed: 2026-12-18
 implementation_state: existing
 evidence_level: observed
 depends_on: []
@@ -18,7 +18,7 @@ related_docs:
 
 # Tài liệu VocaMori
 
-[Chạy tại máy](../README.md) · [Hướng dẫn cho AI](../AGENTS.md)
+[Giới thiệu VocaMori](../README.md) · [Chạy trên máy](operations/runbook.md#2-local-development-setup) · [Hướng dẫn cho AI](../AGENTS.md)
 
 ## Sản phẩm và tính năng
 
