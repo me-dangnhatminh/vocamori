@@ -1,12 +1,17 @@
 /* ==========================================================================
    @vocamori/ui — Unified Design Tokens (Single Source of Truth)
-   Preserves the existing token names and values used by both apps.
+   Brand values live here. Application controls consume semantic roles.
    Supports Light, Dark, and Study (Learning Center) themes
    ========================================================================== */
 
 :host,
 :root {
   /* 1. Primitive Palette */
+  --primitive-forest: #064d40;
+  --primitive-teal: #075d60;
+  --primitive-mint: #48dfba;
+  --primitive-mint-hover: #78ebcf;
+  --primitive-leaf: #a6ed8a;
   --primitive-cream: #fdfcf8;
   --primitive-white: #ffffff;
   --primitive-sage: #e8efe8;
@@ -30,7 +35,7 @@
   --primitive-sage-dark: #879d89;
   --primitive-sage-mid: #a8bba8;
   --primitive-sage-light: #d1ddd0;
-  --primitive-focus: #087c80;
+  --primitive-focus: var(--primitive-teal);
   --primitive-legacy-ink: #153140;
   --primitive-legacy-muted: #647078;
   --primitive-legacy-line: #d9dfdf;
@@ -45,7 +50,7 @@
   --color-bg-elevated: var(--primitive-white);
   --color-bg-subtle: var(--primitive-sage);
   --color-bg-secondary: var(--primitive-lavender);
-  --color-bg-accent-soft: var(--primitive-coral-soft);
+  --color-bg-accent-soft: var(--color-study-light-accent-soft);
   --color-bg-overlay: rgb(25 23 22 / 48%);
   --color-text-primary: var(--primitive-ink);
   --color-text-secondary: #44403c;
@@ -53,9 +58,9 @@
   --color-text-inverse: var(--primitive-cream);
   --color-border-default: var(--primitive-border);
   --color-border-strong: #d6d0c6;
-  --color-action-primary: var(--primitive-coral);
-  --color-action-primary-hover: var(--primitive-coral-hover);
-  --color-action-on-primary: var(--primitive-ink);
+  --color-action-primary: var(--color-study-light-accent);
+  --color-action-primary-hover: var(--color-study-light-accent-hover);
+  --color-action-on-primary: var(--color-study-light-on-accent);
   --color-action-on-dark: var(--primitive-cream);
 
   /* 3. Semantic Status & Feedback Tokens */
@@ -69,7 +74,7 @@
   --color-info: var(--primitive-info);
   --color-info-soft: var(--primitive-info-soft);
   --color-focus: var(--primitive-focus);
-  --color-focus-ring: rgb(8 124 128 / 28%);
+  --color-focus-ring: color-mix(in srgb, var(--color-focus) 32%, transparent);
 
   /* 4. Domain-Specific SRS Stage & Diff Tokens */
   --color-srs-new-bg: #e0f2fe;
@@ -106,10 +111,10 @@
   --color-study-line-strong: #4b5564;
   --color-study-text: #f2f4f8;
   --color-study-secondary: #aeb5c0;
-  --color-study-muted: #858d99;
-  --color-study-accent: #a3aefc;
-  --color-study-accent-hover: #bec6ff;
-  --color-study-accent-soft: rgb(163 174 252 / 10%);
+  --color-study-muted: #9ba5b3;
+  --color-study-accent: var(--primitive-mint);
+  --color-study-accent-hover: var(--primitive-mint-hover);
+  --color-study-accent-soft: color-mix(in srgb, var(--primitive-mint) 12%, transparent);
   --color-study-on-accent: #141827;
 
   /* Light counterpart for opt-in Learning Center surfaces. */
@@ -123,8 +128,8 @@
   --color-study-light-text: var(--primitive-ink);
   --color-study-light-secondary: #44403c;
   --color-study-light-muted: #44403c;
-  --color-study-light-accent: #075d60;
-  --color-study-light-accent-hover: #06494b;
+  --color-study-light-accent: var(--primitive-teal);
+  --color-study-light-accent-hover: var(--primitive-forest);
   --color-study-light-accent-soft: #e1f2ef;
   --color-study-light-on-accent: var(--primitive-white);
 
@@ -232,22 +237,30 @@
   --grain-opacity: 0.35;
 }
 
+:root {
+  color-scheme: light;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --color-bg-page: #292524;
-    --color-bg-surface: #3a3532;
-    --color-bg-elevated: #443e3a;
-    --color-bg-subtle: #39443b;
-    --color-bg-secondary: #3e3b47;
-    --color-bg-accent-soft: #604744;
+    color-scheme: dark;
+    --color-bg-page: var(--color-study-page);
+    --color-bg-surface: var(--color-study-surface);
+    --color-bg-elevated: var(--color-study-raised);
+    --color-bg-subtle: var(--color-study-raised);
+    --color-bg-secondary: var(--color-study-workspace);
+    --color-bg-accent-soft: var(--color-study-accent-soft);
     --color-bg-overlay: rgb(0 0 0 / 65%);
-    --color-text-primary: #fdfcf8;
-    --color-text-secondary: #e7e2dc;
-    --color-text-muted: #c4bdb7;
-    --color-text-inverse: #292524;
-    --color-border-default: #57504b;
-    --color-border-strong: #6e655f;
-    --color-action-on-dark: #292524;
+    --color-text-primary: var(--color-study-text);
+    --color-text-secondary: var(--color-study-secondary);
+    --color-text-muted: var(--color-study-secondary);
+    --color-text-inverse: var(--color-study-page);
+    --color-border-default: var(--color-study-line);
+    --color-border-strong: var(--color-study-line-strong);
+    --color-action-primary: var(--color-study-accent);
+    --color-action-primary-hover: var(--color-study-accent-hover);
+    --color-action-on-primary: var(--color-study-on-accent);
+    --color-action-on-dark: var(--color-study-on-accent);
     --color-danger: var(--primitive-danger-dark);
     --color-on-danger: var(--primitive-ink);
     --color-danger-soft: rgb(248 113 113 / 16%);
@@ -257,8 +270,8 @@
     --color-warning-soft: rgb(251 191 36 / 16%);
     --color-info: #7dd3fc;
     --color-info-soft: rgb(56 189 248 / 16%);
-    --color-focus: #b9c2ff;
-    --color-focus-ring: rgb(185 194 255 / 60%);
+    --color-focus: var(--color-study-accent);
+    --color-focus-ring: color-mix(in srgb, var(--color-focus) 60%, transparent);
     --color-srs-new-bg: rgb(56 189 248 / 16%);
     --color-srs-new-text: #7dd3fc;
     --color-srs-learning-bg: rgb(251 191 36 / 16%);
@@ -273,20 +286,24 @@
 }
 
 :root[data-theme='dark'] {
-  --color-bg-page: #292524;
-  --color-bg-surface: #3a3532;
-  --color-bg-elevated: #443e3a;
-  --color-bg-subtle: #39443b;
-  --color-bg-secondary: #3e3b47;
-  --color-bg-accent-soft: #604744;
+  color-scheme: dark;
+  --color-bg-page: var(--color-study-page);
+  --color-bg-surface: var(--color-study-surface);
+  --color-bg-elevated: var(--color-study-raised);
+  --color-bg-subtle: var(--color-study-raised);
+  --color-bg-secondary: var(--color-study-workspace);
+  --color-bg-accent-soft: var(--color-study-accent-soft);
   --color-bg-overlay: rgb(0 0 0 / 65%);
-  --color-text-primary: #fdfcf8;
-  --color-text-secondary: #e7e2dc;
-  --color-text-muted: #c4bdb7;
-  --color-text-inverse: #292524;
-  --color-border-default: #57504b;
-  --color-border-strong: #6e655f;
-  --color-action-on-dark: #292524;
+  --color-text-primary: var(--color-study-text);
+  --color-text-secondary: var(--color-study-secondary);
+  --color-text-muted: var(--color-study-secondary);
+  --color-text-inverse: var(--color-study-page);
+  --color-border-default: var(--color-study-line);
+  --color-border-strong: var(--color-study-line-strong);
+  --color-action-primary: var(--color-study-accent);
+  --color-action-primary-hover: var(--color-study-accent-hover);
+  --color-action-on-primary: var(--color-study-on-accent);
+  --color-action-on-dark: var(--color-study-on-accent);
   --color-danger: var(--primitive-danger-dark);
   --color-on-danger: var(--primitive-ink);
   --color-danger-soft: rgb(248 113 113 / 16%);
@@ -296,8 +313,8 @@
   --color-warning-soft: rgb(251 191 36 / 16%);
   --color-info: #7dd3fc;
   --color-info-soft: rgb(56 189 248 / 16%);
-  --color-focus: #b9c2ff;
-  --color-focus-ring: rgb(185 194 255 / 60%);
+  --color-focus: var(--color-study-accent);
+  --color-focus-ring: color-mix(in srgb, var(--color-focus) 60%, transparent);
   --color-srs-new-bg: rgb(56 189 248 / 16%);
   --color-srs-new-text: #7dd3fc;
   --color-srs-learning-bg: rgb(251 191 36 / 16%);
@@ -313,6 +330,7 @@
 :root[data-theme='study'],
 [data-ui-theme='study'],
 [data-surface='study'] {
+  color-scheme: dark;
   --color-bg-page: var(--color-study-page);
   --color-bg-surface: var(--color-study-surface);
   --color-bg-elevated: var(--color-study-raised);
@@ -337,5 +355,5 @@
   --color-info: #7dd3fc;
   --color-info-soft: rgb(56 189 248 / 16%);
   --color-focus: var(--color-study-accent);
-  --color-focus-ring: rgb(163 174 252 / 60%);
+  --color-focus-ring: color-mix(in srgb, var(--color-focus) 60%, transparent);
 }

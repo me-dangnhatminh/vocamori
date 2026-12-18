@@ -2465,8 +2465,8 @@ footer > span {
   background: #343834;
 }
 .lc-youtube-page .lc-nav-link.active {
-  color: #181a17;
-  background: #eac077;
+  color: var(--color-study-on-accent);
+  background: var(--color-study-accent);
 }
 .lc-youtube-page .lc-nav-signout {
   color: #efebe5;
@@ -2530,15 +2530,15 @@ footer > span {
   white-space: nowrap;
 }
 .lc-youtube-page .btn-solid {
-  color: #191b16;
-  background: #e7bd72;
+  color: var(--color-study-on-accent);
+  background: var(--color-study-accent);
   transition:
     background 0.2s ease,
     transform 0.2s ease;
 }
 .lc-youtube-page .btn-solid:hover {
   transform: translateY(-1px);
-  background: #f2cf90;
+  background: var(--color-study-accent-hover);
 }
 .lc-youtube-page .btn-outline {
   color: #f1ede5;
@@ -2632,7 +2632,7 @@ footer > span {
   background: #242724;
 }
 .lc-youtube-page .config-label {
-  color: #b7bdb3;
+  color: var(--color-study-secondary);
 }
 .lc-youtube-page .speed-pill,
 .lc-youtube-page .hud-pill {
@@ -2642,19 +2642,19 @@ footer > span {
 }
 .lc-youtube-page .speed-pill.active,
 .lc-youtube-page .hud-pill.active {
-  color: #161914;
-  border-color: #e7bd72;
-  background: #e7bd72;
+  color: var(--color-study-on-accent);
+  border-color: var(--color-study-accent);
+  background: var(--color-study-accent);
 }
 .lc-youtube-page .config-group select {
   margin-left: 5px;
-  color: #f4efe6;
-  border: 1px solid #40463f;
+  color: var(--color-study-text);
+  border: 1px solid var(--color-study-line-strong);
   border-radius: 7px;
-  background: #30352f;
+  background: var(--color-study-surface);
 }
 .lc-youtube-page .lc-language-controls label {
-  color: #b7bdb3;
+  color: var(--color-study-secondary);
   font-size: 0.75rem;
 }
 .lc-youtube-page .yt-mode-switcher {
@@ -2662,7 +2662,7 @@ footer > span {
 }
 .lc-youtube-page .yt-mode-btn {
   min-height: 64px;
-  color: #eee9e1;
+  color: var(--color-study-text);
   border-color: #353b34;
   border-radius: 10px;
   background: #292d29;
@@ -2675,11 +2675,11 @@ footer > span {
   background: #363d35;
 }
 .lc-youtube-page .yt-mode-btn.active {
-  border-color: #dcb16e;
-  background: #423924;
+  border-color: var(--color-study-accent);
+  background: var(--color-study-accent-soft);
 }
 .lc-youtube-page .yt-mode-btn small {
-  color: #aeb4a9;
+  color: var(--color-study-secondary);
 }
 .lc-youtube-page .practice-mode-panel {
   order: 5;
@@ -2748,7 +2748,7 @@ footer > span {
   gap: 5px;
   width: 100%;
   padding: 12px 14px;
-  color: #eee9e2;
+  color: var(--color-study-text);
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
@@ -2790,7 +2790,7 @@ footer > span {
   filter: none;
 }
 .lc-youtube-page .blurred-caption:focus-visible {
-  outline: 2px solid #d4a45f;
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
 .lc-youtube-page .lc-transcript-cue-focus .tc-source {
@@ -2844,7 +2844,7 @@ footer > span {
 }
 .lc-empty-transcript-link {
   margin-top: 9px;
-  color: var(--yt-accent, #a3aefc);
+  color: var(--yt-accent, var(--color-action-primary));
   font-size: 0.76rem;
   font-weight: 700;
   text-decoration: underline;
@@ -3077,7 +3077,7 @@ footer > span {
   border-color: #c99f5e;
 }
 .lc-suggestion-card:focus-visible {
-  outline: 2px solid #a3aefc;
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
 .lc-suggestion-card img {
@@ -3111,7 +3111,7 @@ footer > span {
 .lc-youtube-page :is(button, a, input, select, textarea, summary):focus-visible,
 .lc-home-page :is(button, a, input, select):focus-visible,
 .lc-learning-page a:focus-visible {
-  outline: 2px solid #d4a45f;
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
 @media (max-width: 980px) {
@@ -3468,7 +3468,7 @@ footer > span {
   gap: 8px;
 }
 .lc-youtube-page .transcript-list:focus-visible {
-  outline: 2px solid #d4a45f;
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 .lc-youtube-page .transcript-cue-item {
@@ -3524,14 +3524,14 @@ footer > span {
 }
 .lc-youtube-page .tc-source.lc-transcript-line {
   padding: 0;
-  color: #e9e9e2;
+  color: var(--color-study-text);
   border: 0;
   background: transparent;
   text-align: left;
   cursor: pointer;
 }
 .lc-youtube-page .tc-source.lc-transcript-line:hover {
-  color: #f0c575;
+  color: var(--color-study-accent);
 }
 .lc-back-to-active {
   align-self: flex-end;

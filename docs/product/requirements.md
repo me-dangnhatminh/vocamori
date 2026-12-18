@@ -138,6 +138,8 @@ See the [highlight scan verification](../operations/product-engineering-audit.md
 | `REQ-022` | Signed-in learners see totals for words, sentences and Decks, counts of due, new and mastered words, mastery percentage, reviews in the last seven days and the 12 most recent learning activities.                                                                                                                                                             | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) |
 | `REQ-024` | Learners can choose English or Vietnamese for the interface independently of the translation language. The browser language supplies the initial choice. Localization coverage is partial.                                                                                                                                                                      | [`FEAT-007`](../features/FEAT-007-user-preferences-and-learning-overview/spec.md) |
 
+Under `REQ-021`, Web follows the device appearance until the learner selects a local theme. Primary actions, active navigation and focus indicators use the same [brand colors](../../packages/ui/src/styles/tokens.css) across Web and Extension in each theme. Preserve the separate YouTube appearance, reading ink and highlight preferences.
+
 Home suggests a lesson based on the current account’s overview (`REQ-022`). Both Home and Learning link directly to Decks, video lessons and saved sentences.
 
 ## Business rules

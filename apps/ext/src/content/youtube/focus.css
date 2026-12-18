@@ -4,11 +4,7 @@ html[data-vocamori-study] {
   --vm-gap: 12px;
   --vm-rail: clamp(396px, 25vw, 500px);
   --vm-bottom: 0px;
-  --vm-page: #f3f5f5;
   overflow: hidden !important;
-}
-html[dark][data-vocamori-study] {
-  --vm-page: #111514;
 }
 html[data-vocamori-study='deck'] {
   --vm-bottom: clamp(230px, 33dvh, 360px);
@@ -88,7 +84,7 @@ html[data-vocamori-study] #vocamori-exit-study {
   cursor: pointer;
 }
 html[data-vocamori-study] #vocamori-exit-study:is(:hover, :focus-visible) {
-  background: #00635c;
+  background: var(--vm-primary);
   outline: 2px solid white;
 }
 html[data-vocamori-study='stack'] {

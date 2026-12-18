@@ -13,7 +13,7 @@ const darkBubbleTokens = `
   --color-border-default:var(--color-study-line);
   --color-border-subtle:var(--color-study-line);
   --color-action-primary:var(--color-study-accent);
-  --bubble-on-primary:var(--color-study-on-accent);
+  --color-action-on-primary:var(--color-study-on-accent);
   --color-accent:var(--color-study-accent);
   --color-accent-soft:var(--color-study-accent-soft);
   --color-accent-border:var(--color-study-line-strong);
@@ -31,10 +31,8 @@ export const WEB_BUBBLE_STYLES = `${tokens}
   --color-bg-subtle:var(--color-study-light-page);
   --color-bg-hover:var(--color-study-light-workspace);
   --color-border-subtle:var(--color-border-default);
-  --color-action-primary:var(--color-legacy-blue);
-  --bubble-on-primary:var(--primitive-white);
-  --color-accent:var(--color-study-light-accent);
-  --color-accent-soft:var(--color-study-light-accent-soft);
+  --color-accent:var(--color-action-primary);
+  --color-accent-soft:var(--color-bg-accent-soft);
   --color-accent-border:var(--color-border-strong);
   --font-fallback:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif
 }
@@ -81,7 +79,7 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .example{color:var(--color-text-muted);font-size:12px;margin:3px 0 0}
 .source{display:block;margin-top:8px}
 .actions{display:flex;justify-content:flex-end;margin-top:11px}
-.actions button{border:1px solid var(--color-action-primary);background:var(--color-action-primary);color:var(--bubble-on-primary);padding:7px 11px;border-radius:6px;cursor:pointer;font:600 12px var(--font-fallback)}
+.actions button{border:1px solid var(--color-action-primary);background:var(--color-action-primary);color:var(--color-action-on-primary);padding:7px 11px;border-radius:6px;cursor:pointer;font:600 12px var(--font-fallback)}
 .actions button:disabled{opacity:.65}
 .bubble.word-card{width:min(388px,calc(100vw - 24px));max-height:min(420px,70vh);overflow:auto;padding:20px 24px;background:var(--color-bg-surface);color:var(--color-text-primary);border:1px solid var(--color-border-default);border-radius:20px;box-shadow:0 12px 32px rgb(0 0 0 / 14%);font:14px/1.45 var(--font-fallback)}
 .word-card .close{font-size:20px;padding:0 3px;color:var(--color-text-muted)}

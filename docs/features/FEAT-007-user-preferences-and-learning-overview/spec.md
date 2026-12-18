@@ -72,6 +72,8 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 
 ## 9. Business Rules
 
+Web appearance stays local to the browser under `lingora-theme`. With no explicit choice the Web UI, Popup and Side Panel follow the device. The lesson in the Extension keeps its own `youtubeTheme` preference. Focus mode uses that lesson theme even if the host page has a different appearance. Keep the video scrim, Karaoke inks, feedback, review grades and custom word highlights independent of brand colors.
+
 Manual is the default when `autoTranslateSelection` is false. With automatic lookup enabled, `instantWordSelection` defaults to false for existing users (phrases and passages only). True includes individual words. The Popup writes both flags in one patch.
 
 The existing `activeDeck` preference is also changed by lookup Deck pickers. Web refreshes it on focus and asks the linked Extension to sync it after a successful Web update; Extension changes use the existing owner-scoped preference queue.
@@ -154,6 +156,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-12`** A previous automatic phrase setting retains manual single-word lookup until the learner chooses automatic lookup for all text.
 - **`AC-007-13`** The popup can set `readingLevel` (A1 through C2, initially B1) and `detectReadingSource` (initially off). Both use the validated preference patch. The local reading history switch is an account-scoped storage control and never synchronizes.
 
+- **`AC-007-14`** Given a learner with no saved Web appearance, the first paint and subsequent scheme changes follow the device. An explicit selection survives reload and overrides device changes. In the same theme, primary buttons on Landing, Settings, Review, Studio, Popup and Side Panel and the active Home and Settings tabs share foreground and background colors. Button text, inactive transcript lines, mode descriptions and subtitle labels meet 4.5:1 contrast. The [shared palette](../../../packages/ui/src/styles/tokens.css) supplies focus and hover colors.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `GET /api/preferences`, `PATCH /api/preferences`, `GET /api/learning/overview` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -166,6 +170,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `FEAT-001` (Auth & `userClient`)
 
 ## 17. Implementation References
+
+- [Theme initialization](../../../apps/web/src/app/layout.tsx), [theme hook](../../../packages/ui/src/hooks/use-theme.ts), [workspace colors](../../../apps/web/src/styles/web-ui-theme.css) and [logo distribution](../../../scripts/sync-brand-assets.ts)
 
 - `packages/shared/src/preferences/index.ts`
 - `packages/shared/src/vocabulary/index.ts`
@@ -184,6 +190,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `supabase/migrations/20261123010000_preferences_atomic_merge.sql`
 
 ## 18. Test References
+
+- [Cross-application appearance checks](../../operations/traceability.md#cross-application-ownership-and-coverage) cover `AC-007-14`.
 
 - [Web interaction tests](../../../apps/web/src/app/__tests__/learning.test.tsx)
 

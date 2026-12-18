@@ -86,7 +86,7 @@ test('2. Design Tokens CSS & TypeScript exports preserve the app token contract'
   assert.ok(rootVars.size >= 106, 'App token names must remain available');
   assert.equal(rootVars.get('--primitive-cream'), '#fdfcf8');
   assert.equal(rootVars.get('--color-bg-surface'), 'var(--primitive-white)');
-  assert.equal(rootVars.get('--color-study-accent'), '#a3aefc');
+  assert.equal(rootVars.get('--color-study-accent'), 'var(--primitive-mint)');
 
   // Check Dark Mode and Study Surface support in tokens.css
   assert.match(tokensCss, /\[data-theme=['"]dark['"]\]/);
@@ -100,6 +100,14 @@ test('2. Design Tokens CSS & TypeScript exports preserve the app token contract'
   assert.equal(ui.tokens.spacing[4], 'var(--space-4)');
   assert.equal(ui.tokens.radii.lg, 'var(--radius-lg)');
   assert.equal(ui.tokens.breakpoints.tablet, 800);
+  for (const [name, value] of Object.entries(ui.primitiveColors)) {
+    const key = '--primitive-' + name.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase());
+    const css = rootVars.get(key);
+    assert.equal(css?.startsWith('var(') ? rootVars.get(css.slice(4, -1)) : css, value, key);
+  }
+  assert.equal(ui.themes.light.actionPrimary, ui.primitiveColors.teal);
+  assert.equal(ui.themes.dark.actionPrimary, ui.primitiveColors.mint);
+  assert.equal(ui.themes.study.actionPrimary, ui.themes.dark.actionPrimary);
   assert.deepEqual(Object.keys(ui.themes), ['light', 'dark', 'study']);
 });
 

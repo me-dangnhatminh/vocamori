@@ -68,3 +68,21 @@ test('light study text, controls and accents remain readable on their surfaces',
   const button = contrast(get('on-accent'), get('accent'));
   assert.ok(button >= 4.5, `on-accent on accent: ${button.toFixed(2)} < 4.5`);
 });
+
+test('primary actions and focus share the Forest and Mint palette across themes', () => {
+  for (const [theme, tokens] of Object.entries({ light, dark, study })) {
+    const prefix = theme === 'light' ? '--color-study-light-' : '--color-study-';
+    const primary = resolve(tokens, '--color-action-primary');
+    assert.equal(primary, theme === 'light' ? '#075d60' : '#48dfba');
+    assert.equal(primary, resolve(tokens, prefix + 'accent'));
+    assert.equal(primary, resolve(tokens, '--color-focus'));
+    assert.equal(resolve(tokens, '--color-bg-page'), resolve(tokens, prefix + 'page'));
+    assert.equal(resolve(tokens, '--color-bg-surface'), resolve(tokens, prefix + 'surface'));
+    const label = color(resolve(tokens, '--color-action-on-primary'));
+    for (const name of ['--color-action-primary', '--color-action-primary-hover']) {
+      const background = color(resolve(tokens, name));
+      assert.ok(contrast(label, background) >= 4.5, theme + ' ' + name);
+      assert.ok(contrast(background, color(resolve(tokens, '--color-bg-page'))) >= 3);
+    }
+  }
+});

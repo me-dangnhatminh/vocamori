@@ -23,7 +23,17 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <link rel="preload" href="/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(() => { const theme = localStorage.getItem("lingora-theme"); if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme; })()`,
+            __html: `(() => {
+              const root = document.documentElement;
+              let theme;
+              try { theme = localStorage.getItem("lingora-theme"); } catch {}
+              if (theme === "dark" || theme === "light") {
+                root.dataset.theme = theme;
+              } else {
+                root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+                root.dataset.systemTheme = "";
+              }
+            })()`,
           }}
         />
       </head>
