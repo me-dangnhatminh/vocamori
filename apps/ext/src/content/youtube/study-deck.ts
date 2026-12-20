@@ -218,7 +218,7 @@ export function createStudyDeck(
   function update(
     player: HTMLElement,
     media: HTMLVideoElement,
-    docked: boolean,
+    focused: boolean,
     writing: Practice | undefined,
     cue: HistoryCue | null,
     meaning: string,
@@ -231,18 +231,11 @@ export function createStudyDeck(
       (writing && (!cue.fromTranscript || options.timeline()[firstAfter(options.timeline(), cue.time) - 1] !== cue))
     )
       return clear();
-    const slot =
-      docked &&
-      drawer.getRootNode() instanceof ShadowRoot &&
-      (drawer.getRootNode() as ShadowRoot).host.getAttribute('data-dock') === 'side'
-        ? watch.querySelector<HTMLElement>('#below')
-        : null;
-    const rect = player.getBoundingClientRect(),
-      below = slot?.getBoundingClientRect();
-    const focus = !!slot && document.documentElement.hasAttribute('data-vocamori-study');
-    const side =
-      slot && below && (focus || (below.width >= 480 && below.top >= rect.bottom - 12)) && !player.contains(slot);
-    const split = !docked && overlay.host.getAttribute('data-split') === 'true' && rect.height >= 560;
+    // In Side Panel keep the native metadata directly below the picture.
+    // Only the immersive layouts have a dedicated reading area.
+    const side = focused && (drawer.getRootNode() as ShadowRoot).host.getAttribute('data-dock') === 'side';
+    const rect = player.getBoundingClientRect();
+    const split = overlay.host.getAttribute('data-split') === 'true' && rect.height >= 560;
     if (!side && !split) return clear();
     if (exercise !== writing) restore();
     if (writing?.masked())
@@ -258,11 +251,11 @@ export function createStudyDeck(
         host.id = 'vocamori-study-deck';
         host.style.cssText = 'all:initial;display:block;container-type:inline-size;margin:12px 0';
         host.setAttribute('data-dock', 'below');
+        host.setAttribute('data-focus', '');
         const style = document.createElement('style');
         style.textContent = css;
         host.attachShadow({ mode: 'open' }).append(style);
       }
-      host.toggleAttribute('data-focus', focus);
       const theme =
         options.preferences().youtubeTheme !== 'auto'
           ? options.preferences().youtubeTheme
@@ -272,8 +265,7 @@ export function createStudyDeck(
       if (host.getAttribute('data-theme') !== theme) host.setAttribute('data-theme', theme);
       // The watch metadata column can trap popovers under player notices.
       // Only move our own host. The native player remains in its watch tree.
-      const parent = focus ? document.body : slot;
-      if (host.parentNode !== parent) parent.prepend(host);
+      if (host.parentNode !== document.body) document.body.prepend(host);
       relocate(deck, host.shadowRoot!);
     } else {
       relocate(deck, overlay);

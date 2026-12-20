@@ -7,6 +7,7 @@ import deckStyles from './study.css?inline';
 import practiceStyles from './practice.css?inline';
 
 const glyphs = {
+  focus: 'focus',
   search: 'search',
   close: 'x',
   check: 'squareCheck',

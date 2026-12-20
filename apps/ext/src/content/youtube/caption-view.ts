@@ -4,6 +4,7 @@ import {
   onRuntimeMessage,
   sendRuntimeMessageWithCallback as send,
 } from '../../platform/messaging';
+import { captionNodes } from './caption-nodes';
 import { createWordFill } from './word-fill';
 import { readingProgress } from './study-model';
 import { captionIndex } from './word-index';
@@ -163,25 +164,7 @@ export function createCaptionView(
     }
     if (s.youtubeDisplay === 'progressive' && !s.targetOnly && timing && timing.end > timing.start)
       progressive = timing;
-    let offset = 0;
-    // A button is an atomic line box. Bind trailing punctuation to it without
-    // including that punctuation in lookup, speech or karaoke text.
-    const nodes: Node[] = [];
-    tokens.forEach(({ text: piece, isWord }, i) => {
-      const start = offset;
-      offset += piece.length;
-      if (!isWord) {
-        const mark = piece.match(/^[,.;:!?…。，、！？]+/u)?.[0];
-        const preceding = buttons.get(i - 1);
-        if (mark && preceding) {
-          const group = document.createElement('span');
-          group.className = 'caption-term';
-          group.append(preceding, document.createTextNode(mark));
-          nodes[nodes.length - 1] = group;
-          if (mark.length < piece.length) nodes.push(document.createTextNode(piece.slice(mark.length)));
-        } else nodes.push(document.createTextNode(piece));
-        return;
-      }
+    const nodes = captionNodes(tokens, (piece, i, start) => {
       const button = document.createElement('button');
       buttons.set(i, button);
       button.type = 'button';
@@ -198,7 +181,7 @@ export function createCaptionView(
           hover.enter(button, term(), text, matches.has(i));
       });
       button.addEventListener('pointerleave', hover.leave);
-      nodes.push(button);
+      return button;
     });
     original.replaceChildren(...nodes);
     if (

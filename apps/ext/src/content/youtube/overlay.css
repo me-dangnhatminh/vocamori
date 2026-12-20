@@ -48,7 +48,7 @@
   display: inline-block;
   max-width: 100%;
 }
-.caption-term .word {
+.caption-term :is(.word, .guide-word) {
   max-width: 96%;
   overflow-wrap: anywhere;
 }

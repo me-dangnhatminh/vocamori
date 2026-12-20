@@ -28,6 +28,8 @@ export interface HistoryCue {
 }
 export type PracticeMode = 'dictation' | 'shadowing';
 export interface DrawerOptions {
+  layoutButton: HTMLButtonElement;
+  panelTools: HTMLButtonElement;
   save: (cue: HistoryCue) => void;
   clock: () => number;
   speed: () => number;
@@ -123,18 +125,22 @@ export function lineSave(options: DrawerOptions, selected: () => HistoryCue) {
   return { control, refresh };
 }
 
-export function header({ drawer, language, close }: DrawerOptions) {
+export function header({ drawer, language, close, layoutButton, panelTools }: DrawerOptions) {
   const head = document.createElement('div');
   head.className = 'drawer-head';
   const title = document.createElement('span');
   const exit = button('hud-btn drawer-close', close);
   exit.setAttribute('data-icon', 'close');
-  head.append(title, exit);
+  const bar = document.createElement('div');
+  bar.className = 'lesson-bar';
+  bar.append(title, layoutButton, panelTools, exit);
+  head.append(bar);
   drawer.replaceChildren(head);
-  return (label: string) => {
-    title.textContent = label;
+  return (label: string, shortTitle = label) => {
+    title.textContent = shortTitle;
     drawer.setAttribute('aria-label', label);
-    exit.setAttribute('aria-label', translateFixedUi('Close', language()));
+    exit.title = language() === 'vi' ? 'Đóng bài học' : 'Close lesson';
+    exit.setAttribute('aria-label', exit.title);
   };
 }
 
@@ -579,7 +585,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     }[panelState];
     if (empty.textContent !== panelMessage) empty.textContent = panelMessage;
     if (loading || total) listen.hidden = true;
-    setTitle(vi ? 'Học cùng VocaMori' : 'Learn with VocaMori');
+    setTitle(vi ? 'Học cùng VocaMori' : 'Learn with VocaMori', 'VocaMori');
   }
   search.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229 || event.key !== 'ArrowDown') return;
@@ -601,7 +607,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   else if (!load.hidden && !history.length) load.focus?.({ preventScroll: true });
   else if (!enable.hidden) enable.focus?.({ preventScroll: true });
   else if (history.length || timeline.active()) find.focus?.({ preventScroll: true });
-  else (heading.children[1] as HTMLButtonElement).focus?.({ preventScroll: true });
+  else heading.querySelector?.<HTMLButtonElement>('.drawer-close')?.focus({ preventScroll: true });
   return Object.assign(update, {
     dismissSearch: () => tools.dismiss() || dismissSearch(),
     tick(video: HTMLVideoElement) {

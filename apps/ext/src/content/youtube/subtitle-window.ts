@@ -14,7 +14,7 @@ export function subtitleWindow<T extends Row>(
   let cues: HistoryCue[] = [];
   let positions = new Map<HistoryCue, number>();
   let offsets: number[] = [0];
-  let sizes = new WeakMap<HistoryCue, number>();
+  const sizes = new WeakMap<HistoryCue, number>();
   const mounted = new Map<number, T>();
   let current = -1;
   let alignment = anchor();
@@ -62,7 +62,10 @@ export function subtitleWindow<T extends Row>(
     item.row.style.top = offsets[i] + 'px';
   }
   function draw(refresh = false) {
-    if (!active || disposed) return;
+    if (!active || disposed || (mounted.size > 0 && list.clientWidth === 0)) return;
+    // A hidden watch column reports zero scroll before the drawer redocks.
+    // Keep the old row heights as estimates until each row is measured again.
+    if (width !== list.clientWidth && !following && !top() && lastScroll) list.scrollTop = lastScroll;
     const start = Math.max(0, at(top()) - 5);
     const end = Math.min(cues.length, at(top() + height()) + 6);
     const focused = selected();
@@ -155,17 +158,11 @@ export function subtitleWindow<T extends Row>(
       frame = undefined;
       if (!active || disposed) return;
       const resized = width !== list.clientWidth;
-      if (resized) {
-        const anchor = at(top()),
-          inset = top() - offsets[anchor]!;
-        width = list.clientWidth;
-        sizes = new WeakMap();
-        layout();
-        list.scrollTop = offsets[anchor]! + inset;
-      }
+      if (!list.clientWidth) return;
       const heightChanged = height() !== lastHeight;
       const before = offsets[current + 1];
       draw();
+      width = list.clientWidth;
       if (following && !filtering && (resized || heightChanged || before !== offsets[current + 1]))
         go(current, resized);
     });
@@ -204,6 +201,7 @@ export function subtitleWindow<T extends Row>(
     active = false;
     current = -1;
     cues = [];
+    lastScroll = 0;
     positions.clear();
     offsets = [0];
     list.classList.remove('timeline');

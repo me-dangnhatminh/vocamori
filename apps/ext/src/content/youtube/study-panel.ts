@@ -1,28 +1,50 @@
-// The overlay always belongs to #movie_player. Only the lesson moves into
-// the watch page's layout, leaving YouTube's own elements intact.
-export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: string, close: () => void) {
+// Layout belongs to the open lesson. The player and the lesson controllers
+// stay alive while the same drawer moves between hosts.
+export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: string, layout: () => void) {
+  // Fullscreen and ads can suspend the requested layout without closing the lesson.
+  let focusRequested = false;
   let focused: HTMLElement | undefined;
   let exit: HTMLButtonElement | undefined;
+  let scrollY = 0;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'hud-btn lesson-layout';
+  // A pointer switch should leave the caret in a draft or search field.
+  toggle.addEventListener('mousedown', (event) => event.preventDefault());
+  toggle.addEventListener('click', () => {
+    focusRequested = !focusRequested;
+    layout();
+  });
+
+  function backToPanel() {
+    focusRequested = false;
+    layout();
+    if (document.activeElement === document.body) toggle.focus({ preventScroll: true });
+  }
+
   function release() {
     if (!focused) return;
     focused.removeAttribute('data-vocamori-player');
     document.documentElement.removeAttribute('data-vocamori-study');
     exit?.remove();
     exit = focused = undefined;
+    if (window.scrollY !== scrollY) window.scrollTo({ top: scrollY, behavior: 'instant' });
   }
-  function focusLesson(player: HTMLElement, lang: string, mode: 'side' | 'deck' | 'stack') {
+
+  function focusLesson(player: HTMLElement, label: string, mode: 'side' | 'deck' | 'stack') {
     if (focused !== player) {
       release();
+      scrollY = window.scrollY;
       focused = player;
       player.setAttribute('data-vocamori-player', '');
       exit = document.createElement('button');
       exit.id = 'vocamori-exit-study';
       exit.type = 'button';
       exit.textContent = '‹';
-      exit.addEventListener('click', close);
+      exit.addEventListener('mousedown', (event) => event.preventDefault());
+      exit.addEventListener('click', backToPanel);
       document.body.append(exit);
     }
-    const label = lang === 'vi' ? 'Quay lại YouTube' : 'Return to YouTube';
     if (exit && exit.title !== label) {
       exit.title = label;
       exit.setAttribute('aria-label', label);
@@ -30,6 +52,7 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     if (document.documentElement.getAttribute('data-vocamori-study') !== mode)
       document.documentElement.setAttribute('data-vocamori-study', mode);
   }
+
   let companion: HTMLElement | undefined;
   let root: ShadowRoot | undefined;
   let lastFocus: HTMLElement | undefined;
@@ -43,17 +66,25 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     return focus && drawer.contains(focus) ? (focus as HTMLElement) : null;
   }
 
-  function move(target: ShadowRoot) {
-    const previous = drawer.getRootNode?.() as ShadowRoot | undefined;
-    if (!previous || previous === target) return;
+  // Moving a host can reset nested scroll containers even if their DOM
+  // nodes survive. Restore before the virtual transcript measures new rows.
+  function relocate(previous: ShadowRoot, insert: () => void) {
     const focus = focusToRestore(previous);
     const scroll = drawer.scrollTop;
-    target.append(drawer);
+    const list = drawer.querySelector?.<HTMLElement>(':is(.timeline, .lesson-vocabulary):not([hidden])');
+    const position = list?.scrollTop;
+    insert();
     drawer.scrollTop = scroll;
+    if (list && position) list.scrollTop = position;
     focus?.focus({ preventScroll: true });
   }
 
-  function restore() {
+  function move(target: ShadowRoot) {
+    const previous = drawer.getRootNode?.() as ShadowRoot | undefined;
+    if (previous && previous !== target) relocate(previous, () => target.append(drawer));
+  }
+
+  function undock() {
     release();
     if (!companion) return;
     move(overlay);
@@ -61,21 +92,26 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     companion = root = undefined;
   }
 
+  function restore() {
+    focusRequested = false;
+    undock();
+  }
+
   function mount(player: HTMLElement, lang: string, withDeck = false, theme = 'auto') {
     const watch = player.closest?.('ytd-watch-flexy');
     if (drawer.classList.contains('off')) lastFocus = undefined;
-    if (!watch || document.fullscreenElement || drawer.classList.contains('off')) {
+    if (!watch || drawer.classList.contains('off')) {
       restore();
       return false;
     }
-    const below = watch.querySelector<HTMLElement>('#below');
-    const focus =
-      below &&
-      !player.contains(below) &&
-      below.getClientRects().length > 0 &&
-      window.innerWidth >= 320 &&
-      window.innerHeight >= 440;
-    if (!focus) release();
+    if (document.fullscreenElement) {
+      undock();
+      return false;
+    }
+
+    const canFocus = window.innerWidth >= 320 && window.innerHeight >= 440;
+    const focus = focusRequested && canFocus;
+    if (!focus) release(); // Measure the native frame after clearing fixed positioning.
     const frame = player.getBoundingClientRect();
     const column = watch.querySelector<HTMLElement>('#secondary');
     const rect = column?.getBoundingClientRect();
@@ -86,18 +122,27 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
         rect.left >= frame.right - 1 &&
         rect.top < frame.bottom &&
         !watch.hasAttribute('theater');
-    const slot = side && rect?.width && !watch.hasAttribute('theater') ? column : below;
-    const belowFold = !side && frame.width >= 800 && window.innerHeight - frame.height < 240;
-    if (!slot || (!focus && (belowFold || slot.getBoundingClientRect().width < 260)) || player.contains(slot)) {
+    const slot = focus ? document.body : side ? column : watch.querySelector<HTMLElement>('#below');
+    if (!slot || (!focus && slot.getBoundingClientRect().width < 260) || player.contains(slot)) {
       restore();
       return false;
     }
 
-    if (focus) focusLesson(player, lang, side ? (withDeck ? 'deck' : 'side') : 'stack');
+    const vi = lang === 'vi';
+    const back = vi ? 'Về bảng học' : 'Back to panel';
+    const label = focus ? back : vi ? 'Tập trung' : 'Focus mode';
+    toggle.hidden = !canFocus;
+    if (toggle.textContent !== label) {
+      toggle.textContent = label;
+      toggle.setAttribute('data-icon', focus ? 'back' : 'focus');
+      toggle.title = focus ? back : vi ? 'Ẩn nội dung khác trên YouTube' : 'Hide other YouTube content';
+    }
+    if (focus) focusLesson(player, back, side ? (withDeck ? 'deck' : 'side') : 'stack');
     if (!companion || !root) {
       companion = document.createElement('div');
       companion.id = 'vocamori-study-panel';
-      companion.style.cssText = 'all:initial;display:block;container-type:inline-size;width:100%;margin:0 0 16px';
+      companion.style.cssText =
+        'all:initial;display:block;flex:none;container-type:inline-size;width:min(100%,calc(100vw - 32px));margin:0 auto 16px';
       root = companion.attachShadow({ mode: 'open' });
       const style = document.createElement('style');
       style.textContent = css;
@@ -111,17 +156,13 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     companion.setAttribute('data-dock', side ? 'side' : 'below');
     if (!focus) {
       const height = side
-        ? Math.min(
-            frame.height + (withDeck ? Math.min(300, Math.max(218, window.innerHeight * 0.26)) + 12 : 0),
-            window.innerHeight - 88,
-          )
+        ? Math.min(frame.height, window.innerHeight - 88)
         : Math.min(470, window.innerHeight - frame.height - 100);
       companion.style.height = Math.max(295, Math.round(height)) + 'px';
     }
     if (companion.parentElement !== slot) {
-      const focus = focusToRestore(root);
-      slot.prepend(companion);
-      focus?.focus({ preventScroll: true });
+      const panel = companion;
+      relocate(root, () => slot.prepend(panel));
     }
     move(root);
     return true;
@@ -132,5 +173,5 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     if (!visible) release();
     if (companion) companion.style.display = visible ? 'block' : 'none';
   }
-  return { mount, restore, setVisible, focused: () => !!focused };
+  return { mount, restore, setVisible, toggle, backToPanel, focused: () => !!focused };
 }

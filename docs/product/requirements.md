@@ -6,7 +6,7 @@ type: requirements
 status: draft
 owner: product
 version: 2.0.0
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-20
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -105,9 +105,9 @@ In Side Panel Practice (`REQ-015`), learners can switch modes without losing the
 
 **Transcript synchronization under review.** Studio currently supports a browser copy and an account copy when synchronization is available. The two copies can fail independently. The supported cross-device lifecycle remains open. [CONFLICT-020](../governance/conflicts.md#conflict-020-transcript-sync-specification-drift)
 
-For `REQ-018`, opening a lesson on a supported watch page hides the surrounding page, including recommendations, comments and navigation. Keep native playback controls and error notices accessible. Put the panel below the picture on narrow screens. Restore the watch page on exit or navigation, without replacing the video. Leave practice paused while YouTube reports a playback error.
+For `REQ-018`, Learn opens Side Panel in the watch page’s right column, keeping the video, metadata, comments, recommendations and navigation available. Only choosing Focus mode hides unrelated page content. Back to panel returns to the same lesson. Changing layouts keeps the media clock, play state, active cue, reading position, selections, search, drafts and practice progress. Closing or navigating clears the layout choice. Keep native playback controls and error notices accessible. Put the panel below the picture on narrow screens. Restore the watch page on exit or navigation, without replacing the video. Leave practice paused while YouTube reports a playback error.
 
-On wide YouTube layouts, show the current line below the picture and the transcript beside it. Keep YouTube's own seek bar. Align the reading guide across both surfaces using the media clock. Support clicking words and dragging across a phrase in the reading area to look it up. The timed track supports selecting a range of lines for A–B repeat and browsing vocabulary by the sentences containing each term. In Dictation, mask the selected source wherever it appears. Translation, typing sounds, volume and per-word checking are optional. Retain the compact lesson and existing practice controls when space or timing is insufficient.
+In wide Focus Mode and split fullscreen layouts, show the current line below the picture and the transcript beside it. Keep YouTube's own seek bar. Align the reading guide across both surfaces using the media clock. Keep adjacent opening and closing punctuation on the same line as the word without including the marks in lookup text or timing weights. Support clicking words and dragging across a phrase in the reading area to look it up. The timed track supports selecting a range of lines for A–B repeat and browsing vocabulary by the sentences containing each term. In Dictation, mask the selected source wherever it appears. Translation, typing sounds, volume and per-word checking are optional. Retain the compact lesson and existing practice controls when space or timing is insufficient.
 
 For `REQ-018`, keep the word card reachable in fullscreen and clear of the bilingual captions and playback controls where space permits. Escape dismisses an open word card before exiting the lesson. Subtitles shows the available timed transcript in chronological order with a bounded scrolling window, full text search, line replay and a current-line marker. Follow playback until the learner takes over. Reserve space for controls and center captions on the picture when opening settings. Live CC alone retains the 30-line history.
 

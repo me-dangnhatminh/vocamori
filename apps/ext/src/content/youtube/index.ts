@@ -368,7 +368,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   const drawer = document.createElement('aside');
   drawer.className = 'drawer off';
   drawer.id = 'vocamori-caption-drawer';
-  const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES, closeDrawer);
+  const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES, updateOverlayLayout);
   function wakeControls() {
     if (idleTimer !== undefined) clearTimeout(idleTimer);
     hud.setAttribute('data-idle', 'false');
@@ -549,7 +549,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       deck.update(
         activePlayer,
         activeVideo,
-        docked,
+        panel.focused(),
         writing,
         cue,
         subtitleMode === 'original' ? '' : cue === liveCue ? translated.textContent || '' : cue?.translation || '',
@@ -893,6 +893,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     else if (!integrated) btnDrawer.focus?.({ preventScroll: true });
   }
 
+  function exitLessonLayer() {
+    if (historyView?.dismissSearch()) return;
+    if (panel.focused()) panel.backToPanel();
+    else backToLesson();
+  }
+
   function backToLesson() {
     if (!practiceCue) {
       closeDrawer();
@@ -903,7 +909,18 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     historyView?.focusLine(prior);
   }
 
+  const panelTools = document.createElement('button');
+  panelTools.type = 'button';
+  panelTools.className = 'hud-btn panel-tools';
+  panelTools.setAttribute('data-icon', 'tools');
+  panelTools.addEventListener('click', () => {
+    btnTools.click();
+    if (toolsOpen) btnTools.focus({ preventScroll: true });
+  });
+
   const drawerOptions = {
+    layoutButton: panel.toggle,
+    panelTools,
     view,
     guide,
     speed: () => subtitleSpeed,
@@ -992,7 +1009,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     move: seekNeighbor,
     replay: replayCurrentCue,
     range: () => historyView?.range,
-    back: backToLesson,
+    back: exitLessonLayer,
   });
   let guideFrame: number | undefined;
   function stopGuide() {
@@ -1240,7 +1257,6 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         refreshHudState();
       });
     }
-    drawer.children[0]!.append(panelTools);
     applySubtitleMode();
     refreshHudState();
     if (!liveCue) showCaptionGap();
@@ -1460,14 +1476,6 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     toolsOpen = !toolsOpen;
     if (!toolsOpen) returnFromTools();
     hud.scrollLeft = 0;
-  });
-  const panelTools = document.createElement('button');
-  panelTools.type = 'button';
-  panelTools.className = 'hud-btn panel-tools';
-  panelTools.setAttribute('data-icon', 'tools');
-  panelTools.addEventListener('click', () => {
-    btnTools.click();
-    if (toolsOpen) btnTools.focus({ preventScroll: true });
   });
   btnTools.setAttribute('data-control', 'tools');
   function setLabel(button: HTMLButtonElement, label: string) {
@@ -1996,7 +2004,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     ) {
       event.preventDefault();
       event.stopPropagation();
-      if (!historyView?.dismissSearch()) backToLesson();
+      exitLessonLayer();
       return;
     }
     if (

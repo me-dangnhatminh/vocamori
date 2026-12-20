@@ -91,6 +91,8 @@
   text-decoration-color: var(--primitive-warning);
 }
 button.guide-word {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   cursor: pointer;
   user-select: none;
 }

@@ -1,6 +1,10 @@
 type IconNode = [tag: string, attrs: Record<string, string>];
 
 const LUCIDE_ICONS: Record<string, IconNode[]> = {
+  focus: [
+    ['path', { d: 'M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3' }],
+    ['circle', { cx: '12', cy: '12', r: '3' }],
+  ],
   rotateCcw: [['path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5' }]],
   repeat: [['path', { d: 'm17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3' }]],
   pause: [['path', { d: 'M8 5v14M16 5v14' }]],
