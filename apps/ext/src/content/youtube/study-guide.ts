@@ -2,6 +2,7 @@ import { segmentCaptionTokens, type YoutubePreferences } from '@vocamori/shared'
 import type { HistoryCue } from './drawers';
 import type { createCaptionView } from './caption-view';
 
+import { captionNodes } from './caption-nodes';
 import { createWordFill } from './word-fill';
 import { readingProgress, selectedPhrase } from './study-model';
 
@@ -31,8 +32,7 @@ export function createStudyGuide(
       node.onpointercancel = node.onpointerleave = node.onpointerup = resetSelection;
     }
     const words: HTMLElement[] = [];
-    const pieces = tokens.map(({ text, isWord }, i) => {
-      if (!isWord) return document.createTextNode(text);
+    const pieces = captionNodes(tokens, (text, i) => {
       const word: HTMLElement = document.createElement(interactive ? 'button' : 'span');
       word.className = 'guide-word';
       word.textContent = text;

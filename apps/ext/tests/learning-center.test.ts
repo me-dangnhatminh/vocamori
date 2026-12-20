@@ -956,7 +956,7 @@ class Element {
   }
 }
 
-test('lesson focus keeps the player in place, stacks on resize and releases on exit or fullscreen', () => {
+test('Side Panel is the default, Focus Mode is explicit and both keep the same drawer and player', () => {
   const source = readFileSync(resolve(root, 'apps/ext/src/content/youtube/study-panel.ts'), 'utf8');
   const shim = createModuleShim();
   const body = new Element(),
@@ -981,7 +981,8 @@ test('lesson focus keeps the player in place, stacks on resize and releases on e
   watch.append(player, below, secondary);
   player.closest = () => watch;
   watch.querySelector = (selector: string) => (selector === '#below' ? below : secondary);
-  below.getClientRects = () => [{}];
+  player.rect = { left: 0, top: 0, right: 960, bottom: 540, width: 960, height: 540 };
+  secondary.rect = { left: 980, top: 0, width: 380 };
   overlay.append(drawer);
   drawer.getRootNode = () => drawer.parentElement;
   runInNewContext(transformSync(source, { loader: 'ts', format: 'cjs' }).code, {
@@ -990,23 +991,58 @@ test('lesson focus keeps the player in place, stacks on resize and releases on e
     module: shim,
     exports: shim.exports,
   });
-  const panel = shim.exports.createStudyPanel(drawer, overlay, '', () => panel.restore());
-  panel.mount(player, 'vi', true);
-  assert.equal(html['data-vocamori-study'], 'deck');
-  assert.equal(player.parentElement, watch);
-  window.innerWidth = 390;
-  panel.mount(player, 'vi', true);
-  assert.equal(html['data-vocamori-study'], 'stack');
-  assert.equal(body.children.length, 1);
-  body.children[0].listeners.click();
+  const mount = () => panel.mount(player, 'vi', true);
+  let exits = 0;
+  const panel = shim.exports.createStudyPanel(drawer, overlay, '', mount, () => exits++);
+  assert.equal(mount(), true);
+  const companion = secondary.children[0];
+  assert.equal(drawer.parentElement, companion.shadowRoot);
   assert.equal(html.hasAttribute('data-vocamori-study'), false);
   assert.equal(player.hasAttribute('data-vocamori-player'), false);
-  assert.equal(body.children.length, 0);
-  panel.mount(player, 'en');
+  assert.equal(panel.toggle.getAttribute('aria-label'), 'Tập trung');
+  assert.equal(panel.toggle.title, 'Tập trung');
+  assert.equal(panel.toggle.getAttribute('data-icon'), 'focus');
+  watch.setAttribute('theater', '');
+  mount();
+  assert.equal(companion.parentElement, below);
+  assert.equal(panel.focused(), false);
+  watch.removeAttribute('theater');
+  panel.toggle.listeners.click();
+  assert.equal(html['data-vocamori-study'], 'deck');
+  assert.equal(player.parentElement, watch);
+  assert.equal(panel.toggle.getAttribute('aria-label'), 'Về bảng bên');
+  assert.equal(panel.toggle.title, 'Về bảng bên');
+  assert.equal(panel.toggle.getAttribute('data-icon'), 'panel');
+  window.innerWidth = 390;
+  mount();
+  assert.equal(html['data-vocamori-study'], 'stack');
+  assert.equal(companion['data-dock'], 'below');
+  const arrow = body.children.find((element: Element) => element.id === 'vocamori-exit-study');
+  arrow.listeners.click();
+  assert.equal(exits, 1);
+  assert.equal(html.hasAttribute('data-vocamori-study'), false);
+  assert.equal(player.hasAttribute('data-vocamori-player'), false);
+  assert.equal(arrow.parentElement, null);
+  window.innerHeight = 365;
+  assert.equal(panel.requestFocus(), false);
+  mount();
+  assert.equal(panel.focused(), false);
+  window.innerHeight = 900;
+  assert.equal(drawer.parentElement, companion.shadowRoot);
+  panel.toggle.listeners.click();
   document.fullscreenElement = player;
-  assert.equal(panel.mount(player, 'en'), false);
+  assert.equal(mount(), false);
   assert.equal(drawer.parentElement, overlay);
   assert.equal(panel.focused(), false);
+  document.fullscreenElement = null;
+  assert.equal(mount(), true);
+  assert.equal(panel.focused(), true);
+  drawer.classList.add('off');
+  assert.equal(mount(), false);
+  drawer.classList.remove('off');
+  assert.equal(mount(), true);
+  assert.equal(panel.focused(), false);
+  assert.equal(player.parentElement, watch);
 });
 
 function startCaptionFixture(caption = 'We learn together', savedSettings = {}, translationResponses = []) {
@@ -1121,6 +1157,27 @@ test('YouTube CJK captions split into clickable words and preserve punctuation',
   const words = host.shadowRoot.children[1].children[0].children;
   assert.equal(words.map((node) => node.textContent).join(''), caption);
   assert.ok(words.filter((node) => node.className === 'word').length > 1);
+});
+
+test('YouTube keeps paired punctuation beside words without changing lookup text or context', () => {
+  const caption = 'At noon, she asked, “Ready?!” (Yes.)';
+  const { host, messages, setCaption } = startCaptionFixture(caption);
+  const original = host.shadowRoot.children[1].children[0];
+  const groups = () => original.children.filter((node: Element) => node.className === 'caption-term');
+  assert.equal(original.textContent, caption);
+  assert.deepEqual(
+    groups().map((node: Element) => node.textContent),
+    ['noon,', 'asked,', '“Ready?!”', '(Yes.)'],
+  );
+  const ready = groups()[2].children.find((node: Element) => node.className === 'word');
+  ready.listeners.click();
+  const lookup = messages.find((message) => message.type === 'open-caption-word');
+  assert.equal(lookup.word, 'Ready');
+  assert.equal(lookup.context, caption);
+
+  setCaption('「日本語！」', 18);
+  assert.equal(original.textContent, '「日本語！」');
+  assert.ok(groups().at(-1).textContent.endsWith('！」'));
 });
 
 test('YouTube auto-pause persists from both controls and font size follows storage', () => {
@@ -1425,7 +1482,7 @@ test('the in-player lesson grades, filters misses and advances through observed 
   assert.equal(actions.children[1].textContent, 'Continue watching');
   actions.children[1].listeners.click();
   assert.equal(drawer.children[1].value, 'light');
-  const [progress, review] = drawer.children[0].children[2].children;
+  const [progress, review] = drawer.children[0].children[1].children;
   assert.match(progress.textContent, /2 \/ 2/);
   review.listeners.click();
   const missed = drawer.children[2].children.filter((row) => !row.hidden);
@@ -1436,8 +1493,8 @@ test('the in-player lesson grades, filters misses and advances through observed 
   retry.children[0].value = 'Early light';
   retry.listeners.submit({ preventDefault() {} });
   hud.children[9].listeners.click();
-  assert.equal(drawer.children[0].children[2].children[1].hidden, true);
-  drawer.children[0].children[1].listeners.click();
+  assert.equal(drawer.children[0].children[1].children[1].hidden, true);
+  drawer.children[0].children[0].children.find((node) => node.classList.contains('drawer-close')).listeners.click();
   assert.equal(video.classList.contains('vocamori-lesson-video'), false);
   assert.equal(hud['data-view'], 'watch');
   assert.ok(!messages.some((msg) => msg.type === 'open-caption-studio'));
@@ -1490,7 +1547,7 @@ test('listening without captions loops only the selected passage and stops on se
   video.listeners.timeupdate();
   assert.equal(video.currentTime, 39);
   five.listeners.click();
-  drawer.children[0].children[1].listeners.click();
+  drawer.children[0].children[0].children.find((node) => node.classList.contains('drawer-close')).listeners.click();
   video.currentTime = 42;
   video.listeners.timeupdate();
   assert.equal(video.currentTime, 42);
@@ -1726,7 +1783,7 @@ test('YouTube saved lines filter and practice exit return to the original viewin
   setCaption('Another line', 30);
   video.currentTime = 32;
   hud.children[9].listeners.click();
-  const stats = drawer.children[0].children[2];
+  const stats = drawer.children[0].children[1];
   stats.children[3].listeners.click();
   const matches = drawer.children[2].children.filter((row) => !row.hidden);
   assert.equal(matches.length, 1);
@@ -2831,7 +2888,13 @@ test('Subtitles windows a long track, lets readers detach, search and follow, wi
   video.currentTime = 5000;
   await load().listeners.click({ isTrusted: true });
   const [header, search, list] = drawer.children;
-  const follow = header.children.find((node: Element) => node.classList.contains('follow-lines'));
+  const bar = header.children[0];
+  const footer = drawer.children.find((node: Element) => node.classList.contains('lesson-footer'));
+  assert.equal(
+    bar.children.find((node: Element) => node.classList.contains('lesson-caption')).children[1].textContent,
+    '10000',
+  );
+  const follow = footer.children.find((node: Element) => node.classList.contains('follow-lines'));
   const active = () => list.children.find((row: Element) => row.children[0].getAttribute('aria-current') === 'true');
   assert.ok(header.textContent.includes('Phụ đề'));
   assert.ok(list.children.length < 30);
@@ -2846,7 +2909,7 @@ test('Subtitles windows a long track, lets readers detach, search and follow, wi
   follow.listeners.click();
   assert.equal(active().getAttribute('aria-posinset'), '10000');
   assert.ok(list.scrollTop > top);
-  header.children.find((node: Element) => node.classList.contains('find-line')).listeners.click();
+  bar.children.find((node: Element) => node.classList.contains('find-line')).listeners.click();
   search.value = 'Sentence 0';
   search.listeners.input();
   assert.equal(list.children.length, 1);
@@ -2929,8 +2992,8 @@ test('A–B selection normalizes reversed lines, repeats the last boundary and y
     ['0:15', 'Four'],
   ]);
   await load().listeners.click({ isTrusted: true });
-  const bar = drawer.children[0].children.find((node) => node.classList.contains('study-toolbar'));
-  const loop = bar.children[1];
+  const footer = drawer.children.find((node) => node.classList.contains('lesson-footer'));
+  const loop = footer.children.find((node) => node.classList.contains('loop-ab'));
   loop.listeners.click();
   const play = (i: number) => drawer.children[2].children[i].children[0].listeners.click();
   play(2);

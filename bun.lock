@@ -18,7 +18,7 @@
     },
     "apps/ext": {
       "name": "@vocamori/extension",
-      "version": "0.3.0-beta.6",
+      "version": "0.3.0-beta.7",
       "dependencies": {
         "@vocamori/learning-ui": "workspace:*",
         "@vocamori/shared": "workspace:*",
@@ -37,7 +37,7 @@
     },
     "apps/web": {
       "name": "@vocamori/web",
-      "version": "0.3.0-beta.6",
+      "version": "0.3.0-beta.7",
       "dependencies": {
         "@supabase/supabase-js": "^2.118.0",
         "@vocamori/learning-ui": "workspace:*",

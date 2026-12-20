@@ -9,7 +9,7 @@ import {
 import {
   button,
   header,
-  modeSwitch,
+  practiceShortcuts,
   stamp,
   lineSave,
   type DrawerOptions,
@@ -44,18 +44,26 @@ export function openPractice(
   select: (cue: HistoryCue) => void,
 ) {
   const { drawer, language, current, replay } = options;
-  const setTitle = header(options);
+  const { title, setTitle, layoutButton, finish } = header(options);
   const dictation = mode === 'dictation';
   drawer.onscroll = null;
   const back = button('hud-btn back-lines', options.back);
   back.setAttribute('data-icon', 'back');
-  drawer.children[0]!.append(back);
-  const modes = modeSwitch(options, mode);
+  const watch = button('hud-btn mode-watch', options.resume);
+  watch.setAttribute('data-icon', 'play');
+  const modes = document.createElement('div');
+  modes.className = 'practice-switch';
+  const shortcuts = practiceShortcuts(options, modes, mode);
+  const time = document.createElement('span');
+  time.className = 'practice-time';
+  const caption = document.createElement('div');
+  caption.className = 'lesson-caption';
+  caption.append(title, time);
   const ui = (text: string) => translateFixedUi(text, language());
   const copy = (en: string, vi: string) => (language() === 'vi' ? vi : en);
   let cue = initial;
   const save = lineSave(options, () => cue);
-  drawer.children[0]!.append(save.control);
+  finish(back, caption, watch, modes, save.control, layoutButton);
   let hint = false;
   let hideOriginal = false,
     showMeaning = false;
@@ -372,6 +380,14 @@ export function openPractice(
   body.append(prompt, form, result, actions);
   if (recorder) {
     body.classList.add('speaking');
+    const close = button('hud-btn voice-close', options.back);
+    close.setAttribute('data-icon', 'close');
+    close.title = copy('Close Shadowing', 'Đóng nói nhại') + ' (Esc)';
+    close.setAttribute('aria-label', close.title);
+    const heading = document.createElement('div');
+    heading.className = 'voice-heading';
+    heading.append(status, close);
+    body.append(heading);
     const sample = document.createElement('div');
     sample.className = 'voice-sample';
     const backLine = button('hud-btn voice-prev', previousLine);
@@ -453,7 +469,7 @@ export function openPractice(
     tools.append(range, rate);
     body.append(translation, keys, tools);
   }
-  body.append(status);
+  if (dictation) body.append(status);
   drawer.append(body);
   function retry() {
     editor?.reset();
@@ -569,7 +585,7 @@ export function openPractice(
           : hasTarget || moreLines
             ? copy('Next line', 'Câu tiếp theo')
             : copy('Continue watching', 'Xem tiếp');
-    modes();
+    shortcuts();
     save.refresh();
     const state = {
       idle: '',
@@ -677,7 +693,11 @@ export function openPractice(
     }
   }
   function update() {
-    setTitle(ui(dictation ? 'Dictation' : 'Shadowing') + ' · ' + stamp(cue.time));
+    const activity = ui(dictation ? 'Dictation' : 'Shadowing');
+    time.textContent = stamp(cue.time);
+    setTitle(activity + ' · ' + time.textContent, activity);
+    watch.title = copy('Resume watching', 'Tiếp tục xem');
+    watch.setAttribute('aria-label', watch.title);
     recorder?.render(!form.hidden);
     back.title = copy('Back to lines', 'Về danh sách');
     back.setAttribute('aria-label', back.title);

@@ -512,12 +512,20 @@ async function checkQuickControls(page) {
       const panel=document.createElement('ytd-engagement-panel-section-list-renderer');
       panel.setAttribute('visibility','ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
       panel.innerHTML='<button aria-label="Close"></button><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:10</span><span role="text">First automatic line</span></transcript-segment-view-model><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:17</span><span role="text">Second automatic line</span></transcript-segment-view-model>';
+      for(let index=0;index<18;index++) {
+        const row=panel.lastElementChild.cloneNode(true);
+        row.querySelector('.ytwTranscriptSegmentViewModelTimestamp').textContent='0:'+(21+index*2);
+        row.querySelector('[role=text]').textContent=index===0
+          ? 'After college, she asked, “Ready?!” (Yes.)'
+          : 'Later line '+index;
+        panel.append(row);
+      }
       panel.querySelector('button').onclick=()=>panel.remove();
       watch.append(panel);
     };
     watch.append(description);
     // Real media metadata is shared across the page and the MV3 isolated world.
-    const audio=new Uint8Array(44+8000*24);
+    const audio=new Uint8Array(44+8000*60);
     const view=new DataView(audio.buffer);
     for(const [offset,label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])audio.set(new TextEncoder().encode(label),offset);
     for(const [offset,value] of [[4,audio.length-8],[16,16],[24,8000],[28,8000],[40,audio.length-44]])view.setUint32(offset,value,true);
@@ -657,6 +665,289 @@ async function checkQuickControls(page) {
     page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
   );
   return { automaticRoot, trigger, menu, openControls, activateMenuItem };
+}
+
+// Reuse the timed track and real media clock from checkQuickControls.
+async function checkLessonLayouts(page, resize, { openControls, activateMenuItem, automaticRoot }) {
+  await resize(1380, 860);
+  await page.evaluate(`(() => {
+    const player=document.querySelector('#movie_player');
+    const watch=player.closest('ytd-watch-flexy');
+    watch.style.margin='20px';
+    const below=document.createElement('div');
+    below.id='below';
+    below.innerHTML='<h1>Video title</h1><div id="comments">Comments</div>';
+    const secondary=document.createElement('div');
+    secondary.id='secondary';
+    secondary.style.cssText='position:absolute;left:1000px;top:20px;width:360px';
+    secondary.innerHTML='<div id="recommendations">More videos</div>';
+    watch.append(below,secondary);
+    const video=player.querySelector('video');
+    video.classList.add('html5-main-video');
+    window.lessonFixture={video,player};
+    player.style.height='';
+    video.muted=true;
+    video.currentTime=12;
+  })()`);
+  await waitFor(() =>
+    page.evaluate(`${automaticRoot}.querySelector('.original').textContent==='First automatic line'`),
+  );
+  await page.evaluate('lessonFixture.frame=lessonFixture.player.getBoundingClientRect().toJSON()');
+  const panel = 'document.querySelector("#vocamori-study-panel")';
+  const lesson = panel + '.shadowRoot';
+  const toggle = lesson + '.querySelector(".lesson-layout")';
+  const deck = 'document.querySelector("#vocamori-study-deck")';
+  const open = async () => {
+    await openControls();
+    await activateMenuItem('.player-learn');
+    await waitFor(() => page.evaluate(`${panel}?.parentElement.id==='secondary'`), 5000, 'default side panel');
+  };
+  const checkSide = async () => {
+    assert.ok(
+      await page.evaluate(`(() => {
+      const {player,frame,video}=lessonFixture;
+      const sibling=document.querySelector('#recommendations');
+      const shortcuts=[...${lesson}.querySelectorAll('.lesson-footer .mode-write,.lesson-footer .mode-speak')];
+      const title=${lesson}.querySelector('.lesson-bar').getBoundingClientRect();
+      const head=${lesson}.querySelector('.drawer-head');
+      const actions=['.timeline-count','.find-line','.lesson-layout','.guide-toggle','.drawer-close'];
+      if(head.offsetHeight>48 || !actions.every(selector=>{
+        const box=head.querySelector(selector).getBoundingClientRect();
+        return box.width>0 && box.top>=title.top && box.bottom<=title.bottom;
+      }) || head.querySelector('.vocabulary-tab').offsetWidth || !${lesson}.querySelector('.lesson-footer .loop-ab').offsetWidth) return false;
+      return !document.documentElement.hasAttribute('data-vocamori-study') && !${deck} &&
+        player.querySelector('video')===video && !video.classList.contains('vocamori-lesson-video') &&
+        JSON.stringify(frame)===JSON.stringify(player.getBoundingClientRect().toJSON()) &&
+        ${toggle}.getAttribute('aria-label')==='Focus mode' && ${toggle}.offsetWidth>0 &&
+        !${lesson}.querySelector('.study-modes,.exercise') && ${lesson}.querySelector('.mode-watch').textContent==='Subtitles' &&
+        shortcuts.length===2 && shortcuts.every(btn=>btn.offsetWidth && btn.getBoundingClientRect().top>=title.bottom &&
+          btn.title.includes('Focus mode') && btn.scrollWidth<=btn.clientWidth) &&
+        ${panel}.getBoundingClientRect().left>=frame.right &&
+        sibling.getBoundingClientRect().top>=${panel}.getBoundingClientRect().bottom &&
+        ['#comments','#below h1','#recommendations','.ytp-chrome-bottom'].every(selector=>
+          document.querySelector(selector).checkVisibility({visibilityProperty:true}));
+    })()`),
+      'Side Panel keeps the original player, page content and controls visible',
+    );
+  };
+  await openControls();
+  await activateMenuItem('.player-focus');
+  await waitFor(
+    () => page.evaluate(`!!${deck}?.offsetWidth && !!${lesson}.querySelector('.timeline')`),
+    5000,
+    'Focus directly from menu',
+  );
+  await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
+  await open();
+  await checkSide();
+  assert.ok(
+    await page.evaluate(`(() => {
+    const root=${lesson}, more=root.querySelector('.guide-toggle');
+    more.click();
+    const terms=root.querySelector('.vocabulary-tab');
+    if (!terms.offsetWidth) return false;
+    terms.click();
+    if (!root.querySelector('.lesson-vocabulary').offsetWidth || root.querySelector('.timeline').offsetWidth) return false;
+    root.querySelector('.vocabulary-back').click();
+    return root.activeElement===more && more.getAttribute('aria-expanded')==='false' && !!root.querySelector('.timeline').offsetWidth;
+  })()`),
+    'Vocabulary opens from More and returns to Subtitles',
+  );
+  await page.evaluate(`${toggle}.focus();lessonFixture.video.play()`);
+  await pressKey(page, 'Enter', 13);
+  await waitFor(() => page.evaluate(`!!${deck}?.offsetWidth`), 5000, 'focused reading area');
+  assert.ok(
+    await page.evaluate(`(() => {
+    const {video,player}=lessonFixture;
+    return !video.paused && video.currentTime>=12 && video.currentTime<17 &&
+      player.querySelector('video')===video && ${toggle}.getAttribute('aria-label')==='Back to panel' &&
+      ${lesson}.activeElement===${toggle} &&
+      !document.querySelector('#comments').checkVisibility({visibilityProperty:true}) &&
+      player.querySelector('.ytp-chrome-bottom').checkVisibility({visibilityProperty:true}) &&
+      ${deck}.shadowRoot.querySelector('.study-source').textContent==='First automatic line';
+  })()`),
+    'Keyboard focus, playback and caption survive entry into Focus Mode',
+  );
+  await page.evaluate('lessonFixture.video.pause();lessonFixture.video.currentTime=21.25');
+  const source = `${deck}.shadowRoot.querySelector('.study-source')`;
+  await waitFor(() => page.evaluate(`${source}.textContent==='After college, she asked, “Ready?!” (Yes.)'`));
+  assert.ok(
+    await page.evaluate(`(() => {
+      const line=${source};
+      const words=[...line.querySelectorAll('button.guide-word')];
+      if (words.map(word=>word.textContent).join(' ')!=='After college she asked Ready Yes') return false;
+      const groups=[...line.querySelectorAll('.caption-term')];
+      if (groups.length!==4) return false;
+      const range=document.createRange();
+      for (const width of [225,320,425,600]) {
+        line.style.width=width+'px';
+        if (line.scrollWidth>line.clientWidth) return false;
+        for (const group of groups) {
+          const word=group.querySelector('button');
+          const bounds=word.getBoundingClientRect();
+          for (const node of group.childNodes) {
+            if (node.nodeType!==Node.TEXT_NODE) continue;
+            range.selectNodeContents(node);
+            const mark=range.getBoundingClientRect();
+            if (!mark.width || mark.top>=bounds.bottom || mark.bottom<=bounds.top) return false;
+          }
+        }
+      }
+      line.style.removeProperty('width');
+      return true;
+    })()`),
+    'Focus Mode keeps punctuation on the same line as its clickable word at every reading width',
+  );
+  await page.evaluate('lessonFixture.video.currentTime=18');
+  await waitFor(() =>
+    page.evaluate(`${deck}.shadowRoot.querySelector('.study-source').textContent==='Second automatic line'`),
+  );
+  await pressKey(page, 'Enter', 13);
+  await checkSide();
+  assert.deepEqual(
+    await page.evaluate(`[lessonFixture.video.paused,lessonFixture.video.currentTime,
+    ${automaticRoot}.querySelector('.original').textContent]`),
+    [true, 18, 'Second automatic line'],
+  );
+
+  await page.evaluate(`${lesson}.querySelector('.mode-write').click()`);
+  await waitFor(
+    () => page.evaluate(`${deck}?.shadowRoot.activeElement?.matches('textarea')`),
+    5000,
+    'Dictation opens Focus Mode',
+  );
+  await page.call('Input.insertText', { text: 'Second automatic line' });
+  await page.evaluate(`(() => {
+    const input=${deck}.shadowRoot.activeElement;
+    input.setSelectionRange(3,7);
+    lessonFixture.input=input;
+  })()`);
+  const selection = (root) =>
+    page.evaluate(`(() => {
+    const input=${root}.activeElement;
+    return [input===lessonFixture.input,input?.value,input?.selectionStart,input?.selectionEnd];
+  })()`);
+  const draft = [true, 'Second automatic line', 3, 7];
+  assert.deepEqual(await selection(deck + '.shadowRoot'), draft);
+  await resize(390, 720);
+  await page.evaluate("document.querySelector('#secondary').hidden=true");
+  await waitFor(() => page.evaluate("document.documentElement.dataset.vocamoriStudy==='stack'"));
+  assert.deepEqual(await selection(lesson), draft);
+  await pressKey(page, 'Escape', 27);
+  await waitFor(
+    () =>
+      page.evaluate(`!!${lesson}.querySelector('.timeline') && !${lesson}.querySelector('.exercise') &&
+    document.documentElement.dataset.vocamoriStudy==='stack'`),
+    5000,
+    'Escape to focused subtitles',
+  );
+  await pressKey(page, 'Escape', 27);
+  await waitFor(() => page.evaluate(`${panel}?.parentElement.id==='below'`), 5000, 'Escape to panel');
+  await page.evaluate(`${lesson}.querySelector('.mode-write').click()`);
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.value`), draft[1]);
+  await pressKey(page, 'Enter', 13);
+  await waitFor(
+    () => page.evaluate(`${lesson}.querySelector('.practice-result').textContent.includes('100%')`),
+    5000,
+    'grade original cue',
+  );
+  await page.evaluate(`${toggle}.click()`);
+  assert.ok(
+    await page.evaluate(`!${lesson}.querySelector('.exercise') && !document.documentElement.dataset.vocamoriStudy &&
+    [...${lesson}.querySelectorAll('.cue-badge')].some(b=>b.textContent.includes('100%'))`),
+    'Back to panel retains grade',
+  );
+  await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
+  await resize(1380, 860);
+  await page.evaluate("document.querySelector('#secondary').hidden=false");
+  await waitFor(() => page.evaluate("!!document.querySelector('.vocamori-control')?.offsetWidth"));
+  await open();
+  await checkSide();
+  const timeline = lesson + '.querySelector(".timeline")';
+  await page.evaluate(`(() => {
+    const list=${timeline};
+    list.dispatchEvent(new WheelEvent('wheel'));
+    list.scrollTop=400;
+    ${toggle}.click();
+  })()`);
+  for (const focused of [true, false]) {
+    await page.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+    assert.ok(
+      await page.evaluate(`${timeline}.scrollTop>300 && !${lesson}.querySelector('.follow-lines').hidden`),
+      'Manually scrolled subtitles stay in place across layouts',
+    );
+    if (focused) await page.evaluate(`${toggle}.click()`);
+  }
+  await resize(320, 655);
+  await page.evaluate("document.querySelector('#secondary').hidden=true");
+  await waitFor(
+    () => page.evaluate(`${panel}?.parentElement.id==='below' && ${timeline}.scrollTop>0`),
+    5000,
+    'manual reading position on narrow screens',
+  );
+  assert.ok(
+    await page.evaluate(`(() => {
+    const bounds=${panel}.getBoundingClientRect();
+    const header=${lesson}.querySelector('.drawer-head');
+    const footer=${lesson}.querySelector('.lesson-footer');
+    return bounds.left>=0 && bounds.right<=innerWidth && header.scrollWidth<=header.clientWidth &&
+      header.offsetHeight<=48 && footer.scrollWidth<=footer.clientWidth && footer.offsetHeight<=50;
+  })()`),
+    'The complete panel header fits at 320px',
+  );
+  await resize(1380, 860);
+  await page.evaluate("document.querySelector('#secondary').hidden=false");
+  await waitFor(
+    () => page.evaluate(`${panel}?.parentElement.id==='secondary' && ${timeline}.scrollTop>0`),
+    5000,
+    'manual reading position after redocking',
+  );
+  await page.evaluate(`${lesson}.querySelector('.find-line').click()`);
+  await page.call('Input.insertText', { text: 'Second' });
+  await page.evaluate(`${toggle}.click()`);
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.value`), 'Second');
+  await page.evaluate("document.querySelector('#vocamori-exit-study').click()");
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.value`), 'Second');
+  await pressKey(page, 'Escape', 27);
+  await page.evaluate(`${lesson}.querySelector('.mode-speak').click()`);
+  await page.evaluate(`(() => {
+    const root=${lesson};
+    lessonFixture.exercise=root.querySelector('.exercise');
+    root.querySelector('.voice-eye').click();
+  })()`);
+  for (const width of [390, 1380]) {
+    await resize(width, 860);
+    await waitFor(() =>
+      page.evaluate(`document.documentElement.dataset.vocamoriStudy==='${width < 880 ? 'stack' : 'deck'}'`),
+    );
+    assert.ok(
+      await page.evaluate(`(() => {
+      const practice=${lesson}.querySelector('.exercise');
+      return practice===lessonFixture.exercise && practice.dataset.blind==='true' &&
+        !!${deck}===${width >= 880} && practice.querySelector('.cue-orig').hidden &&
+        ${timeline}?.offsetHeight>0 && ${timeline}.getBoundingClientRect().bottom<=practice.getBoundingClientRect().top+1;
+    })()`),
+      'Shadowing keeps the same exercise and hidden original through responsive layout changes',
+    );
+  }
+  await page.evaluate(`${lesson}.querySelector('.voice-close').click()`);
+  assert.ok(await page.evaluate(`!!${deck} && !${lesson}.querySelector('.exercise') && !!${timeline}`));
+  assert.ok(
+    await page.evaluate(`(() => {
+    const root=${lesson}, gear=root.querySelector('.guide-toggle').getBoundingClientRect();
+    return root.elementFromPoint(gear.x+gear.width/2,gear.y+gear.height/2)?.matches('.guide-toggle');
+  })()`),
+    'Follow playback leaves display settings reachable',
+  );
+  await page.evaluate(`${deck}.shadowRoot.querySelector('.deck-dictate').click()`);
+  await page.evaluate(`${deck}.shadowRoot.querySelector('.exit-writing').click()`);
+  assert.ok(await page.evaluate(`!!${deck} && !!${timeline} && !${deck}.shadowRoot.querySelector('.exercise')`));
+  await page.evaluate(`${lesson}.querySelector('.mode-speak').click()`);
+  await page.evaluate("document.querySelector('#vocamori-exit-study').click()");
+  await checkSide();
+  await pressKey(page, 'Escape', 27);
+  await waitFor(() => page.evaluate(`!${panel}`), 5000, 'last Escape closes panel');
+  console.log('PASS: YouTube Side Panel and Focus Mode preserve playback, timed captions, selection and grading.');
 }
 
 async function checkGuestWorkspace() {
@@ -944,6 +1235,7 @@ async function checkGuestWorkspace() {
     ),
     'outside pointer closes the menu',
   );
+  await checkLessonLayouts(page, resize, { openControls, activateMenuItem, automaticRoot });
   console.log('PASS: integrated player menu, shortcuts, appearance, source selection, lesson, power and focus.');
 }
 async function main() {
@@ -1539,7 +1831,7 @@ ${startupLog}`,
   const panelHost = 'document.querySelector("#vocamori-study-panel")';
   const lesson = panelHost + '.shadowRoot';
   await page.evaluate(`(() => {
-    const watch=document.querySelector('ytd-watch-flexy');
+    const watch=document.querySelector('#movie_player').closest('ytd-watch-flexy');
     watch.style.margin='20px';
     const secondary=document.createElement('div');
     secondary.id='secondary';
@@ -1551,7 +1843,7 @@ ${startupLog}`,
     const video=document.querySelector('#movie_player video');
     const container=document.createElement('div');
     container.className='html5-video-container';
-    container.style.position='relative';
+    container.style.cssText='position:relative;height:100%';
     video.classList.add('html5-main-video');
     video.before(container);
     container.append(video);
@@ -1581,7 +1873,9 @@ ${startupLog}`,
   await page.evaluate(
     `document.querySelector('#secondary').hidden=true;document.documentElement.setAttribute('dark','');`,
   );
-  await waitFor(() => page.evaluate(`${panelHost}?.parentElement.id==='below' && ${panelHost}.dataset.theme==='dark'`));
+  await waitFor(() =>
+    page.evaluate(`document.documentElement.dataset.vocamoriStudy==='stack' && ${panelHost}.dataset.theme==='dark'`),
+  );
   assert.deepEqual(
     await page.evaluate(`(() => {
     const drawer=${lesson}.querySelector('.drawer');
@@ -1675,7 +1969,7 @@ ${startupLog}`,
   // Drive the same visible transcript UI via a real keyboard activation.
   await setCaption(42, '');
   await page.evaluate(`(() => {
-    const watch=document.querySelector('ytd-watch-flexy');
+    const watch=document.querySelector('#movie_player').closest('ytd-watch-flexy');
     watch.setAttribute('video-id','abcdefghijk');
     const description=document.createElement('ytd-video-description-transcript-section-renderer');
     description.innerHTML='<div id="primary-button"><button>Show transcript</button></div>';

@@ -1,5 +1,5 @@
-import { maskDictationPrompt, SUBTITLE_SPEED_OPTIONS } from '@vocamori/shared';
-import { button, lineSave, stamp, type DrawerOptions, type HistoryCue } from './drawers';
+import { maskDictationPrompt } from '@vocamori/shared';
+import { button, playbackSpeed, lineSave, stamp, type DrawerOptions, type HistoryCue } from './drawers';
 import type { openPractice } from './practice-view';
 import { firstAfter } from './watch-transcript';
 import { subtitleWindow } from './subtitle-window';
@@ -125,14 +125,7 @@ export function createStudyDeck(
   const controls = document.createElement('div'),
     counter = document.createElement('span');
   controls.className = 'study-controls';
-  const speed = document.createElement('select');
-  SUBTITLE_SPEED_OPTIONS.forEach((value) => {
-    const option = document.createElement('option');
-    option.value = String(value);
-    option.textContent = value + '×';
-    speed.append(option);
-  });
-  speed.addEventListener('change', () => options.rate(Number(speed.value)));
+  const speed = playbackSpeed(options);
   const play = button('hud-btn deck-play', () => {
     if (video?.paused) void video.play()?.catch(() => {});
     else video?.pause();
@@ -175,19 +168,23 @@ export function createStudyDeck(
   }
   function clear() {
     restore();
+    removeReadingArea();
+  }
+  function removeReadingArea() {
     if (video) {
       options.view.cancel();
       deck.remove();
       host?.remove();
       host = undefined;
       video = undefined;
-      active = undefined;
     }
+    active = undefined;
     if (overlay.host?.hasAttribute('data-study-deck')) overlay.host.removeAttribute('data-study-deck');
   }
   function tick() {
-    if (!video || (exercise && !exercise.speaking)) return;
+    if (exercise && !exercise.speaking) return;
     if (exercise && active) rail?.tick(active);
+    if (!video) return;
     if (!exercise) {
       const clock = stamp(video.currentTime) + (Number.isFinite(video.duration) ? ' / ' + stamp(video.duration) : '');
       if (counter.textContent !== clock) counter.textContent = clock;
@@ -218,7 +215,7 @@ export function createStudyDeck(
   function update(
     player: HTMLElement,
     media: HTMLVideoElement,
-    docked: boolean,
+    focused: boolean,
     writing: Practice | undefined,
     cue: HistoryCue | null,
     meaning: string,
@@ -231,20 +228,22 @@ export function createStudyDeck(
       (writing && (!cue.fromTranscript || options.timeline()[firstAfter(options.timeline(), cue.time) - 1] !== cue))
     )
       return clear();
-    const slot =
-      docked &&
-      drawer.getRootNode() instanceof ShadowRoot &&
-      (drawer.getRootNode() as ShadowRoot).host.getAttribute('data-dock') === 'side'
-        ? watch.querySelector<HTMLElement>('#below')
-        : null;
-    const rect = player.getBoundingClientRect(),
-      below = slot?.getBoundingClientRect();
-    const focus = !!slot && document.documentElement.hasAttribute('data-vocamori-study');
-    const side =
-      slot && below && (focus || (below.width >= 480 && below.top >= rect.bottom - 12)) && !player.contains(slot);
-    const split = !docked && overlay.host.getAttribute('data-split') === 'true' && rect.height >= 560;
-    if (!side && !split) return clear();
+    // In Side Panel keep the native metadata directly below the picture.
+    // Only the immersive layouts have a dedicated reading area.
+    const side = focused && (drawer.getRootNode() as ShadowRoot).host.getAttribute('data-dock') === 'side';
+    const rect = player.getBoundingClientRect();
+    const split = overlay.host.getAttribute('data-split') === 'true' && rect.height >= 560;
     if (exercise !== writing) restore();
+    // In stacked Focus Mode keep the timed list above the same speaking sheet.
+    if (!side && !split) {
+      if (!focused || !writing?.speaking) return clear();
+      removeReadingArea();
+      active = cue;
+      exercise = writing;
+      rail ??= practiceRail(options, writing);
+      rail.update(cue);
+      return;
+    }
     if (writing?.masked())
       deck.setAttribute('aria-label', options.language() === 'vi' ? 'Đã ẩn câu gốc' : 'Source hidden');
     else deck.removeAttribute('aria-label');
@@ -258,11 +257,11 @@ export function createStudyDeck(
         host.id = 'vocamori-study-deck';
         host.style.cssText = 'all:initial;display:block;container-type:inline-size;margin:12px 0';
         host.setAttribute('data-dock', 'below');
+        host.setAttribute('data-focus', '');
         const style = document.createElement('style');
         style.textContent = css;
         host.attachShadow({ mode: 'open' }).append(style);
       }
-      host.toggleAttribute('data-focus', focus);
       const theme =
         options.preferences().youtubeTheme !== 'auto'
           ? options.preferences().youtubeTheme
@@ -272,8 +271,7 @@ export function createStudyDeck(
       if (host.getAttribute('data-theme') !== theme) host.setAttribute('data-theme', theme);
       // The watch metadata column can trap popovers under player notices.
       // Only move our own host. The native player remains in its watch tree.
-      const parent = focus ? document.body : slot;
-      if (host.parentNode !== parent) parent.prepend(host);
+      if (host.parentNode !== document.body) document.body.prepend(host);
       relocate(deck, host.shadowRoot!);
     } else {
       relocate(deck, overlay);

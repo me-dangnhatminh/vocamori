@@ -42,6 +42,8 @@ interface MenuState {
   vi: boolean;
   visible: boolean;
   lesson: boolean;
+  focused: boolean;
+  canFocus: boolean;
   practicing: boolean;
   hasCue: boolean;
   saved: boolean;
@@ -66,7 +68,7 @@ interface Actions {
   toggle: () => void;
   keys: () => void;
   recovery: () => void;
-  lesson: () => void;
+  lesson: (focus: boolean) => void;
   replay: () => void;
   neighbor: (direction: 1 | -1) => void;
   save: () => void;
@@ -200,14 +202,14 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
   }
   const power = button('player-power', actions.toggle);
   power.setAttribute('role', 'switch');
-  const learn = button(
-    'player-learn active',
-    () => {
-      dismiss();
-      actions.lesson();
-    },
-    'history',
-  );
+  const layouts = element('div', 'player-layouts');
+  const openLesson = (focus: boolean) => {
+    dismiss();
+    actions.lesson(focus);
+  };
+  const learn = button('player-learn', () => openLesson(false), 'panel');
+  const focus = button('player-focus', () => openLesson(true), 'focus');
+  layouts.append(learn, focus);
   const replay = button(
     'player-replay',
     () => {
@@ -281,7 +283,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     'tools',
   );
   heading.append(name, power);
-  shortcuts.append(learn, previousLine, replay, nextLine, save);
+  shortcuts.append(layouts, previousLine, replay, nextLine, save);
   quick.append(pause);
   advanced.append(appearance, keys, more);
   settings.append(adjust, quick, advanced);
@@ -317,8 +319,17 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     recover.hidden = !s.visible || s.hasCue || s.lesson || advanced.open;
     recover.textContent = vi ? 'Mở bài học để chọn nguồn' : 'Open lesson for caption options';
     settings.hidden = shortcuts.hidden = !s.visible;
-    learn.textContent = s.lesson ? (vi ? 'Đóng bài học' : 'Close lesson') : vi ? 'Học ngay' : 'Start learning';
-    replay.title = vi ? 'Nghe lại' : 'Replay';
+    learn.textContent = vi ? 'Bảng bên' : 'Side panel';
+    focus.textContent = vi ? 'Tập trung' : 'Focus mode';
+    learn.setAttribute('aria-pressed', String(s.lesson && !s.focused));
+    focus.setAttribute('aria-pressed', String(s.focused));
+    focus.disabled = !s.canFocus && !s.focused;
+    focus.title = focus.disabled
+      ? vi
+        ? 'Thoát toàn màn hình hoặc mở rộng cửa sổ'
+        : 'Exit fullscreen or enlarge the window'
+      : '';
+    replay.textContent = replay.title = vi ? 'Nghe lại' : 'Replay';
     save.title = s.saving
       ? vi
         ? 'Đang lưu…'
