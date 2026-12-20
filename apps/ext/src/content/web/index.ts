@@ -32,13 +32,15 @@ import { placeSelectionCard, type Anchor } from './selection-position';
 import { makeDraggableCard } from './drag-card';
 import { clearHighlights, discoverCandidates, highlightTree, isInEditableRegion } from './scan';
 import type { HighlightKind } from '../../features/highlighting/mark';
-import { WEB_BUBBLE_STYLES } from './bubble-styles';
+import { SELECTION_TRIGGER_SIZE, WEB_BUBBLE_STYLES } from './bubble-styles';
 import { isStagedWord, mountUndoNotices } from '../../ui/undo-notices';
 import { createReadingAudio } from './reading-audio';
 import { explainTerm, readingPair, senseTools } from './insight';
 import { createSelectionExpansion, EXPANSION_CSS } from './expand-selection';
 import { createReadingTools } from './learning';
 import { abbreviatePartOfSpeech, isSingleWord, wordIcon } from './bubble-helpers';
+
+type MouseRelease = Pick<MouseEvent, 'clientX' | 'clientY'>;
 
 export function startWebContent({
   undoCss = '',
@@ -492,7 +494,7 @@ export function startWebContent({
     'mouseup',
     (event) => {
       if (event?.composedPath?.().includes(host) === true) return;
-      scheduleSelectionLookup();
+      scheduleSelectionLookup(0, event);
     },
     eventOptions,
   );
@@ -684,12 +686,12 @@ export function startWebContent({
     }
   }
 
-  function scheduleSelectionLookup(delay = 0) {
+  function scheduleSelectionLookup(delay: number, release?: MouseRelease) {
     cancelSelectionLookup();
     if (!siteAllowed()) return;
     selectionLookupTimer = setTimeout(() => {
       selectionLookupTimer = undefined;
-      lookupSelection(false);
+      lookupSelection(false, release);
     }, delay);
   }
 
@@ -718,7 +720,7 @@ export function startWebContent({
     return true;
   }
 
-  function lookupSelection(immediate: boolean): boolean {
+  function lookupSelection(immediate: boolean, release?: MouseRelease): boolean {
     if (!siteAllowed()) return false;
     const selected = readSelection(window.getSelection());
     if (!selected) {
@@ -748,19 +750,32 @@ export function startWebContent({
       showBubble(text, context, rect, true);
       openedSelection = { request: requestId, text, context };
     } else {
-      showSelectionTrigger(selected);
+      showSelectionTrigger(selected, release);
     }
     return true;
   }
 
-  function showSelectionTrigger(selected: ReadingSelection) {
+  function showSelectionTrigger(selected: ReadingSelection, release?: MouseRelease) {
     requestId++;
     trail.length = 0;
     bubble.classList.remove('open');
     pendingSelection = selected;
     const { rect } = selected;
-    const left = Math.max(8, Math.min(innerWidth - 44, rect.right + 6));
-    const top = Math.max(8, Math.min(innerHeight - 44, rect.top - 42));
+    const size = SELECTION_TRIGGER_SIZE;
+    const margin = 8;
+    let x = rect.right + 6;
+    let y = rect.top - size - 6;
+    if (release?.clientX != null && release.clientY != null) {
+      // The centered image leaves about 6px between its edge and the button edge.
+      x = release.clientX - size / 2;
+      y = release.clientY - size;
+      if (y < margin) {
+        x = release.clientX + size + margin <= innerWidth ? release.clientX : release.clientX - size;
+        y = release.clientY - size / 2;
+      }
+    }
+    const left = Math.max(margin, Math.min(innerWidth - size - margin, x));
+    const top = Math.max(margin, Math.min(innerHeight - size - margin, y));
     selectionButton.style.left = left + 'px';
     selectionButton.style.top = top + 'px';
     selectionButton.classList.add('open');
