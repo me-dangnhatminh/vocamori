@@ -42,3 +42,21 @@ test('practice snapshots the selected Deck and excludes known words, including t
   );
   assert.equal(selectSidePanelPracticeQueue(words, 'missing', []).length, 0);
 });
+
+test('scopes exclude Known, cap the session and never widen empty selections', () => {
+  const { planPractice } = shim.exports;
+  const words = [
+    { word: 'one', deck: 'A' },
+    { word: 'known', deck: 'A' },
+    { word: 'due', deck: 'A', srs: { stage: 'review', dueAt: 1 } },
+    { word: 'later', deck: 'A', srs: { stage: 'learning', dueAt: Date.now() + 100000 } },
+  ];
+  const plan = (scope: string, limit?: number) => planPractice(words, ['KNOWN'], { deck: 'A', scope, limit });
+  assert.equal(plan('auto').fresh, 1);
+  assert.equal(plan('auto').known, 1);
+  assert.equal(plan('auto', 1).queue.length, 1);
+  assert.equal(plan('due').queue[0].word, 'due');
+  assert.equal(plan('extra').queue[0].word, 'later');
+  assert.equal(plan('selected').queue.length, 0);
+  assert.equal(plan('filtered').queue.length, 0);
+});

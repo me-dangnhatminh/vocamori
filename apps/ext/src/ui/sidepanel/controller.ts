@@ -1,3 +1,9 @@
+import { mountPanelTabs } from './tabs';
+import { savedWordText } from './saved';
+import { API_BASE_URL } from '../../platform/api';
+import { listenForDestination } from '../navigation';
+import { mountReadingHistory } from './reading-history';
+import { mountAccount } from './account';
 import { applyHighlightAppearance } from '../../features/highlighting/mark';
 import { lucideIcon, renderLucideIcons } from '../icons';
 import { speakPronunciation } from '../../features/dictionary/pronunciation';
@@ -6,7 +12,7 @@ import { requestSavedWords } from '../../features/vocabulary/client';
 import { onStorageChanged } from '../../platform/storage';
 import { changedPreferences, readPreferences, writePreferencePatch } from '../../features/preferences/client';
 import type { ReactNode } from 'react';
-import { selectSidePanelPracticeQueue } from '../../features/practice/queue';
+import { planPractice, type PracticePlan, type PracticeScope } from '../../features/practice/queue';
 import { mountPractice } from './practice';
 import { lookupWord, type WordLookup } from '../../features/dictionary/client';
 import { createUiLocalizer } from '../localize';
@@ -118,6 +124,51 @@ export function mountVocabulary({
     lookupWord(entry.word, ...lookupLanguages(entry));
   const practice = mountPractice({
     getWords: () => words,
+    onCurrent(entry, plan, paused, grading) {
+      const deckLabel = (name: string) => (name === 'all' ? ui('All decks') : name);
+      $('#practice-deck').textContent = deckLabel(plan.deck);
+      const stats = planPractice(words, settings.knownWords, plan);
+      $('#practice-due-pill').textContent = counts(stats);
+      $('#practice-notice').textContent = entry
+        ? [
+            plan.scope === 'selected'
+              ? ui('Practice selected')
+              : plan.scope === 'filtered'
+                ? ui('Practice results')
+                : '',
+            !isReviewDue(entry) && entry.srs && entry.srs.stage !== 'new' ? ui('Extra practice') : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : '';
+      $('#resume-session').hidden = !paused;
+      if (paused) $('#resume-session').textContent = ui('Resume paused session') + ' · ' + deckLabel(paused);
+      $('#resume-session').disabled = grading;
+      previewSession();
+      const actions = $('#practice-actions');
+      if (!entry || grading) {
+        actions.replaceChildren();
+        return;
+      }
+      const { menu, save } = wordActions(entry, true);
+      const summary = menu.querySelector('summary')!;
+      summary.textContent = ui('Word actions');
+      summary.setAttribute('aria-label', ui('Word actions'));
+      save.textContent = ui('Remove saved word');
+      save.className = 'remove-practice-word';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = ui('Open in Word Shelf');
+      open.onclick = () => {
+        currentDeck = 'all';
+        activateTab('vocabulary');
+        selectScope('library');
+        setSearch(entry.word);
+        $('#word-search').focus();
+      };
+      menu.querySelector('.row-menu-content')!.append(open, save);
+      actions.replaceChildren(menu);
+    },
     getWordLoadState: () => wordLoadState,
     getDeck: () => currentDeck,
     getKnownWords: () => settings.knownWords || [],
@@ -146,81 +197,139 @@ export function mountVocabulary({
 
   renderLucideIcons();
 
-  const railTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.rail-button'));
-  function activateTab(tabName?: string) {
-    railTabs.forEach((item) => {
-      const active = item.dataset.tab === tabName;
-      item.classList.toggle('active', active);
-      item.setAttribute('aria-selected', String(active));
-      item.tabIndex = active ? 0 : -1;
-    });
-    document.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
-      panel.hidden = panel.dataset.panel !== tabName;
-    });
-    if (tabName === 'practice') practice.activate();
-    if (tabName === 'vocabulary') updatePracticeStart();
-    const content = document.querySelector('.panel-content');
-    if (content) content.scrollTop = 0;
-  }
+  const lifetime = new AbortController();
+  const content = $('.panel-content');
+  let section = 'vocabulary';
+  const scrollPositions = new Map<string, number>();
+  const activateTab = mountPanelTabs(
+    document,
+    matchMedia('(max-width: 520px)'),
+    (tabName) => {
+      section = tabName;
+      if (tabName === 'practice') {
+        practice.activate();
+        configurePractice(practice.currentPlan().deck);
+      }
+      if (tabName === 'vocabulary') updatePracticeStart();
+      content.scrollTop = scrollPositions.get(section) ?? 0;
+    },
+    lifetime.signal,
+    () => {
+      scrollPositions.set(section, content.scrollTop);
+    },
+  );
 
   function showSettingsSubview(subviewName: string | null | undefined = null, focus = false) {
-    const home = $('#settings-home-view');
-    const engines = $('#subview-engines');
-    const highlights = $('#subview-highlights');
-    const access = $('#subview-access');
-    if (!home || !highlights || !access) return;
-    home.hidden = Boolean(subviewName);
-    if (engines) engines.hidden = subviewName !== 'engines';
-    highlights.hidden = subviewName !== 'highlights';
-    access.hidden = subviewName !== 'access';
+    $('#settings-home-view').hidden = !!subviewName;
+    for (const view of document.querySelectorAll<HTMLElement>('.settings-subview'))
+      view.hidden = view.id !== 'subview-' + subviewName;
+    content.scrollTop = 0;
+    $('#settings-feedback').hidden = true;
     if (subviewName === 'highlights') refreshPreviewContrast();
     if (focus && subviewName) {
       document.querySelector<HTMLButtonElement>(`#subview-${subviewName} [data-back-settings]`)?.focus();
     }
   }
 
-  railTabs.forEach((button) => {
-    button.addEventListener('click', (event) => {
-      const tab = button.dataset.tab;
-      activateTab(tab);
-      if (tab === 'settings') showSettingsSubview(null);
-      if (!event.detail) document.getElementById(button.getAttribute('aria-controls') || '')?.focus();
-    });
-  });
-
-  const narrow = matchMedia('(max-width: 520px)');
-  const orientTabs = () =>
-    document.querySelector('.rail-nav')?.setAttribute('aria-orientation', narrow.matches ? 'horizontal' : 'vertical');
-  orientTabs();
-  narrow.addEventListener('change', orientTabs);
-  $('#practice-start').addEventListener('click', () => {
-    if (!practice.inProgress()) practice.reset();
-    activateTab('practice');
-    $('#practice-tab').focus();
-  });
-  document.querySelector('.rail-nav')?.addEventListener('keydown', (event) => {
-    if (!(event instanceof KeyboardEvent)) return;
-    const current = railTabs.indexOf(document.activeElement as HTMLButtonElement);
-    if (current === -1) return;
-    const last = railTabs.length - 1;
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? last
-          : event.key === 'ArrowUp' || (narrow.matches && event.key === 'ArrowLeft')
-            ? (current + last) % railTabs.length
-            : event.key === 'ArrowDown' || (narrow.matches && event.key === 'ArrowRight')
-              ? (current + 1) % railTabs.length
-              : -1;
-    if (next === -1) return;
+  const switchDialog = document.querySelector<HTMLDialogElement>('#change-session')!;
+  const setup = document.querySelector<HTMLDetailsElement>('#session-options')!;
+  const picker = $('#practice-picker');
+  const size = $('#session-size');
+  const limit = $('#session-limit');
+  const scope = $('#practice-scope');
+  function counts(stats: ReturnType<typeof planPractice>) {
+    return settings.uiLanguage === 'vi'
+      ? `${stats.due} đến hạn · ${stats.fresh} mới`
+      : `${stats.due} due · ${stats.fresh} new`;
+  }
+  function requestedPlan(): PracticePlan {
+    return {
+      deck: picker.value,
+      scope: scope.value as PracticeScope,
+      limit: size.value === 'custom' ? limit.valueAsNumber : Number(size.value) || undefined,
+    };
+  }
+  function previewSession() {
+    limit.hidden = limit.disabled = size.value !== 'custom';
+    const stats = planPractice(words, settings.knownWords, requestedPlan());
+    $('#session-preview').textContent = [
+      counts(stats),
+      stats.extra ? ui('Extra practice') : '',
+      ui('Known words are excluded.'),
+      ui('Ratings update your review schedule.'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    $('#session-start').disabled = !stats.queue.length || practice.busy();
+    $('#session-start').textContent = ui('Start session') + ' · ' + stats.queue.length;
+  }
+  function configurePractice(deck: string) {
+    picker.replaceChildren(new Option(ui('All decks'), 'all'), ...libraryDecks().map((name) => new Option(name, name)));
+    picker.value = deck;
+    if (!picker.value) picker.value = 'all';
+    previewSession();
+  }
+  function beginSession(plan: PracticePlan) {
+    if (practice.busy() || switchDialog.open) return;
+    const owner = wordsOwnerId;
+    function begin(pause: boolean) {
+      if (owner !== wordsOwnerId || !planPractice(words, settings.knownWords, plan).queue.length) return;
+      if (!practice.begin(plan, pause)) return;
+      setup.open = false;
+      activateTab('practice');
+      updatePracticeStart();
+    }
+    if (!practice.inProgress()) return begin(false);
+    $('#pause-session').hidden = practice.hasPaused();
+    $('#change-session p').textContent = practice.hasPaused()
+      ? ui('Another session is paused. End this session to switch. Your ratings are saved.')
+      : ui('Keep this session paused or end it. Your ratings are saved.');
+    switchDialog.returnValue = 'cancel';
+    switchDialog.addEventListener(
+      'close',
+      () => {
+        if (switchDialog.returnValue === 'pause' || switchDialog.returnValue === 'end')
+          begin(switchDialog.returnValue === 'pause');
+        else configurePractice(practice.currentPlan().deck);
+      },
+      { once: true },
+    );
+    switchDialog.showModal();
+    switchDialog.querySelector('button')?.focus();
+  }
+  $('#session-form').addEventListener('input', previewSession);
+  $('#session-form').addEventListener('submit', (event) => {
     event.preventDefault();
-    const button = railTabs[next];
-    activateTab(button?.dataset.tab);
-    if (button?.dataset.tab === 'settings') showSettingsSubview(null);
-    button?.focus();
+    beginSession(requestedPlan());
   });
-
+  $('#resume-session').onclick = () => {
+    practice.resume();
+    setup.open = false;
+    configurePractice(practice.currentPlan().deck);
+    updatePracticeStart();
+  };
+  $('#practice-start').addEventListener('click', () => {
+    if (practice.inProgress()) {
+      activateTab('practice');
+      $('#practice-tab').focus();
+    } else beginSession({ deck: currentDeck, scope: 'auto' });
+  });
+  function subsetPlan(selected: boolean): PracticePlan {
+    const subset = getVisibleLibraryWords().filter(
+      (entry) => !selected || selectedWords.has(vocabularyIdentity(entry)),
+    );
+    return {
+      deck: currentDeck,
+      scope: selected ? 'selected' : 'filtered',
+      identities: new Set(subset.map((entry) => vocabularyIdentity(entry))),
+    };
+  }
+  $('#practice-selected').onclick = () => beginSession(subsetPlan(true));
+  $('#practice-filtered').onclick = () => beginSession(subsetPlan(false));
+  $('#clear-search').onclick = () => {
+    setSearch('');
+    $('#word-search').focus();
+  };
   function selectScope(scope: VocabularyScope) {
     if (filters.scope !== scope) {
       selectingWords = false;
@@ -247,24 +356,12 @@ export function mountVocabulary({
     });
   });
 
-  const railHighlights = $('#rail-open-highlights');
-  if (railHighlights) {
-    railHighlights.addEventListener('click', () => {
-      activateTab('settings');
-      subviewOpener = document.querySelector('[data-open-subview="highlights"]');
-      showSettingsSubview('highlights', true);
-    });
-  }
-
-  const railAccess = $('#rail-open-access');
-  if (railAccess) {
-    railAccess.addEventListener('click', () => {
-      activateTab('settings');
-      subviewOpener = document.querySelector('[data-open-subview="access"]');
-      showSettingsSubview('access', true);
-    });
-  }
-
+  $('#settings-tab').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && $('#settings-home-view').hidden) {
+      event.preventDefault();
+      document.querySelector<HTMLButtonElement>('.settings-subview:not([hidden]) [data-back-settings]')?.click();
+    }
+  });
   const jumpToRules = $('#jump-to-rules');
   if (jumpToRules) {
     jumpToRules.addEventListener('click', () => {
@@ -531,24 +628,78 @@ export function mountVocabulary({
     return collectDecks(settings.vocabularyDecks || [], words);
   }
 
+  let preferenceRequest = 0;
   async function saveSettings(patch: DataRecord, sync = true) {
+    const request = ++preferenceRequest;
+    const feedback = $('#settings-feedback');
+    function report(message: string) {
+      if (request !== preferenceRequest) return;
+      if (section === 'settings') {
+        feedback.textContent = message;
+        feedback.hidden = false;
+      } else if (message) setStatus(message);
+    }
     try {
-      const settingsPatch = await writePreferencePatch(patch);
-      settings = { ...settings, ...readPreferenceSettings(settingsPatch) };
-      if (sync) await send({ type: 'sync-preferences', patch: settingsPatch });
+      const clean = await writePreferencePatch(patch);
+      settings = { ...settings, ...readPreferenceSettings(clean) };
+      if (sync) {
+        try {
+          await send({ type: 'sync-preferences', patch: clean });
+          if (section === 'settings') report(ui('Settings saved'));
+        } catch (error) {
+          report(
+            ui(
+              errorMessage(error) === 'Sign in to sync settings'
+                ? 'Saved on this device'
+                : 'Saved locally. Sync pending.',
+            ),
+          );
+        }
+      }
     } catch (error) {
-      setStatus(t(settings.uiLanguage, 'syncPendingError', { error: ui(errorMessage(error)) }));
+      report(ui(errorMessage(error)));
     }
     renderSettings();
   }
 
+  const settingFields = document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-setting]');
+  for (const field of settingFields)
+    field.addEventListener('change', () => {
+      const key = field.dataset.setting!;
+      const value = field.value;
+      if (key === 'selection-mode')
+        return void saveSettings({
+          autoTranslateSelection: value !== 'manual',
+          instantWordSelection: value === 'instant',
+        });
+      if (key === 'sourceLanguage' || key === 'targetLanguage') {
+        if (!isSelectableLanguageCode(value)) return;
+        const other = key === 'sourceLanguage' ? 'targetLanguage' : 'sourceLanguage';
+        return void saveSettings({
+          [key]: value,
+          [other]: settings[other] === value ? (value === 'en' ? 'vi' : 'en') : settings[other],
+        });
+      }
+      void saveSettings({ [key]: field instanceof HTMLInputElement ? field.checked : value });
+    });
+  $('#save-destination').addEventListener('change', async () => {
+    try {
+      await send({ type: 'select-save-deck', deck: $('#save-destination').value, expectedOwnerId: wordsOwnerId });
+    } catch (error) {
+      setStatus(errorMessage(error));
+      renderDecks();
+    }
+  });
   function renderDecks() {
     const select = $('#deck-select');
     const decks = libraryDecks();
+    const saveDeck = $('#save-destination');
+    saveDeck.replaceChildren(...decks.map((name) => new Option(name, name)));
+    saveDeck.value = decks.includes(settings.activeDeck) ? settings.activeDeck : 'My words';
+    saveDeck.disabled = wordLoadState !== 'ready';
+
     if (currentDeck !== 'all' && !decks.includes(currentDeck)) {
       currentDeck = 'all';
-      practice.invalidate();
-      practice.refreshEmptySession();
     }
     select.replaceChildren(new Option(ui('All decks'), 'all'), ...decks.map((name) => new Option(name, name)));
     select.value = currentDeck;
@@ -567,6 +718,15 @@ export function mountVocabulary({
   }
 
   function renderSettings() {
+    for (const field of settingFields) {
+      const key = field.dataset.setting!;
+      const value = settings[key as keyof typeof settings];
+      if (field instanceof HTMLInputElement) field.checked = Boolean(value);
+      else if (key === 'selection-mode')
+        field.value = !settings.autoTranslateSelection ? 'manual' : settings.instantWordSelection ? 'instant' : 'smart';
+      else if (key === 'sourceLanguage' || key === 'targetLanguage') selectSavedLanguage(field, String(value), ui);
+      else field.value = String(value);
+    }
     const domain = activeTab?.url ? normalizeDomain(activeTab.url) : '';
     const text = pageState === 'loading' ? ui('Scanning this page…') : domain || ui('Open an HTTP(S) page to scan.');
     const pageDomain = $('#page-domain');
@@ -776,6 +936,7 @@ export function mountVocabulary({
     return isReviewDue(entry);
   }
 
+  const editorDrafts = new Map<string, { meaning: string; context: string }>();
   function wordRow(entry: any, allowSelect = true) {
     const expectedOwnerId = wordsOwnerId;
     const row = document.createElement('li');
@@ -788,8 +949,7 @@ export function mountVocabulary({
     expand.type = 'button';
     expand.setAttribute('aria-expanded', 'false');
     expand.setAttribute('aria-label', t(resolveUiLanguage(settings.uiLanguage), 'definitionFor', { word: entry.word }));
-    const word = document.createElement('strong');
-    word.textContent = entry.word;
+    const { word, meaning, context } = savedWordText(entry);
     const srsBadge = document.createElement('span');
     srsBadge.className = `srs-pill srs-${entry.srs?.stage || 'new'}`;
     const stage = entry.srs?.stage;
@@ -825,6 +985,54 @@ export function mountVocabulary({
       renderWords();
     });
 
+    const { menu, save } = wordActions(entry, false);
+    const listen = document.createElement('button');
+    listen.type = 'button';
+    listen.className = 'icon-button listen-button';
+    listen.innerHTML = lucideIcon('volume2');
+    listen.setAttribute(
+      'aria-label',
+      t(resolveUiLanguage(settings.uiLanguage), 'pronunciationFor', { word: entry.word }),
+    );
+    listen.onclick = () => speak(entry.word, lookupCache.get(lookupKey(entry)), entry.sourceLanguage);
+    if (selectingWords && allowSelect && filters.scope !== 'page') {
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = selectedWords.has(vocabularyIdentity(entry));
+      checkbox.setAttribute('aria-label', `${ui('Select word')}: ${entry.word}`);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) selectedWords.add(vocabularyIdentity(entry));
+        else selectedWords.delete(vocabularyIdentity(entry));
+        renderBatchBar();
+      });
+      head.append(checkbox);
+    }
+    head.append(expand, listen, known, save, menu);
+    row.append(head);
+    const info = document.createElement('div');
+    info.className = 'word-info';
+    info.append(srsBadge);
+    if (isWordDue(entry)) {
+      const due = document.createElement('span');
+      due.className = 'srs-pill due';
+      due.textContent = ui('Due');
+      info.append(due);
+    }
+    if (currentDeck === 'all') {
+      const deck = document.createElement('span');
+      deck.textContent = deckOf(entry);
+      info.append(deck);
+    }
+    row.append(info);
+
+    if (meaning) row.append(meaning);
+    if (context) row.append(context);
+    row.append(details);
+    return row;
+  }
+
+  function wordActions(entry: any, inPractice: boolean) {
+    const expectedOwnerId = wordsOwnerId;
     const save = document.createElement('button');
     save.type = 'button';
     save.className = 'icon-button saved';
@@ -875,7 +1083,7 @@ export function mountVocabulary({
       if (!menu.open) return;
       move.replaceChildren(
         ...libraryDecks().map((deck) => new Option(deck, `deck:${deck}`)),
-        new Option(ui('+ Create new deck…'), '__new__'),
+        ...(inPractice ? [] : [new Option(ui('+ Create new deck…'), '__new__')]),
       );
       move.value = `deck:${deckOf(entry)}`;
     });
@@ -885,6 +1093,7 @@ export function mountVocabulary({
         wordToMoveAfterCreate = { entry, ownerId: expectedOwnerId };
         deckAction = 'create';
         $('#deck-name').value = '';
+        shelfTools.open = true;
         $('#deck-form').hidden = false;
         $('#deck-name').focus();
         menu.open = false;
@@ -944,7 +1153,39 @@ export function mountVocabulary({
     const submit = document.createElement('button');
     submit.type = 'submit';
     submit.textContent = ui('Save changes');
-    form.append(meaning, context, submit);
+    const draftKey = vocabularyIdentity(entry);
+    const draft = editorDrafts.get(draftKey);
+    if (draft) {
+      meaning.value = draft.meaning;
+      context.value = draft.context;
+      form.hidden = false;
+      menu.open = true;
+    }
+    form.oninput = () => editorDrafts.set(draftKey, { meaning: meaning.value, context: context.value });
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = ui('Cancel');
+    cancel.onclick = () => {
+      editorDrafts.delete(draftKey);
+      form.hidden = true;
+      meaning.value = entry.translation || '';
+      context.value = entry.context || '';
+      edit.focus();
+    };
+    const meaningLabel = document.createElement('label');
+    meaningLabel.append(ui('Meaning'), meaning);
+    const contextLabel = document.createElement('label');
+    contextLabel.append(ui('Example sentence'), context);
+    form.append(meaningLabel, contextLabel, submit, cancel);
+    menu.onkeydown = (event) => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        event.stopPropagation();
+        menu.open = false;
+        summary.focus();
+      }
+    };
+
     edit.addEventListener('click', () => {
       form.hidden = !form.hidden;
       if (!form.hidden) meaning.focus();
@@ -966,7 +1207,10 @@ export function mountVocabulary({
           queueMutationId: entry.queueMutationId,
           expectedOwnerId,
         });
+        if (expectedOwnerId !== wordsOwnerId) return;
+        editorDrafts.delete(draftKey);
         await loadWords();
+        if (inPractice) document.querySelector<HTMLElement>('#practice-actions summary')?.focus();
         if (result.pending) setStatus('Saved locally; sync pending.');
       } catch (error) {
         setStatus(errorMessage(error));
@@ -983,53 +1227,8 @@ export function mountVocabulary({
       menuContent.append(open);
     }
     menu.append(summary, menuContent);
-    if (selectingWords && allowSelect && filters.scope !== 'page') {
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.checked = selectedWords.has(vocabularyIdentity(entry));
-      checkbox.setAttribute('aria-label', `${ui('Select word')}: ${entry.word}`);
-      checkbox.addEventListener('change', () => {
-        if (checkbox.checked) selectedWords.add(vocabularyIdentity(entry));
-        else selectedWords.delete(vocabularyIdentity(entry));
-        renderBatchBar();
-      });
-      head.append(checkbox);
-    }
-    head.append(expand, known, save, menu);
-    row.append(head);
-    const info = document.createElement('div');
-    info.className = 'word-info';
-    info.append(srsBadge);
-    if (isWordDue(entry)) {
-      const due = document.createElement('span');
-      due.className = 'srs-pill due';
-      due.textContent = ui('Due');
-      info.append(due);
-    }
-    if (currentDeck === 'all') {
-      const deck = document.createElement('span');
-      deck.textContent = deckOf(entry);
-      info.append(deck);
-    }
-    row.append(info);
-
-    if (entry.translation) {
-      const meaning = document.createElement('p');
-      meaning.className = 'word-context word-translation';
-      meaning.textContent = entry.translation;
-      row.append(meaning);
-    }
-
-    if (entry.context) {
-      const context = document.createElement('p');
-      context.className = 'word-context';
-      context.textContent = `“${entry.context}”`;
-      row.append(context);
-    }
-    row.append(details);
-    return row;
+    return { menu, save };
   }
-
   function updateEmptyBox(container: any, titleText: any, hintText: any) {
     if (!container) return;
     const titleEl = container.querySelector('.empty-title');
@@ -1049,6 +1248,16 @@ export function mountVocabulary({
     const bar = $('#batch-action-bar');
     bar.hidden = !selectingWords;
     toggle.disabled = batchBusy;
+    const filtered = $('#practice-filtered');
+    filtered.hidden = selectingWords || (!filters.search.trim() && filters.scope !== 'due');
+    $('#clear-search').hidden = !filters.search;
+    for (const selected of [false, true]) {
+      if (selected ? !selectingWords : filtered.hidden) continue;
+      const action = selected ? $('#practice-selected') : filtered;
+      const count = planPractice(words, settings.knownWords, subsetPlan(selected)).queue.length;
+      action.textContent = ui(selected ? 'Practice selected' : 'Practice results') + ' · ' + count;
+      action.disabled = batchBusy || !count || practice.busy();
+    }
     if (!selectingWords) return;
     const visibleSelectedCount = getVisibleLibraryWords().filter((entry) =>
       selectedWords.has(vocabularyIdentity(entry)),
@@ -1072,16 +1281,17 @@ export function mountVocabulary({
   }
 
   function updatePracticeStart() {
-    const practiceCount = selectSidePanelPracticeQueue(words, currentDeck, settings.knownWords || []).length;
+    const stats = planPractice(words, settings.knownWords, { deck: currentDeck, scope: 'auto' });
+    const practiceCount = stats.queue.length;
     $('#practice-start').hidden = !practiceCount && !practice.inProgress();
     const vi = settings.uiLanguage === 'vi';
+    const deck = practice.currentPlan().deck;
     $('#practice-start-label').textContent = practice.inProgress()
-      ? vi
-        ? 'Tiếp tục luyện tập'
-        : 'Continue practice'
-      : vi
-        ? `Luyện tập · ${practiceCount} thẻ`
-        : `Practice · ${practiceCount} ${practiceCount === 1 ? 'card' : 'cards'}`;
+      ? (vi ? 'Tiếp tục' : 'Resume') + ' · ' + (deck === 'all' ? ui('All decks') : deck)
+      : (stats.extra ? ui('Extra practice') : vi ? 'Luyện tập' : 'Practice') +
+        ' · ' +
+        practiceCount +
+        (vi ? ' thẻ' : practiceCount === 1 ? ' card' : ' cards');
   }
 
   function renderWords() {
@@ -1092,11 +1302,7 @@ export function mountVocabulary({
     const inDeck = words.filter((entry) => currentDeck === 'all' || deckOf(entry) === currentDeck);
     const dueWords = inDeck.filter(isWordDue);
     updatePracticeStart();
-    const practiceDuePill = $('#practice-due-pill');
-    if (practiceDuePill)
-      practiceDuePill.textContent = t(resolveUiLanguage(settings.uiLanguage), 'dueCount', { count: dueWords.length });
-    $('#practice-deck').textContent = currentDeck === 'all' ? ui('All decks') : currentDeck;
-
+    if (section === 'practice') configurePractice(picker.value || practice.currentPlan().deck);
     filters = {
       ...filters,
       language: resolveUiLanguage(settings.uiLanguage),
@@ -1169,6 +1375,7 @@ export function mountVocabulary({
       wordLoadState = 'ready';
       rejectedCount = Number(result.rejectedCount) || 0;
       if (inspectSync) inspectSync.hidden = !rejectedCount;
+      $('#account-errors').hidden = !rejectedCount;
       words = Array.isArray(result.words) ? result.words : [];
       if (Array.isArray(result.decks)) {
         settings.vocabularyDecks = [...new Set([...settings.vocabularyDecks, ...result.decks])];
@@ -1184,6 +1391,7 @@ export function mountVocabulary({
       else setStatus();
       retryLibrary.hidden = !result.error && !(wordsOwnerId && result.online === false);
       renderWords();
+      practice.reconcile();
       practice.refreshEmptySession();
     } catch (error) {
       if (version !== wordsRequestVersion) return;
@@ -1226,9 +1434,7 @@ export function mountVocabulary({
     selectedWords.clear();
     visibleWordLimit = LIBRARY_INCREMENT;
     currentDeck = (event.target as HTMLInputElement).value;
-    practice.invalidate();
     renderWords();
-    await saveSettings({ activeDeck: currentDeck === 'all' ? 'My words' : currentDeck });
   });
   $('#toggle-word-selection').addEventListener('click', () => {
     selectingWords = !selectingWords;
@@ -1353,7 +1559,7 @@ export function mountVocabulary({
           expectedOwnerId: pendingMove.ownerId,
         });
         const decks = collectDecks([...(settings.vocabularyDecks || []), name], words);
-        await saveSettings({ vocabularyDecks: decks, activeDeck: name }, Boolean(creation?.pending));
+        await saveSettings({ vocabularyDecks: decks }, Boolean(creation?.pending));
         wordToMoveAfterCreate = null;
         $('#deck-form').hidden = true;
         await loadWords();
@@ -1365,16 +1571,13 @@ export function mountVocabulary({
       }
       const creation = deckAction === 'create' ? await send({ type: 'create-deck', deck: name }) : null;
       const decks = [...new Set([...(settings.vocabularyDecks || []), name])];
+      const renameDefault = deckAction === 'rename' && currentDeck === settings.activeDeck;
       currentDeck = name;
-      practice.invalidate();
-      await saveSettings({ vocabularyDecks: decks, activeDeck: name }, Boolean(creation?.pending));
-      if (!creation?.pending) {
-        try {
-          await send({ type: 'sync-preferences', patch: { activeDeck: name } });
-        } catch {
-          setStatus('Deck saved; active deck could not sync.');
-        }
-      }
+      selectedWords.clear();
+      await saveSettings(
+        { vocabularyDecks: decks, ...(renameDefault ? { activeDeck: name } : {}) },
+        Boolean(creation?.pending),
+      );
       $('#deck-form').hidden = true;
       await loadWords();
     } catch (error) {
@@ -1393,11 +1596,11 @@ export function mountVocabulary({
     try {
       await send({ type: 'delete-deck', deck: name });
       currentDeck = 'all';
-      practice.invalidate();
+      selectedWords.clear();
       await saveSettings(
         {
           vocabularyDecks: settings.vocabularyDecks.filter((deck) => deck !== name),
-          activeDeck: 'My words',
+          ...(settings.activeDeck === name ? { activeDeck: 'My words' } : {}),
         },
         false,
       );
@@ -1475,26 +1678,54 @@ export function mountVocabulary({
     $('#domain-input').value = '';
   });
 
-  const syncSigninBtn = $('#sync-signin');
-  if (syncSigninBtn) {
-    syncSigninBtn.addEventListener('click', async () => {
-      try {
-        if (chrome.action?.openPopup) await chrome.action.openPopup();
-        else await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
-      } catch {
-        await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
-      }
-    });
+  const updateAccountStatus = mountAccount(() => resolveUiLanguage(settings.uiLanguage), loadWords, lifetime.signal);
+  const shelfTools = document.querySelector<HTMLDetailsElement>('#shelf-tools')!;
+  const reading = document.querySelector<HTMLDetailsElement>('#reading-history')!;
+  for (const details of [shelfTools, reading, setup]) {
+    details.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key !== 'Escape' || event.isComposing || !details.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        details.open = false;
+        details.querySelector('summary')?.focus();
+      },
+      { signal: lifetime.signal },
+    );
   }
-
-  function updateAccountStatus() {
-    return send({ type: 'auth-state' })
-      .then((result) => {
-        const label = $('#sync-status-label');
-        if (label) label.textContent = result?.email || ui('Local only');
-      })
-      .catch(() => {});
-  }
+  const refreshReading = mountReadingHistory(reading, () => resolveUiLanguage(settings.uiLanguage), lifetime.signal);
+  $('#open-reading').addEventListener('click', () => {
+    activateTab('vocabulary');
+    shelfTools.open = true;
+    reading.open = true;
+    reading.querySelector('summary')?.focus();
+  });
+  $('#open-sentences').addEventListener(
+    'click',
+    () =>
+      void chrome.tabs
+        .create({ url: API_BASE_URL + '/learning/vocab?tab=sentences' })
+        .catch((error) => setStatus(errorMessage(error))),
+  );
+  $('#open-lookup').addEventListener('click', async () => {
+    try {
+      if (!chrome.action?.openPopup) throw new Error();
+      await chrome.action.openPopup();
+    } catch {
+      await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
+    }
+  });
+  void listenForDestination((destination) => {
+    if (destination === 'settings') {
+      activateTab('settings');
+      showSettingsSubview();
+      $('#tab-btn-settings').focus();
+    } else {
+      activateTab('vocabulary');
+      openLibrary();
+    }
+  }, lifetime.signal).catch((error) => setStatus(errorMessage(error)));
   void updateAccountStatus();
 
   const onTabUpdated = (tabId: number, change: { status?: string }) => {
@@ -1514,6 +1745,7 @@ export function mountVocabulary({
           showingRejectedStatus = true;
         }
         practice.localize();
+        refreshReading();
         void updateAccountStatus();
       }
       renderSettings();
@@ -1525,6 +1757,17 @@ export function mountVocabulary({
       const previousOwner = isRecord(changes.session?.oldValue) ? changes.session.oldValue.userId : undefined;
       const currentOwner = isRecord(changes.session?.newValue) ? changes.session.newValue.userId : undefined;
       if (changes.session && previousOwner !== currentOwner) {
+        preferenceRequest++;
+        scrollPositions.clear();
+        filters = { ...initialVocabularyFilters, language: resolveUiLanguage(settings.uiLanguage) };
+        selectingWords = false;
+        reading.open = false;
+        refreshReading();
+        $('#settings-feedback').hidden = true;
+        $('#account-errors').hidden = true;
+        $('#deck-form').hidden = true;
+        $('#deck-name').value = '';
+        void updateAccountStatus(true);
         wordsRequestVersion++;
         wordLoadState = 'loading';
         words = [];
@@ -1532,6 +1775,12 @@ export function mountVocabulary({
         wordToMoveAfterCreate = null;
         wordsOwnerId = null;
         currentDeck = 'all';
+        if (switchDialog.open) switchDialog.close('cancel');
+        editorDrafts.clear();
+        scope.value = 'auto';
+        size.value = '';
+        limit.value = '10';
+        setup.open = false;
         practice.reset();
         renderWords();
         rejectedOwnerGeneration++;
@@ -1554,6 +1803,7 @@ export function mountVocabulary({
     onFilters(filters);
     storageWarning.render();
     renderSettings();
+    void updateAccountStatus();
     await loadWords();
     await refreshPageWords();
   })();
@@ -1562,6 +1812,7 @@ export function mountVocabulary({
     selectScope,
     setSearch,
     dispose() {
+      lifetime.abort();
       disposed = true;
       wordsRequestVersion++;
       pageRequestVersion++;
@@ -1571,7 +1822,6 @@ export function mountVocabulary({
       unsubscribeStorage();
       previewThemeObserver.disconnect();
       for (const media of previewMedia) media.removeEventListener('change', refreshPreviewContrast);
-      narrow.removeEventListener('change', orientTabs);
       practice.dispose();
       undoNotices.dispose();
     },

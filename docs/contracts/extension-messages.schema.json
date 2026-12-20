@@ -6,6 +6,7 @@
   "oneOf": [
     {
       "title": "ReadingToolsMessage",
+      "description": "Only trusted top-level popup and vocabulary documents may manage the full account-local collection.",
       "type": "object",
       "required": ["type", "action"],
       "properties": {

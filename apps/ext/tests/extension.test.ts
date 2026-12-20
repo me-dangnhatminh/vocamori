@@ -92,17 +92,17 @@ test('VocaMori branding and supplied assets are used on product surfaces', () =>
 });
 
 test('free translation engines can be configured separately for web text and captions', () => {
-  const popup = readExtension('popup.html');
-  const popupScript = readExtension('popup.js');
+  const panel = readExtension('vocabulary.html');
+  const panelScript = readExtension('vocabulary.js');
   const webContent = readExtension('web-content.js');
   const captions = readExtension('content.js');
 
-  assert.match(popup, /id="translation-engine"/);
-  assert.match(popup, /id="caption-engine"/);
-  assert.match(popup, /Google Translate/);
-  assert.match(popup, /MyMemory/);
-  assert.match(popupScript, /translationEngine/);
-  assert.match(popupScript, /captionEngine/);
+  assert.match(panel, /id="panel-translation-engine"/);
+  assert.match(panel, /id="panel-caption-engine"/);
+  assert.match(panel, /Google Translate/);
+  assert.match(panel, /MyMemory/);
+  assert.match(panelScript, /translationEngine/);
+  assert.match(panelScript, /captionEngine/);
   assert.match(webContent, /engine: translationEngine/);
   assert.match(captions, /engine: captionEngine/);
 });

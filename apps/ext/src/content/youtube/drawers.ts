@@ -155,7 +155,7 @@ export function modeSwitch(options: DrawerOptions, active?: PracticeMode) {
     const armed = options.armed();
     const selected = active ?? (options.phase() === 'search' ? armed : undefined);
     group.setAttribute('aria-label', vi ? 'Chế độ học' : 'Study mode');
-    watch.textContent = 'Subtitles';
+    watch.textContent = vi ? 'Phụ đề' : 'Subtitles';
     watch.title = active ? (vi ? 'Trở về phụ đề' : 'Back to subtitles') : vi ? 'Phụ đề video' : 'Video subtitles';
     write.textContent = vi ? 'Nghe chép' : 'Dictation';
     speak.textContent = vi ? 'Nói nhại' : 'Shadowing';

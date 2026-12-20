@@ -294,6 +294,26 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     applySubtitleMode();
     scheduleScan();
   }
+  let shortcutsEnabled = true;
+  let preferenceNotice = '';
+  let preferenceVersion = 0;
+  function remember(patch: Parameters<typeof saveContentPreferences>[0]) {
+    const version = ++preferenceVersion;
+    preferenceNotice = '';
+    void saveContentPreferences(patch).catch((error) => {
+      if (version !== preferenceVersion) return;
+      const vi = uiLanguage === 'vi';
+      preferenceNotice =
+        error instanceof Error && error.message === 'Sign in to sync settings'
+          ? vi
+            ? 'Đã lưu trên thiết bị'
+            : 'Saved on this device'
+          : vi
+            ? 'Chưa xác nhận lưu cài đặt. Hãy thử lại.'
+            : 'Could not confirm settings. Try again.';
+      controls.refresh();
+    });
+  }
   function setYoutube(
     patch: Partial<YoutubePreferences> & {
       subtitleFontSize?: SubtitleFontSize;
@@ -318,7 +338,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     exerciseView?.sync();
     refreshDisplay();
     refreshHudState();
-    void saveContentPreferences(patch).catch(() => {});
+    remember(patch);
   }
 
   function applyFontSize(size: SubtitleFontSize) {
@@ -422,6 +442,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     translations.reset();
     playerGeneration++;
     controls.detach();
+    preferenceVersion++;
+    preferenceNotice = '';
     integrated = false;
     ({ sourceLanguage, targetLanguage } = preferredLanguages);
     automatic.stop();
@@ -712,7 +734,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         video.playbackRate = rate;
       } catch {}
     }
-    if (persist) void saveContentPreferences({ subtitleSpeed: rate }).catch(() => {});
+    if (persist) remember({ subtitleSpeed: rate });
   }
 
   function finishSlowReplay() {
@@ -1271,13 +1293,13 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     if (wasOriginal && mode !== 'original' && liveCue && !liveCue.translation) lastSource = '';
     refreshDisplay();
     refreshHudState();
-    void saveContentPreferences({ subtitleMode }).catch(() => {});
+    remember({ subtitleMode });
   }
 
   function toggleAutoPause() {
     autoPauseSubtitle = !autoPauseSubtitle;
     refreshHudState();
-    void saveContentPreferences({ autoPauseSubtitle }).catch(() => {});
+    remember({ autoPauseSubtitle });
   }
 
   const btnLangMode = makeHudBtn(
@@ -1751,6 +1773,10 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
 
   const controls = createPlayerControls(shadow, {
     available: isCurrentPlayer,
+    keys: () => {
+      shortcutsEnabled = !shortcutsEnabled;
+    },
+    recovery: () => showDrawer('transcript'),
     triggerState: () => ({ vi: uiLanguage === 'vi', visible: !collapsed }),
     state: () => {
       const selected = practiceCue ?? liveCue;
@@ -1773,6 +1799,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         rate: subtitleSpeed,
         pause: autoPauseSubtitle,
         hasDraft: hasDraft(),
+        shortcutsEnabled,
+        preferenceNotice,
       };
     },
     toggle: () => {
@@ -1999,6 +2027,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat) return;
+    if (!shortcutsEnabled && /^[a-z]$/i.test(event.key)) return;
     if (exerciseView?.shortcut(event)) return;
     if (event.isTrusted && historyView && targets.includes(drawer) && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
       event.preventDefault();
@@ -2044,9 +2073,10 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
       exerciseView?.update();
       if (activePlayer && !liveCue) showCaptionGap();
     }
+    // A different surface can change the defaults during an exercise.
+    const applyPair = !practiceCue && !armedMode && !hasDraft();
     const mustTranslate = Boolean(
-      changes.sourceLanguage ||
-      changes.targetLanguage ||
+      (applyPair && (changes.sourceLanguage || changes.targetLanguage)) ||
       changes.subtitleSecondaryLanguage ||
       changes.captionEngine ||
       changes.siliconflowModel,
@@ -2058,10 +2088,12 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         sourceLanguage: settings.sourceLanguage ?? preferredLanguages.sourceLanguage,
         targetLanguage: settings.targetLanguage ?? preferredLanguages.targetLanguage,
       };
-      sourceLanguage = preferredLanguages.sourceLanguage;
-      targetLanguage = preferredLanguages.targetLanguage;
-      trackRequest = undefined;
-      trackResult = undefined;
+      if (applyPair) {
+        sourceLanguage = preferredLanguages.sourceLanguage;
+        targetLanguage = preferredLanguages.targetLanguage;
+        trackRequest = undefined;
+        trackResult = undefined;
+      }
     }
 
     if (settings.subtitleSecondaryLanguage) {

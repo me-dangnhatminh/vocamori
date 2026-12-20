@@ -169,7 +169,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-27`** Given the Web Add Vocab or Edit Vocab form, when the learner opens a source or target language list, the selectable options are English and Vietnamese. Saving an unrelated edit to an existing word preserves its recorded language pair.
 
 - **`AC-003-28`** Given an empty Web Deck, when a learner selects Add first word from the library or Deck detail, the word editor opens for that Deck. Saving uses the selected Deck even when the default save destination differs.
-- **`AC-003-29`** Given eligible words, the Side Panel shelf displays the selected Deck’s practice count or a resume action. Selecting a different Deck resets the practice session. The shelf shows the saved meaning, review stage and due badge when applicable. At 320 px the navigation appears above the words. Popup search includes matches beyond the first 50 visible words and Load more appends the next batch.
+- **`AC-003-29`** Given eligible words, the Side Panel shelf displays the selected Deck’s practice count or a resume action. Browsing a different Deck preserves the practice session. The shelf shows the saved meaning, review stage and due badge when applicable. At 320 px the navigation appears above the words. Word Shelf search includes matches beyond the first 50 visible words and Load more appends the next batch.
 
 - **`AC-003-30`** Saving a phrase from the web card retains its surface text, phrase identity and chosen Deck. It follows word sync, deletion and review rules. Grades made before a remote ID exists remain local.
 - **`AC-003-31`** Saved form matching uses the source and target pair, the existing server form index and conservative local forms. Show the candidate when the surface differs or several identities match before moving or deleting. Additional meanings and examples are local notes and do not replace the Deck identity, grades or sync queue.
@@ -252,3 +252,9 @@ Closing the originating surface hides its countdown. The durable deadline contin
 ## 20. Open Questions
 
 - Should users be able to bulk export/import `rejectedSyncItems` as JSON/CSV? The Inspector currently copies individual items as JSON.
+
+## Extension workflow update
+
+Word Shelf, Practice and Settings own separate scroll positions. Browsing a Deck does not change the default save Deck. Reading records are available from the shelf.
+
+The shelf groups reading notes, saved sentence links, Deck management and export under Notes & tools. Multi-select mode offers the selected subset only. Cancel selection to practice the filtered results.

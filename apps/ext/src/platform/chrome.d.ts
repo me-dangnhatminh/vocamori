@@ -63,7 +63,9 @@ declare const chrome: {
     };
     sendMessage(message: unknown, callback?: (response: unknown) => void): void;
   };
+  windows: { getCurrent(): Promise<{ id: number }> };
   tabs: {
+    getCurrent(): Promise<ChromeTab | undefined>;
     query(queryInfo: Record<string, unknown>): Promise<ChromeTab[]>;
     query(queryInfo: Record<string, unknown>, callback: (tabs: ChromeTab[]) => void): void;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
@@ -80,7 +82,7 @@ declare const chrome: {
     };
   };
   sidePanel: {
-    open(options: { tabId: number }): Promise<void>;
+    open(options: { tabId: number } | { windowId: number }): Promise<void>;
   };
   action?: {
     openPopup?(): Promise<void>;

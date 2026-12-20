@@ -220,8 +220,10 @@ async function offline(term: ReadingTerm, owner: string | null) {
 export async function handleReading(message: DataRecord, sender: ChromeMessageSender): Promise<DataRecord> {
   if (!sender.id || sender.id !== chrome.runtime.id) throw new Error('Unsupported page');
   const { action } = message;
-  const popup = sender.url === chrome.runtime.getURL('popup.html') && !sender.frameId;
-  if (popup) {
+  const library =
+    (sender.url === chrome.runtime.getURL('popup.html') || sender.url === chrome.runtime.getURL('vocabulary.html')) &&
+    !sender.frameId;
+  if (library) {
     if (typeof action !== 'string' || !['history', 'clear', 'clear-notes', 'enable', 'disable'].includes(action))
       throw invalid();
   } else if (action === 'history' || action === 'clear-notes') throw new Error('Unsupported page');
@@ -231,7 +233,7 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
   const owner = await currentOwner();
   let page = '',
     search = '';
-  if (!popup) {
+  if (!library) {
     if (!sender.tab?.url || !sender.url) throw new Error('Unsupported page');
     const url = new URL(sender.tab.url);
     const source = new URL(sender.url);
@@ -253,7 +255,7 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
     }
     const state: StoredState = (await readLocal<Record<string, StoredState>>([key]))[key] || empty();
     if (action === 'record' && !state.enabled) return { enabled: false };
-    const id = popup ? undefined : await articleId(state, page + search);
+    const id = library ? undefined : await articleId(state, page + search);
     const inArticle = (item: StoredEntry) => item.articleId === id && item.url === page;
     switch (action) {
       case 'enable':
@@ -263,7 +265,7 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
         state.enabled = false;
         break;
       case 'clear':
-        state.items = popup ? [] : state.items.filter((item) => !inArticle(item));
+        state.items = library ? [] : state.items.filter((item) => !inArticle(item));
         break;
       case 'clear-notes':
         state.notes = [];
@@ -285,7 +287,7 @@ export async function handleReading(message: DataRecord, sender: ChromeMessageSe
     if (action !== 'load' && action !== 'history') await writeLocal({ [key]: state });
     if (action === 'record') return { enabled: state.enabled };
     const visible = (entries: StoredEntry[]) =>
-      (popup ? entries : entries.filter(inArticle)).map(({ articleId: _, ...entry }) => entry);
+      (library ? entries : entries.filter(inArticle)).map(({ articleId: _, ...entry }) => entry);
     return {
       enabled: state.enabled,
       ownerId: owner,

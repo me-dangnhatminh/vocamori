@@ -171,18 +171,15 @@ async function main() {
       const lookup = await textContrast('.quick-lookup-form button', '.quick-lookup-form button');
       assert.equal(lookup.background, action.background, theme + ' Popup');
       assert.equal(lookup.foreground, action.foreground);
-      const tabs = await textContrast('.popup-tab:not(.active)', '.popup-tabs');
-      assert.ok(tabs.ratio >= 4.5, `${theme} inactive tabs: ${JSON.stringify(tabs)}`);
+      for (const control of ['#open-vocabulary', '#open-settings']) {
+        const sample = await textContrast(control, control);
+        assert.ok(sample.ratio >= 4.5, theme + ' ' + control);
+      }
       assert.match(
         await evaluate(`getComputedStyle(document.querySelector('footer a')).textDecorationLine`),
         /underline/,
       );
-      await evaluate(`document.querySelector('#tab-controls').hidden = false`);
-      for (const color of ['red', 'purple', 'blue', 'teal', 'amber']) {
-        const selector = `#tab-controls .row-icon.icon-${color}`;
-        const icon = await textContrast(selector, selector);
-        assert.ok(icon.ratio >= 4.5, `${theme} ${width}px ${color} settings glyph: ${JSON.stringify(icon)}`);
-      }
+      assert.equal(await evaluate('document.querySelectorAll("[data-popup-tab]").length'), 0);
     }
     await load(withTheme(sidePanel), 320, 800);
     await evaluate('document.querySelector("#practice-start").hidden = false');
@@ -224,22 +221,18 @@ async function main() {
       await load(popup, width, 800);
       const boxes = await evaluate(`(() => {
       const vi = ${JSON.stringify(language)} === 'vi';
-      document.querySelector('#ui-language-label').textContent = vi ? 'Ngôn ngữ giao diện' : 'Interface language';
       document.querySelector('label[for="source-language"] span').textContent = vi ? 'Đang học' : 'Learning';
       document.querySelector('label[for="language"] span').textContent = vi ? 'Dịch sang' : 'Translate to';
-      document.querySelector('#open-vocabulary span').textContent = vi ? 'Không gian học' : 'Workspace';
+      document.querySelector('#open-vocabulary span').textContent = vi ? 'Kho từ' : 'Word shelf';
       const r = el => { const b = el.getBoundingClientRect(); return { left:b.left, right:b.right, width:b.width, top:b.top, bottom:b.bottom }; };
       return { selects:[...document.querySelectorAll('.language-section select')].map(r), button:r(document.querySelector('#open-vocabulary')), text:r(document.querySelector('#open-vocabulary span')) };
     })()`);
-      assert.equal(boxes.selects.length, 3);
+      assert.equal(boxes.selects.length, 2);
       assert.ok(
         boxes.selects.every((box) => box.width >= 100 && box.left >= 0 && box.right <= width),
         `Language selectors must fit at ${width}px (${language}): ${JSON.stringify(boxes)}`,
       );
-      assert.ok(
-        boxes.selects[0].top < boxes.selects[1].top && boxes.selects[1].top === boxes.selects[2].top,
-        'Learning and target selectors share the second row',
-      );
+      assert.ok(boxes.selects[0].top === boxes.selects[1].top, 'Learning and target selectors share a single row');
       assert.ok(
         boxes.button.left >= 0 &&
           boxes.button.right <= width &&
@@ -256,9 +249,9 @@ async function main() {
     document.querySelector('[data-panel="settings"]').hidden = false;
     document.querySelector('#settings-home-view').hidden = true;
     const view = document.querySelector('#subview-engines');
-    view.hidden = false;
+    view.hidden = false;document.querySelector('#subview-languages').hidden=false;
     view.querySelector('[for="panel-subtitle-secondary-language"]').hidden = false;
-    return [...view.querySelectorAll('option')].map(option => option.label);
+    return [...document.querySelectorAll('.settings-subview:not([hidden]) option')].map(option => option.label);
   })()`);
   for (const language of ['en', 'vi'] as const) {
     const labels = Object.fromEntries(engineOptionLabels.map((label) => [label, translateFixedUi(label, language)]));
@@ -266,7 +259,7 @@ async function main() {
       await document.fonts.ready;
       const labels = ${JSON.stringify(labels)};
       const canvas = document.createElement('canvas').getContext('2d');
-      return [...document.querySelectorAll('#subview-engines select')].flatMap(select => {
+      return [...document.querySelectorAll('.settings-subview:not([hidden]) select')].flatMap(select => {
         const style = getComputedStyle(select);
         canvas.font = style.font;
         // Leave space for the native dropdown indicator after the control's padding.

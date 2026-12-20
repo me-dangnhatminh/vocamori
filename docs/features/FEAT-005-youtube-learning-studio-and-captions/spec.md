@@ -290,3 +290,9 @@ Subtitles can only browse segments exposed by the visible official transcript. W
 ## 20. Open Questions
 
 - Should user-imported transcripts eventually be stored in a Supabase table or storage bucket so learners can access their custom video lessons across multiple browsers?
+
+## Extension workflow update
+
+The player menu separates per-video controls from saved preferences. Advanced views return to quick controls on Escape. Keep replay, sentence capture, Dictation and Shadowing available through the player and lesson. A change to default languages during an exercise takes effect on a subsequent video.
+
+Short players collapse display and speed behind a keyboard-accessible control. Opening appearance hides the previous level. Keep closing punctuation with the caption word without changing lookup text.
