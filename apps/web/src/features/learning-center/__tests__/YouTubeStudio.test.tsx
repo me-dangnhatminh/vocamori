@@ -340,7 +340,7 @@ describe('YouTube Studio', () => {
     expect(deck).toHaveValue('Travel');
     fixture.uiLanguage = 'vi';
     app.rerender(<YouTubeStudio />);
-    expect(within(lookup).getByRole('combobox', { name: 'Lưu vào Deck' })).toBe(deck);
+    expect(within(lookup).getByRole('combobox', { name: 'Lưu vào bộ từ' })).toBe(deck);
     expect(within(lookup).getByRole('button', { name: 'Lưu từ' })).toBe(save);
     expect(within(lookup).getByRole('alert')).toHaveTextContent('Không thể lưu từ.');
     fixture.uiLanguage = 'en';

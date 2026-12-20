@@ -129,10 +129,14 @@ test('notes preserve separate senses and examples even when history is cleared',
   await assert.rejects(call('sense', { ...item, sourceLanguage: 'bogus' }), /Invalid/);
 });
 
-test('reading history respects owner, page restrictions, incognito and popup-only actions', async () => {
+test('reading history respects owner, page restrictions, incognito and library-only actions', async () => {
   const { local, sync, call } = fixture();
   await call('enable');
   await call('record');
+  const panel = { ...popup, url: 'chrome-extension://unit/vocabulary.html', frameId: 0 };
+  assert.equal((await call('history', {}, panel)).items.length, 1);
+  await assert.rejects(call('history', {}, { ...panel, frameId: 1 }), /Unsupported/);
+  await assert.rejects(call('history', {}, { ...panel, url: panel.url + '?route=settings' }), /Unsupported/);
   await assert.rejects(call('history'), /Unsupported/);
   await assert.rejects(call('load', {}, {}), /Unsupported/);
   await assert.rejects(call('load', {}, { id: 'unit' }), /Unsupported/);

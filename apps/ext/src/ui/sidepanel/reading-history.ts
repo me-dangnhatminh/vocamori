@@ -23,6 +23,13 @@ export function mountReadingHistory(root: HTMLDetailsElement, language: () => Ui
     try {
       const state = await requestRuntimeMessage({ type: 'reading-tools', action, expectedOwnerId });
       if (generation !== revision || signal.aborted) return;
+      if (state.private) {
+        content.textContent = text(
+          'Không có lịch sử trong cửa sổ ẩn danh.',
+          'History is unavailable in private windows.',
+        );
+        return;
+      }
       const owner = state.ownerId;
       if (!(typeof owner === 'string' || owner === null) || !Array.isArray(state.items) || !Array.isArray(state.notes))
         throw new Error();

@@ -2833,7 +2833,7 @@ test('Subtitles windows a long track, lets readers detach, search and follow, wi
   const [header, search, list] = drawer.children;
   const follow = header.children.find((node: Element) => node.classList.contains('follow-lines'));
   const active = () => list.children.find((row: Element) => row.children[0].getAttribute('aria-current') === 'true');
-  assert.ok(header.textContent.includes('Subtitles'));
+  assert.ok(header.textContent.includes('Phụ đề'));
   assert.ok(list.children.length < 30);
   assert.equal(active().getAttribute('aria-posinset'), '5001');
   assert.equal(active().getAttribute('aria-setsize'), '10000');

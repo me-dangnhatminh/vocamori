@@ -3260,7 +3260,7 @@ function RecallDeckWorkspaceContent() {
                   <>
                     <h2 className="rd-details-title">{ui('Deck details')}</h2>
                     <div className="rd-side-row">
-                      <span>{ui('Tên Deck')}</span>
+                      <span>{ui('Deck name')}</span>
                       <strong>{deckName}</strong>
                     </div>
                     <div className="rd-side-row">

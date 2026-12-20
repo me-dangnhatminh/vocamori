@@ -47,7 +47,7 @@ Allow learners to use VocaMori anonymously on local browser storage and seamless
 
 - Next.js session endpoint (`POST /api/auth/session`) and Supabase server verifier (`authClient`, `userClient`).
 - Web client session lifecycle (`LearningCenterContext.tsx`, `session.ts`) and landing page auth modal (`apps/web/src/app/page.tsx`).
-- Extension background auth service (`apps/ext/src/features/auth/background.ts`), authenticated API wrapper (`apps/ext/src/features/auth/session.ts`), and Popup sign-in UI (`apps/ext/src/ui/popup/controller.ts`).
+- Extension background auth service (`apps/ext/src/features/auth/background.ts`), authenticated API wrapper (`apps/ext/src/features/auth/session.ts`), and Side Panel sign-in UI (`apps/ext/src/ui/sidepanel/account.ts`).
 - Automatic trigger `auth_user_default_deck` creating the `"My words"` deck upon `auth.users` insertion.
 
 ## 6. Out of Scope
@@ -77,7 +77,7 @@ Allow learners to use VocaMori anonymously on local browser storage and seamless
 ## 10. Main Flows
 
 1. **Sign-In / Sign-Up Flow**:
-   - User submits email and password in Web Auth Modal (`apps/web/src/app/page.tsx`) or Extension Popup (`#auth-form` in `apps/ext/src/ui/popup/controller.ts`).
+   - User submits email and password in Web Auth Modal (`apps/web/src/app/page.tsx`) or Extension Side Panel Settings (`#auth-form` in `apps/ext/src/ui/sidepanel/account.ts`).
    - Client sends `POST /api/auth/session` with `{ action: "sign-in" | "sign-up", email, password }`.
    - `handleSessionRequest` validates input (`BR-AUTH-001`) and calls `authClient().auth.signInWithPassword` or `auth.signUp`.
    - If email confirmation is required (`!result.data.session` on `sign-up`), returns `200 { confirmationRequired: true }`.
@@ -120,7 +120,7 @@ Allow learners to use VocaMori anonymously on local browser storage and seamless
 
 - **`AC-001-07` (`observed`)**: **Given** a linked Extension is unavailable and the Web token has expired, **When** the learner explicitly signs in again on Web and the Extension reconnects, **Then** the newly verified same-account session replaces the older Extension session and old-session sign-out events cannot clear the new one.
 
-- **`AC-001-08` (`observed`)**: **Given** the Web sign-in dialog, **When** a learner navigates with the keyboard, **Then** focus remains within the dialog, Escape closes it when idle, and closing restores focus to the opener. The Extension Popup labels both sign-in fields and exposes keyboard-operable tabs.
+- **`AC-001-08` (`observed`)**: **Given** the Web sign-in dialog, **When** a learner navigates with the keyboard, **Then** focus remains within the dialog, Escape closes it when idle, and closing restores focus to the opener. The Extension Side Panel labels both sign-in fields and exposes keyboard-operable tabs.
 
 - **`AC-001-09` (`observed`)**: **Given** Redis is unconfigured and one IP makes 30 session requests in an instance's 60-second window, **When** the same instance receives another, **Then** it returns HTTP `429` with `Retry-After`; another IP and a new window have independent allowance.
 
@@ -146,11 +146,11 @@ Allow learners to use VocaMori anonymously on local browser storage and seamless
 - `apps/web/src/features/learning-center/LearningCenterContext.tsx`
 - `apps/ext/src/features/auth/background.ts`
 - `apps/ext/src/features/auth/session.ts`
-- `apps/ext/src/ui/popup/controller.ts`
+- `apps/ext/src/ui/sidepanel/account.ts`
 
 ## 18. Test References
 
-- `apps/ext/tests/popup-accessibility.test.ts` checks Popup field labels, tab semantics, roving focus and arrow/Home/End navigation. `apps/ext/tests/modal-focus.test.ts` exercises the shared dialog focus handler; Chromium interaction checks verified Web keyboard opening, initial email focus, password visibility, Escape dismissal, and focus restoration in English and Vietnamese.
+- `apps/ext/tests/popup-accessibility.test.ts` checks Side Panel field labels, tab semantics, roving focus and arrow/Home/End navigation. `apps/ext/tests/modal-focus.test.ts` exercises the shared dialog focus handler; Chromium interaction checks verified Web keyboard opening, initial email focus, password visibility, Escape dismissal, and focus restoration in English and Vietnamese.
 - `apps/ext/tests/learning-center-api.test.ts` (`"auth validates credentials and handles sign-in, sign-up and sign-out"`)
 - `apps/ext/tests/learning-center.test.ts` (`"stored session validation and expiry refresh are deterministic"`, `"auth refresh distinguishes expired tokens from upstream outages"`)
 - [Protected API session verification](../../../apps/web/src/features/auth/__tests__/verification.test.ts) covers definitive rejection and transient or throttled verification at the Decks HTTP route.
@@ -170,3 +170,9 @@ Allow learners to use VocaMori anonymously on local browser storage and seamless
 ## 20. Open Questions
 
 - None.
+
+## Extension workflow update
+
+Account management now lives under Side Panel Settings, including confirmation, local vocabulary import or retention, sign out and sync diagnostics. The Popup can open that workspace in a tab when the panel API fails.
+
+Account fields reserve horizontal space for the keyboard focus indicator in the Side Panel.

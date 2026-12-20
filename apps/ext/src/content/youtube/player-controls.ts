@@ -55,6 +55,8 @@ interface MenuState {
   rate: number;
   pause: boolean;
   hasDraft: boolean;
+  shortcutsEnabled: boolean;
+  preferenceNotice: string;
 }
 
 interface Actions {
@@ -62,6 +64,8 @@ interface Actions {
   state: () => MenuState;
   available: () => boolean;
   toggle: () => void;
+  keys: () => void;
+  recovery: () => void;
   lesson: () => void;
   replay: () => void;
   neighbor: (direction: 1 | -1) => void;
@@ -107,7 +111,47 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
   }
   const advanced = element('details', 'player-advanced');
   const summary = element('summary', '');
-  advanced.append(summary);
+  const scope = element('p', 'player-scope');
+  const defaultsHint = element('p', 'player-scope');
+  const reasonText = element('p', 'player-reason');
+  reasonText.id = 'player-lock';
+  const appearance = element('details', 'player-appearance');
+  const appearanceTitle = element('summary', '');
+  appearance.append(appearanceTitle);
+  advanced.append(summary, scope, reasonText);
+  const keys = button('player-keys', actions.keys);
+  keys.setAttribute('role', 'switch');
+  const recover = button('player-recover', () => {
+    dismiss();
+    actions.recovery();
+  });
+  const quick = element('div', 'player-quick');
+  quick.id = 'player-quick';
+  quick.append(defaultsHint);
+  const adjust = button('player-adjust', () => {
+    setAdjust(adjust.getAttribute('aria-expanded') !== 'true', actions.state().vi);
+  });
+  adjust.setAttribute('aria-controls', quick.id);
+  const adjustTitle = element('span', '');
+  const adjustValue = element('span', 'player-current');
+  adjust.append(adjustTitle, adjustValue);
+  const sourceTitle = element('span', '');
+  const sourceValue = element('span', 'player-current');
+  summary.append(sourceTitle, sourceValue);
+  function adjustLabel(open: boolean, vi: boolean) {
+    return open
+      ? vi
+        ? '‹ Ghi nhớ cho lần sau'
+        : '‹ Saved for future videos'
+      : vi
+        ? 'Hiển thị, tốc độ'
+        : 'Display & speed';
+  }
+  function setAdjust(open: boolean, vi: boolean) {
+    adjust.setAttribute('aria-expanded', String(open));
+    adjustTitle.textContent = adjustLabel(open, vi);
+    menu.scrollTop = 0;
+  }
   function setting<T extends string>(id: string, values: readonly T[], change: (value: T) => void) {
     const label = element('label', 'player-option');
     const text = element('span', '');
@@ -119,7 +163,9 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       return opt;
     });
     label.append(text, select);
-    (id === 'mode' || id === 'preset' ? settings : advanced).append(label);
+    const group =
+      id === 'mode' || id === 'speed' ? quick : id === 'language' || id === 'source' ? advanced : appearance;
+    group.append(label);
     select.addEventListener('change', (event) => {
       const value = values.find((item) => item === select.value);
       if (!event.isTrusted || !value || !actions.available()) return;
@@ -142,6 +188,12 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
         saved.textContent = value;
       }
       label.title = reason;
+      if (disabled) select.setAttribute('aria-describedby', reasonText.id);
+      else select.removeAttribute('aria-describedby');
+      if (id === 'mode') {
+        const multi = entries[values.indexOf('multilingual' as T)];
+        if (multi) multi.disabled = multi.hidden = value !== 'multilingual';
+      }
       if (select.value !== value) select.value = value;
       select.disabled = disabled;
     };
@@ -197,14 +249,16 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     en: string,
     vi: string,
   ) {
-    const row = setting(key, ['on', 'off'] as const, (value) => actions.youtube({ [key]: value === 'on' }));
-    return (s: MenuState) =>
-      row(
-        s.vi ? vi : en,
-        s.youtube[key] ? 'on' : 'off',
-        { on: s.vi ? 'Bật' : 'On', off: s.vi ? 'Tắt' : 'Off' },
-        s.practicing,
-      );
+    const control = button('player-switch', () => actions.youtube({ [key]: !actions.state().youtube[key] }));
+    control.setAttribute('role', 'switch');
+    appearance.append(control);
+    return (s: MenuState) => {
+      control.textContent = s.vi ? vi : en;
+      control.setAttribute('aria-checked', String(s.youtube[key]));
+      control.disabled = s.practicing;
+      if (control.disabled) control.setAttribute('aria-describedby', reasonText.id);
+      else control.removeAttribute('aria-describedby');
+    };
   }
   const toggles = [
     toggle('youtubePause', 'Pause on hover', 'Dừng khi rê chuột'),
@@ -228,9 +282,10 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
   );
   heading.append(name, power);
   shortcuts.append(learn, previousLine, replay, nextLine, save);
-  advanced.append(pause, more);
-  settings.append(advanced);
-  menu.append(heading, shortcuts, settings, status);
+  quick.append(pause);
+  advanced.append(appearance, keys, more);
+  settings.append(adjust, quick, advanced);
+  menu.append(heading, status, recover, shortcuts, settings);
   for (const type of ['click', 'dblclick', 'keydown', 'keyup', 'pointerdown', 'wheel'])
     menu.addEventListener(type, (e) => e.stopPropagation());
   root.append(menu);
@@ -246,7 +301,21 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     menu.setAttribute('aria-label', label);
     power.setAttribute('aria-label', label);
     power.setAttribute('aria-checked', String(s.visible));
-    power.textContent = s.visible ? (vi ? 'Bật' : 'On') : vi ? 'Tắt' : 'Off';
+    power.textContent = vi ? 'Video này' : 'This video';
+    const adjusting = s.visible && adjust.getAttribute('aria-expanded') === 'true';
+    const labelText = adjustLabel(adjusting, vi);
+    if (adjustTitle.textContent !== labelText) adjustTitle.textContent = labelText;
+    adjust.setAttribute('aria-expanded', String(adjusting));
+    if (!s.visible) advanced.open = false;
+    defaultsHint.textContent = vi ? 'Ghi nhớ cho lần sau' : 'Remembered for future videos';
+    scope.textContent = vi
+      ? 'Ngôn ngữ và nguồn chỉ áp dụng cho video này.'
+      : 'Language and source apply to this video only.';
+    appearanceTitle.textContent = vi ? 'Mẫu và hiển thị · Ghi nhớ' : 'Presets & appearance · Saved';
+    keys.textContent = vi ? 'Phím tắt chữ · Phiên này' : 'Letter shortcuts · This session';
+    keys.setAttribute('aria-checked', String(s.shortcutsEnabled));
+    recover.hidden = !s.visible || s.hasCue || s.lesson || advanced.open;
+    recover.textContent = vi ? 'Mở bài học để chọn nguồn' : 'Open lesson for caption options';
     settings.hidden = shortcuts.hidden = !s.visible;
     learn.textContent = s.lesson ? (vi ? 'Đóng bài học' : 'Close lesson') : vi ? 'Học ngay' : 'Start learning';
     replay.title = vi ? 'Nghe lại' : 'Replay';
@@ -264,7 +333,8 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     previousLine.hidden = nextLine.hidden = !s.lesson || s.practicing;
     previousLine.title = vi ? 'Câu trước (A)' : 'Previous line (A)';
     nextLine.title = vi ? 'Câu sau (D)' : 'Next line (D)';
-    summary.textContent = vi ? 'Phụ đề và phát lại' : 'Captions and playback';
+    sourceTitle.textContent = advanced.open ? (vi ? '‹ Quay lại' : '‹ Back') : vi ? 'Nguồn và mẫu' : 'Source & presets';
+    save.textContent = save.title;
     for (const item of [replay, save, previousLine, nextLine]) item.setAttribute('aria-label', item.title);
     replay.disabled = !s.hasCue;
     save.disabled = !s.hasCue || s.saved || s.saving;
@@ -293,13 +363,18 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       s.practicing,
       lock,
     );
-    mode(vi ? 'Hiển thị' : 'Display', s.mode, {
+    const modeNames = {
       original: vi ? 'Bản gốc' : 'Original',
       target: vi ? 'Bản dịch' : 'Translation',
       bilingual: vi ? 'Song ngữ' : 'Bilingual',
       multilingual: vi ? 'Đa ngôn ngữ' : 'Multilingual',
       blur: vi ? 'Làm mờ bản dịch' : 'Blur translation',
-    });
+    };
+    mode(vi ? 'Hiển thị' : 'Display', s.mode, modeNames);
+    adjustValue.textContent = modeNames[s.mode] + ' · ' + s.rate + '×';
+    sourceValue.textContent = pair;
+    const sourceHint = vi ? 'Nguồn, ngôn ngữ và mẫu' : 'Source, languages & presets';
+    summary.title = advanced.open ? '' : sourceHint;
     const y = s.youtube;
     const display = currentFlow(y);
     const defaults = s.mode === 'bilingual' && !s.pause && y.youtubeBuffer && y.youtubeForms && y.youtubePhrases;
@@ -324,6 +399,22 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       s.practicing,
     );
     const disabled = s.practicing || s.mode === 'target';
+    reasonText.hidden = !(disabled || s.hasDraft);
+    reasonText.textContent = [
+      lock ||
+        (s.hasDraft ? (vi ? 'Hoàn tất bản nháp để đổi ngôn ngữ.' : 'Finish your draft to change languages.') : ''),
+      s.mode === 'target'
+        ? vi
+          ? 'Bật dòng gốc để chỉnh màu và cách đọc.'
+          : 'Show the original to change its color and timing.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (s.practicing)
+      reasonText.textContent = vi
+        ? 'Thoát bài tập để đổi nguồn, ngôn ngữ hoặc kiểu hiển thị.'
+        : 'Leave the exercise to change source, language or reading style.';
     flow(vi ? 'Dòng gốc (ước tính)' : 'Original (estimated)', display, flowNames(vi), disabled);
     ink(vi ? 'Màu tô' : 'Highlight color', y.youtubeInk, inkNames(vi), disabled);
     hover(
@@ -341,15 +432,55 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     pause.setAttribute('aria-checked', String(s.pause));
     pause.textContent = vi ? 'Tự dừng sau mỗi câu' : 'Pause after each line';
     more.textContent = vi ? 'Thêm công cụ' : 'More tools';
-    const message = s.visible ? s.sourceStatus : vi ? 'Đã tắt cho video này' : 'Off for this video';
-    status.hidden = s.hasCue && !s.saving && !s.saved && !s.notice && !advanced.open;
+    const message = s.visible
+      ? s.preferenceNotice ||
+        (s.saved && !s.notice
+          ? vi
+            ? 'Câu đã lưu · Xem trong bài học'
+            : 'Saved line · Find it in the lesson'
+          : s.sourceStatus)
+      : vi
+        ? 'Đã tắt cho video này'
+        : 'Off for this video';
+    status.setAttribute('data-routine', String(s.hasCue && !s.notice && !s.preferenceNotice && !s.saved));
+    status.hidden = !message;
     if (status.textContent !== message) status.textContent = message;
   }
   advanced.addEventListener('toggle', () => {
+    if (!advanced.open) appearance.open = false;
+    else adjust.setAttribute('aria-expanded', 'false');
+    menu.scrollTop = 0;
     previous = undefined;
     if (!menu.hidden) refresh();
   });
-  return { menu, advanced, refresh, focus: () => (settings.hidden ? power : learn).focus({ preventScroll: true }) };
+  appearance.addEventListener('toggle', () => {
+    if (advanced.open) menu.scrollTop = 0;
+  });
+  return {
+    menu,
+    reset() {
+      advanced.open = appearance.open = false;
+      setAdjust(false, actions.state().vi);
+    },
+    refresh,
+    back() {
+      if (adjust.getAttribute('aria-expanded') === 'true' && adjust.offsetWidth) {
+        setAdjust(false, actions.state().vi);
+        adjust.focus();
+        return true;
+      }
+      if (!advanced.open) return false;
+      if (appearance.open) {
+        appearance.open = false;
+        appearanceTitle.focus();
+      } else {
+        advanced.open = false;
+        summary.focus();
+      }
+      return true;
+    },
+    focus: () => (settings.hidden ? power : learn).focus({ preventScroll: true }),
+  };
 }
 
 export function createPlayerControls(root: ShadowRoot, actions: Actions) {
@@ -359,7 +490,7 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
   function close(focus = false) {
     if (!popup || popup.menu.hidden) return;
     popup.menu.hidden = true;
-    popup.advanced.open = false;
+    popup.reset();
     events?.abort();
     trigger?.setAttribute('aria-expanded', 'false');
     if (focus) trigger?.focus({ preventScroll: true });
@@ -391,7 +522,7 @@ export function createPlayerControls(root: ShadowRoot, actions: Actions) {
         if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        close(true);
+        if (!popup?.back()) close(true);
       },
       options,
     );

@@ -74,7 +74,7 @@ Ensure user settings (languages, translation engines, subtitle modes, highlight 
 
 Web appearance stays local to the browser under `lingora-theme`. With no explicit choice the Web UI, Popup and Side Panel follow the device. The lesson in the Extension keeps its own `youtubeTheme` preference. Focus mode uses that lesson theme even if the host page has a different appearance. Keep the video scrim, Karaoke inks, feedback, review grades and custom word highlights independent of brand colors.
 
-Manual is the default when `autoTranslateSelection` is false. With automatic lookup enabled, `instantWordSelection` defaults to false for existing users (phrases and passages only). True includes individual words. The Popup writes both flags in one patch.
+Manual is the default when `autoTranslateSelection` is false. With automatic lookup enabled, `instantWordSelection` defaults to false for existing users (phrases and passages only). True includes individual words. Reading & selection in Side Panel Settings writes both flags in one patch.
 
 The existing `activeDeck` preference is also changed by lookup Deck pickers. Web refreshes it on focus and asks the linked Extension to sync it after a successful Web update; Extension changes use the existing owner-scoped preference queue.
 
@@ -142,19 +142,19 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-04` (`observed`)**: **Given** a failed `PATCH /api/preferences` while User A is signed into the Extension, **When** User B signs in afterwards, **Then** User A's queued patch remains in `pendingPreferencesByOwner[userA]` and is not applied to User B's account.
 - **`AC-007-05` (`observed`)**: **Given** a `uiLanguage` preference, **When** it is validated, **Then** `vi` and `en` are accepted and other values are rejected independently of `targetLanguage`.
 
-- **`AC-007-06` (`observed`)**: **Given** the Extension popup at 320 or 368 px, **When** its language controls are displayed, **Then** the interface language occupies its own row and the learning and target language selectors remain readable on the next row.
+- **`AC-007-06` (`observed`)**: **Given** the Extension popup at 320 or 368 px, **When** its language controls are displayed, **Then** the learning and target selectors remain readable. Set the interface language independently in Side Panel Settings.
 - **`AC-007-07` (`observed`)**: **Given** an authenticated user edits a Deck's Recall setup while offline, **When** Web reconnects under the same account, **Then** it retries the owner-scoped change, preserves other Decks' cloud settings, and does not assign the change to another account.
 
 - **`AC-007-08` (`observed`)** Settings groups interface and learning languages, translation providers, and appearance. If an optimistic interface language change fails to sync, the selected language stays on screen and the learner can retry saving it.
 
-- **`AC-007-09`** Given Web Settings or the Extension Popup, when a learner opens a learning or translation language list, only English and Vietnamese are available for a new selection. Changing another preference retains a saved language outside this pair.
+- **`AC-007-09`** Given Web Settings, Side Panel Settings or the Extension Popup, when a learner opens a learning or translation language list, only English and Vietnamese are available for a new selection. Changing another preference retains a saved language outside this pair.
 
 - **`AC-007-10`** Given the Extension Side Panel at 320 px in English or Vietnamese, when the learner opens Engines & Subtitles, the available labels and the current saved subtitle mode fit inside their controls.
 
 - **`AC-007-11`** Given a loaded overview, when Home opens, it offers all-due review if words are due, lesson selection if other words are saved and a video if the vocabulary is empty. While loading or after a failure, lesson selection remains available. [Practice paths](../../../apps/web/src/features/learning-center/PracticePaths.tsx) on Home and Learning include saved sentences, vocabulary and video lessons.
 
 - **`AC-007-12`** A previous automatic phrase setting retains manual single-word lookup until the learner chooses automatic lookup for all text.
-- **`AC-007-13`** The popup can set `readingLevel` (A1 through C2, initially B1) and `detectReadingSource` (initially off). Both use the validated preference patch. The local reading history switch is an account-scoped storage control and never synchronizes.
+- **`AC-007-13`** Side Panel Settings can set `readingLevel` (A1 through C2, initially B1) and `detectReadingSource` (initially off). Both use the validated preference patch. The local reading history switch is an account-scoped storage control and never synchronizes.
 
 - **`AC-007-14`** Given a learner with no saved Web appearance, the first paint and subsequent scheme changes follow the device. An explicit selection survives reload and overrides device changes. In the same theme, primary buttons on Landing, Settings, Review, Studio, Popup and Side Panel and the active Home and Settings tabs share foreground and background colors. Button text, inactive transcript lines, mode descriptions and subtitle labels meet 4.5:1 contrast. The [shared palette](../../../packages/ui/src/styles/tokens.css) supplies focus and hover colors.
 
@@ -218,3 +218,11 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - Legacy unscoped `lingora-recall-settings-v1` remains on the device and is not automatically assigned to an account because its owner cannot be verified; new settings use owner-scoped keys. Without Web Locks the UI warns that changes stay local. For concurrent edits to one Deck across devices, the last update received wins.
 
 ## 20. Open Questions
+
+## Extension workflow update
+
+Side Panel Settings owns interface language, translation defaults, save destination, reading, account, access, highlights and engine controls. Popup language and Deck choices still use the existing preference operations. No new synchronized keys.
+
+Switches stay next to their labels in narrow settings views. The Popup explains automatic language pair saving.
+
+At high zoom keep the destination arrow aligned with the Settings label. Allow additional status text to wrap below the label. Keep the password length requirement visible in its wrapping label while typing.

@@ -109,3 +109,23 @@ test('a previous owner’s late review cannot advance or populate the new sessio
   assert.equal(run.card().pending, false);
   assert.equal(run.card().grading, false);
 });
+
+test('pausing and swapping practice sessions preserves independent mode drafts and accepted grades', async () => {
+  const run = session();
+  const review = run.card().grade('good');
+  assert.equal(run.practice.begin({ deck: 'all', scope: 'auto', limit: 1 }, true), false);
+  run.respond({ ok: true });
+  await review;
+  run.card().onDraft({ dictation: { text: 'unfinished' } });
+  assert.equal(run.practice.begin({ deck: 'all', scope: 'auto', limit: 1 }, true), true);
+  assert.equal(run.card().total, 1);
+  run.card().onDraft({ reverse: { text: 'second' } });
+  run.practice.resume();
+  assert.equal(run.card().index, 1);
+  assert.equal(run.card().drafts.dictation.text, 'unfinished');
+  run.practice.resume();
+  assert.equal(run.card().drafts.reverse.text, 'second');
+  run.switchOwner();
+  assert.equal(run.practice.hasPaused(), false);
+  assert.deepEqual(run.card().drafts, {});
+});

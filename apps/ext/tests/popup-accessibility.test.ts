@@ -9,7 +9,7 @@ import { renderUiMarkup } from './render-ui-markup.ts';
 const __dirname = import.meta.dirname;
 function mountTabsFixture() {
   const output = buildSync({
-    entryPoints: [resolve(__dirname, '../src/ui/popup/tabs.ts')],
+    entryPoints: [resolve(__dirname, '../src/ui/sidepanel/tabs.ts')],
     bundle: true,
     write: false,
     platform: 'node',
@@ -18,12 +18,12 @@ function mountTabsFixture() {
   const module = createModuleShim();
   runInNewContext(output, { module, exports: module.exports });
   const root: Record<string, any> = { activeElement: null };
-  const names = ['controls', 'lookup', 'shelf'];
+  const names = ['vocabulary', 'practice', 'settings'];
   const tabs = names.map((name) => ({
-    dataset: { popupTab: name },
+    dataset: { tab: name },
     attrs: {},
     listeners: {} as Record<string, (...args: any[]) => void>,
-    tabIndex: name === 'controls' ? 0 : -1,
+    tabIndex: name === 'vocabulary' ? 0 : -1,
     classList: { toggle() {} },
     setAttribute(key, value) {
       this.attrs[key] = value;
@@ -38,16 +38,23 @@ function mountTabsFixture() {
       root.activeElement = this;
     },
   }));
-  const views = names.map((name) => ({ dataset: { popupView: name }, hidden: name !== 'controls' }));
+  const views = names.map((name) => ({ dataset: { panel: name }, hidden: name !== 'vocabulary' }));
   const nav = {
     listeners: {} as Record<string, (...args: any[]) => void>,
     addEventListener(key, fn) {
       this.listeners[key] = fn;
     },
   };
-  root.querySelectorAll = (selector) => (selector === '[data-popup-tab]' ? tabs : views);
+  root.querySelectorAll = (selector) => (selector === '.rail-button' ? tabs : views);
   root.querySelector = () => nav;
-  module.exports.mountPopupTabs(root);
+  Object.assign(nav, { setAttribute() {} });
+  module.exports.mountPanelTabs(
+    root,
+    { matches: true, addEventListener() {} },
+    () => {},
+    new AbortController().signal,
+    () => {},
+  );
   const key = (value) => {
     let prevented = false;
     nav.listeners.keydown({
@@ -61,17 +68,40 @@ function mountTabsFixture() {
   return { tabs, views, root, key };
 }
 
-test('popup tab panels and sign-in controls have accessible names', () => {
+test('lookup is the only Popup task and all management destinations have named controls', () => {
   const html = renderUiMarkup('popup.html');
-  for (const name of ['controls', 'lookup', 'shelf']) {
-    assert.match(html, new RegExp(`id="popup-tab-btn-${name}"[^>]*aria-controls="tab-${name}"`));
-    assert.match(html, new RegExp(`id="tab-${name}"[^>]*role="tabpanel"[^>]*aria-labelledby="popup-tab-btn-${name}"`));
-  }
-  assert.match(html, /aria-label="Email"[^>]*id="email"/);
-  assert.match(html, /aria-label="Password"[^>]*id="password"/);
-  assert.match(html, /id="popup-tab-btn-lookup"[^>]*tabindex="0"[^>]*aria-selected="true"/);
-  assert.match(html, /id="tab-controls"[^>]*hidden=""/);
+  const panel = renderUiMarkup('vocabulary.html');
+  assert.doesNotMatch(html, /data-popup-tab|id="auth-form"|id="reading-history"/);
+  assert.match(html, /id="open-settings" aria-label="Settings"/);
+  assert.match(html, /id="open-vocabulary"/);
   assert.match(html, /<label for="quick-lookup-input">Word or phrase to translate<\/label>/);
+  assert.match(panel, /aria-label="Email"[^>]*id="email"/);
+  assert.match(panel, /aria-label="Password"[^>]*id="password"/);
+  assert.match(panel, /id="password-hint">\(min\. 6 chars\)/);
+  assert.match(panel, /aria-describedby="password-hint"[^>]*id="password"/);
+  assert.doesNotMatch(panel, /rail-open-|rail-shortcuts/);
+  assert.equal([...panel.matchAll(/role="tab"/g)].length, 3);
+  for (const destination of ['languages', 'engines', 'reading', 'account', 'access', 'highlights']) {
+    assert.ok(panel.includes('data-open-subview="' + destination + '"'));
+    assert.ok(panel.includes('id="subview-' + destination + '"'));
+  }
+  for (const id of [
+    'reading-history',
+    'selection-mode',
+    'readingLevel',
+    'enabled',
+    'uiLanguage',
+    'detectReadingSource',
+    'savedWordHoverTranslation',
+    'import-local-words',
+    'keep-local-words',
+    'sign-out',
+    'session-form',
+    'practice-selected',
+    'practice-filtered',
+  ]) {
+    assert.ok(panel.includes('id="' + id + '"'), id);
+  }
 });
 
 test('extension language pickers offer English and Vietnamese', () => {
@@ -90,7 +120,7 @@ test('extension language pickers offer English and Vietnamese', () => {
   assert.match(sidePanel, /<label[^>]*for="panel-subtitle-secondary-language"[^>]*hidden=""/);
 });
 
-test('popup tabs support arrow keys, Home and End with roving focus', () => {
+test('side panel tabs support arrow keys, Home and End with roving focus', () => {
   const { tabs, views, root, key } = mountTabsFixture();
   tabs[0].focus();
   assert.equal(key('ArrowRight'), true);
@@ -119,7 +149,7 @@ test('popup lookup renders its selected Deck and save state with the shared cont
   const actions = {
     decks: ['My words', 'Deck A'],
     deck: 'Deck A',
-    deckLabel: 'Lưu vào Deck',
+    deckLabel: 'Lưu vào bộ từ',
     saveLabel: 'Lưu',
     state: 'idle',
     onDeckChange() {},
@@ -135,9 +165,9 @@ test('popup lookup renders its selected Deck and save state with the shared cont
   const idle = renderUiMarkup('popup-lookup-result', { ...lookup, actions });
   assert.match(idle, /class="listen-button".*?Nghe<\/button>/);
   assert.ok(idle.indexOf('ql-save-btn') < idle.indexOf('class="ql-def"'));
-  assert.match(renderUiMarkup('popup.html'), /id="more-saved-words".*?aria-controls="words"/);
+  assert.match(renderUiMarkup('vocabulary.html'), /id="more-words".*?aria-controls="all-words"/);
   assert.match(idle, /<strong lang="vi">nghĩa<\/strong>/);
-  assert.match(idle, /<select[^>]*class="lg-select[^>]*aria-label="Lưu vào Deck"/);
+  assert.match(idle, /<select[^>]*class="lg-select[^>]*aria-label="Lưu vào bộ từ"/);
   assert.match(idle, /<option value="Deck A" selected="">Deck A<\/option>/);
   assert.match(idle, /<button type="button" class="lg-btn[^>]*><span>Lưu<\/span><\/button>/);
 
@@ -156,4 +186,41 @@ test('popup lookup renders its selected Deck and save state with the shared cont
   assert.match(pending, /<select[^>]*disabled=""/);
   assert.match(pending, /<button[^>]*disabled=""[^>]*data-saved="true"/);
   assert.match(pending, /<span>Đã lưu trên thiết bị<\/span>/);
+});
+
+test('Quick Lookup previews the context and keeps meaning edits within the save contract', () => {
+  const editor = {
+    editing: false,
+    meaning: 'ổn định',
+    example: 'A persistent cough.',
+    editLabel: 'Sửa nghĩa và ví dụ',
+    meaningLabel: 'Nghĩa',
+    exampleLabel: 'Câu ví dụ',
+    cancelLabel: 'Hủy',
+    onToggle() {},
+    onInput() {},
+  };
+  const result = {
+    meaning: editor.meaning,
+    engineLabel: 'Dictionary',
+    definitions: [],
+    actions: {
+      state: 'idle',
+      deck: 'Daily',
+      decks: ['Daily'],
+      deckLabel: 'Bộ từ',
+      saveLabel: 'Lưu',
+      onDeckChange() {},
+      onSave() {},
+    },
+  };
+  const preview = renderUiMarkup('popup-lookup-result', { ...result, editor });
+  assert.match(preview, /A persistent cough/);
+  assert.match(preview, /aria-expanded="false">Sửa nghĩa và ví dụ/);
+  const edit = renderUiMarkup('popup-lookup-result', {
+    ...result,
+    editor: { ...editor, editing: true, meaning: 'dai dẳng' },
+  });
+  assert.match(edit, /<textarea[^>]*maxLength="500"[^>]*>dai dẳng/i);
+  assert.match(edit, /<textarea[^>]*maxLength="2000"[^>]*>A persistent cough/i);
 });

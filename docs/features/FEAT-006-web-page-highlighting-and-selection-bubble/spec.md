@@ -100,7 +100,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 4. **Adjust and study**
    - Expand a captured selection inside one visible, unchanged prose block by adjacent word, recognized phrase, sentence or paragraph. Undo restores the preceding span. An editor, hidden text, changed DOM or a block over 16,384 UTF-16 units can disable expansion. The [selection limit](../../product/requirements.md#product-constraints) still applies.
    - For supported contexts the local explanation distinguishes the suggested sense from provider output. The learner can choose the meaning used on a new save. The reading level controls three depths of explanation grouped by A, B and C. Local language detection is off by default and falls back to the configured pair.
-   - The detail card or passage exposes notes and a quick review of up to five recent terms from the same article and language pair. This exercise is independent of scheduled Deck grades. Local history defaults off. Keep up to 50 recent items per account and up to 100 explicitly added notes separately. Store origin plus path and up to 400 context characters. An account-local HMAC over the path, origin and query separates articles without persisting raw query strings. Fragments do not affect the article. Unscoped legacy entries remain available through the Popup. Notes and quiz contents render in a nested closed shadow root. A path or query change closes the reader. A worker notification clears cards, Undo notices and highlights on owner transitions because local storage events are unavailable to content scripts. The Popup provides separate deletion controls. Private tabs cannot use the article history service.
+   - The detail card or passage exposes notes and a quick review of up to five recent terms from the same article and language pair. This exercise is independent of scheduled Deck grades. Local history defaults off. Keep up to 50 recent items per account and up to 100 explicitly added notes separately. Store origin plus path and up to 400 context characters. An account-local HMAC over the path, origin and query separates articles without persisting raw query strings. Fragments do not affect the article. Unscoped legacy entries remain available through Word Shelf. Notes and quiz contents render in a nested closed shadow root. A path or query change closes the reader. A worker notification clears cards, Undo notices and highlights on owner transitions because local storage events are unavailable to content scripts. Word Shelf provides separate deletion controls. Private tabs cannot use the article history service.
 
 ## 11. Alternative Flows
 
@@ -140,7 +140,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - **`AC-006-14`** At 320 px, a reader can drill into a passage term, return by keyboard, pin the card across page scrolls and dismiss it. Placement uses rendered bounds and available space.
 - **`AC-006-15`** From a selected term the learner can extend to either side, a phrase, a sentence or a paragraph and step back. Never include an editor or exceed the existing selection limit.
 - **`AC-006-16`** A brief pointer crossing triggers no lookup. After 300 ms hover prefers a unique local translation and yields to an open reading card. Repeated audio controls stop playback.
-- **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and the Popup can erase them. History and notes are partitioned by account, with no cross-page list in content scripts. Two pages sharing a path and differing in their query have independent lookups, notes and erasure. Changing accounts clears the previous card and hover text.
+- **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and Word Shelf can erase them. History and notes are partitioned by account, with no cross-page list in content scripts. Two pages sharing a path and differing in their query have independent lookups, notes and erasure. Changing accounts clears the previous card and hover text.
 - **`AC-006-18`** The shared word card shows available IPA beside the speaker and an explicit missing state for English words. Page Undo is limited to the origin tab. A reload in that tab recovers the remaining time.
 
 ## 15. Related API/Data Contracts
@@ -156,7 +156,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - `apps/ext/entrypoints/web.content.ts`
 - `apps/ext/src/content/web/index.ts`
-- `apps/ext/src/content/web/expand-selection.ts`, `insight.ts`, `reading-audio.ts`, `learning.ts`, `apps/ext/src/features/translation/learning-worker.ts` and `apps/ext/src/ui/popup/reading-history.ts`
+- `apps/ext/src/content/web/expand-selection.ts`, `insight.ts`, `reading-audio.ts`, `learning.ts`, `apps/ext/src/features/translation/learning-worker.ts` and `apps/ext/src/ui/sidepanel/reading-history.ts`
 - `apps/ext/src/content/web/selection.ts`, `selection-position.ts`, `passage-card.ts`, `card-tools.ts` and `reading.css`
 - `packages/shared/src/linguistics/phrases.ts`
 - `apps/ext/src/content/web/bubble-helpers.ts`
@@ -192,3 +192,7 @@ The speaker can still use text-to-speech for a word without IPA.
 - Local variant matching is limited to registered forms. Cloud form matches depend on the authenticated index. The card asks which record to move or remove for non-exact or ambiguous matches.
 
 ## 20. Open Questions
+
+## Extension workflow update
+
+Open Reading history and notes from Word Shelf. Account-scoped history collection is configured under Settings. Only trusted extension documents may manage the entire collection.

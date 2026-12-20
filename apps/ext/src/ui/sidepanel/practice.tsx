@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import {
+  vocabularyIdentity,
   REVIEW_GRADES,
   REVIEW_GRADE_LABELS,
   translateFixedUi,
@@ -8,8 +9,8 @@ import {
   type SrsRecord,
   type UiLanguage,
 } from '@vocamori/shared';
-import { selectSidePanelPracticeQueue } from '../../features/practice/queue';
-import { PracticeCard, type PracticeMode, type PracticeLookup } from './PracticeCard';
+import { planPractice, type PracticePlan } from '../../features/practice/queue';
+import { PracticeCard, type Drafts, type PracticeMode, type PracticeLookup } from './PracticeCard';
 
 interface PracticeDependencies extends PracticeLookup {
   getWords(): SavedWord[];
@@ -26,6 +27,7 @@ interface PracticeDependencies extends PracticeLookup {
   renderWords(): void;
   onStage(stage: ReactNode, focus?: boolean): void;
   openLibrary(): void;
+  onCurrent?(entry: SavedWord | undefined, plan: PracticePlan, paused: string | undefined, grading: boolean): void;
 }
 
 interface Result {
@@ -110,7 +112,17 @@ export function mountPractice(deps: PracticeDependencies) {
   let results: Result[] = [];
   let started = false;
   let owner: string | null = null;
-  let deck = '';
+  let plan: PracticePlan = { deck: deps.getDeck(), scope: 'auto' };
+  let drafts: Drafts = {};
+  type Snapshot = { plan: PracticePlan; queue: SavedWord[]; results: Result[]; drafts: Drafts; mode: PracticeMode };
+  let paused: Snapshot | undefined;
+  function snapshot(): Snapshot {
+    return { plan, queue, results, drafts, mode };
+  }
+  function inProgress() {
+    return started && results.length < queue.length && owner === deps.getOwner();
+  }
+
   let grading = false;
   let failure = false;
   const listeners = new AbortController();
@@ -118,12 +130,13 @@ export function mountPractice(deps: PracticeDependencies) {
   const chips = document.querySelectorAll<HTMLButtonElement>('[data-practice-mode]');
   const stage = document.getElementById('practice-stage')!;
 
-  function start(focus = false) {
+  function start(focus = false, next: PracticePlan = plan) {
     generation++;
     started = true;
     owner = deps.getOwner();
-    deck = deps.getDeck();
-    queue = selectSidePanelPracticeQueue(deps.getWords(), deck, deps.getKnownWords());
+    plan = next;
+    drafts = {};
+    queue = planPractice(deps.getWords(), deps.getKnownWords(), plan).queue;
     results = [];
     grading = failure = false;
     render(focus);
@@ -146,6 +159,7 @@ export function mountPractice(deps: PracticeDependencies) {
     const ui = (text: string) => translateFixedUi(text, language);
     const index = results.length;
     const entry = queue[index];
+    deps.onCurrent?.(entry, plan, paused?.plan.deck, grading);
     for (const chip of chips) {
       const active = mode === chip.dataset.practiceMode;
       chip.classList.toggle('active', active);
@@ -205,6 +219,7 @@ export function mountPractice(deps: PracticeDependencies) {
         if (!current()) return;
         if (!response.ok) throw new Error('Review unavailable');
         if (response.srs) entry.srs = response.srs;
+        drafts = {};
         results.push({ word: entry.word, grade: value, dueAt: response.srs?.dueAt, pending: !!response.pending });
       } catch {
         if (!current()) return;
@@ -212,6 +227,7 @@ export function mountPractice(deps: PracticeDependencies) {
       }
       grading = false;
       if (!failure) deps.renderWords();
+      reconcile(false);
       render(
         !failure &&
           visible() &&
@@ -223,6 +239,10 @@ export function mountPractice(deps: PracticeDependencies) {
     deps.onStage(
       <PracticeCard
         key={`${version}-${index}`}
+        drafts={drafts}
+        onDraft={(next) => {
+          if (current()) drafts = next;
+        }}
         entry={entry}
         mode={mode}
         index={index}
@@ -244,19 +264,70 @@ export function mountPractice(deps: PracticeDependencies) {
     started = grading = failure = false;
     results = [];
     queue = [];
+    paused = undefined;
+    drafts = {};
+    plan = { deck: deps.getDeck(), scope: 'auto' };
+    deps.onCurrent?.(undefined, plan, undefined, false);
     deps.onStage(null);
   }
+  // Keep the membership snapshot stable through grades. Refresh metadata and
+  // remove deleted identities without manufacturing a review for a skipped card.
+  function reconcile(redraw = true) {
+    if (!started || grading || owner !== deps.getOwner() || deps.getWordLoadState?.() !== 'ready') return;
+    const words = new Map(deps.getWords().map((word) => [vocabularyIdentity(word), word]));
+    function refresh(state: Snapshot) {
+      const n = state.results.length;
+      const remaining = state.queue.slice(n).flatMap((item) => {
+        const latest = words.get(vocabularyIdentity(item));
+        return latest && (!latest.id || !item.id || latest.id === item.id) ? [latest] : [];
+      });
+      const changed =
+        state.queue[n] && (!remaining[0] || vocabularyIdentity(state.queue[n]!) !== vocabularyIdentity(remaining[0]));
+      return { queue: [...state.queue.slice(0, n), ...remaining], changed };
+    }
+    if (paused) {
+      const next = refresh(paused);
+      paused.queue = next.queue;
+      if (next.changed) paused.drafts = {};
+      if (next.queue.length === paused.results.length) paused = undefined;
+    }
+    const next = refresh(snapshot());
+    queue = next.queue;
+    if (next.changed) {
+      generation++;
+      drafts = {};
+      failure = false;
+    }
+    if (redraw) render(!!next.changed && visible());
+  }
   return {
-    inProgress() {
-      return started && results.length < queue.length && deck === deps.getDeck() && owner === deps.getOwner();
+    inProgress,
+    reconcile,
+    busy: () => grading,
+    currentPlan: () => plan,
+    hasPaused: () => !!paused,
+    begin(next: PracticePlan, pause = false) {
+      if (grading || (pause && paused)) return false;
+      if (pause && inProgress()) paused = snapshot();
+      start(true, next);
+      return true;
+    },
+    resume() {
+      if (!paused || grading || owner !== deps.getOwner()) return;
+      const next = paused;
+      paused = inProgress() ? snapshot() : undefined;
+      generation++;
+      ({ plan, queue, results, drafts, mode } = next);
+      failure = false;
+      reconcile(false);
+      render(true);
     },
     activate() {
-      if (!started || !queue.length || owner !== deps.getOwner() || deck !== deps.getDeck()) start();
+      if (!started || owner !== deps.getOwner()) start(false, { deck: deps.getDeck(), scope: 'auto' });
     },
     refreshEmptySession() {
-      if (visible() && (!queue.length || owner !== deps.getOwner() || deck !== deps.getDeck())) start();
+      if (visible() && (!started || !queue.length || owner !== deps.getOwner())) start();
     },
-    invalidate: reset,
     localize() {
       if (started) render();
     },

@@ -124,7 +124,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 
 - **`AC-002-09` (`observed`)** Web translation provider requests share a 12-second budget that covers response-body reads. A disconnected caller stops the fallback chain. After a failed comparison, only untried providers are considered for fallback.
 - **`AC-002-10` (`observed`)** Dictionary lookup returns an empty entry after confirmed upstream misses. If an upstream failure prevented a definitive result, it returns HTTP 503.
-- **`AC-002-11` (`observed`)** Inactive Popup tab labels and the Controls tab glyphs meet the WCAG AA 4.5:1 text contrast threshold in both themes. The dictionary attribution link is underlined.
+- **`AC-002-11` (`observed`)** Popup navigation controls meet the WCAG AA 4.5:1 text contrast threshold in both themes. The dictionary attribution link is underlined.
 - **`AC-002-12`** Given the Popup language controls or the landing caption example, when the learner opens a language list, the selectable options are English and Vietnamese. A saved Popup language outside this pair remains the current value until the learner chooses a replacement.
 - **`AC-002-13`** Given a Popup lookup, the learner can listen and choose a save destination above the definitions. English playback prefers the configured accent when dictionary audio is available. Saved rows use the browser voice for the saved source language without making another lookup.
 
@@ -167,7 +167,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - `apps/ext/tests/popup-accessibility.test.ts`
 - `apps/ext/tests/popup-saved-pronunciation.test.ts`
 
-- [Chromium layout check](../../../scripts/testing/browser/test-audit-layout-browser.ts) verifies the inactive Popup tab contrast and dictionary attribution underline.
+- [Chromium layout check](../../../scripts/testing/browser/test-audit-layout-browser.ts) verifies Popup navigation contrast and dictionary attribution underline.
 - `packages/shared/tests/shared.test.ts` (Tests 2 & 5)
 - `apps/ext/tests/learning-center-api.test.ts` (`"anonymous translation cannot consume the server SiliconFlow key"`, `"authenticated translation can use the server SiliconFlow key"`)
 - `apps/ext/tests/learning-center-api.test.ts` (audio route's 120/121 request boundary and a simulated stalled upstream aborted after six seconds)
@@ -186,3 +186,11 @@ Google definitions depend on provider availability and response format. The pack
 ## 20. Open Questions
 
 - Should `/api/dictionary` cache fetched English senses/pronunciations into `public.senses`, `public.sense_glosses`, and `public.pronunciations` in a future iteration?
+
+## Extension workflow update
+
+Quick Lookup keeps language swap, pronunciation, attribution, Deck selection and saving. Search and settings buttons open the corresponding workspace destination.
+
+Quick Lookup previews the example saved with the word. The learner can correct both fields before saving. The draft survives Deck changes and failed saves and resets on a new lookup. Provider translations are suggestions and may differ from the example sense.
+
+Quick Lookup reflows its form, language selectors and swap action within a zoomed Extension document. The toolbar Popup follows the browser’s own scaling.

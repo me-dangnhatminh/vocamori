@@ -24,7 +24,10 @@ export interface PracticeLookup {
   speak(word: string, result: WordLookup | undefined, sourceLanguage?: string): void;
 }
 
+export type Drafts = Partial<Record<PracticeMode, Answer>>;
 interface CardProps {
+  drafts?: Drafts;
+  onDraft?: (answers: Drafts) => void;
   entry: SavedWord;
   mode: PracticeMode;
   index: number;
@@ -41,6 +44,8 @@ interface CardProps {
 type Answer = { text: string; checked?: boolean; revealed?: boolean };
 
 export function PracticeCard({
+  drafts,
+  onDraft,
   entry,
   mode,
   index,
@@ -55,7 +60,7 @@ export function PracticeCard({
 }: CardProps) {
   const ui = (text: string) => translateFixedUi(text, language);
   const copy = (en: string, vi: string) => (language === 'vi' ? vi : en);
-  const [answers, setAnswers] = useState<Partial<Record<PracticeMode, Answer>>>({});
+  const [answers, setAnswers] = useState<Drafts>(drafts ?? {});
   const [lookupState, setLookupState] = useState<'idle' | 'loading' | 'failed'>('idle');
   const answer = answers[mode] ?? { text: '' };
   const key = services.lookupKey(entry);
@@ -76,7 +81,9 @@ export function PracticeCard({
   const loading = lookupState === 'loading';
 
   function update(patch: Partial<Answer>) {
-    setAnswers((previous) => ({ ...previous, [mode]: { text: '', ...previous[mode], ...patch } }));
+    const next = { ...answers, [mode]: { ...answer, ...patch } };
+    setAnswers(next);
+    onDraft?.(next);
   }
 
   async function loadMeaning() {
@@ -129,8 +136,7 @@ export function PracticeCard({
       const target = event.target;
       if (
         target instanceof HTMLElement &&
-        (target.closest('input,textarea,select,summary,a,[contenteditable]') ||
-          (target !== document.body && !target.closest('#practice-tab')))
+        (target.closest('input,textarea,select,summary,a,[contenteditable]') || !target.closest('#practice-stage'))
       )
         return;
       if (event.code === 'Space' && flash && !ready && !(target instanceof HTMLButtonElement)) {
@@ -266,6 +272,7 @@ export function PracticeCard({
             {!flash && !dictation && listen}
           </div>
           <p className="srs-instruction">{copy('How well did you remember?', 'Bạn nhớ từ này ở mức nào?')}</p>
+          <small className="review-notice">{ui('Ratings update your review schedule.')}</small>
           {failure && (
             <p role="alert">
               {ui('Review unavailable.')} {t(language, 'tryAgain')}

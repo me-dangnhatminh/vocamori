@@ -126,7 +126,7 @@ async function pressKey(tab, key, windowsVirtualKeyCode) {
 function setSearch(tab, selector, value) {
   return tab.evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(selector)});
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+    Object.getOwnPropertyDescriptor(input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
     input.dispatchEvent(new Event('input', {bubbles:true}));
   })()`);
 }
@@ -258,6 +258,9 @@ async function testTwoProfiles(targets, session, credentials, words) {
     await tab.call('Page.navigate', { url: `chrome-extension://${extensionId}/popup.html` });
     await waitFor(() => tab.evaluate('location.protocol==="chrome-extension:" && !!document.body'));
     const switchTo = (value) => tab.evaluate(`chrome.storage.local.set({session:${JSON.stringify(value)}})`);
+    // Prime this profile's localhost connection before simulating offline writes.
+    // A cold Next dev route must not count against the worker's request deadline.
+    await tab.evaluate(`fetch('${webOrigin}/api/words').then(response=>response.status)`);
     await switchTo(account);
     const worker = await cdp(
       (
@@ -437,7 +440,515 @@ async function testTwoProfiles(targets, session, credentials, words) {
   console.log('PASS: deletion wins over a fast offline clock. Only explicit Inspector retry starts a new schedule.');
 }
 
+async function installPlayerFixture(page) {
+  const homeFixture = `<!doctype html><html><head><style>
+    :root{--color-bg-surface:magenta;--color-study-surface:magenta}
+    body{margin:0;background:#222}.preview-card{width:min(320px,100%);height:180px;position:relative}
+    .preview-card video{width:100%;height:100%}.ytp-caption-window-container{position:absolute;bottom:24px;left:0;right:0}
+  </style></head><body><div class="preview-card"><video></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment">Preview card caption must stay native</span></div></div>
+  <div id="editor-fixture" contenteditable="plaintext-only" style="color:white"><span>Editable sentence</span></div>
+  <p id="reader-highlight-fixture">Photosynthesis</p><pre id="code-highlight-fixture">Photosynthesis</pre>
+  <p id="partial-highlight-fixture">anti<em>Photosynthesis</em></p>
+  <p id="bubble-fixture" style="color:white">Exemplary</p></body></html>`;
+  const watchFixture = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+    :root{--color-study-text:magenta;--radius-pill:0px}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#202020;color:#fff;font:14px Arial}
+    ytd-watch-flexy{display:block;width:min(960px,calc(100vw - 32px));margin:24px auto}
+    #movie_player{position:relative;width:100%;height:auto;aspect-ratio:16/9;background:#000;overflow:hidden}
+    #movie_player video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .ytp-caption-window-container{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:white}
+    .ytp-chrome-bottom{position:absolute;left:0;right:0;bottom:0;height:56px;background:#000b;opacity:1}
+    .related-preview{width:240px;height:135px;position:relative;margin-top:18px}
+  </style></head><body>
+  <ytd-watch-flexy hidden video-id="stale123456"></ytd-watch-flexy>
+  <ytd-watch-flexy video-id="abcdefghijk">
+    <div id="movie_player" class="html5-video-player"><video></video>
+      <div class="ytp-caption-window-container"><span class="ytp-caption-segment"></span></div>
+      <div class="ytp-chrome-bottom"></div>
+    </div>
+    <div class="related-preview"><video></video><span class="ytp-caption-segment">Adjacent preview caption must be ignored</span></div>
+  </ytd-watch-flexy>
+  <script>
+    const player = document.querySelector('#movie_player');
+    const cc = document.createElement('button');
+    cc.className = 'ytp-subtitles-button';
+    cc.setAttribute('aria-pressed', 'false');
+    let switches = 0;
+    cc.onclick = () => {
+      cc.setAttribute('aria-pressed', String(++switches % 2 === 1));
+      if (switches === 3) {
+        player.querySelector('video').currentTime = 12;
+        player.querySelector('.ytp-caption-segment').textContent = 'Hello captured subtitle';
+      }
+    };
+    player.append(cc);
+  </script></body></html>`;
+  page.on('Fetch.requestPaused', (event) => {
+    if (event.resourceType === 'Document') {
+      const body = event.request.url.includes('/watch?') ? watchFixture : homeFixture;
+      void page.call('Fetch.fulfillRequest', {
+        requestId: event.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
+        body: Buffer.from(body).toString('base64'),
+      });
+    } else void page.call('Fetch.continueRequest', { requestId: event.requestId });
+  });
+  await page.call('Fetch.enable', { patterns: [{ urlPattern: 'https://www.youtube.com/*', requestStage: 'Request' }] });
+}
+async function checkQuickControls(page) {
+  // A ready player with empty CC must recover before the learner opens the lesson.
+  await page.call('Page.navigate', { url: 'https://www.youtube.com/watch?v=abcdefghijk&case=automatic' });
+  const automaticRoot = 'document.querySelector("#movie_player #vocamori-extension-root")?.shadowRoot';
+  await waitFor(() => page.evaluate(`!!${automaticRoot}`));
+  await page.evaluate(`(() => {
+    const watch=document.querySelector('ytd-watch-flexy[video-id="abcdefghijk"]');
+    const video=watch.querySelector('#movie_player video');
+    const description=document.createElement('ytd-video-description-transcript-section-renderer');
+    description.innerHTML='<div id="primary-button"><button>Show transcript</button></div>';
+    window.opens=0;
+    description.querySelector('button').onclick=()=>{
+      window.opens++;
+      const panel=document.createElement('ytd-engagement-panel-section-list-renderer');
+      panel.setAttribute('visibility','ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+      panel.innerHTML='<button aria-label="Close"></button><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:10</span><span role="text">First automatic line</span></transcript-segment-view-model><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:17</span><span role="text">Second automatic line</span></transcript-segment-view-model>';
+      panel.querySelector('button').onclick=()=>panel.remove();
+      watch.append(panel);
+    };
+    watch.append(description);
+    // Real media metadata is shared across the page and the MV3 isolated world.
+    const audio=new Uint8Array(44+8000*24);
+    const view=new DataView(audio.buffer);
+    for(const [offset,label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])audio.set(new TextEncoder().encode(label),offset);
+    for(const [offset,value] of [[4,audio.length-8],[16,16],[24,8000],[28,8000],[40,audio.length-44]])view.setUint32(offset,value,true);
+    for(const [offset,value] of [[20,1],[22,1],[32,1],[34,8]])view.setUint16(offset,value,true);
+    audio.fill(128,44);
+    video.onloadedmetadata=()=>video.currentTime=12;
+    video.src=URL.createObjectURL(new Blob([audio],{type:'audio/wav'}));
+  })()`);
+  await waitFor(() =>
+    page.evaluate(`${automaticRoot}?.querySelector('.original')?.textContent==='First automatic line'`),
+  );
+  await page.evaluate(`(()=>{
+    const video=document.querySelector('#movie_player video');
+    video.currentTime=18;
+    video.dispatchEvent(new Event('seeked'));
+  })()`);
+  await waitFor(() =>
+    page.evaluate(`${automaticRoot}?.querySelector('.original')?.textContent==='Second automatic line'`),
+  );
+  assert.deepEqual(
+    await page.evaluate(
+      `[window.opens, !!document.querySelector('ytd-engagement-panel-section-list-renderer'),!!document.querySelector('#vocamori-study-panel'),${automaticRoot}.querySelector('.drawer').classList.contains('off')]`,
+    ),
+    [1, false, false, true],
+  );
+  assert.equal(
+    await page.evaluate(`(() => {
+    const line = ${automaticRoot}.querySelector('.original');
+    const words = [...line.querySelectorAll('.word')];
+    return line.dataset.ink==='mint' && words.every(word=>!word.disabled && word.offsetWidth>0)
+      && words.some(word=>{const fill=parseFloat(word.style.getPropertyValue('--read'));return fill>0 && fill<100});
+  })()`),
+    true,
+    'Timed captions show the entire line with a partial Karaoke fill after seeking',
+  );
+  console.log('PASS: Empty CC uses the watch transcript once without opening Learn or leaving a panel open.');
+
+  // Model both current nested controls and the legacy flat bar. Dispatch real
+  // keyboard events so the menu follows the same path as an installed Extension.
+  const trigger = 'document.querySelector("#movie_player .vocamori-control")';
+  const menu = `${automaticRoot}.querySelector('.player-menu')`;
+  const openControls = async () => {
+    await page.evaluate(`${trigger}.focus()`);
+    await pressKey(page, 'Enter', 13);
+    await waitFor(() => page.evaluate(`!!${menu}?.offsetWidth`), 5000, 'VocaMori player menu');
+  };
+  const activateMenuItem = async (selector: string) => {
+    await page.evaluate(`${menu}.querySelector('${selector}').focus()`);
+    await pressKey(page, 'Enter', 13);
+  };
+  await page.evaluate(`(()=>{
+    const bar=document.querySelector('#movie_player .ytp-chrome-bottom');
+    bar.innerHTML='<div class="ytp-right-controls"><div class="ytp-right-controls-left"><button class="ytp-settings-button">Settings</button></div></div>';
+    const group=bar.querySelector('.ytp-right-controls-left');
+    group.style.cssText='display:flex;height:40px;float:right';
+    const cc=document.querySelector('#movie_player .ytp-subtitles-button');
+    cc.textContent='CC';
+    group.prepend(cc);
+  })()`);
+  await waitFor(() => page.evaluate(`!!${trigger}?.offsetWidth && ${automaticRoot}.querySelector('.hud').hidden`));
+  assert.equal(await page.evaluate(`${trigger}.nextElementSibling.classList.contains('ytp-subtitles-button')`), true);
+  await openControls();
+  const dimensions = await page.evaluate(
+    `[document.querySelector('#movie_player').clientHeight,${menu}.scrollHeight,${menu}.clientHeight]`,
+  );
+  assert.ok(dimensions[1] <= dimensions[2] + 1, `Quick controls fit the standard player (${dimensions})`);
+  assert.deepEqual(
+    await page.evaluate(`(()=>{
+    const box=${menu}.getBoundingClientRect();
+    const player=document.querySelector('#movie_player').getBoundingClientRect();
+    const caption=${automaticRoot}.querySelector('.caption').getBoundingClientRect();
+    const bar=document.querySelector('#movie_player .ytp-chrome-bottom').getBoundingClientRect();
+    return [${trigger}.getAttribute('aria-expanded'),${automaticRoot}.activeElement?.classList.contains('player-learn'),
+      box.right<=player.right && box.top>=player.top && box.bottom<=bar.top,box.bottom<=caption.top && Math.abs((caption.left+caption.right-player.left-player.right)/2)<2,${menu}.scrollWidth<=${menu}.clientWidth];
+  })()`),
+    ['true', true, true, true, true],
+  );
+  await pressKey(page, 'Escape', 27);
+  assert.equal(await page.evaluate(`document.activeElement===${trigger} && ${menu}.hidden`), true);
+  await openControls();
+  assert.equal(await page.evaluate(`${menu}.querySelector('.player-source').checkVisibility()`), false);
+  assert.equal(await page.evaluate(`${menu}.querySelectorAll('.player-switch[role=switch]').length`), 5);
+  await activateMenuItem('.player-advanced summary');
+  await activateMenuItem('.player-appearance summary');
+  await pressKey(page, 'Escape', 27);
+  assert.equal(
+    await page.evaluate(
+      `!${menu}.querySelector('.player-appearance').open && ${menu}.querySelector('.player-advanced').open`,
+    ),
+    true,
+  );
+  await waitFor(() => page.evaluate(`${menu}.querySelector('.player-source').checkVisibility()`));
+  await page.evaluate(`${menu}.querySelector('.player-source').focus()`);
+  await pressKey(page, 'End', 35);
+  await waitFor(
+    () =>
+      page.evaluate(
+        `window.opens===1 && ${menu}.querySelector('.player-source').value==='transcript' && ${automaticRoot}.querySelector('.original').textContent==='Second automatic line'`,
+      ),
+    5000,
+    'pin the existing transcript without reopening YouTube’s panel',
+  );
+  await activateMenuItem('.player-more');
+  await waitFor(() =>
+    page.evaluate(
+      `${menu}.hidden && ${automaticRoot}.activeElement?.dataset.control==='tools' && !!${automaticRoot}.querySelector('.hud').offsetWidth`,
+    ),
+  );
+  await pressKey(page, 'Escape', 27);
+  await waitFor(() =>
+    page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
+  );
+  await openControls();
+  await activateMenuItem('.player-power');
+  await waitFor(() =>
+    page.evaluate(
+      `${trigger}.dataset.off==='true' && !${automaticRoot}.querySelector('.caption').offsetWidth && !document.querySelector('#movie_player').classList.contains('vocamori-captions-active')`,
+    ),
+  );
+  await activateMenuItem('.player-power');
+  await waitFor(() =>
+    page.evaluate(`${trigger}.dataset.off==='false' && ${automaticRoot}.querySelector('.caption').offsetWidth>0`),
+  );
+  assert.deepEqual(await page.evaluate(`[window.opens,${menu}.querySelector('.player-source').value]`), [
+    1,
+    'transcript',
+  ]);
+  await activateMenuItem('.player-learn');
+  await waitFor(() =>
+    page.evaluate(
+      `${menu}.hidden && ${automaticRoot}.querySelector('.hud').hidden && !!${automaticRoot}.querySelector('.drawer').offsetWidth
+        && !${automaticRoot}.querySelector('.lesson-stats').offsetWidth && !${automaticRoot}.querySelector('.use-transcript').offsetWidth`,
+    ),
+  );
+  await page.evaluate(`${automaticRoot}.querySelector('.drawer-close').click()`);
+  await waitFor(() =>
+    page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
+  );
+  return { automaticRoot, trigger, menu, openControls, activateMenuItem };
+}
+
+async function checkGuestWorkspace() {
+  const { targets } = await launchChrome();
+  const page = await cdp((await targets()).find((t) => t.type === 'page').webSocketDebuggerUrl);
+  const visit = async (file: string, selector: string) => {
+    await page.call('Page.navigate', { url: `chrome-extension://${extensionId}/${file}.html` });
+    await waitFor(() => page.evaluate(`!!document.querySelector('${selector}')`), 10000, file);
+  };
+  const click = async (selector: string) => page.evaluate(`document.querySelector('${selector}').click()`);
+  const visible = async (selector: string) =>
+    waitFor(() => page.evaluate(`!!document.querySelector('${selector}')?.offsetWidth`), 5000, selector);
+  const resize = (width: number, height: number) =>
+    page.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  // These are Extension documents in tabs. Chrome sizes its toolbar popup independently.
+  const zoom = async (factor: number) => {
+    await page.evaluate(`(async()=>{
+      const {id}=await chrome.tabs.getCurrent();
+      await chrome.tabs.setZoom(id,${factor});
+    })()`);
+    await waitFor(() => page.evaluate(`Math.abs(devicePixelRatio-${factor})<0.01`), 5000, 'tab zoom ' + factor);
+  };
+  await visit('popup', '#quick-lookup-form');
+  await resize(320, 500);
+  assert.equal(await page.evaluate('document.querySelectorAll("[data-popup-tab]").length'), 0);
+  await page.evaluate(`chrome.storage.sync.set({uiLanguage:'en',vocabularyDecks:['A','B'],activeDeck:'A'})`);
+  await page.evaluate(`(async()=>{
+ const send=chrome.runtime.sendMessage.bind(chrome.runtime);
+ chrome.runtime.sendMessage=(msg,...args)=>msg.type==='lookup-word'?queueMicrotask(()=>args[0]({translation:'a'.repeat(500),definitions:[{definition:'meaning'.repeat(70)}]})):send(msg,...args);
+ for(let i=0;i<55;i++)await send({type:'save-word',item:{word:'sample'+i,sourceLanguage:'en',targetLanguage:'vi',translation:'meaning'+i,deck:i%2?'A':'B',context:'sample'+i}});
+ })()`);
+  await setSearch(page, '#quick-lookup-input', 'word');
+  await click('#quick-lookup-form button');
+  await visible('.ql-save-btn');
+  await resize(368, 600);
+  for (const factor of [1.25, 1.5, 2]) {
+    await zoom(factor);
+    assert.ok(
+      await page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),
+      'lookup overflow at ' + factor,
+    );
+  }
+  await zoom(1);
+  await resize(320, 500);
+  await click('.ql-edit');
+  await visible('.ql-editor textarea');
+  await setSearch(page, '.ql-editor textarea', '  ');
+  await click('.ql-save-btn');
+  await waitFor(() => page.evaluate("document.querySelector('#quick-lookup-status').textContent.includes('500')"));
+  await setSearch(page, '.ql-editor textarea', 'a context-specific meaning');
+  await setSearch(page, '.ql-editor label:last-child textarea', 'An edited example.');
+  await click('.ql-save-btn');
+  await waitFor(
+    () => page.evaluate('document.querySelector(".ql-save-btn").textContent.includes("Saved")'),
+    5000,
+    'guest lookup save',
+  );
+  assert.equal(await page.evaluate('document.body.scrollWidth<=innerWidth'), true);
+  assert.equal(
+    await page.evaluate(
+      'document.body.scrollHeight<=document.body.clientHeight+1 || getComputedStyle(document.body).overflowY==="visible"',
+    ),
+    true,
+    'Popup has one scroll owner',
+  );
+  await page.evaluate(
+    `chrome.sidePanel.open=async()=>{throw new Error("Panel unavailable")};window.close=()=>{};document.getElementById('open-settings').click()`,
+  );
+  const target = await waitFor(
+    async () => (await targets()).find((target) => target.url === `chrome-extension://${extensionId}/vocabulary.html`),
+    5000,
+    'the fallback tab',
+  );
+  const fallback = await cdp(target.webSocketDebuggerUrl);
+  await waitFor(
+    () => fallback.evaluate('!!document.querySelector("#settings-home-view")?.offsetWidth'),
+    5000,
+    'fallback Settings',
+  );
+  await fallback.call('Page.close');
+  await visit('vocabulary', '#word-search');
+  await visible('#all-words .word-card');
+  await resize(320, 400);
+  assert.ok(await page.evaluate("document.querySelector('#word-search').getBoundingClientRect().bottom<=innerHeight"));
+  await page.evaluate("document.querySelector('main').scrollTop=520");
+  const beforeTab = await page.evaluate("document.querySelector('main').scrollTop");
+  assert.ok(beforeTab > 0);
+  // Pointer selection retains scroll without moving focus into the tab panel.
+  await page.evaluate(
+    "for(const tab of ['settings','vocab'])document.querySelector('#tab-btn-'+tab).dispatchEvent(new MouseEvent('click',{detail:1}))",
+  );
+  assert.equal(await page.evaluate("document.querySelector('main').scrollTop"), beforeTab);
+  await setSearch(page, '#word-search', 'sample0');
+  await visible('#practice-filtered');
+  await click('#practice-filtered');
+  await visible('#practice-stage .srs-word');
+  assert.equal(await page.evaluate('document.querySelector(".srs-word").textContent'), 'sample0');
+  await page.evaluate('document.querySelector("main").scrollTop=0');
+  assert.ok(await page.evaluate("document.querySelector('.srs-word').getBoundingClientRect().bottom<=innerHeight"));
+  await click('#practice-actions summary');
+  await click('#practice-actions .row-menu-content > button');
+  await visible('#practice-actions form input');
+  assert.equal(
+    await page.evaluate(
+      "document.querySelectorAll('#practice-actions .row-menu-content > button').length > 0 && [...document.querySelectorAll('#practice-actions .row-menu-content > button')].every(el=>!el.offsetWidth)",
+    ),
+    true,
+  );
+  await setSearch(page, '#practice-actions form input', 'Revised in practice');
+  await click('#practice-actions form button[type=submit]');
+  await waitFor(
+    () => page.evaluate("document.querySelector('#all-words .word-translation')?.textContent==='Revised in practice'"),
+    7000,
+    'editing in Practice',
+  );
+  assert.equal(await page.evaluate("document.querySelector('#practice-tab').hidden"), false);
+  await click('[data-practice-mode=dictation]');
+  await setSearch(page, '.inline-form input', 'unfinished');
+  await click('#session-options summary');
+  assert.equal(
+    await page.evaluate(
+      "document.querySelector('#practice-tab').innerText.split('Ratings update your review schedule.').length-1",
+    ),
+    1,
+  );
+  await page.evaluate(
+    `document.querySelector('#practice-picker').value='A'; document.querySelector('#session-form').requestSubmit()`,
+  );
+  await visible('#pause-session');
+  await click('#pause-session');
+  await visible('#resume-session');
+  await click('#resume-session');
+  await waitFor(
+    () => page.evaluate('document.querySelector(".inline-form input")?.value==="unfinished"'),
+    5000,
+    'resume draft',
+  );
+  await click('#tab-btn-vocab');
+  assert.equal(await page.evaluate('document.querySelector("#word-search").value'), 'sample0');
+  await page.evaluate(
+    `const picker=document.querySelector('#deck-select');picker.value='B';picker.dispatchEvent(new Event('change'))`,
+  );
+  assert.equal(await page.evaluate('chrome.storage.sync.get("activeDeck").then(s=>s.activeDeck)'), 'A');
+  await click('#toggle-word-selection');
+  await click('#all-words input[type=checkbox]');
+  assert.equal(await page.evaluate('document.querySelector("#practice-filtered").hidden'), true);
+  await click('#practice-selected');
+  await visible('#change-session');
+  await click('#change-session button[value=cancel]');
+  await waitFor(() => page.evaluate("!document.querySelector('#change-session').open"));
+  assert.equal(await page.evaluate("document.querySelector('#all-words input[type=checkbox]').checked"), true);
+  await click('#toggle-word-selection');
+  await page.evaluate(
+    "document.querySelector('#deck-select').value='all';document.querySelector('#deck-select').dispatchEvent(new Event('change'))",
+  );
+  await setSearch(page, '#word-search', 'a context-specific meaning');
+  await waitFor(
+    () => page.evaluate("document.querySelector('#all-words').innerText.includes('An edited example.')"),
+    5000,
+    'edited meaning and context reach the shelf',
+  );
+  await click('#shelf-tools > summary');
+  await visible('#reading-history summary');
+  await click('#reading-history summary');
+  await visible('#reading-history .btn-secondary');
+  await click('#reading-history .btn-secondary');
+  await waitFor(
+    () => page.evaluate('document.querySelector("#reading-history [aria-pressed=true]")!==null'),
+    5000,
+    'reading consent',
+  );
+  for (const language of ['vi', 'en']) {
+    await page.evaluate(`chrome.storage.sync.set({uiLanguage:'${language}'})`);
+    await waitFor(() => page.evaluate(`document.documentElement.lang==='${language}'`));
+    await resize(400, 760);
+    for (const factor of [1.25, 1.5, 2]) {
+      await zoom(factor);
+      for (const tab of ['vocab', 'practice', 'settings']) {
+        await click('#tab-btn-' + tab);
+        assert.ok(
+          await page.evaluate(
+            `[...document.querySelectorAll('.panel-content,.side-rail,.word-expand,.practice-tools,.menu-row-btn')].every(el=>el.scrollWidth<=el.clientWidth+1)`,
+          ),
+          'panel overflow ' + [factor, tab, language],
+        );
+      }
+    }
+    await zoom(1);
+    for (const [w, h] of [
+      [320, 400],
+      [400, 500],
+      [500, 720],
+      [520, 600],
+      [521, 600],
+      [640, 360],
+      [640, 800],
+    ] as const) {
+      await resize(w, h);
+      for (const tab of ['vocab', 'practice', 'settings']) {
+        await click('#tab-btn-' + tab);
+        const fit = await page.evaluate(
+          `[...document.querySelectorAll('.panel-content,.side-rail')].every(el=>el.scrollWidth<=el.clientWidth+1)`,
+        );
+        assert.ok(fit, `overflow at ${w}x${h} ${tab} ${language}`);
+      }
+      for (const dest of ['account', 'languages', 'reading', 'engines', 'access', 'highlights']) {
+        await click('[data-open-subview=' + dest + ']');
+        assert.ok(
+          await page.evaluate(
+            'document.querySelector("main").scrollWidth<=document.querySelector("main").clientWidth+1',
+          ),
+          dest,
+        );
+        if (dest === 'account') {
+          assert.ok(
+            await page.evaluate(
+              `(() => {const input=document.getElementById('email'), box=input.closest('.subview-card').getBoundingClientRect(), field=input.getBoundingClientRect();return field.left-box.left>=6 && box.right-field.right>=6})()`,
+            ),
+            'Room for the email focus outline',
+          );
+        }
+        if (dest === 'engines') {
+          assert.ok(
+            await page.evaluate(
+              `[...document.querySelectorAll('#subview-engines input[role=switch]')].filter(el=>el.offsetWidth).every(el=>{ const r=el.getBoundingClientRect(),label=el.closest('label').getBoundingClientRect();return r.height>=24 && label.right-r.right<=18 && r.width<=48; })`,
+            ),
+            'YouTube switches align with their labels',
+          );
+        }
+        await click('#subview-' + dest + ' [data-back-settings]');
+      }
+    }
+  }
+  console.log(
+    'PASS: guest lookup, 55 words, filtered practice, pause/resume, independent Deck, local history, EN/VI panel layouts.',
+  );
+  await resize(1280, 800);
+  await installPlayerFixture(page);
+  const { menu, openControls, activateMenuItem, automaticRoot } = await checkQuickControls(page);
+  await page.evaluate("document.querySelector('#movie_player').style.height='321px'");
+  await openControls();
+  await waitFor(
+    () => page.evaluate(`!!${menu}.querySelector('.player-adjust').offsetWidth`),
+    5000,
+    'shallow player controls',
+  );
+  assert.equal(
+    await page.evaluate(
+      `${menu}.scrollHeight<=${menu}.clientHeight+1 && !${menu}.querySelector('.player-mode').offsetWidth`,
+    ),
+    true,
+  );
+  await activateMenuItem('.player-adjust');
+  assert.equal(
+    await page.evaluate(
+      `!!${menu}.querySelector('.player-mode').offsetWidth && !!${menu}.querySelector('.player-speed').offsetWidth`,
+    ),
+    true,
+  );
+  await pressKey(page, 'Escape', 27);
+  assert.equal(
+    await page.evaluate(
+      `${automaticRoot}.activeElement===${menu}.querySelector('.player-adjust') && !${menu}.querySelector('.player-mode').offsetWidth`,
+    ),
+    true,
+  );
+  await pressKey(page, 'Escape', 27);
+  await page.evaluate("document.querySelector('#movie_player').style.height='261px'");
+  const captionTop = () => page.evaluate(`${automaticRoot}.querySelector('.caption').getBoundingClientRect().top`);
+  await page.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+  const beforeMenu = await captionTop();
+  await openControls();
+  assert.equal(await captionTop(), beforeMenu, 'opening the menu must not move captions');
+  assert.ok(
+    await page.evaluate(
+      `${menu}.scrollHeight<=${menu}.clientHeight+1 && ${menu}.scrollWidth<=${menu}.clientWidth+1 && !!${menu}.querySelector('.player-current').textContent`,
+    ),
+    'short player quick controls fit',
+  );
+  await page.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: 2, y: 2, button: 'left', clickCount: 1 });
+  await page.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 2, y: 2, button: 'left', clickCount: 1 });
+  assert.ok(
+    await page.evaluate(
+      `${menu}.hidden && document.querySelector('.vocamori-control').getAttribute('aria-expanded')==='false'`,
+    ),
+    'outside pointer closes the menu',
+  );
+  console.log('PASS: integrated player menu, shortcuts, appearance, source selection, lesson, power and focus.');
+}
 async function main() {
+  if (process.env.TEST_GUEST_WORKSPACE === '1') return checkGuestWorkspace();
+
   if (typeof WebSocket !== 'function')
     throw new Error('The browser smoke test requires a runtime with WebSocket support.');
   const config = localConfig();
@@ -506,9 +1017,33 @@ ${startupLog}`,
   if (process.env.TEST_TWO_PROFILES === '1') return testTwoProfiles(targets, session, credentials, words);
   const page = await cdp((await targets()).find((target) => target.type === 'page').webSocketDebuggerUrl);
   await page.call('Page.enable');
-  await page.call('Page.navigate', { url: `chrome-extension://${extensionId}/popup.html` });
-  await waitFor(() => page.evaluate('location.protocol === "chrome-extension:" && !!document.body'));
-  await page.evaluate(`chrome.storage.local.set({session:${JSON.stringify(session)}})`);
+  await page.call('Page.navigate', { url: `chrome-extension://${extensionId}/vocabulary.html` });
+  await waitFor(() => page.evaluate('!!document.querySelector("#tab-btn-settings")'));
+  await page.evaluate(
+    'document.querySelector("#tab-btn-settings").click();document.querySelector("[data-open-subview=account]").click()',
+  );
+  await waitFor(() => page.evaluate('!!document.querySelector("#email").offsetWidth'), 5000, 'the account form');
+  await setSearch(page, '#email', credentials.email);
+  await setSearch(page, '#password', credentials.password);
+  // Warm the local Next dev route in Chromium before timing the worker's API call.
+  await page.evaluate(
+    `fetch('${webOrigin}/api/auth/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(response=>response.status)`,
+  );
+  await page.evaluate('document.querySelector("#auth-form").requestSubmit()');
+  const loginState = await waitFor(
+    async () => {
+      const state = await page.evaluate(
+        `({match:document.querySelector('#account-email').textContent===${JSON.stringify(credentials.email)},busy:document.querySelector('#sign-up').disabled,status:document.querySelector('#account-status').textContent})`,
+      );
+      return state.match || (!state.busy && state.status) ? state : null;
+    },
+    20000,
+    'signing in from the panel',
+  );
+  if (!loginState.match)
+    console.error(startupLog.split('\n').filter((line) => line.includes('POST /api/auth/session ')));
+  assert.ok(loginState.match, loginState.status);
+  console.log('PASS: Account management signs in from Side Panel Settings.');
   await page.evaluate('chrome.storage.sync.set({enabled:true,sourceLanguage:"en",targetLanguage:"vi"})');
   await page.call('Page.navigate', { url: `${webOrigin}/` });
   await waitFor(() => page.evaluate(`location.origin === ${JSON.stringify(webOrigin)} && !!document.body`));
@@ -529,60 +1064,7 @@ ${startupLog}`,
     'the Studio route after catalog submission',
   );
   console.log('PASS: YouTube catalog validates and opens a submitted video URL.');
-  const homeFixture = `<!doctype html><html><head><style>
-    :root{--color-bg-surface:magenta;--color-study-surface:magenta}
-    body{margin:0;background:#222}.preview-card{width:min(320px,100%);height:180px;position:relative}
-    .preview-card video{width:100%;height:100%}.ytp-caption-window-container{position:absolute;bottom:24px;left:0;right:0}
-  </style></head><body><div class="preview-card"><video></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment">Preview card caption must stay native</span></div></div>
-  <div id="editor-fixture" contenteditable="plaintext-only" style="color:white"><span>Editable sentence</span></div>
-  <p id="reader-highlight-fixture">Photosynthesis</p><pre id="code-highlight-fixture">Photosynthesis</pre>
-  <p id="partial-highlight-fixture">anti<em>Photosynthesis</em></p>
-  <p id="bubble-fixture" style="color:white">Exemplary</p></body></html>`;
-  const watchFixture = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
-    :root{--color-study-text:magenta;--radius-pill:0px}
-    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#202020;color:#fff;font:14px Arial}
-    ytd-watch-flexy{display:block;width:min(960px,calc(100vw - 32px));margin:24px auto}
-    #movie_player{position:relative;width:100%;height:auto;aspect-ratio:16/9;background:#000;overflow:hidden}
-    #movie_player video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-    .ytp-caption-window-container{position:absolute;left:0;right:0;bottom:64px;text-align:center;color:white}
-    .ytp-chrome-bottom{position:absolute;left:0;right:0;bottom:0;height:56px;background:#000b;opacity:1}
-    .related-preview{width:240px;height:135px;position:relative;margin-top:18px}
-  </style></head><body>
-  <ytd-watch-flexy hidden video-id="stale123456"></ytd-watch-flexy>
-  <ytd-watch-flexy video-id="abcdefghijk">
-    <div id="movie_player" class="html5-video-player"><video></video>
-      <div class="ytp-caption-window-container"><span class="ytp-caption-segment"></span></div>
-      <div class="ytp-chrome-bottom"></div>
-    </div>
-    <div class="related-preview"><video></video><span class="ytp-caption-segment">Adjacent preview caption must be ignored</span></div>
-  </ytd-watch-flexy>
-  <script>
-    const player = document.querySelector('#movie_player');
-    const cc = document.createElement('button');
-    cc.className = 'ytp-subtitles-button';
-    cc.setAttribute('aria-pressed', 'false');
-    let switches = 0;
-    cc.onclick = () => {
-      cc.setAttribute('aria-pressed', String(++switches % 2 === 1));
-      if (switches === 3) {
-        player.querySelector('video').currentTime = 12;
-        player.querySelector('.ytp-caption-segment').textContent = 'Hello captured subtitle';
-      }
-    };
-    player.append(cc);
-  </script></body></html>`;
-  page.on('Fetch.requestPaused', (event) => {
-    if (event.resourceType === 'Document') {
-      const body = event.request.url.includes('/watch?') ? watchFixture : homeFixture;
-      void page.call('Fetch.fulfillRequest', {
-        requestId: event.requestId,
-        responseCode: 200,
-        responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
-        body: Buffer.from(body).toString('base64'),
-      });
-    } else void page.call('Fetch.continueRequest', { requestId: event.requestId });
-  });
-  await page.call('Fetch.enable', { patterns: [{ urlPattern: 'https://www.youtube.com/*', requestStage: 'Request' }] });
+  await installPlayerFixture(page);
   const readerWorkerTarget = await waitFor(async () =>
     (await targets()).find(
       (target) => target.type === 'service_worker' && target.url === `chrome-extension://${extensionId}/background.js`,
@@ -682,152 +1164,7 @@ ${startupLog}`,
   await page.call('Emulation.clearDeviceMetricsOverride');
   console.log('PASS: Web bubble resolves light and dark shared tokens inside Shadow DOM on a narrow page.');
 
-  // A ready player with empty CC must recover before the learner opens the lesson.
-  await page.call('Page.navigate', { url: 'https://www.youtube.com/watch?v=abcdefghijk&case=automatic' });
-  const automaticRoot = 'document.querySelector("#movie_player #vocamori-extension-root")?.shadowRoot';
-  await waitFor(() => page.evaluate(`!!${automaticRoot}`));
-  await page.evaluate(`(() => {
-    const watch=document.querySelector('ytd-watch-flexy[video-id="abcdefghijk"]');
-    const video=watch.querySelector('#movie_player video');
-    const description=document.createElement('ytd-video-description-transcript-section-renderer');
-    description.innerHTML='<div id="primary-button"><button>Show transcript</button></div>';
-    window.opens=0;
-    description.querySelector('button').onclick=()=>{
-      window.opens++;
-      const panel=document.createElement('ytd-engagement-panel-section-list-renderer');
-      panel.setAttribute('visibility','ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
-      panel.innerHTML='<button aria-label="Close"></button><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:10</span><span role="text">First automatic line</span></transcript-segment-view-model><transcript-segment-view-model><span class="ytwTranscriptSegmentViewModelTimestamp">0:17</span><span role="text">Second automatic line</span></transcript-segment-view-model>';
-      panel.querySelector('button').onclick=()=>panel.remove();
-      watch.append(panel);
-    };
-    watch.append(description);
-    // Real media metadata is shared across the page and the MV3 isolated world.
-    const audio=new Uint8Array(44+8000*24);
-    const view=new DataView(audio.buffer);
-    for(const [offset,label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])audio.set(new TextEncoder().encode(label),offset);
-    for(const [offset,value] of [[4,audio.length-8],[16,16],[24,8000],[28,8000],[40,audio.length-44]])view.setUint32(offset,value,true);
-    for(const [offset,value] of [[20,1],[22,1],[32,1],[34,8]])view.setUint16(offset,value,true);
-    audio.fill(128,44);
-    video.onloadedmetadata=()=>video.currentTime=12;
-    video.src=URL.createObjectURL(new Blob([audio],{type:'audio/wav'}));
-  })()`);
-  await waitFor(() =>
-    page.evaluate(`${automaticRoot}?.querySelector('.original')?.textContent==='First automatic line'`),
-  );
-  await page.evaluate(`(()=>{
-    const video=document.querySelector('#movie_player video');
-    video.currentTime=18;
-    video.dispatchEvent(new Event('seeked'));
-  })()`);
-  await waitFor(() =>
-    page.evaluate(`${automaticRoot}?.querySelector('.original')?.textContent==='Second automatic line'`),
-  );
-  assert.deepEqual(
-    await page.evaluate(
-      `[window.opens, !!document.querySelector('ytd-engagement-panel-section-list-renderer'),!!document.querySelector('#vocamori-study-panel'),${automaticRoot}.querySelector('.drawer').classList.contains('off')]`,
-    ),
-    [1, false, false, true],
-  );
-  assert.equal(
-    await page.evaluate(`(() => {
-    const line = ${automaticRoot}.querySelector('.original');
-    const words = [...line.querySelectorAll('.word')];
-    return line.dataset.ink==='mint' && words.every(word=>!word.disabled && word.offsetWidth>0)
-      && words.some(word=>{const fill=parseFloat(word.style.getPropertyValue('--read'));return fill>0 && fill<100});
-  })()`),
-    true,
-    'Timed captions show the entire line with a partial Karaoke fill after seeking',
-  );
-  console.log('PASS: Empty CC uses the watch transcript once without opening Learn or leaving a panel open.');
-
-  // Model both current nested controls and the legacy flat bar. Dispatch real
-  // keyboard events so the menu follows the same path as an installed Extension.
-  const trigger = 'document.querySelector("#movie_player .vocamori-control")';
-  const menu = `${automaticRoot}.querySelector('.player-menu')`;
-  const openControls = async () => {
-    await page.evaluate(`${trigger}.focus()`);
-    await pressKey(page, 'Enter', 13);
-    await waitFor(() => page.evaluate(`!!${menu}?.offsetWidth`), 5000, 'VocaMori player menu');
-  };
-  const activateMenuItem = async (selector: string) => {
-    await page.evaluate(`${menu}.querySelector('${selector}').focus()`);
-    await pressKey(page, 'Enter', 13);
-  };
-  await page.evaluate(`(()=>{
-    const bar=document.querySelector('#movie_player .ytp-chrome-bottom');
-    bar.innerHTML='<div class="ytp-right-controls"><div class="ytp-right-controls-left"><button class="ytp-settings-button">Settings</button></div></div>';
-    const group=bar.querySelector('.ytp-right-controls-left');
-    group.style.cssText='display:flex;height:40px;float:right';
-    const cc=document.querySelector('#movie_player .ytp-subtitles-button');
-    cc.textContent='CC';
-    group.prepend(cc);
-  })()`);
-  await waitFor(() => page.evaluate(`!!${trigger}?.offsetWidth && ${automaticRoot}.querySelector('.hud').hidden`));
-  assert.equal(await page.evaluate(`${trigger}.nextElementSibling.classList.contains('ytp-subtitles-button')`), true);
-  await openControls();
-  assert.deepEqual(
-    await page.evaluate(`(()=>{
-    const box=${menu}.getBoundingClientRect();
-    const player=document.querySelector('#movie_player').getBoundingClientRect();
-    const caption=${automaticRoot}.querySelector('.caption').getBoundingClientRect();
-    const bar=document.querySelector('#movie_player .ytp-chrome-bottom').getBoundingClientRect();
-    return [${trigger}.getAttribute('aria-expanded'),${automaticRoot}.activeElement?.classList.contains('player-learn'),
-      box.right<=player.right && box.top>=player.top && box.bottom<=bar.top,box.bottom<=caption.top && Math.abs((caption.left+caption.right-player.left-player.right)/2)<2,${menu}.scrollWidth<=${menu}.clientWidth];
-  })()`),
-    ['true', true, true, true, true],
-  );
-  await pressKey(page, 'Escape', 27);
-  assert.equal(await page.evaluate(`document.activeElement===${trigger} && ${menu}.hidden`), true);
-  await openControls();
-  assert.equal(await page.evaluate(`${menu}.querySelector('.player-source').checkVisibility()`), false);
-  await activateMenuItem('.player-advanced summary');
-  await waitFor(() => page.evaluate(`${menu}.querySelector('.player-source').checkVisibility()`));
-  await page.evaluate(`${menu}.querySelector('.player-source').focus()`);
-  await pressKey(page, 'End', 35);
-  await waitFor(
-    () =>
-      page.evaluate(
-        `window.opens===1 && ${menu}.querySelector('.player-source').value==='transcript' && ${automaticRoot}.querySelector('.original').textContent==='Second automatic line'`,
-      ),
-    5000,
-    'pin the existing transcript without reopening YouTube’s panel',
-  );
-  await activateMenuItem('.player-more');
-  await waitFor(() =>
-    page.evaluate(
-      `${menu}.hidden && ${automaticRoot}.activeElement?.dataset.control==='tools' && !!${automaticRoot}.querySelector('.hud').offsetWidth`,
-    ),
-  );
-  await pressKey(page, 'Escape', 27);
-  await waitFor(() =>
-    page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
-  );
-  await openControls();
-  await activateMenuItem('.player-power');
-  await waitFor(() =>
-    page.evaluate(
-      `${trigger}.dataset.off==='true' && !${automaticRoot}.querySelector('.caption').offsetWidth && !document.querySelector('#movie_player').classList.contains('vocamori-captions-active')`,
-    ),
-  );
-  await activateMenuItem('.player-power');
-  await waitFor(() =>
-    page.evaluate(`${trigger}.dataset.off==='false' && ${automaticRoot}.querySelector('.caption').offsetWidth>0`),
-  );
-  assert.deepEqual(await page.evaluate(`[window.opens,${menu}.querySelector('.player-source').value]`), [
-    1,
-    'transcript',
-  ]);
-  await activateMenuItem('.player-learn');
-  await waitFor(() =>
-    page.evaluate(
-      `${menu}.hidden && ${automaticRoot}.querySelector('.hud').hidden && !!${automaticRoot}.querySelector('.drawer').offsetWidth
-        && !${automaticRoot}.querySelector('.lesson-stats').offsetWidth && !${automaticRoot}.querySelector('.use-transcript').offsetWidth`,
-    ),
-  );
-  await page.evaluate(`${automaticRoot}.querySelector('.drawer-close').click()`);
-  await waitFor(() =>
-    page.evaluate(`document.activeElement===${trigger} && ${automaticRoot}.querySelector('.hud').hidden`),
-  );
+  const { automaticRoot, trigger, menu, openControls, activateMenuItem } = await checkQuickControls(page);
   // A manual CC choice stops automatic capture. With the HUD hidden the player
   // must still offer an explicit, keyboard-accessible route to the transcript.
   const recover = `${automaticRoot}.querySelector('.recover-transcript')`;
@@ -1706,7 +2043,7 @@ ${startupLog}`,
     };
   })()`);
   await popup.evaluate(
-    `document.querySelector('[data-popup-tab="lookup"]').click(); document.querySelector('#quick-lookup-input').value='browserlookup'; document.querySelector('#quick-lookup-form').requestSubmit()`,
+    ` document.querySelector('#quick-lookup-input').value='browserlookup'; document.querySelector('#quick-lookup-form').requestSubmit()`,
   );
   await waitFor(() =>
     popup.evaluate(
@@ -1743,7 +2080,7 @@ ${startupLog}`,
   );
   await popup.evaluate('chrome.storage.sync.set({uiLanguage:"vi"})');
   await waitFor(() =>
-    popup.evaluate('document.querySelector(".ql-deck-select")?.getAttribute("aria-label") === "Lưu vào Deck"'),
+    popup.evaluate('document.querySelector(".ql-deck-select")?.getAttribute("aria-label") === "Lưu vào bộ từ"'),
   );
   await popup.evaluate('document.querySelector(".ql-save-btn").click()');
   await waitFor(() =>
@@ -1767,21 +2104,10 @@ ${startupLog}`,
   );
   const popupSaved = (await words()).find((entry) => entry.word === 'browserlookup');
   assert.equal(popupSaved.context, 'A real example.', 'Popup saves the actual dictionary example as context');
-  await popup.evaluate(
-    `(() => { document.querySelector('[data-popup-tab="shelf"]').click(); const input=document.querySelector('#word-search'); input.value='nghĩa kiểm thử'; input.dispatchEvent(new Event('input',{bubbles:true})); })()`,
-  );
-  await waitFor(() =>
-    popup.evaluate('document.querySelector("#words .word-meaning")?.textContent === "nghĩa kiểm thử"'),
-  );
-  assert.match(
-    await popup.evaluate('document.querySelector("#words").textContent'),
-    /browserlookup/,
-    'Popup search includes the saved translation',
-  );
+  assert.equal(await popup.evaluate('document.querySelectorAll("[data-popup-tab]").length'), 0);
   console.log(
-    'PASS: Popup synchronizes the Deck, localizes controls, retries a failed save by keyboard, and displays the saved lookup.',
+    'PASS: Popup synchronizes the Deck, localizes controls, retries a failed save by keyboard and saves the example.',
   );
-
   await popup.evaluate('chrome.runtime.sendMessage({type:"auth-state"})');
   const offlineWorkerTarget = await waitFor(async () =>
     (await targets()).find(
@@ -1795,7 +2121,7 @@ ${startupLog}`,
       ? Promise.reject(new TypeError('Failed to fetch')) : self.fixtureFetch(url, options);
   })()`);
   try {
-    await popup.evaluate(`document.querySelector('[data-popup-tab="lookup"]').click();
+    await popup.evaluate(`
       document.querySelector('#quick-lookup-input').value='queuedlookup';
       document.querySelector('#quick-lookup-form').requestSubmit()`);
     await waitFor(
@@ -2145,6 +2471,13 @@ ${startupLog}`,
   await waitFor(() => panel.evaluate('document.querySelectorAll("#all-words .word-card").length > 0'));
   assert.equal(await fitsViewport(panel, ['#word-search.lg-input', '.sub-scope-bar']), true);
   await assertFieldThemes(panel, '#word-search');
+  await setSearch(panel, '#word-search', 'nghĩa kiểm thử');
+  await waitFor(() => panel.evaluate('document.querySelector("#all-words")?.textContent.includes("browserlookup")'));
+  assert.equal(
+    await panel.evaluate('document.querySelector("#all-words .word-translation")?.textContent'),
+    'nghĩa kiểm thử',
+  );
+  await setSearch(panel, '#word-search', '');
   const previousHighlight = await panel.evaluate(
     'chrome.storage.sync.get({highlightStyle:"text-color",highlightColor:"#e7853d"})',
   );
@@ -2152,7 +2485,9 @@ ${startupLog}`,
     panel.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
   try {
     await setPanelScheme('light');
-    await panel.evaluate('document.querySelector("#rail-open-highlights").click()');
+    await panel.evaluate(
+      'document.querySelector("#tab-btn-settings").click();document.querySelector("[data-open-subview=highlights]").click()',
+    );
     await panel.evaluate('chrome.storage.sync.set({highlightStyle:"text-color",highlightColor:"#ffffff"})');
     await waitFor(() =>
       panel.evaluate(`(() => {
@@ -2761,7 +3096,7 @@ ${startupLog}`,
   );
   assert.deepEqual(originalFields, { word: editWord, phonetic: '/old/', partOfSpeech: 'noun' });
   await studio.evaluate(
-    `(() => { const labels = [...document.querySelectorAll('.rd-modal label')]; const set = (label, value) => { const input = labels.find(el => el.textContent.trim().startsWith(label)).querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); }; set('Vocab', ${JSON.stringify(editedWord)}); set('Pronunciation', '/new/'); set('Part of speech', 'verb'); document.querySelector('.rd-modal form').requestSubmit(); })()`,
+    `(() => { const labels = [...document.querySelectorAll('.rd-modal label')]; const set = (label, value) => { const input = labels.find(el => el.textContent.trim().startsWith(label)).querySelector('input'); Object.getOwnPropertyDescriptor(input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); }; set('Vocab', ${JSON.stringify(editedWord)}); set('Pronunciation', '/new/'); set('Part of speech', 'verb'); document.querySelector('.rd-modal form').requestSubmit(); })()`,
   );
   await waitFor(() => studio.evaluate('!document.querySelector(".rd-modal")'));
   const edited = (await words()).find((entry) => entry.id === editItem.id);

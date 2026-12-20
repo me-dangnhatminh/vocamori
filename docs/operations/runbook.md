@@ -211,7 +211,7 @@ Edit the SVGs in [UI assets](../../packages/ui/src/assets/). The Web and Extensi
 
 Set the same SemVer version in the root, Web and Extension package manifests and refresh `bun.lock` with `bun install --lockfile-only --ignore-scripts`. Use the `v` prefix only for Git tags. [WXT](../../apps/ext/wxt.config.ts) exposes the Extension package version as `version_name`. Increment the numeric [Chrome update version](https://developer.chrome.com/docs/extensions/reference/manifest/version) for each published build.
 
-For the YouTube feature beta, use `0.3.0-beta.5` with Chrome update number `0.3.0.5`.
+For the extension workflow and player controls beta, use `0.3.0-beta.6` with Chrome update number `0.3.0.6`.
 
 For the 0.1.0 series, use `0.1.0.1` for `0.1.0-beta.1`, reserve `0.1.0.100` for `0.1.0-rc.1` and `0.1.0.200` for stable `0.1.0`. A later patch starts a new series at `0.1.1`. Inspect both fields in the downloaded ZIP before distribution.
 

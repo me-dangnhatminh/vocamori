@@ -33,17 +33,17 @@ test('saved shelf renders word, safe translation and context and searches the me
       };
     },
   };
-  const { renderSavedWordDetails } = load('ui/popup/saved', { document });
+  const { savedWordText } = load('ui/sidepanel/saved', { document });
   const { matchesSavedWordQuery } = load('../../../packages/shared/src/vocabulary/search');
   const entry = { word: 'subtle', translation: 'tinh tế <script>', context: 'A subtle difference.' };
-  const detail = renderSavedWordDetails(entry, 'No example');
-  assert.equal(detail.children[0].textContent, 'subtle');
-  assert.equal(detail.children[1].className, 'word-meaning');
-  assert.equal(detail.children[1].textContent, 'tinh tế <script>');
-  assert.equal(detail.children[2].textContent, 'A subtle difference.');
+  const detail = savedWordText(entry);
+  assert.equal(detail.word.textContent, 'subtle');
+  assert.equal(detail.meaning.className, 'word-context word-translation');
+  assert.equal(detail.meaning.textContent, 'tinh tế <script>');
+  assert.equal(detail.context.textContent, '“A subtle difference.”');
   assert.equal(matchesSavedWordQuery(entry, 'TINH TẾ'), true);
   assert.equal(matchesSavedWordQuery(entry, 'missing'), false);
-  assert.equal(renderSavedWordDetails({ word: 'hello' }, 'No example').children[1].textContent, 'No example');
+  assert.equal(savedWordText({ word: 'hello' }).context, null);
 });
 
 test('pronunciation follows the saved source language and falls back when dictionary audio fails', async () => {

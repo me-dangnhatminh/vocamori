@@ -58,6 +58,17 @@ export function VocabularyMarkup({
             {'Try again'}
           </button>
         </div>
+        <dialog id="change-session" className="confirm-deck-dialog" aria-labelledby="switch-title">
+          <h2 id="switch-title">Change session?</h2>
+          <p>Keep this session paused or end it. Your ratings are saved.</p>
+          <form method="dialog">
+            <button value="cancel">Cancel</button>
+            <button id="pause-session" value="pause">
+              Pause and switch
+            </button>
+            <button value="end">End and switch</button>
+          </form>
+        </dialog>
         <dialog id="rejected-sync-dialog" aria-labelledby="rejected-sync-title">
           <h2 id="rejected-sync-title">{'Sync errors'}</h2>
           <p id="rejected-sync-feedback" role="status" aria-live="polite"></p>
@@ -77,17 +88,68 @@ export function VocabularyMarkup({
           data-panel="vocabulary"
           tabIndex={-1}
         >
-          <header className="masthead">
-            <div className="brand-group">
+          <details id="shelf-tools">
+            <summary>
               <img src="vocamori-logo-horizontal.svg" alt="VocaMori" className="brand" />
+              <span>{'Notes & tools'}</span>
+            </summary>
+            <div className="deck-manage-strip">
+              <div className="deck-actions">
+                {' '}
+                <button type="button" id="export-words-btn" className="text-button" title="Export vocabulary as CSV">
+                  <span data-lucide="download" aria-hidden="true"></span>
+                  <span>{'Export CSV'}</span>
+                </button>{' '}
+                <button id="new-deck" type="button" className="text-button" title="Create new deck">
+                  <span data-lucide="plus" aria-hidden="true"></span>
+                  <span>{'Create new deck'}</span>
+                </button>{' '}
+                <button
+                  id="rename-deck"
+                  type="button"
+                  className="text-button"
+                  aria-label="Rename selected deck"
+                  hidden={true}
+                >
+                  <span data-lucide="pencil" aria-hidden="true"></span>
+                  <span>{'Rename'}</span>
+                </button>{' '}
+                <button
+                  id="delete-deck"
+                  type="button"
+                  className="text-button danger-text"
+                  aria-label="Delete selected deck"
+                  hidden={true}
+                >
+                  <span data-lucide="trash2" aria-hidden="true"></span>
+                  <span>{'Delete'}</span>
+                </button>
+              </div>
+              <form id="deck-form" className="popover-form" hidden={true}>
+                <label htmlFor="deck-name">{'Deck name'}</label>
+                <div className="inline-form">
+                  <input id="deck-name" maxLength={60} placeholder="e.g., IELTS, Tech..." required={true} />
+                  <button type="submit" className="btn-primary">
+                    {'Save'}
+                  </button>{' '}
+                  <button id="cancel-deck" type="button" className="quiet-button">
+                    {'Cancel'}
+                  </button>
+                </div>
+              </form>
             </div>
-            <div className="masthead-actions">
-              <button type="button" id="export-words-btn" className="text-button" title="Export vocabulary as CSV">
-                <span data-lucide="download" aria-hidden="true"></span>
-                <span>{'Export CSV'}</span>
-              </button>{' '}
+            <div className="library-links">
+              <details id="reading-history">
+                <summary>Reading notes & history</summary>
+              </details>
+              <button type="button" className="text-button" id="open-sentences">
+                Saved sentences on Web
+              </button>
+              <button type="button" id="open-lookup" className="text-button">
+                Quick Lookup
+              </button>
             </div>
-          </header>
+          </details>
           <button
             id="practice-start"
             className="practice-start"
@@ -122,46 +184,6 @@ export function VocabularyMarkup({
               </div>
             </div>
           </section>
-          <div className="deck-manage-strip">
-            <div className="deck-actions">
-              <button id="new-deck" type="button" className="text-button" title="Create new deck">
-                <span data-lucide="plus" aria-hidden="true"></span>
-                <span>{'Create new deck'}</span>
-              </button>{' '}
-              <button
-                id="rename-deck"
-                type="button"
-                className="text-button"
-                aria-label="Rename selected deck"
-                hidden={true}
-              >
-                <span data-lucide="pencil" aria-hidden="true"></span>
-                <span>{'Rename'}</span>
-              </button>{' '}
-              <button
-                id="delete-deck"
-                type="button"
-                className="text-button danger-text"
-                aria-label="Delete selected deck"
-                hidden={true}
-              >
-                <span data-lucide="trash2" aria-hidden="true"></span>
-                <span>{'Delete'}</span>
-              </button>
-            </div>
-            <form id="deck-form" className="popover-form" hidden={true}>
-              <label htmlFor="deck-name">{'Deck name'}</label>
-              <div className="inline-form">
-                <input id="deck-name" maxLength={60} placeholder="e.g., IELTS, Tech..." required={true} />
-                <button type="submit" className="btn-primary">
-                  {'Save'}
-                </button>{' '}
-                <button id="cancel-deck" type="button" className="quiet-button">
-                  {'Cancel'}
-                </button>
-              </div>
-            </form>
-          </div>
           <nav className="sub-scope-bar" aria-label={ui('Vocabulary view filter')} data-vocabulary-react>
             {vocabularyScopes.map((scope) => (
               <Button
@@ -248,23 +270,34 @@ export function VocabularyMarkup({
             <div className="list-section-header visually-hidden">
               <h2 id="library-title">{'All saved words'}</h2>
             </div>
-            <div className="search-box" data-vocabulary-react>
-              <Input
-                ref={searchRef}
-                id="word-search"
-                type="search"
-                aria-label={ui('Search saved words')}
-                placeholder={ui('Search saved words')}
-                value={filters.search}
-                leftAddon={<span aria-hidden="true" dangerouslySetInnerHTML={{ __html: lucideIcon('search') }} />}
-                onChange={(event) => onSearch?.(event.currentTarget.value)}
-              />
+            <div className="shelf-search">
+              <div className="search-box" data-vocabulary-react>
+                <Input
+                  ref={searchRef}
+                  id="word-search"
+                  type="search"
+                  aria-label={ui('Search saved words')}
+                  placeholder={ui('Search saved words')}
+                  value={filters.search}
+                  leftAddon={<span aria-hidden="true" dangerouslySetInnerHTML={{ __html: lucideIcon('search') }} />}
+                  onChange={(event) => onSearch?.(event.currentTarget.value)}
+                />
+              </div>
+              <button type="button" id="toggle-word-selection" className="text-button" aria-pressed="false">
+                {'Select multiple'}
+              </button>
             </div>
-            <button type="button" id="toggle-word-selection" className="text-button" aria-pressed="false">
-              {'Select multiple'}
+            <button type="button" className="text-button" id="practice-filtered" hidden>
+              Practice results
+            </button>
+            <button type="button" className="text-button" id="clear-search" hidden>
+              Clear search
             </button>
             <div id="batch-action-bar" className="batch-action-bar" hidden={true}>
               <span id="batch-selection-count" role="status"></span>
+              <button id="practice-selected" type="button" className="text-button">
+                Practice selected
+              </button>
               <select id="batch-target-deck" aria-label="Move to deck"></select>
               <button type="button" id="batch-move">
                 <span data-lucide="folderInput" aria-hidden="true"></span>
@@ -276,7 +309,7 @@ export function VocabularyMarkup({
               </button>
             </div>
             <ul id="all-words" className="word-list"></ul>
-            <button type="button" id="more-words" className="text-button" hidden={true}>
+            <button type="button" id="more-words" aria-controls="all-words" className="text-button" hidden={true}>
               {'Load more words'}
             </button>
             <div
@@ -306,29 +339,91 @@ export function VocabularyMarkup({
           tabIndex={-1}
           hidden={true}
         >
-          <header className="masthead">
-            <div>
-              <h1 className="panel-heading">{'Practice'}</h1>
-              <small id="practice-deck" className="muted">
-                {'All decks'}
-              </small>
+          <div className="practice-tools">
+            <details className="session-options" id="session-options">
+              <summary>
+                <span>{'Deck & session'}</span>
+                <small id="practice-deck">{'All decks'}</small>
+              </summary>
+              <form id="session-form">
+                <label>
+                  Practice Deck
+                  <select id="practice-picker" />
+                </label>
+                <label>
+                  Practice scope
+                  <select id="practice-scope">
+                    <option value="auto">Due and new first</option>
+                    <option value="due">Due Only</option>
+                    <option value="extra">Extra practice</option>
+                  </select>
+                </label>
+                <label>
+                  Session size
+                  <select id="session-size">
+                    <option value="">All eligible cards</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                    <option value="custom">Custom size</option>
+                  </select>
+                </label>
+                <input
+                  hidden
+                  disabled
+                  id="session-limit"
+                  type="number"
+                  aria-label="Session size"
+                  min="1"
+                  max="500"
+                  required
+                  defaultValue={10}
+                />
+                <p id="session-preview" role="status" />
+                <button className="btn-primary" id="session-start" type="submit">
+                  Start session
+                </button>
+              </form>
+            </details>
+            <div className="practice-meta">
+              <span id="practice-due-pill">{'0 due'}</span>
+              <div id="practice-actions" className="practice-actions" />
             </div>
-            <span className="plan-pill" id="practice-due-pill">
-              {'0 due'}
-            </span>
-          </header>
+          </div>
+          <button type="button" className="text-button" id="resume-session" hidden>
+            Resume paused session
+          </button>
+          <p id="practice-notice" className="muted" role="status" />
           <div className="practice-mode-bar" role="group" aria-label="Practice modes">
             <button type="button" className="mode-chip active" data-practice-mode="flashcard" aria-pressed="true">
               {'Flashcard'}
             </button>{' '}
-            <button type="button" className="mode-chip" data-practice-mode="cloze" aria-pressed="false">
-              {'Fill in the word'}
+            <button
+              type="button"
+              className="mode-chip"
+              data-practice-mode="cloze"
+              title="Fill in the word"
+              aria-pressed="false"
+            >
+              {'Fill in'}
             </button>{' '}
-            <button type="button" className="mode-chip" data-practice-mode="dictation" aria-pressed="false">
-              {'Audio Dictation'}
+            <button
+              type="button"
+              className="mode-chip"
+              data-practice-mode="dictation"
+              title="Audio Dictation"
+              aria-pressed="false"
+            >
+              {'Dictation'}
             </button>{' '}
-            <button type="button" className="mode-chip" data-practice-mode="reverse" aria-pressed="false">
-              {'Reverse Recall'}
+            <button
+              type="button"
+              className="mode-chip"
+              data-practice-mode="reverse"
+              title="Reverse Recall"
+              aria-pressed="false"
+            >
+              {'Reverse'}
             </button>
           </div>
           <div id="practice-stage" className="practice-stage" data-vocabulary-react>
@@ -345,29 +440,45 @@ export function VocabularyMarkup({
           hidden={true}
         >
           <section className="settings-page" aria-labelledby="settings-title">
+            <p id="settings-feedback" role="status" hidden></p>
             <div id="settings-home-view">
               <header className="masthead settings-masthead">
                 <h1 id="settings-title">{'Settings'}</h1>
               </header>
               <div className="menu-group">
-                <div className="menu-row" id="account-menu-row">
-                  <span className="menu-icon icon-slate" aria-hidden="true">
+                <button type="button" className="menu-row menu-row-btn" data-open-subview="account">
+                  <span className="menu-icon icon-teal" aria-hidden="true">
                     <span data-lucide="user"></span>
-                  </span>{' '}
-                  <span className="menu-label">{'Sync status'}</span>{' '}
-                  <button type="button" id="sync-signin" className="menu-value-link">
-                    <span id="sync-status-label">{'Local only'}</span>{' '}
+                  </span>
+                  <span className="menu-label">Account & sync</span>
+                  <span className="menu-value">
+                    <span id="sync-status-label">Local only</span>
                     <span data-lucide="chevronRight" aria-hidden="true"></span>
-                  </button>
-                </div>
-              </div>
-              <p className="menu-section-caption">{'Translation & YouTube Subtitles'}</p>
-              <div className="menu-group">
+                  </span>
+                </button>
+                <button type="button" className="menu-row menu-row-btn" data-open-subview="languages">
+                  <span className="menu-icon icon-teal" aria-hidden="true">
+                    <span data-lucide="languages"></span>
+                  </span>
+                  <span className="menu-label">Language & translation</span>
+                  <span className="menu-value">
+                    <span data-lucide="chevronRight" aria-hidden="true"></span>
+                  </span>
+                </button>
+                <button type="button" className="menu-row menu-row-btn" data-open-subview="reading">
+                  <span className="menu-icon icon-teal" aria-hidden="true">
+                    <span data-lucide="bookOpen"></span>
+                  </span>
+                  <span className="menu-label">Reading & selection</span>
+                  <span className="menu-value">
+                    <span data-lucide="chevronRight" aria-hidden="true"></span>
+                  </span>
+                </button>
                 <button type="button" className="menu-row menu-row-btn" data-open-subview="engines">
                   <span className="menu-icon icon-teal" aria-hidden="true">
                     <span data-lucide="bot"></span>
                   </span>{' '}
-                  <span className="menu-label">{'Engines & Subtitles'}</span>{' '}
+                  <span className="menu-label">{'YouTube settings'}</span>{' '}
                   <span className="menu-value">
                     <span id="menu-engine-summary">{'Google'}</span>{' '}
                     <span data-lucide="chevronRight" aria-hidden="true"></span>
@@ -395,6 +506,156 @@ export function VocabularyMarkup({
                 </button>
               </div>
             </div>
+            <section className="settings-subview" id="subview-account" hidden aria-labelledby="account-title">
+              <header className="subview-header">
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">
+                  <span data-lucide="chevronLeft" aria-hidden="true" />
+                </button>
+                <h2 id="account-title">Account & sync</h2>
+              </header>
+              <div className="subview-card">
+                <div className="details-body">
+                  <div id="signed-out">
+                    <p>{'Sign in to keep your words and preferences synced across devices.'}</p>
+                    <form id="auth-form">
+                      <label className="auth-field">
+                        {'Email'}
+                        <input aria-label="Email" id="email" type="email" autoComplete="email" required={true} />
+                      </label>
+                      <label className="auth-field">
+                        <span>
+                          {'Password'} <span id="password-hint">{'(min. 6 chars)'}</span>
+                        </span>
+                        <input
+                          aria-label="Password"
+                          aria-describedby="password-hint"
+                          id="password"
+                          type="password"
+                          autoComplete="current-password"
+                          minLength={6}
+                          required={true}
+                        />
+                      </label>
+                      <div className="auth-actions">
+                        <button type="submit" className="btn-primary">
+                          {'Sign in'}
+                        </button>{' '}
+                        <button type="button" id="sign-up" className="btn-secondary">
+                          {'Create account'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                  <div id="signed-in" hidden={true}>
+                    <span id="account-email"></span>{' '}
+                    <button type="button" id="sign-out" className="btn-secondary">
+                      {'Sign out'}
+                    </button>
+                    <div id="local-words-choice" hidden={true}>
+                      <p id="local-words-message"></p>
+                      <button type="button" id="import-local-words" className="btn-primary">
+                        {'Import into account'}
+                      </button>{' '}
+                      <button type="button" id="keep-local-words" className="btn-secondary">
+                        {'Keep locally'}
+                      </button>
+                    </div>
+                  </div>
+                  <p id="account-status" role="status" aria-live="polite"></p>
+                </div>
+                <button type="button" className="text-button" id="account-errors" hidden>
+                  Sync errors
+                </button>
+              </div>
+            </section>
+            <section className="settings-subview" id="subview-languages" hidden aria-labelledby="languages-title">
+              <header className="subview-header">
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">
+                  <span data-lucide="chevronLeft" aria-hidden="true" />
+                </button>
+                <h2 id="languages-title">Language & translation</h2>
+              </header>
+              <div className="subview-card">
+                <label className="subview-row">
+                  <strong>Interface language</strong>
+                  <select id="uiLanguage" className="subview-select" data-setting="uiLanguage">
+                    <option value="en">English</option>
+                    <option value="vi">Vietnamese</option>
+                  </select>
+                </label>
+                <label className="subview-row">
+                  <strong>Learning</strong>
+                  <select id="sourceLanguage" className="subview-select" data-setting="sourceLanguage">
+                    <option value="en">English</option>
+                    <option value="vi">Vietnamese</option>
+                  </select>
+                </label>
+                <label className="subview-row">
+                  <strong>Translate to</strong>
+                  <select id="targetLanguage" className="subview-select" data-setting="targetLanguage">
+                    <option value="en">English</option>
+                    <option value="vi">Vietnamese</option>
+                  </select>
+                </label>
+                <label className="subview-row" htmlFor="panel-translation-engine">
+                  <span className="subview-row-left">
+                    <strong>{'Web & Lookup Engine'}</strong>
+                  </span>
+                  <select id="panel-translation-engine" className="subview-select">
+                    {engineOptions}
+                  </select>
+                </label>{' '}
+                <label className="subview-row">
+                  <strong>Default save Deck</strong>
+                  <select className="subview-select" id="save-destination" />
+                </label>
+              </div>
+            </section>
+            <section className="settings-subview" id="subview-reading" hidden aria-labelledby="reading-title">
+              <header className="subview-header">
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">
+                  <span data-lucide="chevronLeft" aria-hidden="true" />
+                </button>
+                <h2 id="reading-title">Reading & selection</h2>
+              </header>
+              <div className="subview-card">
+                <label className="subview-row">
+                  <strong>Translate selections</strong>
+                  <select id="selection-mode" className="subview-select" data-setting="selection-mode">
+                    <option value="manual">Manual</option>
+                    <option value="smart">Auto · phrases</option>
+                    <option value="instant">Auto · all text</option>
+                  </select>
+                </label>
+                <small>Press Alt + Shift + T</small>
+                <label className="subview-row">
+                  <strong>Hover translations</strong>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    id="savedWordHoverTranslation"
+                    data-setting="savedWordHoverTranslation"
+                  />
+                </label>
+                <label className="subview-row">
+                  <strong>Detect reading language</strong>
+                  <input type="checkbox" role="switch" id="detectReadingSource" data-setting="detectReadingSource" />
+                </label>
+                <label className="subview-row">
+                  <strong>Explanation level</strong>
+                  <select id="readingLevel" className="subview-select" data-setting="readingLevel">
+                    {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((level) => (
+                      <option key={level} value={level}>
+                        {level}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="text-button" type="button" id="open-reading">
+                  Reading notes & history
+                </button>
+              </div>
+            </section>
             <section
               id="subview-engines"
               className="settings-subview"
@@ -405,20 +666,14 @@ export function VocabularyMarkup({
                 <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">
                   <span data-lucide="chevronLeft" aria-hidden="true"></span>
                 </button>
-                <h2 id="engines-subview-title">{'Engines & Subtitles'}</h2>
+                <h2 id="engines-subview-title">{'YouTube settings'}</h2>
               </header>
-              <p className="subview-desc">
-                {'Configure translation engines, YouTube playback speed (0.5x–1.5x), and subtitle display.'}
-              </p>
+              <p className="subview-desc">{'Defaults for future videos. You can also adjust these in the player.'}</p>
               <div className="subview-card">
-                <label className="subview-row" htmlFor="panel-translation-engine">
-                  <span className="subview-row-left">
-                    <strong>{'Web & Lookup Engine'}</strong>
-                  </span>
-                  <select id="panel-translation-engine" className="subview-select">
-                    {engineOptions}
-                  </select>
-                </label>{' '}
+                <label className="subview-row">
+                  <strong>Enable VocaMori on YouTube</strong>
+                  <input type="checkbox" role="switch" id="enabled" data-setting="enabled" />
+                </label>
                 <label className="subview-row" htmlFor="panel-caption-engine">
                   <span className="subview-row-left">
                     <strong>{'YouTube Caption Engine'}</strong>
@@ -464,6 +719,90 @@ export function VocabularyMarkup({
                       </option>
                     ))}
                   </select>
+                </label>
+                <label className="subview-row">
+                  <strong>Pause after each line</strong>
+                  <input type="checkbox" role="switch" id="autoPauseSubtitle" data-setting="autoPauseSubtitle" />
+                </label>
+                <label className="subview-row">
+                  <strong>Lesson theme</strong>
+                  <select id="youtubeTheme" className="subview-select" data-setting="youtubeTheme">
+                    <option value="auto">Automatic</option>
+                    <option value="light">Light theme</option>
+                    <option value="dark">Dark theme</option>
+                  </select>
+                </label>
+                <label className="subview-row">
+                  <strong>Caption size</strong>
+                  <select id="subtitleFontSize" className="subview-select" data-setting="subtitleFontSize">
+                    <option value="sm">Small</option>
+                    <option value="md">Medium</option>
+                    <option value="lg">Large</option>
+                  </select>
+                </label>
+                <label className="subview-row">
+                  <strong>Quick lookup</strong>
+                  <select id="youtubeHover" className="subview-select" data-setting="youtubeHover">
+                    <option value="off">Click only</option>
+                    <option value="saved">Saved words</option>
+                    <option value="all">All words</option>
+                  </select>
+                </label>
+                <label className="subview-row">
+                  <strong>Pause on hover</strong>
+                  <input type="checkbox" role="switch" id="youtubePause" data-setting="youtubePause" />
+                </label>
+                <label className="subview-row">
+                  <strong>Mark saved words</strong>
+                  <input type="checkbox" role="switch" id="youtubeHighlights" data-setting="youtubeHighlights" />
+                </label>
+                <label className="subview-row">
+                  <strong>Include word forms</strong>
+                  <input type="checkbox" role="switch" id="youtubeForms" data-setting="youtubeForms" />
+                </label>
+                <label className="subview-row">
+                  <strong>Include phrases</strong>
+                  <input type="checkbox" role="switch" id="youtubePhrases" data-setting="youtubePhrases" />
+                </label>
+                <label className="subview-row">
+                  <strong>Translate ahead</strong>
+                  <input type="checkbox" role="switch" id="youtubeBuffer" data-setting="youtubeBuffer" />
+                </label>
+                <label className="subview-row">
+                  <strong>Dictation word boxes</strong>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    id="youtubeDictationBoxes"
+                    data-setting="youtubeDictationBoxes"
+                  />
+                </label>
+                <label className="subview-row">
+                  <strong>Strict dictation</strong>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    id="youtubeDictationStrict"
+                    data-setting="youtubeDictationStrict"
+                  />
+                </label>
+                <label className="subview-row">
+                  <strong>Dictation sounds</strong>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    id="youtubeDictationSound"
+                    data-setting="youtubeDictationSound"
+                  />
+                </label>
+                <label className="subview-row">
+                  <strong>Show dictation translation</strong>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    id="youtubeDictationTranslation"
+                    data-setting="youtubeDictationTranslation"
+                  />
                 </label>
               </div>
             </section>
@@ -654,26 +993,6 @@ export function VocabularyMarkup({
           >
             <span data-lucide="settings" aria-hidden="true"></span>
             <span className="rail-label">{'Settings'}</span>
-          </button>
-        </div>
-        <div className="rail-shortcuts" aria-label="Quick shortcuts">
-          <button
-            type="button"
-            className="rail-shortcut-btn"
-            id="rail-open-highlights"
-            title="Word highlight styles"
-            aria-label="Word highlight styles"
-          >
-            <span data-lucide="highlighter" aria-hidden="true"></span>
-          </button>{' '}
-          <button
-            type="button"
-            className="rail-shortcut-btn"
-            id="rail-open-access"
-            title="Website access rules"
-            aria-label="Website access rules"
-          >
-            <span data-lucide="globe" aria-hidden="true"></span>
           </button>
         </div>
       </aside>
