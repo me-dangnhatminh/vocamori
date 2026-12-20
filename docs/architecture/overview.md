@@ -227,9 +227,9 @@ sequenceDiagram
    - Injects `__VOCAMORI_API_ORIGIN__` (`process.env.EXTENSION_API_ORIGIN`, `https://${process.env.VERCEL_URL}`, or `http://localhost:3000`) via Vite `define` and into `manifest.json` `host_permissions` (`apps/ext/wxt.config.ts`).
 2. **Extension Packaging (`bun run package:ext`)**:
    - Delegates to the `package` script in `apps/ext`, which runs its WXT `build` script before `bun scripts/package-extension.ts`.
-   - Validates `apps/ext/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `artifacts/vocamori-extension.zip`.
+   - Validates `apps/ext/.output/chrome-mv3/manifest.json`, required runtime assets, the offline IPA checksum, API origin consistency and absence of nested archives, credentials and source maps, then writes `artifacts/vocamori-extension.zip`.
 3. **Web Prebuild & Vercel Deployment (`bun run build:web`)**:
    - `apps/web/package.json` defines `"prebuild": "bun scripts/package-web-extension.ts"`.
-   - The [origin selector](../../apps/web/scripts/extension-origin.ts) isolates Preview ZIPs from Production. See the [branch mapping](../operations/runbook.md#4-packaging--production-deployment-vercel--supabase). The Web `prebuild` writes `artifacts/vocamori-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/vocamori-extension.zip`.
+   - The [origin selector](../../scripts/extension-origin.ts) isolates Preview ZIPs from Production. See the [branch mapping](../operations/runbook.md#4-packaging--production-deployment-vercel--supabase). The Web `prebuild` writes `artifacts/vocamori-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/vocamori-extension.zip`.
    - Release packaging rejects non-HTTPS origins in every environment. A separate `--dev` archive supports localhost; Vercel builds still reject it.
    - The Chrome manifest carries a numeric update version and a user-visible product version. Packaging checks both against the Extension package. See [release numbers](../operations/runbook.md#release-numbers).

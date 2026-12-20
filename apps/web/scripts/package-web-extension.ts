@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { extensionOrigin } from './extension-origin';
+import { extensionOrigin } from '../../../scripts/extension-origin';
 
 const env = { ...process.env };
 const origin = extensionOrigin(env);

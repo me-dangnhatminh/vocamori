@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { buildSync } from 'esbuild';
 import { createModuleShim } from '../../../scripts/testing/module-shim.ts';
+import { US_IPA_PATH } from '../src/features/dictionary/local-ipa.ts';
 
 function bundle(path: string) {
   return buildSync({
@@ -30,7 +32,7 @@ const page = (path = '/page') => {
   return { id: 'unit', frameId: 0, url, tab: { url, id: 1 } };
 };
 const popup = { id: 'unit', url: 'chrome-extension://unit/popup.html' };
-function fixture() {
+function fixture(fetch?: (url: URL) => Promise<Response>) {
   const local: Record<string, any> = {};
   const sync: Record<string, unknown> = {};
   const chrome = {
@@ -55,7 +57,8 @@ function fixture() {
     },
   };
   const module = createModuleShim();
-  runInNewContext(worker, { module, exports: module.exports, chrome, URL, crypto, TextEncoder });
+  const self = { location: { href: chrome.runtime.getURL('background.js') } };
+  runInNewContext(worker, { module, exports: module.exports, chrome, URL, crypto, TextEncoder, fetch, self });
   const call = (action: string, entry: object = item, sender: object = page(), expectedOwnerId?: string | null) =>
     module.exports.handleReading({ type: 'reading-tools', action, item: entry, expectedOwnerId }, sender);
   return { local, sync, call };
@@ -179,6 +182,25 @@ test('recent lookups and explicit notes enforce separate local limits', async ()
   assert.equal(items[0].word, 'term50');
   assert.equal(notes[99].word, 'term1');
   assert.equal(notes[0].context.length, 400);
+});
+
+test('offline saved words load packaged IPA lazily, retry a failed read and reuse the text without decompression', async () => {
+  const requests: string[] = [];
+  const { local, call } = fixture(async (url) => {
+    requests.push(url.href);
+    if (requests.length === 1) return new Response(null, { status: 404 });
+    return new Response(readFileSync(resolve(import.meta.dirname, '../public', US_IPA_PATH), 'utf8'));
+  });
+  local.savedWords = [{ ...item, savedAt: 1, phonetic: '/saved/' }];
+  assert.equal((await call('offline')).result.phonetic, '/saved/');
+  assert.equal(requests.length, 0);
+  local.savedWords = [{ ...item, savedAt: 1 }];
+  const miss = (await call('offline')).result;
+  assert.equal(miss.translation, item.translation);
+  assert.equal(miss.phonetic, '');
+  assert.equal((await call('offline')).result.phonetic, '/ˈɹən/');
+  assert.equal((await call('offline', { ...item, word: 'running' })).result.phonetic, '/ˈɹənɪŋ/');
+  assert.deepEqual(requests, Array(2).fill('chrome-extension://unit/' + US_IPA_PATH));
 });
 
 test('offline lookup excludes other owners, ambiguous matches, other language pairs and staged deletions', async () => {

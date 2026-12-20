@@ -1,0 +1,2 @@
+# Keep the upstream IPA checksum stable on Windows checkouts.
+apps/ext/public/dictionary/en_US.txt text eol=lf

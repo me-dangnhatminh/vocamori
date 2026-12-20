@@ -1759,11 +1759,15 @@ ${startupLog}`,
   await pressKey(page, 'Tab', 9);
   assert.equal(await page.evaluate(`${ytShadow}.activeElement?.dataset.icon`), 'dictate');
   await pressKey(page, 'Enter', 13);
-  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.tagName`), 'TEXTAREA');
+  const panelHost = 'document.querySelector("#vocamori-study-panel")';
+  const lesson = panelHost + '.shadowRoot';
+  // Entering Dictation moves the editor to Focus Mode. The video caption stays in the player.
+  assert.equal(await page.evaluate("document.documentElement.hasAttribute('data-vocamori-study')"), true);
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.tagName`), 'TEXTAREA');
   await page.call('Input.insertText', { text: 'Hello cap' });
   assert.deepEqual(
     await page.evaluate(`(() => {
-      const shadow=${ytShadow}, input=shadow.activeElement, mask=shadow.querySelector('.cue-mask');
+      const shadow=${lesson}, input=shadow.activeElement, mask=shadow.querySelector('.cue-mask');
       const field=input.getBoundingClientRect(), guide=mask.getBoundingClientRect();
       return [input.value,mask.querySelector('.mask-remaining').textContent,
         ['top','left','width','height'].every(key=>Math.abs(field[key]-guide[key])<1),
@@ -1779,39 +1783,45 @@ ${startupLog}`,
   );
   assert.deepEqual(
     await page.evaluate(`(() => {
-    const shadow=${ytShadow};
-    return [shadow.activeElement?.value,!!shadow.querySelector('.caption.masked'),shadow.querySelector('.drawer-head').textContent.includes('00:12')];
+    const shadow=${lesson};
+    return [shadow.activeElement?.value,!!${ytShadow}.querySelector('.caption.masked'),shadow.querySelector('.drawer-head').textContent.includes('00:12')];
   })()`),
     ['Hello captured subtitle', true, true],
     'Dictation pins the selected history line as new captions arrive',
   );
   const primaryTop = await page.evaluate(
-    `${ytShadow}.querySelector('.dictation-row button').getBoundingClientRect().top`,
+    `${lesson}.querySelector('.dictation-row button').getBoundingClientRect().top`,
   );
   await pressKey(page, 'Enter', 13);
-  await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.practice-result').textContent.includes('100%')`));
+  await waitFor(() => page.evaluate(`${lesson}.querySelector('.practice-result').textContent.includes('100%')`));
   assert.equal(
-    await page.evaluate(`${ytShadow}.querySelector('.practice-next').getBoundingClientRect().top`),
+    await page.evaluate(`${lesson}.querySelector('.practice-next').getBoundingClientRect().top`),
     primaryTop,
     'Checking a short line keeps Next at the same position as Check',
   );
-  await page.evaluate(`${ytShadow}.querySelector('.practice-reveal').click()`);
-  assert.equal(await page.evaluate(`${ytShadow}.activeElement?.value`), '');
+  await page.evaluate(`${lesson}.querySelector('.practice-reveal').click()`);
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.value`), '');
   await pressKey(page, 'Escape', 27);
   assert.equal(
-    await page.evaluate(`${ytShadow}.activeElement?.classList.contains('cue-row')`),
+    await page.evaluate(`${lesson}.activeElement?.classList.contains('cue-row')`),
     true,
     'Escape returns to the selected line so it can be replayed by keyboard',
   );
-  assert.equal(await page.evaluate(`${ytShadow}.querySelector('.cue-badge:not([hidden])').textContent`), '100%');
-  assert.equal(await page.evaluate(`${ytShadow}.querySelector('.history-search').value`), 'Hello captured');
+  assert.equal(await page.evaluate(`${lesson}.querySelector('.cue-badge:not([hidden])').textContent`), '100%');
+  assert.equal(await page.evaluate(`${lesson}.querySelector('.history-search').value`), 'Hello captured');
   await pressKey(page, 'Escape', 27);
   assert.equal(
     await page.evaluate(
-      `${ytShadow}.activeElement?.classList.contains('find-line') && ${ytShadow}.querySelector('.history-search').hidden`,
+      `${lesson}.activeElement?.classList.contains('find-line') && ${lesson}.querySelector('.history-search').hidden`,
     ),
     true,
     'A second Escape leaves search before closing the lesson',
+  );
+  await pressKey(page, 'Escape', 27);
+  await waitFor(
+    () => page.evaluate(`!${panelHost} && !!${ytShadow}.querySelector('.drawer:not(.off)')`),
+    5000,
+    'Return from Focus Mode to the in-player history when the watch page has no sidebar slots',
   );
   await pressKey(page, 'Escape', 27);
   await waitFor(() =>
@@ -1828,8 +1838,6 @@ ${startupLog}`,
     deviceScaleFactor: 1,
     mobile: false,
   });
-  const panelHost = 'document.querySelector("#vocamori-study-panel")';
-  const lesson = panelHost + '.shadowRoot';
   await page.evaluate(`(() => {
     const watch=document.querySelector('#movie_player').closest('ytd-watch-flexy');
     watch.style.margin='20px';
@@ -1905,7 +1913,8 @@ ${startupLog}`,
     'Minimizing restores native CC',
   );
   await page.evaluate(`${ytShadow}.querySelector('.restore').click()`);
-  await page.call('Emulation.clearDeviceMetricsOverride');
+  // Keep the 390 × 720 layout through practice. Headless Chromium can default
+  // to a viewport shorter than the minimum height for Focus Mode.
   console.log('PASS: YouTube lesson moves beside and below the video, restores drafts and minimizes to native CC.');
 
   await setCaption(
@@ -2005,6 +2014,7 @@ ${startupLog}`,
   })()`);
   await waitFor(() => page.evaluate(`${ytShadow}.querySelector('.original').textContent==='Next recovered line'`));
   await page.evaluate(`document.querySelector('ytd-watch-flexy').removeAttribute('video-id')`);
+  await page.call('Emulation.clearDeviceMetricsOverride');
   console.log('PASS: Explicit transcript activation recovers the current line and follows seeks with empty CC.');
 
   await page.evaluate(`(() => {

@@ -1,13 +1,14 @@
 import type { DictionaryResult } from '@vocamori/shared';
 
-// Decompress only after a single-word miss. Keep one string in the worker,
-// not a second object index of the entire lexicon in every tab.
+export const US_IPA_PATH = 'dictionary/en_US.txt';
+
+// Share one lazy text read across concurrent misses in this worker.
 let data: Promise<string> | undefined;
 
 async function load() {
-  const file = await fetch(new URL('/dictionary/en_US.txt.gz', self.location.href));
+  const file = await fetch(new URL('/' + US_IPA_PATH, self.location.href));
   if (!file.ok || !file.body) throw new Error('IPA data unavailable');
-  return '\n' + (await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).text());
+  return '\n' + (await file.text());
 }
 
 export function findIpa(text: string, word: string) {
@@ -26,13 +27,7 @@ export async function pronunciation(
 ) {
   const phonetic = entry?.phonetic || '';
   const pronunciations = entry?.pronunciations || {};
-  if (
-    phonetic ||
-    language !== 'en' ||
-    !/^[a-z][a-z'’-]{0,99}$/i.test(word) ||
-    typeof DecompressionStream === 'undefined'
-  )
-    return { phonetic, pronunciations };
+  if (phonetic || language !== 'en' || !/^[a-z][a-z'’-]{0,99}$/i.test(word)) return { phonetic, pronunciations };
   try {
     data ??= load();
     const us = findIpa(await data, word);

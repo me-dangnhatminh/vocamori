@@ -194,7 +194,7 @@ Both hosted databases are separate Supabase Marketplace resources in Singapore. 
 | `AUTH_SITE_URL`                                      | Hosted only                                                      | `apps/web` Server | HTTPS root URL including the trailing slash. Use the primary production domain on Production. All Previews use the stable develop branch domain because they share the dev Auth project.                                                                                          |
 | `SUPABASE_URL`                                       | Yes                                                              | `apps/web` Server | Supabase project HTTPS URL, from the assigned project.                                                                                                                                                                                                                            |
 | `SUPABASE_PUBLISHABLE_KEY`                           | Yes                                                              | `apps/web` Server | Supabase anon / publishable key from the assigned project. Application queries use the signed-in user's token and RLS; never use `service_role`.                                                                                                                                  |
-| `EXTENSION_API_ORIGIN`                               | Override; required for local release builds without `VERCEL_URL` | Web build         | The [origin selector](../../apps/web/scripts/extension-origin.ts) ignores overrides on Preview. Production accepts an explicit HTTPS override. A local extension build defaults to `http://localhost:3000`, which release packaging rejects.                                      |
+| `EXTENSION_API_ORIGIN`                               | Override; required for local release builds without `VERCEL_URL` | Web build         | The [origin selector](../../scripts/extension-origin.ts) ignores overrides on Preview. Production accepts an explicit HTTPS override. A local extension build defaults to `http://localhost:3000`, which release packaging rejects.                                      |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional; both required together                                 | `apps/web` Server | Enables a shared Upstash sliding window across instances. If either is absent, limits use per-instance memory. If both are configured but the store is unavailable, production (including Preview with `NODE_ENV=production`) returns HTTP 503; development falls back to memory. |
 | `SILICONFLOW_API_KEY`                                | Optional                                                         | `apps/web` Server | Server-side API key for SiliconFlow AI translation (`apps/web/src/features/translation/server.ts:276`). Only usable by authenticated users.                                                                                                                                       |
 | `SILICONFLOW_MODEL`                                  | Optional                                                         | `apps/web` Server | Defaults to `Qwen/Qwen2.5-7B-Instruct` (`translation/server.ts:127`).                                                                                                                                                                                                             |
@@ -214,6 +214,21 @@ Set the same SemVer version in the root, Web and Extension package manifests and
 For the YouTube Side Panel and Focus Mode beta, use `0.3.0-beta.7` with Chrome update number `0.3.0.7`.
 
 For the 0.1.0 series, use `0.1.0.1` for `0.1.0-beta.1`, reserve `0.1.0.100` for `0.1.0-rc.1` and `0.1.0.200` for stable `0.1.0`. A later patch starts a new series at `0.1.1`. Inspect both fields in the downloaded ZIP before distribution.
+
+#### Verify the Edge Add-ons upload
+
+Use the same [packager](../../apps/ext/scripts/package-extension.ts) as the Web prebuild. Set `EXTENSION_API_ORIGIN` to the intended HTTPS production origin and run these commands from the repository root with Info-ZIP `unzip` available.
+
+```sh
+bun run package:ext
+bun run verify:ext
+```
+
+Verification reads the existing ZIP and compares each entry with the validated WXT output. Use the same origin and verify before another build replaces that output. For local testing, pair `bun run package:ext --dev` with `bun run verify:ext --dev`.
+
+Upload the verified `artifacts/vocamori-extension.zip` directly. Its root contains `manifest.json`. Only the outer ZIP compresses the [IPA text](../../apps/ext/public/dictionary/NOTICE.txt). Preserve the original UTF-8 bytes, LF endings and licenses. The [validator](../../apps/ext/scripts/extension-assets.ts) rejects compressed members and checks the lexicon against the notice.
+
+On a push to `main`, [CI](../../.github/workflows/ci.yml) builds for the production origin, verifies the archive and uploads that single file without wrapping it. Set the repository variable `EXTENSION_API_ORIGIN` if the production domain changes. Other CI runs use a placeholder origin for verification only. Vercel Preview keeps its isolated deployment origin. Distribute only the verified production ZIP.
 
 #### Local HTTPS release rehearsal
 

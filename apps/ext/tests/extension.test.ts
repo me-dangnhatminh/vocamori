@@ -7,6 +7,7 @@ import { buildSync } from 'esbuild';
 import { resolve } from 'node:path';
 import { renderUiMarkup } from './render-ui-markup.ts';
 import { createRequire } from 'node:module';
+import { US_IPA_PATH } from '../src/features/dictionary/local-ipa.ts';
 
 const require = createRequire(import.meta.url);
 const __dirname = import.meta.dirname;
@@ -149,11 +150,23 @@ test('packaging keeps the WXT API origin and runtime assets', () => {
   });
   const zipPath = output.trim();
   assert.equal(zipPath.endsWith('.output/vocamori-extension-dev.zip'), true);
+  execFileSync(process.execPath, [script, '--dev', '--verify'], {
+    env: { ...process.env, EXTENSION_API_ORIGIN: 'http://localhost:3000' },
+  });
   const listing = execFileSync('unzip', ['-p', zipPath, 'background.js'], { encoding: 'utf8' });
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zipPath, 'manifest.json'], { encoding: 'utf8' }));
   const members = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n');
   assert.match(listing, /http:\/\/localhost:3000/);
   assert.match(listing, /bridge-status/, 'packaged background must include the current session bridge');
+  assert.ok(listing.includes(US_IPA_PATH));
+  assert.doesNotMatch(listing, /en_US\.txt\.gz/);
+  assert.deepEqual(
+    members.filter((name) => name.endsWith('manifest.json')),
+    ['manifest.json'],
+  );
+  assert.ok(!members.some((name) => /\.(gz|zip|7z|rar|tar|xz|bz2)$/i.test(name)));
+  const original = readFileSync(resolve(root, 'public', US_IPA_PATH));
+  assert.ok(execFileSync('unzip', ['-p', zipPath, US_IPA_PATH], { maxBuffer: original.length + 1 }).equals(original));
   assert.ok(manifest.host_permissions.includes('http://localhost:3000/*'));
   const sourceManifest = JSON.parse(readExtension('manifest.json'));
   assert.deepEqual(manifest, sourceManifest);

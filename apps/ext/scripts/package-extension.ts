@@ -10,7 +10,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { createZip } from './zip.ts';
+import { validateExtensionAssets } from './extension-assets.ts';
+import { resolveExtensionOrigin } from '../../../scripts/extension-origin.ts';
+import { createZip, verifyZip } from './zip.ts';
 
 type RuntimeAssets = { js?: string[]; css?: string[] };
 type ExtensionManifest = {
@@ -37,33 +39,13 @@ function collectFiles(directory: string, prefix = '', files = new Map<string, Bu
   return files;
 }
 
-function getOrigin(env: NodeJS.ProcessEnv, dev: boolean) {
-  const origin = (
-    env.EXTENSION_API_ORIGIN || (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : 'http://localhost:3000')
-  ).replace(/\/+$/, '');
-  const parsed = URL.parse(origin);
-  if (!parsed || !/^https?:\/\/[^/?#\\\s]+$/i.test(origin) || parsed.username || parsed.password || !parsed.hostname) {
-    throw new Error('EXTENSION_API_ORIGIN must be an origin, such as https://example.com');
-  }
-  const host = origin.slice(origin.indexOf('://') + 3);
-  if (parsed.protocol !== 'https:' && host !== 'localhost:3000') {
-    throw new Error('EXTENSION_API_ORIGIN must use HTTPS outside localhost:3000');
-  }
-  if ((env.VERCEL === '1' || env.VERCEL === 'true') && parsed.host === 'localhost:3000') {
-    throw new Error('Vercel builds require EXTENSION_API_ORIGIN or VERCEL_URL; refusing to package a localhost API');
-  }
-  if (parsed.protocol !== 'https:' && !dev) {
-    throw new Error('Release packaging requires an HTTPS EXTENSION_API_ORIGIN; use --dev for a local archive');
-  }
-  return origin;
-}
-
 function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
+  const usage = 'Usage: bun scripts/package-extension.ts [--dev] [--verify]';
   if (args.includes('--help') || args.includes('-h')) {
-    console.log('Usage: bun scripts/package-extension.ts [--dev]');
+    console.log(usage);
     return;
   }
-  if (args.some((arg) => arg !== '--dev')) throw new Error('Usage: bun scripts/package-extension.ts [--dev]');
+  if (args.some((arg) => arg !== '--dev' && arg !== '--verify')) throw new Error(usage);
   const dev = args.includes('--dev');
   const root = resolve(import.meta.dirname, '..');
   const source = resolve(root, '.output/chrome-mv3');
@@ -71,16 +53,15 @@ function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
     root,
     dev ? '.output/vocamori-extension-dev.zip' : '../../artifacts/vocamori-extension.zip',
   );
-  const origin = getOrigin(env, dev);
+  const origin = resolveExtensionOrigin(env, dev ? 'build' : 'release');
   if (!existsSync(resolve(source, 'manifest.json'))) {
     throw new Error('Missing extension build; run bun run build:ext first');
   }
 
   // Validate the same bytes that will be written to the archive.
   const files = collectFiles(source);
-  const manifestData = files.get('manifest.json');
-  if (!manifestData) throw new Error('WXT output is incomplete: missing manifest.json');
-  const manifest: ExtensionManifest = JSON.parse(manifestData.toString());
+  validateExtensionAssets(files);
+  const manifest: ExtensionManifest = JSON.parse(files.get('manifest.json')!.toString());
   if (manifest.manifest_version !== 3 || manifest.background?.service_worker !== 'background.js') {
     throw new Error('Expected the VocaMori Manifest V3 service worker');
   }
@@ -145,6 +126,11 @@ function packageExtension(args: string[], env: NodeJS.ProcessEnv) {
     if (credentialMarker.test(data.toString('latin1')) || sensitiveValues.some((value) => data.includes(value))) {
       throw new Error(`Refusing to package possible credentials in ${name}`);
     }
+  }
+  if (args.includes('--verify')) {
+    verifyZip(destination, files);
+    console.log(destination);
+    return;
   }
   const archive = createZip(files);
   const directory = dirname(destination);

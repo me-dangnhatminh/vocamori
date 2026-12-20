@@ -31,12 +31,16 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run test
-      - name: Build web and Chrome extension
-        run: bun run build
+      - name: Build web and verify the browser extension ZIP
+        id: package
         env:
           VERCEL: '1'
           VERCEL_ENV: production
-          VERCEL_PROJECT_PRODUCTION_URL: vocamori.example.invalid
+          EXTENSION_API_ORIGIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && (vars.EXTENSION_API_ORIGIN || 'https://vocamori.vercel.app') || 'https://vocamori.example.invalid' }}
+        run: |
+          bun run build
+          archive=$(bun run --silent verify:ext)
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
       - name: Verify migrations on local Supabase
         run: |
           bun run --bun supabase db start
@@ -44,3 +48,10 @@ jobs:
             echo "Running $suite"
             docker exec -i supabase_db_lingora psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$suite"
           done
+      - name: Retain the verified Edge Add-ons ZIP without a second archive
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.package.outputs.archive }}
+          archive: false
+          if-no-files-found: error

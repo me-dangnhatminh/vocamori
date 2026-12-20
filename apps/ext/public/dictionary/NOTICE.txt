@@ -1,6 +1,6 @@
 General American IPA fallback. Unmodified data/en_US.txt from ipa-dict by dohliam,
 https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3928abcd7
-Compressed with gzip -9n. Uncompressed SHA-256:
+Bundled as UTF-8 text. SHA-256:
 2af6f154a5c363275f052d1f85acedef38ed185ca9745aa4314be77f6b70de67
 Based on cmudict-ipa by Lingliang Zhang (https://github.com/lingz/cmudict-ipa)
 and CMUdict (https://github.com/cmusphinx/cmudict), with stress markers

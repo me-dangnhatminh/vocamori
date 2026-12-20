@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { crc32, deflateRawSync } from 'node:zlib';
 
 // A single-volume ZIP archive with UTF-8 names and deflated file entries.
@@ -50,4 +51,18 @@ export function createZip(files: ReadonlyMap<string, Buffer>): Buffer {
   end.writeUInt32LE(centralSize, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...localRecords, ...centralRecords, end]);
+}
+
+// CI and the release check use an independent ZIP reader. Keep the web build
+// portable by requiring Info-ZIP only for verification and tests.
+export function verifyZip(archive: string, expected: ReadonlyMap<string, Buffer>) {
+  const names = execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).trimEnd().split(/\r?\n/);
+  if (names.length !== expected.size || new Set(names).size !== names.length || !names.includes('manifest.json'))
+    throw new Error('Invalid extension ZIP listing or missing root manifest.json');
+  for (const name of names) {
+    const source = expected.get(name);
+    if (!source) throw new Error(`Unexpected extension ZIP entry: ${name}`);
+    const unpacked = execFileSync('unzip', ['-p', archive, name], { maxBuffer: source.length + 1 });
+    if (!unpacked.equals(source)) throw new Error(`Extension ZIP content differs from build: ${name}`);
+  }
 }

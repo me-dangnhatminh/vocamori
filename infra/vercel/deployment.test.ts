@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { extensionOrigin } from '../../apps/web/scripts/extension-origin.ts';
+import { extensionOrigin, resolveExtensionOrigin } from '../../scripts/extension-origin.ts';
 import { verifyTarget } from './sync.ts';
 
 const env = {
@@ -34,6 +34,21 @@ test('Preview builds isolate develop and release ZIPs even with a production ove
     () => extensionOrigin({ ...preview, VERCEL_URL: env.VERCEL_PROJECT_PRODUCTION_URL }),
     /isolated Preview/,
   );
+});
+
+test('WXT and ZIP verification use the same API origin as the Web prebuild', () => {
+  const preview = { ...env, VERCEL_ENV: 'preview', EXTENSION_API_ORIGIN: 'https://prod.example.invalid' };
+  for (const target of [
+    { ...env, VERCEL_ENV: 'production' },
+    { ...preview, VERCEL_GIT_COMMIT_REF: 'develop' },
+    { ...preview, VERCEL_GIT_COMMIT_REF: 'feature' },
+  ]) {
+    const expected = extensionOrigin(target);
+    assert.equal(resolveExtensionOrigin(target, 'build'), expected);
+    assert.equal(resolveExtensionOrigin(target, 'release'), expected);
+  }
+  assert.equal(resolveExtensionOrigin({}, 'build'), 'http://localhost:3000');
+  assert.throws(() => resolveExtensionOrigin({}, 'release'), /requires an HTTPS/);
 });
 
 test('Vercel settings only apply to the configured GitHub project and production branch', () => {
