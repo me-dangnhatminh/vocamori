@@ -523,13 +523,15 @@ export function VocabularyMarkup({
                         <input aria-label="Email" id="email" type="email" autoComplete="email" required={true} />
                       </label>
                       <label className="auth-field">
-                        {'Password'}
+                        <span>
+                          {'Password'} <span id="password-hint">{'(min. 6 chars)'}</span>
+                        </span>
                         <input
                           aria-label="Password"
+                          aria-describedby="password-hint"
                           id="password"
                           type="password"
                           autoComplete="current-password"
-                          placeholder="Password (min. 6 chars)"
                           minLength={6}
                           required={true}
                         />

@@ -224,3 +224,5 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 Side Panel Settings owns interface language, translation defaults, save destination, reading, account, access, highlights and engine controls. Popup language and Deck choices still use the existing preference operations. No new synchronized keys.
 
 Switches stay next to their labels in narrow settings views. The Popup explains automatic language pair saving.
+
+At high zoom keep the destination arrow aligned with the Settings label. Allow additional status text to wrap below the label. Keep the password length requirement visible in its wrapping label while typing.

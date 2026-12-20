@@ -132,6 +132,12 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     setAdjust(adjust.getAttribute('aria-expanded') !== 'true', actions.state().vi);
   });
   adjust.setAttribute('aria-controls', quick.id);
+  const adjustTitle = element('span', '');
+  const adjustValue = element('span', 'player-current');
+  adjust.append(adjustTitle, adjustValue);
+  const sourceTitle = element('span', '');
+  const sourceValue = element('span', 'player-current');
+  summary.append(sourceTitle, sourceValue);
   function adjustLabel(open: boolean, vi: boolean) {
     return open
       ? vi
@@ -143,7 +149,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
   }
   function setAdjust(open: boolean, vi: boolean) {
     adjust.setAttribute('aria-expanded', String(open));
-    adjust.textContent = adjustLabel(open, vi);
+    adjustTitle.textContent = adjustLabel(open, vi);
     menu.scrollTop = 0;
   }
   function setting<T extends string>(id: string, values: readonly T[], change: (value: T) => void) {
@@ -298,7 +304,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     power.textContent = vi ? 'Video này' : 'This video';
     const adjusting = s.visible && adjust.getAttribute('aria-expanded') === 'true';
     const labelText = adjustLabel(adjusting, vi);
-    if (adjust.textContent !== labelText) adjust.textContent = labelText;
+    if (adjustTitle.textContent !== labelText) adjustTitle.textContent = labelText;
     adjust.setAttribute('aria-expanded', String(adjusting));
     if (!s.visible) advanced.open = false;
     defaultsHint.textContent = vi ? 'Ghi nhớ cho lần sau' : 'Remembered for future videos';
@@ -327,13 +333,7 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
     previousLine.hidden = nextLine.hidden = !s.lesson || s.practicing;
     previousLine.title = vi ? 'Câu trước (A)' : 'Previous line (A)';
     nextLine.title = vi ? 'Câu sau (D)' : 'Next line (D)';
-    summary.textContent = advanced.open
-      ? vi
-        ? '‹ Quay lại'
-        : '‹ Back'
-      : vi
-        ? 'Nguồn, ngôn ngữ và mẫu'
-        : 'Source, languages & presets';
+    sourceTitle.textContent = advanced.open ? (vi ? '‹ Quay lại' : '‹ Back') : vi ? 'Nguồn và mẫu' : 'Source & presets';
     save.textContent = save.title;
     for (const item of [replay, save, previousLine, nextLine]) item.setAttribute('aria-label', item.title);
     replay.disabled = !s.hasCue;
@@ -363,13 +363,18 @@ function buildMenu(root: ShadowRoot, actions: Actions, dismiss: () => void) {
       s.practicing,
       lock,
     );
-    mode(vi ? 'Hiển thị' : 'Display', s.mode, {
+    const modeNames = {
       original: vi ? 'Bản gốc' : 'Original',
       target: vi ? 'Bản dịch' : 'Translation',
       bilingual: vi ? 'Song ngữ' : 'Bilingual',
       multilingual: vi ? 'Đa ngôn ngữ' : 'Multilingual',
       blur: vi ? 'Làm mờ bản dịch' : 'Blur translation',
-    });
+    };
+    mode(vi ? 'Hiển thị' : 'Display', s.mode, modeNames);
+    adjustValue.textContent = modeNames[s.mode] + ' · ' + s.rate + '×';
+    sourceValue.textContent = pair;
+    const sourceHint = vi ? 'Nguồn, ngôn ngữ và mẫu' : 'Source, languages & presets';
+    summary.title = advanced.open ? '' : sourceHint;
     const y = s.youtube;
     const display = currentFlow(y);
     const defaults = s.mode === 'bilingual' && !s.pause && y.youtubeBuffer && y.youtubeForms && y.youtubePhrases;

@@ -136,6 +136,7 @@ a:focus-visible {
 
 .quick-lookup-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -447,10 +448,44 @@ a:focus-visible {
 }
 @media (max-width: 300px) {
   .language-section {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 6px;
+  }
+  .language-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, 1.2fr);
+    align-items: center;
+  }
+  .swap-languages {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
   }
   .popup-header {
-    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .popup-shell .quick-lookup-fields input {
+    flex-basis: 6rem;
+  }
+}
+@media (max-width: 249px) {
+  .popup-shell {
+    gap: 6px;
+    padding: 6px;
+  }
+  .language-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .popup-header .brand-wrap {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+  }
+  .open-vocabulary-pill {
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 footer {

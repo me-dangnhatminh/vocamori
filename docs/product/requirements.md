@@ -223,3 +223,5 @@ Baseline `c0a9406` placed account and local reading controls in Popup, reset Pra
 - **REQ-006, REQ-012** — Given a lookup with an example, when a learner edits the meaning or example and saves, the chosen Deck and corrected text reach the shelf. A fresh search clears the draft.
 - **REQ-015, REQ-024, REQ-026** — At 320 × 400 with a short word, closed tools and a standard collection, show search and the Practice prompt in their respective initial views. Offer a single subset action in multi-select mode. Keep focus rings visible and switches aligned with labels.
 - **REQ-018** — On short players keep the learning, replay and save actions above the captions. Keep display, speed, source and appearance reachable by keyboard.
+- **REQ-006, REQ-012, REQ-015, REQ-024, REQ-026** — Reflow lookup results and panel actions at 125%, 150% and 200% tab zoom without horizontal scrolling.
+- **REQ-018** — Opening the player menu must leave the caption position unchanged. Dismiss on outside pointer input. Keep the quick actions visible together at 261 px player height with a loaded caption and no active lesson.

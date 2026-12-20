@@ -296,3 +296,5 @@ Subtitles can only browse segments exposed by the visible official transcript. W
 The player menu separates per-video controls from saved preferences. Advanced views return to quick controls on Escape. Keep replay, sentence capture, Dictation and Shadowing available through the player and lesson. A change to default languages during an exercise takes effect on a subsequent video.
 
 Short players collapse display and speed behind a keyboard-accessible control. Opening appearance hides the previous level. Keep closing punctuation with the caption word without changing lookup text.
+
+The nonmodal player menu floats above the video and captions. Outside pointer input dismisses it without consuming the click. Escape returns through subviews to the trigger. Compact rows show current playback and language values when space allows. On very short players prioritize immediate actions and keep advanced options scrollable above native controls, even when that temporarily covers a cue.

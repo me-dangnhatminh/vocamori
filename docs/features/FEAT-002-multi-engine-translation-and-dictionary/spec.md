@@ -192,3 +192,5 @@ Google definitions depend on provider availability and response format. The pack
 Quick Lookup keeps language swap, pronunciation, attribution, Deck selection and saving. Search and settings buttons open the corresponding workspace destination.
 
 Quick Lookup previews the example saved with the word. The learner can correct both fields before saving. The draft survives Deck changes and failed saves and resets on a new lookup. Provider translations are suggestions and may differ from the example sense.
+
+Quick Lookup reflows its form, language selectors and swap action within a zoomed Extension document. The toolbar Popup follows the browser’s own scaling.

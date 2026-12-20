@@ -77,6 +77,8 @@ test('lookup is the only Popup task and all management destinations have named c
   assert.match(html, /<label for="quick-lookup-input">Word or phrase to translate<\/label>/);
   assert.match(panel, /aria-label="Email"[^>]*id="email"/);
   assert.match(panel, /aria-label="Password"[^>]*id="password"/);
+  assert.match(panel, /id="password-hint">\(min\. 6 chars\)/);
+  assert.match(panel, /aria-describedby="password-hint"[^>]*id="password"/);
   assert.doesNotMatch(panel, /rail-open-|rail-shortcuts/);
   assert.equal([...panel.matchAll(/role="tab"/g)].length, 3);
   for (const destination of ['languages', 'engines', 'reading', 'account', 'access', 'highlights']) {

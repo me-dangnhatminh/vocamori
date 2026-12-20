@@ -205,3 +205,5 @@ Grades before a remote ID exists stay local. The Side Panel supplies the queued 
 Practice can start from a Deck or a snapshot of selected or filtered words. Preview due, new and extra counts. Extra grades use the same scheduling operation. One paused session can be retained in memory while the panel stays open. Clear sessions on owner change and skip deleted cards. Preserve answer drafts across pause and mode changes.
 
 Deck, counts, session options and word actions share a compact toolbar. Editing hides unrelated actions. The schedule reminder appears in the session preview or when grading, once per view.
+
+Stack Deck and session actions and wrap the progress label and Deck name on very narrow panels.

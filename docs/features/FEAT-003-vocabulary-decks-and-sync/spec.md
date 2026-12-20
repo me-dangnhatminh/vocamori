@@ -258,3 +258,5 @@ Closing the originating surface hides its countdown. The durable deadline contin
 Word Shelf, Practice and Settings own separate scroll positions. Browsing a Deck does not change the default save Deck. Reading records are available from the shelf.
 
 The shelf groups reading notes, saved sentence links, Deck management and export under Notes & tools. Multi-select mode offers the selected subset only. Cancel selection to practice the filtered results.
+
+At high zoom the word heading wraps independently of audio, known, save and more actions.

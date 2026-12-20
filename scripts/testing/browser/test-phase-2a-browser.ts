@@ -671,6 +671,14 @@ async function checkGuestWorkspace() {
     waitFor(() => page.evaluate(`!!document.querySelector('${selector}')?.offsetWidth`), 5000, selector);
   const resize = (width: number, height: number) =>
     page.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  // These are Extension documents in tabs. Chrome sizes its toolbar popup independently.
+  const zoom = async (factor: number) => {
+    await page.evaluate(`(async()=>{
+      const {id}=await chrome.tabs.getCurrent();
+      await chrome.tabs.setZoom(id,${factor});
+    })()`);
+    await waitFor(() => page.evaluate(`Math.abs(devicePixelRatio-${factor})<0.01`), 5000, 'tab zoom ' + factor);
+  };
   await visit('popup', '#quick-lookup-form');
   await resize(320, 500);
   assert.equal(await page.evaluate('document.querySelectorAll("[data-popup-tab]").length'), 0);
@@ -683,6 +691,16 @@ async function checkGuestWorkspace() {
   await setSearch(page, '#quick-lookup-input', 'word');
   await click('#quick-lookup-form button');
   await visible('.ql-save-btn');
+  await resize(368, 600);
+  for (const factor of [1.25, 1.5, 2]) {
+    await zoom(factor);
+    assert.ok(
+      await page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),
+      'lookup overflow at ' + factor,
+    );
+  }
+  await zoom(1);
+  await resize(320, 500);
   await click('.ql-edit');
   await visible('.ql-editor textarea');
   await setSearch(page, '.ql-editor textarea', '  ');
@@ -813,6 +831,20 @@ async function checkGuestWorkspace() {
   for (const language of ['vi', 'en']) {
     await page.evaluate(`chrome.storage.sync.set({uiLanguage:'${language}'})`);
     await waitFor(() => page.evaluate(`document.documentElement.lang==='${language}'`));
+    await resize(400, 760);
+    for (const factor of [1.25, 1.5, 2]) {
+      await zoom(factor);
+      for (const tab of ['vocab', 'practice', 'settings']) {
+        await click('#tab-btn-' + tab);
+        assert.ok(
+          await page.evaluate(
+            `[...document.querySelectorAll('.panel-content,.side-rail,.word-expand,.practice-tools,.menu-row-btn')].every(el=>el.scrollWidth<=el.clientWidth+1)`,
+          ),
+          'panel overflow ' + [factor, tab, language],
+        );
+      }
+    }
+    await zoom(1);
     for (const [w, h] of [
       [320, 400],
       [400, 500],
@@ -892,6 +924,26 @@ async function checkGuestWorkspace() {
     true,
   );
   await pressKey(page, 'Escape', 27);
+  await page.evaluate("document.querySelector('#movie_player').style.height='261px'");
+  const captionTop = () => page.evaluate(`${automaticRoot}.querySelector('.caption').getBoundingClientRect().top`);
+  await page.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+  const beforeMenu = await captionTop();
+  await openControls();
+  assert.equal(await captionTop(), beforeMenu, 'opening the menu must not move captions');
+  assert.ok(
+    await page.evaluate(
+      `${menu}.scrollHeight<=${menu}.clientHeight+1 && ${menu}.scrollWidth<=${menu}.clientWidth+1 && !!${menu}.querySelector('.player-current').textContent`,
+    ),
+    'short player quick controls fit',
+  );
+  await page.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: 2, y: 2, button: 'left', clickCount: 1 });
+  await page.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 2, y: 2, button: 'left', clickCount: 1 });
+  assert.ok(
+    await page.evaluate(
+      `${menu}.hidden && document.querySelector('.vocamori-control').getAttribute('aria-expanded')==='false'`,
+    ),
+    'outside pointer closes the menu',
+  );
   console.log('PASS: integrated player menu, shortcuts, appearance, source selection, lesson, power and focus.');
 }
 async function main() {

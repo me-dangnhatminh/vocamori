@@ -2291,7 +2291,77 @@ dialog button {
     content: none;
   }
 }
+@container (max-width: 24rem) {
+  .panel-content .menu-row-btn {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+  .menu-row-btn .menu-icon {
+    grid-row: 1 / span 2;
+  }
+  .menu-row-btn .menu-value {
+    display: contents;
+  }
+  .menu-row-btn .menu-value > :last-child {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .menu-row-btn .menu-value > :not(:last-child) {
+    grid-column: 2;
+  }
+}
 @container (max-width: 16rem) {
+  .panel-content .word-head {
+    flex-wrap: wrap;
+  }
+  .panel-content .word-head:not(:has(input[type='checkbox'])) .word-expand {
+    flex-basis: 100%;
+  }
+  .panel-content .bento-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .bento-card .bento-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .bento-deck-card .bento-meta small {
+    display: none;
+  }
+  .settings-subview .subview-row {
+    padding-inline: 8px;
+  }
+  .settings-subview .subview-select,
+  .session-options select {
+    padding-inline: 4px;
+    text-overflow: ellipsis;
+  }
+  .practice-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .practice-meta {
+    text-align: start;
+  }
+  .practice-meta .row-menu summary {
+    margin-left: 0;
+  }
+  .srs-meta {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .srs-meta > span:first-child {
+    flex-shrink: 1;
+  }
+  #shelf-tools .brand {
+    display: none;
+  }
+  #shelf-tools > summary {
+    justify-content: space-between;
+  }
   .practice-mode-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2324,5 +2394,19 @@ dialog button {
   .panel-content .bento-card {
     min-height: 0;
     padding: 6px 8px;
+  }
+}
+
+.tab-panel:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 249px) {
+  .side-rail .rail-button {
+    padding-block: 3px;
+    gap: 1px;
+  }
+  .rail-nav .rail-button .icon {
+    display: none;
   }
 }

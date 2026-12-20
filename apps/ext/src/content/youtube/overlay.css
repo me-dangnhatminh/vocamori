@@ -366,7 +366,7 @@
   position: absolute;
   right: 14px;
   top: 12px;
-  z-index: 5;
+  z-index: 7;
   width: min(320px, calc(100% - 28px));
   max-height: max(48px, calc(100% - var(--vocamori-menu-inset, 156px) - 12px));
   overflow: auto;
@@ -729,6 +729,45 @@
   }
 }
 
+/* Current values are separate from the navigation labels and back actions. */
+.player-menu .player-current {
+  color: var(--color-study-secondary);
+  font-weight: 500;
+  margin-inline-start: auto;
+  text-align: end;
+}
+.player-adjust[aria-expanded='true'] .player-current,
+.player-advanced[open] .player-current {
+  display: none;
+}
+.player-advanced:not([open]) > summary,
+.player-menu .player-adjust[aria-expanded='false'] {
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+  color: var(--color-study-text);
+}
+.player-advanced > summary {
+  list-style: none;
+}
+.player-advanced:not([open]) > summary {
+  display: flex;
+}
+.player-advanced:not([open]) > summary::after,
+.player-menu .player-adjust[aria-expanded='false']::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: rotate(45deg);
+}
+.player-advanced:not([open]) > summary:hover {
+  background: var(--color-study-hover);
+}
+
 /* On shallow players keep the center of the picture free. */
 @container (max-height: 430px) {
   .player-menu:not(:has(.player-advanced[open])) {
@@ -738,15 +777,14 @@
   }
   .player-menu:not(:has(.player-advanced[open])) .player-menu-settings {
     display: grid;
-    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-    gap: 4px;
+    grid-template-columns: minmax(0, 1fr);
     border-top: 1px solid var(--color-study-line);
   }
   .player-menu:not(:has(.player-advanced[open])) .player-adjust {
     display: flex;
-    color: var(--color-study-accent);
+    color: var(--color-study-text);
     font-weight: 600;
-    padding-inline: 2px;
+    padding-inline: 4px;
     white-space: normal;
     font-size: 12px;
   }
@@ -772,12 +810,9 @@
     grid-column: 1/-1;
   }
   .player-menu .player-advanced:not([open]) > summary {
-    list-style: none;
-    text-align: center;
     line-height: 1.2;
-    border: 0;
     margin: 0;
-    padding-inline: 0;
+    padding-inline: 4px;
     font-size: 12px;
   }
   .player-menu .player-menu-shortcuts .hud-btn {
@@ -789,5 +824,38 @@
   }
   .player-menu .player-learn {
     flex-basis: 4rem;
+  }
+  /* Allow five rows over the cue when necessary, without moving it or covering native controls. */
+  .player-menu {
+    max-height: min(
+      calc(100% - var(--vocamori-bottom-clearance, 64px) - 8px),
+      max(164px, calc(100% - var(--vocamori-menu-inset, 156px) - 6px))
+    );
+  }
+  .player-menu:has(.player-advanced[open]) :is(.player-menu-heading, .player-menu-status[data-routine='true']) {
+    display: none;
+  }
+}
+@container (max-height: 264px) {
+  .player-menu:not(:has(.player-advanced[open])) {
+    width: min(284px, calc(100% - 16px));
+  }
+  .player-menu:not(:has(.player-advanced[open])) .player-menu-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 4px;
+  }
+  .player-menu .player-advanced:not([open]) > summary,
+  .player-menu .player-adjust[aria-expanded='false'] {
+    border: 0;
+    gap: 4px;
+    justify-content: space-between;
+    padding-inline: 2px;
+  }
+  .player-menu :is(.player-menu-status[data-routine='true'], .player-current) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
