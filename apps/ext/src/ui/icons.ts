@@ -1,6 +1,20 @@
 type IconNode = [tag: string, attrs: Record<string, string>];
 
 const LUCIDE_ICONS: Record<string, IconNode[]> = {
+  panelRight: [
+    ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }],
+    ['path', { d: 'M15 4v16' }],
+  ],
+  locateFixed: [
+    ['circle', { cx: '12', cy: '12', r: '7' }],
+    ['circle', { cx: '12', cy: '12', r: '2' }],
+    ['path', { d: 'M12 2v3m0 14v3M2 12h3m14 0h3' }],
+  ],
+  ellipsis: [
+    ['circle', { cx: '5', cy: '12', r: '1' }],
+    ['circle', { cx: '12', cy: '12', r: '1' }],
+    ['circle', { cx: '19', cy: '12', r: '1' }],
+  ],
   focus: [
     ['path', { d: 'M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3' }],
     ['circle', { cx: '12', cy: '12', r: '3' }],

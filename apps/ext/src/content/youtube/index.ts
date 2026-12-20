@@ -76,6 +76,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   let armedMode: PracticeMode | undefined;
   let externalSeek = false;
   let returnTime: number | undefined;
+  let lastPractice: { cue: HistoryCue; position: number } | undefined;
   const historySearch = { query: '', review: false, saved: false };
   let collapsed = false;
   let preferredLanguages = { sourceLanguage, targetLanguage };
@@ -368,7 +369,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   const drawer = document.createElement('aside');
   drawer.className = 'drawer off';
   drawer.id = 'vocamori-caption-drawer';
-  const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES, updateOverlayLayout);
+  const panel = createStudyPanel(drawer, shadow, YOUTUBE_OVERLAY_STYLES, updateOverlayLayout, leavePractice);
   function wakeControls() {
     if (idleTimer !== undefined) clearTimeout(idleTimer);
     hud.setAttribute('data-idle', 'false');
@@ -863,6 +864,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     listening.stop();
     const hadOpenDrawer = activeDrawerTab !== 'none';
     toolsOpen = false;
+    lastPractice = undefined;
     activeDrawerTab = 'none';
     returnTime = undefined;
     practiceCue = null;
@@ -893,10 +895,23 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     else if (!integrated) btnDrawer.focus?.({ preventScroll: true });
   }
 
+  function leavePractice() {
+    if (armedMode) drawerOptions.cancelSearch();
+    if (practiceCue) backToLesson();
+  }
+
   function exitLessonLayer() {
     if (historyView?.dismissSearch()) return;
-    if (panel.focused()) panel.backToPanel();
-    else backToLesson();
+    if (practiceCue || armedMode) leavePractice();
+    else if (panel.focused()) panel.backToPanel();
+    else closeDrawer();
+  }
+
+  function selectLayout(focus: boolean) {
+    if (!focus) panel.backToPanel();
+    else if (!panel.requestFocus()) return;
+    if (activeDrawerTab === 'none') showDrawer('transcript');
+    else updateOverlayLayout();
   }
 
   function backToLesson() {
@@ -906,6 +921,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     }
     const prior = practiceCue;
     showDrawer('transcript');
+    lastPractice = { cue: prior, position: drawerOptions.clock() };
     historyView?.focusLine(prior);
   }
 
@@ -1211,21 +1227,40 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
     }
   }
 
+  function requestPractice() {
+    if (!activePlayer?.closest?.('ytd-watch-flexy') || panel.requestFocus()) return true;
+    const notice = document.createElement('div');
+    notice.className = 'practice-notice';
+    notice.setAttribute('role', 'status');
+    notice.textContent = uiLanguage === 'vi' ? 'Mở rộng cửa sổ để luyện tập.' : 'Enlarge the window to practice.';
+    (activeDrawerTab === 'none' ? shadow : drawer.children[0]!).append(notice);
+    setTimeout(() => notice.remove(), 3500);
+    return false;
+  }
+
   function startPractice(mode: PracticeMode) {
     if (armedMode === mode && playback.phase() === 'search') {
       drawerOptions.cancelSearch();
       return;
     }
-    const candidate = practiceCue ?? liveCue ?? cueHistory.at(-1);
+    const resume =
+      lastPractice &&
+      lastPractice.position === drawerOptions.clock() &&
+      (cueHistory.includes(lastPractice.cue) || transcript.some((line) => line === lastPractice?.cue))
+        ? lastPractice.cue
+        : undefined;
+    const candidate = practiceCue ?? resume ?? liveCue ?? cueHistory.at(-1);
     if (candidate) return showDrawer(mode, candidate);
+    if (!requestPractice()) return;
     listening.stop();
     armedMode = mode;
+    updateOverlayLayout();
     applySubtitleMode();
     playback.search(undefined, (line) => showDrawer(mode, line));
   }
 
   function showDrawer(tab: PracticeMode | 'transcript', cue = liveCue ?? practiceCue) {
-    if (tab !== 'transcript' && !cue) return;
+    if (tab !== 'transcript' && (!cue || !requestPractice())) return;
     view.cancel();
     translations.stopAhead();
     leaveExercise();
@@ -1266,7 +1301,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
   }
   function toggleDrawer(tab: PracticeMode | 'transcript') {
     if (activeDrawerTab === tab) closeDrawer();
-    else showDrawer(tab);
+    else if (tab === 'transcript') showDrawer(tab);
+    else startPractice(tab);
   }
 
   function makeHudBtn(label: string, titleText: string, onClick: () => void, isActive = () => false) {
@@ -1793,6 +1829,8 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         vi,
         visible: !collapsed,
         lesson: activeDrawerTab !== 'none',
+        focused: panel.focused(),
+        canFocus: panel.canFocus() && !document.fullscreenElement,
         practicing: !!practiceCue || !!armedMode,
         hasCue: !!selected,
         saved: !!selected?.saved,
@@ -1819,7 +1857,7 @@ export function startYoutubeContent(onDispose?: (cleanup: () => void) => void) {
         btnCollapse.click();
       }
     },
-    lesson: () => (activeDrawerTab === 'none' ? showDrawer('transcript') : closeDrawer()),
+    lesson: selectLayout,
     replay: replayCurrentCue,
     neighbor: seekNeighbor,
     save: () => btnSaveSentence.click(),

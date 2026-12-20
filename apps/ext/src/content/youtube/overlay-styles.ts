@@ -7,7 +7,10 @@ import deckStyles from './study.css?inline';
 import practiceStyles from './practice.css?inline';
 
 const glyphs = {
+  panel: 'panelRight',
   focus: 'focus',
+  follow: 'locateFixed',
+  more: 'ellipsis',
   search: 'search',
   close: 'x',
   check: 'squareCheck',

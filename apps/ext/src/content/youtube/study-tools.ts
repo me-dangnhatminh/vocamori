@@ -4,21 +4,29 @@ import { button, stamp, type DrawerOptions, type HistoryCue } from './drawers';
 
 import { indexTerms } from './study-model';
 
-export function studyTools(options: DrawerOptions, heading: Element, list: HTMLElement) {
+export function studyTools(options: DrawerOptions, list: HTMLElement) {
   const { drawer, view, track } = options;
   const label = (en: string, vi: string) => (options.language() === 'vi' ? vi : en);
   const bar = document.createElement('div');
   bar.className = 'study-toolbar';
   const toggle = button('hud-btn vocabulary-tab', () => {
-    showTerms = !showTerms;
+    menu.hidden = true;
+    showTerms = true;
     revision = -1;
     refresh();
+    back.focus({ preventScroll: true });
   });
+  const back = button('hud-btn vocabulary-back', () => {
+    showTerms = false;
+    refresh();
+    gear.focus({ preventScroll: true });
+  });
+  back.setAttribute('data-icon', 'back');
   const gear = button('hud-btn guide-toggle', () => {
     menu.hidden = !menu.hidden;
     refresh();
   });
-  gear.textContent = '•••';
+  gear.setAttribute('data-icon', 'more');
   const menu = document.createElement('div');
   menu.className = 'study-menu guide-menu';
   menu.hidden = true;
@@ -59,7 +67,7 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
   const overlay = button('hud-btn', () =>
     options.setYoutube({ youtubeOverlay: !options.preferences().youtubeOverlay }),
   );
-  menu.append(translation, overlay, pause, highlight);
+  menu.append(toggle, translation, overlay, pause, highlight);
   choice(
     'Original line',
     'Dòng gốc',
@@ -220,8 +228,8 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
   });
   const message = document.createElement('span');
   message.setAttribute('role', 'status');
-  bar.append(toggle, ab, message, gear, menu);
-  heading.append(bar);
+  message.className = 'range-message';
+  bar.append(gear, menu);
   function cancel() {
     range = first = undefined;
     choosing = false;
@@ -264,14 +272,18 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
     list.hidden = !bar.hidden && showTerms;
     drawer.classList.toggle('show-terms', list.hidden);
     vocabulary.hidden = !list.hidden;
-    toggle.textContent = showTerms ? label('Back to lines', 'Về phụ đề') : label('Vocabulary', 'Từ vựng');
-    toggle.hidden = choosing;
-    toggle.setAttribute('aria-pressed', String(showTerms));
-    gear.title = label('Display settings', 'Cài đặt hiển thị');
+    toggle.textContent = label('Vocabulary', 'Từ vựng');
+    toggle.hidden = choosing || showTerms;
+    back.hidden = !list.hidden;
+    back.textContent = toggle.textContent;
+    back.title = label('Back to subtitles', 'Về phụ đề');
+    back.setAttribute('aria-label', back.title);
+    gear.title = label('More options', 'Tùy chọn khác');
     gear.setAttribute('aria-label', gear.title);
     gear.setAttribute('aria-expanded', String(!menu.hidden));
     ab.hidden = !timed || showTerms;
     ab.textContent = choosing ? label('Cancel', 'Hủy') : range ? label('Stop A–B', 'Dừng A–B') : 'A–B';
+    ab.title = choosing || range ? ab.textContent : label('Loop between two lines', 'Lặp đoạn giữa hai câu');
     ab.setAttribute('aria-pressed', String(choosing || !!range));
     message.textContent = choosing
       ? first
@@ -308,6 +320,7 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
   function dismiss() {
     if (!menu.hidden) {
       menu.hidden = true;
+      gear.setAttribute('aria-expanded', 'false');
       gear.focus();
       return true;
     }
@@ -316,8 +329,7 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
       return true;
     }
     if (showTerms) {
-      showTerms = false;
-      refresh();
+      back.click();
       return true;
     }
     return false;
@@ -329,6 +341,10 @@ export function studyTools(options: DrawerOptions, heading: Element, list: HTMLE
     }
   });
   return {
+    bar,
+    back,
+    ab,
+    message,
     replay,
     refresh,
     tick,

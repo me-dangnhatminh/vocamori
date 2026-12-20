@@ -992,13 +992,16 @@ test('Side Panel is the default, Focus Mode is explicit and both keep the same d
     exports: shim.exports,
   });
   const mount = () => panel.mount(player, 'vi', true);
-  const panel = shim.exports.createStudyPanel(drawer, overlay, '', mount);
+  let exits = 0;
+  const panel = shim.exports.createStudyPanel(drawer, overlay, '', mount, () => exits++);
   assert.equal(mount(), true);
   const companion = secondary.children[0];
   assert.equal(drawer.parentElement, companion.shadowRoot);
   assert.equal(html.hasAttribute('data-vocamori-study'), false);
   assert.equal(player.hasAttribute('data-vocamori-player'), false);
-  assert.equal(panel.toggle.textContent, 'Tập trung');
+  assert.equal(panel.toggle.getAttribute('aria-label'), 'Tập trung');
+  assert.equal(panel.toggle.title, 'Tập trung');
+  assert.equal(panel.toggle.getAttribute('data-icon'), 'focus');
   watch.setAttribute('theater', '');
   mount();
   assert.equal(companion.parentElement, below);
@@ -1007,16 +1010,24 @@ test('Side Panel is the default, Focus Mode is explicit and both keep the same d
   panel.toggle.listeners.click();
   assert.equal(html['data-vocamori-study'], 'deck');
   assert.equal(player.parentElement, watch);
-  assert.equal(panel.toggle.textContent, 'Về bảng học');
+  assert.equal(panel.toggle.getAttribute('aria-label'), 'Về bảng bên');
+  assert.equal(panel.toggle.title, 'Về bảng bên');
+  assert.equal(panel.toggle.getAttribute('data-icon'), 'panel');
   window.innerWidth = 390;
   mount();
   assert.equal(html['data-vocamori-study'], 'stack');
   assert.equal(companion['data-dock'], 'below');
   const arrow = body.children.find((element: Element) => element.id === 'vocamori-exit-study');
   arrow.listeners.click();
+  assert.equal(exits, 1);
   assert.equal(html.hasAttribute('data-vocamori-study'), false);
   assert.equal(player.hasAttribute('data-vocamori-player'), false);
   assert.equal(arrow.parentElement, null);
+  window.innerHeight = 365;
+  assert.equal(panel.requestFocus(), false);
+  mount();
+  assert.equal(panel.focused(), false);
+  window.innerHeight = 900;
   assert.equal(drawer.parentElement, companion.shadowRoot);
   panel.toggle.listeners.click();
   document.fullscreenElement = player;
@@ -2877,7 +2888,13 @@ test('Subtitles windows a long track, lets readers detach, search and follow, wi
   video.currentTime = 5000;
   await load().listeners.click({ isTrusted: true });
   const [header, search, list] = drawer.children;
-  const follow = header.children.find((node: Element) => node.classList.contains('follow-lines'));
+  const bar = header.children[0];
+  const footer = drawer.children.find((node: Element) => node.classList.contains('lesson-footer'));
+  assert.equal(
+    bar.children.find((node: Element) => node.classList.contains('lesson-caption')).children[1].textContent,
+    '10000',
+  );
+  const follow = footer.children.find((node: Element) => node.classList.contains('follow-lines'));
   const active = () => list.children.find((row: Element) => row.children[0].getAttribute('aria-current') === 'true');
   assert.ok(header.textContent.includes('Phụ đề'));
   assert.ok(list.children.length < 30);
@@ -2892,7 +2909,7 @@ test('Subtitles windows a long track, lets readers detach, search and follow, wi
   follow.listeners.click();
   assert.equal(active().getAttribute('aria-posinset'), '10000');
   assert.ok(list.scrollTop > top);
-  header.children.find((node: Element) => node.classList.contains('find-line')).listeners.click();
+  bar.children.find((node: Element) => node.classList.contains('find-line')).listeners.click();
   search.value = 'Sentence 0';
   search.listeners.input();
   assert.equal(list.children.length, 1);
@@ -2975,8 +2992,8 @@ test('A–B selection normalizes reversed lines, repeats the last boundary and y
     ['0:15', 'Four'],
   ]);
   await load().listeners.click({ isTrusted: true });
-  const bar = drawer.children[0].children.find((node) => node.classList.contains('study-toolbar'));
-  const loop = bar.children[1];
+  const footer = drawer.children.find((node) => node.classList.contains('lesson-footer'));
+  const loop = footer.children.find((node) => node.classList.contains('loop-ab'));
   loop.listeners.click();
   const play = (i: number) => drawer.children[2].children[i].children[0].listeners.click();
   play(2);

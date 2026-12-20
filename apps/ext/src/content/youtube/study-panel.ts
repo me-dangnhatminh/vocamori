@@ -1,6 +1,12 @@
 // Layout belongs to the open lesson. The player and the lesson controllers
 // stay alive while the same drawer moves between hosts.
-export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: string, layout: () => void) {
+export function createStudyPanel(
+  drawer: HTMLElement,
+  overlay: ShadowRoot,
+  css: string,
+  layout: () => void,
+  leavePractice: () => void,
+) {
   // Fullscreen and ads can suspend the requested layout without closing the lesson.
   let focusRequested = false;
   let focused: HTMLElement | undefined;
@@ -12,22 +18,38 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
   // A pointer switch should leave the caret in a draft or search field.
   toggle.addEventListener('mousedown', (event) => event.preventDefault());
   toggle.addEventListener('click', () => {
-    focusRequested = !focusRequested;
+    if (focusRequested) return backToPanel();
+    requestFocus();
     layout();
   });
 
+  function canFocus() {
+    return window.innerWidth >= 320 && window.innerHeight >= 440;
+  }
+
+  function requestFocus() {
+    if (!canFocus() && !focusRequested) return false;
+    focusRequested = true;
+    return true;
+  }
+
   function backToPanel() {
     focusRequested = false;
+    leavePractice();
     layout();
     if (document.activeElement === document.body) toggle.focus({ preventScroll: true });
   }
 
   function release() {
     if (!focused) return;
-    focused.removeAttribute('data-vocamori-player');
+    const player = focused;
+    player.removeAttribute('data-vocamori-player');
     document.documentElement.removeAttribute('data-vocamori-study');
     exit?.remove();
     exit = focused = undefined;
+    // YouTube may have measured the focused frame during a window resize.
+    // Let it recalculate its own inline video dimensions in the native layout.
+    if (player.isConnected) window.dispatchEvent(new Event('resize'));
     if (window.scrollY !== scrollY) window.scrollTo({ top: scrollY, behavior: 'instant' });
   }
 
@@ -109,8 +131,7 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
       return false;
     }
 
-    const canFocus = window.innerWidth >= 320 && window.innerHeight >= 440;
-    const focus = focusRequested && canFocus;
+    const focus = focusRequested;
     if (!focus) release(); // Measure the native frame after clearing fixed positioning.
     const frame = player.getBoundingClientRect();
     const column = watch.querySelector<HTMLElement>('#secondary');
@@ -129,13 +150,13 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     }
 
     const vi = lang === 'vi';
-    const back = vi ? 'Về bảng học' : 'Back to panel';
+    const back = vi ? 'Về bảng bên' : 'Back to panel';
     const label = focus ? back : vi ? 'Tập trung' : 'Focus mode';
-    toggle.hidden = !canFocus;
-    if (toggle.textContent !== label) {
-      toggle.textContent = label;
-      toggle.setAttribute('data-icon', focus ? 'back' : 'focus');
-      toggle.title = focus ? back : vi ? 'Ẩn nội dung khác trên YouTube' : 'Hide other YouTube content';
+    toggle.hidden = !focus && !canFocus();
+    if (toggle.getAttribute('aria-label') !== label) {
+      toggle.setAttribute('aria-label', label);
+      toggle.setAttribute('data-icon', focus ? 'panel' : 'focus');
+      toggle.title = label;
     }
     if (focus) focusLesson(player, back, side ? (withDeck ? 'deck' : 'side') : 'stack');
     if (!companion || !root) {
@@ -148,6 +169,8 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
       style.textContent = css;
       root.append(style);
     }
+    const reading = String(focus && side && withDeck);
+    if (companion.getAttribute('data-reading') !== reading) companion.setAttribute('data-reading', reading);
     if (companion.lang !== lang) companion.lang = lang;
     companion.setAttribute(
       'data-theme',
@@ -173,5 +196,5 @@ export function createStudyPanel(drawer: HTMLElement, overlay: ShadowRoot, css: 
     if (!visible) release();
     if (companion) companion.style.display = visible ? 'block' : 'none';
   }
-  return { mount, restore, setVisible, toggle, backToPanel, focused: () => !!focused };
+  return { mount, restore, setVisible, toggle, backToPanel, canFocus, requestFocus, focused: () => !!focused };
 }

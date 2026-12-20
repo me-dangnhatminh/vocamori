@@ -1,5 +1,5 @@
-import { maskDictationPrompt, SUBTITLE_SPEED_OPTIONS } from '@vocamori/shared';
-import { button, lineSave, stamp, type DrawerOptions, type HistoryCue } from './drawers';
+import { maskDictationPrompt } from '@vocamori/shared';
+import { button, playbackSpeed, lineSave, stamp, type DrawerOptions, type HistoryCue } from './drawers';
 import type { openPractice } from './practice-view';
 import { firstAfter } from './watch-transcript';
 import { subtitleWindow } from './subtitle-window';
@@ -125,14 +125,7 @@ export function createStudyDeck(
   const controls = document.createElement('div'),
     counter = document.createElement('span');
   controls.className = 'study-controls';
-  const speed = document.createElement('select');
-  SUBTITLE_SPEED_OPTIONS.forEach((value) => {
-    const option = document.createElement('option');
-    option.value = String(value);
-    option.textContent = value + '×';
-    speed.append(option);
-  });
-  speed.addEventListener('change', () => options.rate(Number(speed.value)));
+  const speed = playbackSpeed(options);
   const play = button('hud-btn deck-play', () => {
     if (video?.paused) void video.play()?.catch(() => {});
     else video?.pause();
@@ -175,19 +168,23 @@ export function createStudyDeck(
   }
   function clear() {
     restore();
+    removeReadingArea();
+  }
+  function removeReadingArea() {
     if (video) {
       options.view.cancel();
       deck.remove();
       host?.remove();
       host = undefined;
       video = undefined;
-      active = undefined;
     }
+    active = undefined;
     if (overlay.host?.hasAttribute('data-study-deck')) overlay.host.removeAttribute('data-study-deck');
   }
   function tick() {
-    if (!video || (exercise && !exercise.speaking)) return;
+    if (exercise && !exercise.speaking) return;
     if (exercise && active) rail?.tick(active);
+    if (!video) return;
     if (!exercise) {
       const clock = stamp(video.currentTime) + (Number.isFinite(video.duration) ? ' / ' + stamp(video.duration) : '');
       if (counter.textContent !== clock) counter.textContent = clock;
@@ -236,8 +233,17 @@ export function createStudyDeck(
     const side = focused && (drawer.getRootNode() as ShadowRoot).host.getAttribute('data-dock') === 'side';
     const rect = player.getBoundingClientRect();
     const split = overlay.host.getAttribute('data-split') === 'true' && rect.height >= 560;
-    if (!side && !split) return clear();
     if (exercise !== writing) restore();
+    // In stacked Focus Mode keep the timed list above the same speaking sheet.
+    if (!side && !split) {
+      if (!focused || !writing?.speaking) return clear();
+      removeReadingArea();
+      active = cue;
+      exercise = writing;
+      rail ??= practiceRail(options, writing);
+      rail.update(cue);
+      return;
+    }
     if (writing?.masked())
       deck.setAttribute('aria-label', options.language() === 'vi' ? 'Đã ẩn câu gốc' : 'Source hidden');
     else deck.removeAttribute('aria-label');

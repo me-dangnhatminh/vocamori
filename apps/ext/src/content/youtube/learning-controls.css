@@ -89,6 +89,10 @@
   max-height: min(60dvh, 460px);
   scrollbar-width: thin;
 }
+:host([data-dock]) .drawer .guide-menu,
+.drawer.has-timeline .guide-menu {
+  max-height: min(460px, calc(100cqh - 54px));
+}
 .drawer .guide-menu label {
   margin-top: 0;
   padding-block: 3px;
@@ -246,7 +250,7 @@
 .has-timeline .speaking {
   order: 4;
   flex: none;
-  max-height: calc(100% - 88px);
+  max-height: calc(100% - clamp(94px, 30%, 150px));
   overflow: auto;
   scrollbar-width: thin;
   border-top: 1px solid var(--color-study-line);
@@ -278,8 +282,34 @@
 .speaking .practice-result:empty {
   display: none;
 }
+.speaking .voice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  order: -10;
+  position: sticky;
+  top: 0;
+  background: var(--color-study-surface);
+  z-index: 1;
+}
+.speaking .voice-close {
+  border-radius: 50%;
+  padding: 6px;
+}
 .speaking .turn-status {
   font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .has-timeline .speaking {
+    animation: open-speaking 160ms ease-out;
+  }
+  @keyframes open-speaking {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+  }
 }
 .speaking .voice-sample {
   order: 6;

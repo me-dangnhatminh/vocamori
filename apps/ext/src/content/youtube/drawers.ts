@@ -1,4 +1,4 @@
-import { translateFixedUi, type YoutubePreferences, type UiLanguage } from '@vocamori/shared';
+import { SUBTITLE_SPEED_OPTIONS, translateFixedUi, type YoutubePreferences, type UiLanguage } from '@vocamori/shared';
 import { studyTools } from './study-tools';
 import type { createStudyGuide } from './study-guide';
 import type { createCaptionView } from './caption-view';
@@ -128,68 +128,72 @@ export function lineSave(options: DrawerOptions, selected: () => HistoryCue) {
 export function header({ drawer, language, close, layoutButton, panelTools }: DrawerOptions) {
   const head = document.createElement('div');
   head.className = 'drawer-head';
-  const title = document.createElement('span');
+  const title = document.createElement('strong');
+  title.className = 'lesson-title';
   const exit = button('hud-btn drawer-close', close);
   exit.setAttribute('data-icon', 'close');
   const bar = document.createElement('div');
   bar.className = 'lesson-bar';
-  bar.append(title, layoutButton, panelTools, exit);
+  const finish = (...items: HTMLElement[]) => bar.append(...items, panelTools, exit);
   head.append(bar);
   drawer.replaceChildren(head);
-  return (label: string, shortTitle = label) => {
-    title.textContent = shortTitle;
+  function setTitle(label: string, shortTitle = label) {
+    if (title.textContent !== shortTitle) title.textContent = shortTitle;
     drawer.setAttribute('aria-label', label);
     exit.title = language() === 'vi' ? 'Đóng bài học' : 'Close lesson';
     exit.setAttribute('aria-label', exit.title);
-  };
+  }
+  return { head, title, layoutButton, finish, setTitle };
 }
 
-export function modeSwitch(options: DrawerOptions, active?: PracticeMode) {
-  const group = document.createElement('div');
-  group.className = 'study-modes';
-  group.setAttribute('role', 'group');
-  const watch = button('hud-btn mode-watch', () => {
-    if (active) options.resume();
-    else if (options.armed()) options.cancelSearch();
-  });
+export function playbackSpeed(options: DrawerOptions) {
+  const speed = document.createElement('select');
+  for (const rate of SUBTITLE_SPEED_OPTIONS) {
+    const option = document.createElement('option');
+    option.value = String(rate);
+    option.textContent = rate + '×';
+    speed.append(option);
+  }
+  speed.addEventListener('change', () => options.rate(Number(speed.value)));
+  return speed;
+}
+
+function practiceLabel(vi: boolean, mode: PracticeMode, time?: number) {
+  const name = mode === 'dictation' ? (vi ? 'Nghe chép' : 'Dictation') : vi ? 'Nói nhại' : 'Shadowing';
+  const suffix = vi ? 'Mở trong chế độ tập trung' : 'Opens in Focus mode';
+  return [name, time === undefined ? '' : stamp(time), suffix].filter(Boolean).join(' · ');
+}
+
+export function practiceShortcuts(options: DrawerOptions, group: HTMLElement, active?: PracticeMode) {
   const write = button('hud-btn mode-write', () => options.start('dictation'));
   const speak = button('hud-btn mode-speak', () => options.start('shadowing'));
-  group.append(watch, write, speak);
-  options.drawer.children[0]!.append(group);
+  write.setAttribute('data-icon', 'dictate');
+  speak.setAttribute('data-icon', 'mic');
+  group.append(write, speak);
   return () => {
     const vi = options.language() === 'vi';
     const armed = options.armed();
-    const selected = active ?? (options.phase() === 'search' ? armed : undefined);
-    group.setAttribute('aria-label', vi ? 'Chế độ học' : 'Study mode');
-    watch.textContent = vi ? 'Phụ đề' : 'Subtitles';
-    watch.title = active ? (vi ? 'Trở về phụ đề' : 'Back to subtitles') : vi ? 'Phụ đề video' : 'Video subtitles';
-    write.textContent = vi ? 'Nghe chép' : 'Dictation';
-    speak.textContent = vi ? 'Nói nhại' : 'Shadowing';
     for (const [element, mode] of [
-      [watch, undefined],
       [write, 'dictation'],
       [speak, 'shadowing'],
     ] as const) {
-      element.setAttribute('aria-pressed', String(selected === mode));
+      element.hidden = active === mode;
+      element.title = armed === mode ? (vi ? 'Hủy tìm câu' : 'Cancel waiting for speech') : practiceLabel(vi, mode);
+      element.setAttribute('aria-label', element.title);
+      element.setAttribute('aria-pressed', String(armed === mode));
       element.disabled =
-        (selected === mode && !armed) ||
-        (!active &&
-          !!mode &&
-          !options.history.length &&
-          !options.transcript().count &&
-          options.captionState() === 'off');
+        !active && !options.history.length && !options.transcript().count && options.captionState() === 'off';
     }
-    group.hidden = !active && !!(options.search.query || options.search.saved || options.search.review);
   };
 }
 
 export function openHistory(options: DrawerOptions, practice: (mode: PracticeMode, cue: HistoryCue) => void) {
   const { drawer, language, current, search: filter, history } = options;
-  const setTitle = header(options);
+  const { head: heading, title, layoutButton, finish, setTitle } = header(options);
+  title.classList.add('mode-watch');
   const search = document.createElement('input');
   search.type = 'search';
   search.value = filter.query;
-  const heading = drawer.children[0]!;
   const stats = document.createElement('div');
   stats.className = 'lesson-stats';
   const progress = document.createElement('span');
@@ -242,8 +246,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   };
   stats.append(progress, review, recent, saved);
   const source = button('hud-btn caption-source', options.enableSubtitles);
-  heading.append(stats, find, follow, source);
-  const modes = modeSwitch(options);
+  heading.append(stats, source);
   const enable = button('hud-btn active enable-captions', options.enableSubtitles);
   search.className = 'practice-input history-search';
   const list = document.createElement('div');
@@ -265,10 +268,27 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
   heading.append(load);
   drawer.append(search, list, empty, enable, settings, listen);
   const browse = button('hud-btn browse-subtitles', options.browse);
-  const counter = document.createElement('div');
+  const counter = document.createElement('span');
   counter.className = 'timeline-count';
-  heading.append(browse, counter);
-  const tools = studyTools(options, heading, list);
+  heading.append(browse);
+  const tools = studyTools(options, list);
+  const caption = document.createElement('div');
+  caption.className = 'lesson-caption';
+  caption.append(title, counter);
+  finish(tools.back, caption, find, layoutButton, tools.bar);
+
+  const footer = document.createElement('div');
+  footer.className = 'lesson-footer';
+  footer.setAttribute('role', 'group');
+  const replay = button('hud-btn footer-replay', () => {
+    const cue = options.playingLine() ?? history.at(-1);
+    if (cue) options.replay(cue);
+  });
+  replay.setAttribute('data-icon', 'replay');
+  const speed = playbackSpeed(options);
+  footer.append(tools.message, replay, tools.ab, speed, follow);
+  const shortcuts = practiceShortcuts(options, footer);
+  drawer.append(footer);
   let currentRun: { source: HTMLElement; cue: HistoryCue } | undefined;
   const rows = new Map<HistoryCue, ReturnType<typeof createRow>>();
   function createRow(cue: HistoryCue) {
@@ -345,8 +365,8 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     ] as const) {
       if (action.textContent === label) continue;
       action.textContent = label;
-      action.title = label + ' · ' + stamp(cue.time);
-      action.setAttribute('aria-label', label + ' · ' + stamp(cue.time));
+      action.title = practiceLabel(vi, action === dictate ? 'dictation' : 'shadowing', cue.time);
+      action.setAttribute('aria-label', action.title);
     }
   }
   const timeline = subtitleWindow(list, follow, createRow, paint, () => options.preferences().youtubeAnchor);
@@ -366,7 +386,14 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     const vi = lang === 'vi';
     if (!misses) filter.review = false;
     if (searching) follow.hidden = true;
-    modes();
+    shortcuts();
+    footer.setAttribute('aria-label', vi ? 'Phát và luyện tập' : 'Playback and practice');
+    speed.value = String(options.speed());
+    speed.title = vi ? 'Tốc độ phát' : 'Playback speed';
+    speed.setAttribute('aria-label', speed.title);
+    replay.title = vi ? 'Nghe lại' : 'Replay line';
+    replay.setAttribute('aria-label', replay.title);
+    replay.disabled = !!options.armed() || !(options.playingLine() || history.length);
     stats.hidden = !lines.length || !searching;
     heading.setAttribute('data-searching', String(searching));
     find.hidden = !lines.length;
@@ -381,7 +408,9 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     find.setAttribute('aria-label', find.title);
     find.setAttribute('aria-expanded', String(searching));
     search.hidden = !lines.length || !searching;
-    follow.textContent = timed ? (vi ? 'Theo câu đang phát' : 'Follow playback') : vi ? '↑ Về câu mới' : '↑ Latest';
+    follow.title = timed ? (vi ? 'Theo câu đang phát' : 'Follow playback') : vi ? '↑ Về câu mới' : '↑ Latest';
+    follow.setAttribute('aria-label', follow.title);
+    follow.setAttribute('data-icon', 'follow');
     recent.textContent = timed ? (vi ? 'Tất cả' : 'All') : vi ? 'Gần đây' : 'Recent';
     recent.setAttribute('aria-pressed', String(!filter.review && !filter.saved));
     recent.title = timed ? recent.textContent : vi ? 'Tối đa 30 câu vừa nghe' : 'Up to 30 recently heard lines';
@@ -416,7 +445,9 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
       }
       count = result.length;
       const playing = timeline.update(result, options.playingLine(), searching);
-      counter.textContent = (playing >= 0 ? playing + 1 + ' / ' : '') + lines.length + (vi ? ' câu' : ' lines');
+      counter.textContent = String(lines.length);
+      counter.title = (playing >= 0 ? playing + 1 + ' / ' : '') + lines.length + (vi ? ' câu' : ' lines');
+      counter.setAttribute('aria-label', counter.title);
     } else {
       if (timeline.active()) {
         timeline.clear();
@@ -585,7 +616,7 @@ export function openHistory(options: DrawerOptions, practice: (mode: PracticeMod
     }[panelState];
     if (empty.textContent !== panelMessage) empty.textContent = panelMessage;
     if (loading || total) listen.hidden = true;
-    setTitle(vi ? 'Học cùng VocaMori' : 'Learn with VocaMori', 'VocaMori');
+    setTitle(vi ? 'Học cùng VocaMori' : 'Learn with VocaMori', vi ? 'Phụ đề' : 'Subtitles');
   }
   search.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229 || event.key !== 'ArrowDown') return;

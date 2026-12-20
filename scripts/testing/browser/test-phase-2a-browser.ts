@@ -707,13 +707,21 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
       await page.evaluate(`(() => {
       const {player,frame,video}=lessonFixture;
       const sibling=document.querySelector('#recommendations');
-      const tabs=[...${lesson}.querySelectorAll('.study-modes button')];
+      const shortcuts=[...${lesson}.querySelectorAll('.lesson-footer .mode-write,.lesson-footer .mode-speak')];
       const title=${lesson}.querySelector('.lesson-bar').getBoundingClientRect();
+      const head=${lesson}.querySelector('.drawer-head');
+      const actions=['.timeline-count','.find-line','.lesson-layout','.guide-toggle','.drawer-close'];
+      if(head.offsetHeight>48 || !actions.every(selector=>{
+        const box=head.querySelector(selector).getBoundingClientRect();
+        return box.width>0 && box.top>=title.top && box.bottom<=title.bottom;
+      }) || head.querySelector('.vocabulary-tab').offsetWidth || !${lesson}.querySelector('.lesson-footer .loop-ab').offsetWidth) return false;
       return !document.documentElement.hasAttribute('data-vocamori-study') && !${deck} &&
         player.querySelector('video')===video && !video.classList.contains('vocamori-lesson-video') &&
         JSON.stringify(frame)===JSON.stringify(player.getBoundingClientRect().toJSON()) &&
-        ${toggle}.textContent==='Focus mode' && ${toggle}.offsetWidth>0 &&
-        tabs.length===3 && tabs.every(tab=>tab.getBoundingClientRect().top>=title.bottom && tab.scrollWidth<=tab.clientWidth) &&
+        ${toggle}.getAttribute('aria-label')==='Focus mode' && ${toggle}.offsetWidth>0 &&
+        !${lesson}.querySelector('.study-modes,.exercise') && ${lesson}.querySelector('.mode-watch').textContent==='Subtitles' &&
+        shortcuts.length===2 && shortcuts.every(btn=>btn.offsetWidth && btn.getBoundingClientRect().top>=title.bottom &&
+          btn.title.includes('Focus mode') && btn.scrollWidth<=btn.clientWidth) &&
         ${panel}.getBoundingClientRect().left>=frame.right &&
         sibling.getBoundingClientRect().top>=${panel}.getBoundingClientRect().bottom &&
         ['#comments','#below h1','#recommendations','.ytp-chrome-bottom'].every(selector=>
@@ -722,8 +730,29 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
       'Side Panel keeps the original player, page content and controls visible',
     );
   };
+  await openControls();
+  await activateMenuItem('.player-focus');
+  await waitFor(
+    () => page.evaluate(`!!${deck}?.offsetWidth && !!${lesson}.querySelector('.timeline')`),
+    5000,
+    'Focus directly from menu',
+  );
+  await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
   await open();
   await checkSide();
+  assert.ok(
+    await page.evaluate(`(() => {
+    const root=${lesson}, more=root.querySelector('.guide-toggle');
+    more.click();
+    const terms=root.querySelector('.vocabulary-tab');
+    if (!terms.offsetWidth) return false;
+    terms.click();
+    if (!root.querySelector('.lesson-vocabulary').offsetWidth || root.querySelector('.timeline').offsetWidth) return false;
+    root.querySelector('.vocabulary-back').click();
+    return root.activeElement===more && more.getAttribute('aria-expanded')==='false' && !!root.querySelector('.timeline').offsetWidth;
+  })()`),
+    'Vocabulary opens from More and returns to Subtitles',
+  );
   await page.evaluate(`${toggle}.focus();lessonFixture.video.play()`);
   await pressKey(page, 'Enter', 13);
   await waitFor(() => page.evaluate(`!!${deck}?.offsetWidth`), 5000, 'focused reading area');
@@ -731,7 +760,7 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
     await page.evaluate(`(() => {
     const {video,player}=lessonFixture;
     return !video.paused && video.currentTime>=12 && video.currentTime<17 &&
-      player.querySelector('video')===video && ${toggle}.textContent==='Back to panel' &&
+      player.querySelector('video')===video && ${toggle}.getAttribute('aria-label')==='Back to panel' &&
       ${lesson}.activeElement===${toggle} &&
       !document.querySelector('#comments').checkVisibility({visibilityProperty:true}) &&
       player.querySelector('.ytp-chrome-bottom').checkVisibility({visibilityProperty:true}) &&
@@ -782,13 +811,16 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
   );
 
   await page.evaluate(`${lesson}.querySelector('.mode-write').click()`);
-  await waitFor(() => page.evaluate(`${lesson}.activeElement?.matches('textarea')`), 5000, 'Dictation editor');
+  await waitFor(
+    () => page.evaluate(`${deck}?.shadowRoot.activeElement?.matches('textarea')`),
+    5000,
+    'Dictation opens Focus Mode',
+  );
   await page.call('Input.insertText', { text: 'Second automatic line' });
   await page.evaluate(`(() => {
-    const input=${lesson}.activeElement;
+    const input=${deck}.shadowRoot.activeElement;
     input.setSelectionRange(3,7);
     lessonFixture.input=input;
-    ${toggle}.click();
   })()`);
   const selection = (root) =>
     page.evaluate(`(() => {
@@ -802,8 +834,17 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
   await waitFor(() => page.evaluate("document.documentElement.dataset.vocamoriStudy==='stack'"));
   assert.deepEqual(await selection(lesson), draft);
   await pressKey(page, 'Escape', 27);
+  await waitFor(
+    () =>
+      page.evaluate(`!!${lesson}.querySelector('.timeline') && !${lesson}.querySelector('.exercise') &&
+    document.documentElement.dataset.vocamoriStudy==='stack'`),
+    5000,
+    'Escape to focused subtitles',
+  );
+  await pressKey(page, 'Escape', 27);
   await waitFor(() => page.evaluate(`${panel}?.parentElement.id==='below'`), 5000, 'Escape to panel');
-  assert.deepEqual(await selection(lesson), draft);
+  await page.evaluate(`${lesson}.querySelector('.mode-write').click()`);
+  assert.equal(await page.evaluate(`${lesson}.activeElement?.value`), draft[1]);
   await pressKey(page, 'Enter', 13);
   await waitFor(
     () => page.evaluate(`${lesson}.querySelector('.practice-result').textContent.includes('100%')`),
@@ -811,7 +852,11 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
     'grade original cue',
   );
   await page.evaluate(`${toggle}.click()`);
-  assert.ok(await page.evaluate(`${lesson}.querySelector('.practice-result').textContent.includes('100%')`));
+  assert.ok(
+    await page.evaluate(`!${lesson}.querySelector('.exercise') && !document.documentElement.dataset.vocamoriStudy &&
+    [...${lesson}.querySelectorAll('.cue-badge')].some(b=>b.textContent.includes('100%'))`),
+    'Back to panel retains grade',
+  );
   await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
   await resize(1380, 860);
   await page.evaluate("document.querySelector('#secondary').hidden=false");
@@ -844,7 +889,9 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
     await page.evaluate(`(() => {
     const bounds=${panel}.getBoundingClientRect();
     const header=${lesson}.querySelector('.drawer-head');
-    return bounds.left>=0 && bounds.right<=innerWidth && header.scrollWidth<=header.clientWidth;
+    const footer=${lesson}.querySelector('.lesson-footer');
+    return bounds.left>=0 && bounds.right<=innerWidth && header.scrollWidth<=header.clientWidth &&
+      header.offsetHeight<=48 && footer.scrollWidth<=footer.clientWidth && footer.offsetHeight<=50;
   })()`),
     'The complete panel header fits at 320px',
   );
@@ -867,20 +914,39 @@ async function checkLessonLayouts(page, resize, { openControls, activateMenuItem
     const root=${lesson};
     lessonFixture.exercise=root.querySelector('.exercise');
     root.querySelector('.voice-eye').click();
-    ${toggle}.click();
   })()`);
-  for (const focused of [true, false]) {
+  for (const width of [390, 1380]) {
+    await resize(width, 860);
+    await waitFor(() =>
+      page.evaluate(`document.documentElement.dataset.vocamoriStudy==='${width < 880 ? 'stack' : 'deck'}'`),
+    );
     assert.ok(
       await page.evaluate(`(() => {
       const practice=${lesson}.querySelector('.exercise');
       return practice===lessonFixture.exercise && practice.dataset.blind==='true' &&
-        !!${deck}===${focused} && practice.querySelector('.cue-orig').hidden;
+        !!${deck}===${width >= 880} && practice.querySelector('.cue-orig').hidden &&
+        ${timeline}?.offsetHeight>0 && ${timeline}.getBoundingClientRect().bottom<=practice.getBoundingClientRect().top+1;
     })()`),
-      'Shadowing keeps the same exercise and hidden original',
+      'Shadowing keeps the same exercise and hidden original through responsive layout changes',
     );
-    if (focused) await page.evaluate(`${toggle}.click()`);
   }
-  await page.evaluate(`${lesson}.querySelector('.drawer-close').click()`);
+  await page.evaluate(`${lesson}.querySelector('.voice-close').click()`);
+  assert.ok(await page.evaluate(`!!${deck} && !${lesson}.querySelector('.exercise') && !!${timeline}`));
+  assert.ok(
+    await page.evaluate(`(() => {
+    const root=${lesson}, gear=root.querySelector('.guide-toggle').getBoundingClientRect();
+    return root.elementFromPoint(gear.x+gear.width/2,gear.y+gear.height/2)?.matches('.guide-toggle');
+  })()`),
+    'Follow playback leaves display settings reachable',
+  );
+  await page.evaluate(`${deck}.shadowRoot.querySelector('.deck-dictate').click()`);
+  await page.evaluate(`${deck}.shadowRoot.querySelector('.exit-writing').click()`);
+  assert.ok(await page.evaluate(`!!${deck} && !!${timeline} && !${deck}.shadowRoot.querySelector('.exercise')`));
+  await page.evaluate(`${lesson}.querySelector('.mode-speak').click()`);
+  await page.evaluate("document.querySelector('#vocamori-exit-study').click()");
+  await checkSide();
+  await pressKey(page, 'Escape', 27);
+  await waitFor(() => page.evaluate(`!${panel}`), 5000, 'last Escape closes panel');
   console.log('PASS: YouTube Side Panel and Focus Mode preserve playback, timed captions, selection and grading.');
 }
 
@@ -1807,7 +1873,9 @@ ${startupLog}`,
   await page.evaluate(
     `document.querySelector('#secondary').hidden=true;document.documentElement.setAttribute('dark','');`,
   );
-  await waitFor(() => page.evaluate(`${panelHost}?.parentElement.id==='below' && ${panelHost}.dataset.theme==='dark'`));
+  await waitFor(() =>
+    page.evaluate(`document.documentElement.dataset.vocamoriStudy==='stack' && ${panelHost}.dataset.theme==='dark'`),
+  );
   assert.deepEqual(
     await page.evaluate(`(() => {
     const drawer=${lesson}.querySelector('.drawer');

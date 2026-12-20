@@ -419,7 +419,20 @@
   background: radial-gradient(circle at 21px 50%, var(--color-study-on-accent) 6px, transparent 6.5px)
     var(--color-study-accent);
 }
-.player-menu .player-learn {
+.player-layouts {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.player-layouts .hud-btn {
+  background: var(--color-study-hover);
+}
+.player-layouts .hud-btn[aria-pressed='true'] {
+  background: var(--color-study-accent);
+  color: var(--color-study-on-accent);
+}
+.player-menu .player-menu-shortcuts :is(.player-save, .player-replay) {
   flex: 1;
 }
 .player-menu .player-replay,
@@ -488,9 +501,6 @@
 }
 .player-menu-shortcuts:has(.player-prev:not([hidden])) {
   gap: 2px;
-}
-.player-menu-shortcuts:has(.player-prev:not([hidden])) .player-learn {
-  padding-inline: 4px;
 }
 
 .word.saved {
@@ -563,9 +573,6 @@
 }
 .player-menu .player-save {
   width: auto;
-}
-.player-menu .player-learn {
-  flex: 1 1 8rem;
 }
 .player-menu .player-menu-shortcuts .hud-btn {
   padding-inline: 6px;
@@ -818,12 +825,6 @@
   .player-menu .player-menu-shortcuts .hud-btn {
     font-size: 12px;
     padding-inline: 4px;
-  }
-  .player-menu .player-menu-shortcuts .player-learn::before {
-    display: none;
-  }
-  .player-menu .player-learn {
-    flex-basis: 4rem;
   }
   /* Allow five rows over the cue when necessary, without moving it or covering native controls. */
   .player-menu {
