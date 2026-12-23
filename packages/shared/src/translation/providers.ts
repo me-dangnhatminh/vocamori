@@ -7,6 +7,7 @@ export async function translateWithGoogle(
   sourceLanguage: string,
   targetLanguage: string,
   read: ReadProvider,
+  sense?: (label: unknown, term: string) => void,
 ): Promise<{ translation: string; alternatives?: string[] }> {
   const url = new URL('https://translate.googleapis.com/translate_a/single');
   url.searchParams.set('client', 'gtx');
@@ -21,15 +22,24 @@ export async function translateWithGoogle(
     .map((part) => (Array.isArray(part) && typeof part[0] === 'string' ? part[0] : ''))
     .join('')
     .trim();
-  if (!translation) throw new Error('Google Translate returned empty translation');
+  let hasSense = false;
   const alternatives: string[] = [];
   if (Array.isArray(data) && Array.isArray(data[1])) {
     for (const block of data[1]) {
-      if (!Array.isArray(block) || typeof block[0] !== 'string' || !Array.isArray(block[1])) continue;
+      if (!Array.isArray(block) || !Array.isArray(block[1])) continue;
+      if (sense)
+        for (const term of block[1]) {
+          if (typeof term === 'string' && term.trim()) {
+            sense(block[0], term);
+            hasSense = true;
+          }
+        }
+      if (typeof block[0] !== 'string') continue;
       const terms = block[1].filter((item): item is string => typeof item === 'string').slice(0, 4);
       if (terms.length) alternatives.push(`${block[0]}: ${terms.join(', ')}`);
     }
   }
+  if (!translation && !hasSense) throw new Error('Google Translate returned empty translation');
   return { translation, ...(alternatives.length ? { alternatives } : {}) };
 }
 

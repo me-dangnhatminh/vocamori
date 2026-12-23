@@ -28,6 +28,7 @@ import {
   matchesSavedWordQuery,
   formatPhonetic,
   selectPronunciation,
+  senseGroups,
   isRecord,
   DEFAULT_PREFERENCES,
   TRANSLATION_ENGINE_SHORT_LABELS,
@@ -111,7 +112,44 @@ export function mountVocabulary({
   let batchBusy = false;
   let deckAction = 'create';
   let wordToMoveAfterCreate: { entry: any; ownerId: string | null } | null = null;
-  const lookupCache = new Map<string, WordLookup>();
+  const lookupCache = new (class extends Map<string, WordLookup> {
+    private expiry = new Map<string, number>();
+    private version?: string;
+    override clear() {
+      super.clear();
+      this.expiry.clear();
+    }
+    override has(key: string) {
+      return !!this.get(key);
+    }
+    override get(key: string) {
+      const value = super.get(key);
+      if (value) {
+        super.delete(key);
+        if ((this.expiry.get(key) || 0) <= Date.now()) {
+          this.expiry.delete(key);
+          return;
+        }
+        super.set(key, value);
+      }
+      return value;
+    }
+    override set(key: string, value: WordLookup) {
+      if (value.datasetVersion && typeof value.datasetVersion === 'string') {
+        if (this.version && value.datasetVersion !== this.version) this.clear();
+        this.version = value.datasetVersion;
+      }
+      if (value.error || value.partial || value.fallback || !value.translation) return this;
+      super.delete(key);
+      if (this.size >= 100) {
+        const oldest = this.keys().next().value!;
+        this.expiry.delete(oldest);
+        super.delete(oldest);
+      }
+      this.expiry.set(key, Date.now() + 300000);
+      return super.set(key, value);
+    }
+  })();
   const lookupLanguages = (entry: { sourceLanguage?: string; targetLanguage?: string }) =>
     [
       entry.sourceLanguage || settings.sourceLanguage,
@@ -842,8 +880,7 @@ export function mountVocabulary({
     speakPronunciation(word, result, language, preferred, () => setStatus('Audio unavailable.'));
   }
 
-  function renderLookup(details: any, entry: any) {
-    const result = lookupCache.get(lookupKey(entry));
+  function renderLookup(details: any, entry: any, result = lookupCache.get(lookupKey(entry))) {
     details.replaceChildren();
     if (!result) {
       details.textContent = ui('Looking up…');
@@ -859,6 +896,16 @@ export function mountVocabulary({
       translated.className = 'translation';
       translated.textContent = result.translation;
       details.append(translated);
+      for (const [label, items] of senseGroups(result.senses ?? [])) {
+        const group = document.createElement('p');
+        group.className = 'sense';
+        const tag = document.createElement('b');
+        tag.textContent = label;
+        const text = document.createElement('span');
+        text.textContent = items.map((s) => s.text).join('; ');
+        group.append(tag, text);
+        details.append(group);
+      }
     }
     const pronunciation = document.createElement('div');
     pronunciation.className = 'pronunciation';
@@ -922,9 +969,12 @@ export function mountVocabulary({
         const result = await lookupEntry(entry);
         if (disposed || wordsOwnerId !== requestOwner || wordKey !== lookupKey(entry) || !details.isConnected) return;
         lookupCache.set(wordKey, result);
+        if (!details.hidden) renderLookup(details, entry, result);
+        return;
       } catch (error) {
         if (disposed || wordsOwnerId !== requestOwner || wordKey !== lookupKey(entry) || !details.isConnected) return;
-        lookupCache.set(wordKey, { error: errorMessage(error) });
+        if (!details.hidden) renderLookup(details, entry, { error: errorMessage(error) });
+        return;
       }
     }
     if (!details.hidden) renderLookup(details, entry);
@@ -1735,6 +1785,7 @@ export function mountVocabulary({
   chrome.tabs.onUpdated.addListener(onTabUpdated);
   const unsubscribeStorage = onStorageChanged((changes, area) => {
     if (area === 'sync') {
+      if (changes.siteRules || changes.siteMode) lookupCache.clear();
       settings = { ...settings, ...changedPreferences(changes) };
       if (changes.uiLanguage) {
         localize(settings.uiLanguage);

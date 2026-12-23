@@ -11,7 +11,10 @@ import {
   libraryDecks,
   resolveSaveDeck,
   formatPhonetic,
+  mergeSenses,
   selectPronunciation,
+  senseFields,
+  visibleSenses,
   isSelectableLanguageCode,
   resolveUiLanguage,
   t,
@@ -202,7 +205,9 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
         const res = await lookupWord(query, lookupSourceLanguage, lookupTargetLanguage, engine);
         if (revision !== lookupRevision) return;
 
-        const meaning = res.translation || query;
+        let selected = res.senses && visibleSenses(res.senses)[0];
+        let supplement = false;
+        let meaning = res.translation || query;
         const example = res.definitions?.find((definition) => definition.example)?.example || '';
         let editing = false;
         let draft = { meaning: res.translation || '', example };
@@ -225,6 +230,48 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
         function renderResult() {
           if (revision !== lookupRevision) return;
           setLookupResult({
+            picker: res.senses?.length
+              ? {
+                  senses: res.senses,
+                  selected,
+                  language: lookupTargetLanguage,
+                  disabled: saveState !== 'idle',
+                  onSelect(sense) {
+                    selected = sense;
+                    Object.assign(res, senseFields(sense, query));
+                    meaning = draft.meaning = sense.text;
+                    setLookupStatus(meaning, 'translation');
+                    renderResult();
+                  },
+                  moreLabel: uiLanguage === 'vi' ? 'Xem bản dịch' : 'Show translation',
+                  onMore: supplement
+                    ? undefined
+                    : async () => {
+                        supplement = true;
+                        renderResult();
+                        try {
+                          const extra = await lookupWord(
+                            query,
+                            lookupSourceLanguage,
+                            lookupTargetLanguage,
+                            engine,
+                            'withTranslation',
+                          );
+                          if (revision !== lookupRevision) return;
+                          if (!extra.senses || extra.partial) throw Error();
+                          res.senses = mergeSenses(res.senses || [], extra.senses).senses;
+                          selected = res.senses.find(
+                            (s) =>
+                              s.group === selected?.group && s.text === selected?.text && s.lemma === selected?.lemma,
+                          );
+                        } catch {
+                          supplement = false;
+                          if (revision === lookupRevision) setLookupStatus('Translation unavailable.');
+                        }
+                        renderResult();
+                      },
+                }
+              : undefined,
             meaning: editing ? meaning : draft.meaning || meaning,
             language: res.translation ? lookupTargetLanguage : undefined,
             engineLabel:
@@ -325,7 +372,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
                 translation: editing ? draft.meaning.trim() : res.translation,
                 phonetic: res.phonetic,
                 lemma: res.lemma,
-                partOfSpeech: res.definitions?.[0]?.partOfSpeech,
+                partOfSpeech: res.partOfSpeech || res.definitions?.[0]?.partOfSpeech,
               },
             });
             if (result.saved !== true) throw new Error('Unable to save word. Please try again.');

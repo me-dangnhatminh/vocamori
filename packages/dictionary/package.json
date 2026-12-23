@@ -1,0 +1,19 @@
+{
+  "name": "@vocamori/dictionary",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ipa": "./src/ipa.ts",
+    "./snapshot": "./src/snapshot.ts",
+    "./probe-storage": "./src/probe-storage.ts"
+  },
+  "scripts": {
+    "typecheck": "bun run --bun tsc --noEmit",
+    "test": "bun test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@vocamori/shared": "workspace:*"
+  }
+}

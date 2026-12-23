@@ -164,7 +164,7 @@ Enable learners to capture words and sentences in context from any video or webp
 - **`AC-003-23` (`verified`)** A signed-out sentence is assigned to the first account that begins syncing it and retains that owner through interrupted uploads. When the server permanently rejects an initial authenticated save, the user receives an error and can repair the item in the Sync Inspector.
 
 - **`AC-003-24` (`observed`)** When a learner saves or removes a sample word on the landing page, the button’s accessible name starts with its visible label and includes the sample word in the English and Vietnamese interfaces. The button exposes whether the word is saved and supports keyboard activation.
-- **`AC-003-25` (`verified`)** When a Deck spans multiple vocabulary pages, Recall displays its full word total and identifies progress calculated from loaded words. A filtered result does not change the Deck total. A staged deletion of a loaded word reduces the total, Undo restores it, and committing the deletion keeps it reduced once.
+- **`AC-003-25` (`verified`)** When a Deck spans multiple vocabulary pages, Recall displays its full word total and identifies progress calculated from loaded words. A filtered result does not change the Deck total. A staged deletion of a loaded word reduces the total, Undo restores it, and committing the deletion keeps it reduced once. A page requested before the commit cannot reintroduce the removed word.
 - **`AC-003-26` (`observed`)** Side Panel vocabulary and Deck summary labels meet WCAG AA text contrast in both themes.
 - **`AC-003-27`** Given the Web Add Vocab or Edit Vocab form, when the learner opens a source or target language list, the selectable options are English and Vietnamese. Saving an unrelated edit to an existing word preserves its recorded language pair.
 
@@ -192,6 +192,8 @@ Enable learners to capture words and sentences in context from any video or webp
 
 ## 17. Implementation References
 
+**[Opt-in bilingual lookup](../FEAT-002-multi-engine-translation-and-dictionary/spec.md#hybrid-lookup).** For `REQ-008` and `REQ-012`, Quick Lookup submits the surface spelling plus the selected lemma, part of speech and translation. The current Deck and edited example stay on the draft. The existing owner checks, deletion confirmation, retry queue and lexical identity still apply.
+
 - `apps/ext/src/ui/popup/controller.ts`
 
 - `packages/shared/src/vocabulary/index.ts`
@@ -213,6 +215,8 @@ Enable learners to capture words and sentences in context from any video or webp
 - [Deck counts RPC](../../../supabase/migrations/20261123000000_list_decks_with_counts.sql)
 
 ## 18. Test References
+
+The [signed-in browser test](../../../scripts/testing/browser/test-phase-2a-browser.ts) checks a staged Web deletion followed by an Extension save. After the conflict notice, the owner must still have exactly one copy with the new revision, same ID and updated context.
 
 - `apps/ext/tests/sidepanel-layout.test.ts`
 - `apps/ext/tests/popup-accessibility.test.ts`

@@ -47,7 +47,7 @@ export async function fetchDictionaryEntry(word: string, parent?: AbortSignal): 
   return entry;
 }
 
-function safePronunciationAudio(value: unknown): string {
+export function safePronunciationAudio(value: unknown): string {
   if (typeof value !== 'string' || !value.trim()) return '';
   try {
     const url = new URL(value.startsWith('//') ? `https:${value}` : value);

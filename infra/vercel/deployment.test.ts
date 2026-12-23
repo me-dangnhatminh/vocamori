@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { extensionOrigin, resolveExtensionOrigin } from '../../scripts/extension-origin.ts';
-import { verifyTarget } from './sync.ts';
+import { compare, verifyTarget } from './sync.ts';
 
 const env = {
   VERCEL_PROJECT_PRODUCTION_URL: 'prod.example.invalid',
@@ -65,4 +65,15 @@ test('Vercel settings only apply to the configured GitHub project and production
     { link: { ...link, productionBranch: 'develop' } },
   ])
     assert.throws(() => verifyTarget({ ...project, ...change }, pinned));
+});
+
+test('project settings keep the default Vercel build ignore behavior and restrict web Git deployments to main and develop', () => {
+  const { settings } = JSON.parse(readFileSync(new URL('project.json', import.meta.url), 'utf8'));
+  assert.equal(settings.commandForIgnoringBuildStep, null);
+  assert.deepEqual(compare({ ...settings, commandForIgnoringBuildStep: undefined }, settings), {});
+  assert.deepEqual(compare({ ...settings, commandForIgnoringBuildStep: 'exit 0' }, settings), {
+    commandForIgnoringBuildStep: null,
+  });
+  const webConfig = JSON.parse(readFileSync(new URL('../../apps/web/vercel.json', import.meta.url), 'utf8'));
+  assert.deepEqual(webConfig.git?.deploymentEnabled, { '*': false, main: true, develop: true });
 });

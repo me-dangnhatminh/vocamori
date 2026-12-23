@@ -86,10 +86,15 @@ export function parseDictionaryEntry(entry: unknown, acceptAudio: (audio: string
     if (!isRecord(item)) continue;
     const text = normalizePhonetic(item.text);
     const sample = typeof item.audio === 'string' && item.audio ? acceptAudio(item.audio) : '';
-    const accent = pronunciationAccentFromAudio(sample);
+    const accent =
+      pronunciationAccentFromAudio(sample) || (item.accent === 'US' || item.accent === 'UK' ? item.accent : undefined);
     phonetic ||= text;
     audio ||= sample;
-    if (accent && !pronunciations[accent]) pronunciations[accent] = { phonetic: text, audio: sample, accent };
+    if (!accent) continue;
+    const existing = pronunciations[accent];
+    if (!existing || (item.accent === accent && text && !existing.phonetic)) {
+      pronunciations[accent] = { phonetic: text, audio: existing?.audio || sample, accent };
+    }
   }
   for (const meaning of Array.isArray(entry.meanings) ? entry.meanings : []) {
     if (!isRecord(meaning)) continue;

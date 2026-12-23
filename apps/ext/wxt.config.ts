@@ -28,6 +28,9 @@ export default defineConfig({
     web_accessible_resources: [{ resources: ['vocamori-app-icon.png'], matches: ['http://*/*', 'https://*/*'] }],
   },
   vite: () => ({
-    define: { __VOCAMORI_API_ORIGIN__: JSON.stringify(origin) },
+    define: {
+      __VOCAMORI_HYBRID__: JSON.stringify(!process.env.VOCAMORI_DICTIONARY_PROBE),
+      __VOCAMORI_API_ORIGIN__: JSON.stringify(origin),
+    },
   }),
 });

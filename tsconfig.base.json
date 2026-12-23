@@ -8,6 +8,8 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@vocamori/dictionary": ["./packages/dictionary/src/index.ts"],
+      "@vocamori/dictionary/*": ["./packages/dictionary/src/*"],
       "@vocamori/shared": ["./packages/shared/src/index.ts"],
       "@vocamori/shared/*": ["./packages/shared/src/*"],
       "@vocamori/ui": ["./packages/ui/src/index.ts"],

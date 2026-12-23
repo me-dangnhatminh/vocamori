@@ -217,7 +217,11 @@ async function launchChrome() {
     [
       '--headless=new',
       '--no-sandbox',
+      ...(webMode === 'start' ? ['--host-resolver-rules=MAP localhost 127.0.0.1'] : []),
       '--disable-gpu',
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
       `--user-data-dir=${profile}`,
       `--remote-debugging-port=${port}`,
       `--disable-extensions-except=${extension}`,
@@ -1238,7 +1242,152 @@ async function checkGuestWorkspace() {
   await checkLessonLayouts(page, resize, { openControls, activateMenuItem, automaticRoot });
   console.log('PASS: integrated player menu, shortcuts, appearance, source selection, lesson, power and focus.');
 }
+// Run against a local sample-1 server with the matching opt-in extension.
+async function checkBilingualLookup(
+  browser?: Awaited<ReturnType<typeof launchChrome>>,
+  signedIn?: { session: { userId: string }; words: () => Promise<any[]> },
+) {
+  const { endpoint, targets } = browser ?? (await launchChrome());
+  const page = await cdp((await targets()).find((t) => t.type === 'page').webSocketDebuggerUrl);
+  await page.call('Page.navigate', { url: `chrome-extension://${extensionId}/popup.html` });
+  await waitFor(() => page.evaluate('!!document.querySelector("#quick-lookup-form")'));
+  await page.call('Emulation.setDeviceMetricsOverride', {
+    width: 360,
+    height: 720,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  const pair = async (sourceLanguage: string, targetLanguage: string) => {
+    await page.evaluate(
+      `chrome.storage.sync.set(${JSON.stringify({ sourceLanguage, targetLanguage, uiLanguage: 'en' })})`,
+    );
+    await waitFor(() => page.evaluate(`document.querySelector('#source-language')?.value === '${sourceLanguage}'`));
+  };
+  const choose = async (word: string, meaning: string) => {
+    await setSearch(page, '#quick-lookup-input', word);
+    await page.evaluate('document.querySelector("#quick-lookup-form").requestSubmit()');
+    const button = `[...document.querySelectorAll(".vm-senses button")].find(el=>el.textContent.trim()===${JSON.stringify(meaning)})`;
+    await waitFor(() => page.evaluate(`!!${button}`), 12000, word);
+    await page.evaluate(`${button}.focus()`);
+    await pressKey(page, 'Enter', 13);
+    await waitFor(() => page.evaluate(`${button}.getAttribute("aria-pressed")==="true"`));
+    assert.equal(await page.evaluate('document.querySelector(".ql-head strong").textContent'), meaning);
+  };
+  await page.evaluate(`fetch('${webOrigin}/api/words').then(response=>response.status)`);
+  if (signedIn) await page.evaluate(`chrome.storage.local.set({session:${JSON.stringify(signedIn.session)}})`);
+  await pair('en', 'vi');
+  await page.call('Page.reload');
+  await waitFor(() => page.evaluate('document.activeElement?.id==="quick-lookup-input"'));
+  await choose('corporation', 'công ty');
+  await choose('light', 'thắp');
+  await choose('running', 'chạy');
+  if (signedIn) {
+    const { session, words } = signedIn;
+    const worker = await cdp(
+      (
+        await waitFor(async () =>
+          (await targets()).find(
+            (t) => t.type === 'service_worker' && t.url === `chrome-extension://${extensionId}/background.js`,
+          ),
+        )
+      ).webSocketDebuggerUrl,
+    );
+    await worker.evaluate(
+      `self.beforeOffline=self.fetch; self.fetch=(url,init)=>new URL(url).pathname==='/api/words'&&init?.method==='POST'?Promise.reject(new TypeError('Offline')):self.beforeOffline(url,init);true`,
+    );
+    try {
+      await waitFor(() => page.evaluate('!!document.querySelector(".ql-save-btn:enabled")'));
+      await page.evaluate('document.querySelector(".ql-save-btn").focus()');
+      await pressKey(page, 'Enter', 13);
+      const queued = `(async()=> (await chrome.storage.local.get("savedWords")).savedWords?.filter(item=>item.ownerId===${JSON.stringify(session.userId)}&&item.word==="running"&&item.translation==="chạy"&&item.lemma==="run"&&item.partOfSpeech==="verb").length===1)()`;
+      await waitFor(() => page.evaluate(queued), 15000, 'offline bilingual queue');
+      await page.call('Page.reload');
+      await waitFor(() => page.evaluate('!!document.querySelector("#quick-lookup-form")'));
+      assert.ok(await page.evaluate(queued));
+      assert.equal((await words()).length, 0);
+    } finally {
+      await worker.evaluate('self.fetch=self.beforeOffline;delete self.beforeOffline;true');
+    }
+    const reconnect = 'chrome.runtime.sendMessage({type:"list-words"})';
+    await page.evaluate(`Promise.all([${reconnect},${reconnect}])`);
+    await waitFor(async () => (await words()).length === 1, 20000, 'single synced word');
+    const [saved] = await words();
+    assert.deepEqual(
+      [saved.word, saved.lemma, saved.partOfSpeech, saved.translation],
+      ['running', 'run', 'verb', 'chạy'],
+    );
+    assert.ok(saved.id);
+    await page.evaluate(reconnect);
+    assert.deepEqual(
+      (await words()).map((w) => w.id),
+      [saved.id],
+    );
+    console.log(
+      'PASS: signed-in bilingual keyboard save survived offline POST, Popup reload and concurrent reconnect with one persisted verb.',
+    );
+    return;
+  }
+  await waitFor(() => page.evaluate('!!document.querySelector(".ql-save-btn:enabled")'));
+  await page.evaluate('document.querySelector(".ql-save-btn").click()');
+  await waitFor(
+    () =>
+      page.evaluate(`(async()=>{
+    const {savedWords}=await chrome.storage.local.get("savedWords");
+    return savedWords?.some(item=>item.word==="running"&&item.lemma==="run"&&item.partOfSpeech==="verb"&&item.translation==="chạy");
+  })()`),
+    8000,
+    'saved surface, lemma, POS and sense',
+  );
+  await pair('vi', 'en');
+  await choose('phát triển', 'grow');
+  console.log('PASS: bilingual Popup selection, guest save and Vietnamese phrase lookup.');
+
+  await pair('en', 'vi');
+  await page.evaluate('chrome.storage.sync.set({enabled:true})');
+  const target = await (await fetch(`${endpoint}/json/new?about:blank`, { method: 'PUT' })).json();
+  const reader = await cdp(target.webSocketDebuggerUrl);
+  await installPlayerFixture(reader);
+  await reader.call('Page.navigate', { url: 'https://www.youtube.com/' });
+  await reader.call('Page.bringToFront');
+  const root = 'document.querySelector("#vocamori-web-tools-root")?.shadowRoot';
+  await waitFor(() => reader.evaluate(`!!${root}&&!!document.querySelector('#bubble-fixture')`));
+  await reader.evaluate(`(()=>{
+    const term=document.querySelector('#bubble-fixture');
+    term.textContent='light';
+    getSelection().selectAllChildren(term);
+    term.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+  })()`);
+  const click = async (selector: string) => {
+    const button = `${root}.querySelector(${JSON.stringify(selector)})`;
+    await waitFor(() => reader.evaluate(`!!${button}`), 12000, selector);
+    await reader.evaluate(`${button}.click()`);
+  };
+  await click('.selection-trigger.open');
+  const choice = `[...${root}.querySelectorAll('.bubble button')].find(b=>b.textContent==='thắp')`;
+  await waitFor(() => reader.evaluate(`!!${choice}`), 12000, 'page verb');
+  await reader.evaluate(`${choice}.click()`);
+  await click('.bubble .saved-word-button[data-saved="false"]:enabled');
+  const savedVerb = `(async()=>{
+    const {savedWords}=await chrome.storage.local.get("savedWords");
+    return savedWords?.some(item=>item.word==="light"&&item.partOfSpeech==="verb"&&item.translation==="thắp");
+  })()`;
+  await waitFor(() => page.evaluate(savedVerb), 8000, 'saved page verb');
+  await click('.bubble .saved-word-button[data-saved="true"]:enabled');
+  const undo = `${root}.querySelector('.vocamori-undo-toast .vocamori-undo-btn')`;
+  await waitFor(() => reader.evaluate(`!!${undo}`), 3500, 'word-card Undo');
+  await reader.evaluate(`${undo}.focus()`);
+  await pressKey(reader, 'Enter', 13);
+  await waitFor(
+    () => reader.evaluate(`!${undo}&&!!${root}.querySelector('.bubble .saved-word-button[data-saved="true"]:enabled')`),
+    3500,
+    'restored page verb',
+  );
+  assert.ok(await page.evaluate(savedVerb));
+  console.log('PASS: a selected verb survives page save and keyboard Undo.');
+}
+
 async function main() {
+  if (process.env.TEST_HYBRID_DICTIONARY === '1') return checkBilingualLookup();
   if (process.env.TEST_GUEST_WORKSPACE === '1') return checkGuestWorkspace();
 
   if (typeof WebSocket !== 'function')
@@ -1255,12 +1404,21 @@ async function main() {
   } catch (error) {
     if (error instanceof Error && error.message.startsWith(`Port ${testPort}`)) throw error;
   }
-  web = spawn('bun', ['run', '--bun', 'next', webMode, '--hostname', 'localhost', '--port', testPort], {
-    cwd: testWebDir,
-    env: { ...process.env, ...config },
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached,
-  });
+  // Use the Node runtime for optimized builds that load node:sqlite.
+  const nextBin = existsSync(join(testWebDir, 'node_modules/next/dist/bin/next'))
+    ? join(testWebDir, 'node_modules/next/dist/bin/next')
+    : join(root, 'node_modules/next/dist/bin/next');
+  const [runtime, ...args] = webMode === 'start' ? ['node', nextBin] : ['bun', 'run', '--bun', 'next'];
+  web = spawn(
+    runtime,
+    [...args, webMode, '--hostname', webMode === 'start' ? '127.0.0.1' : 'localhost', '--port', testPort],
+    {
+      cwd: testWebDir,
+      env: { ...process.env, ...config },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached,
+    },
+  );
   let startupLog = '';
   const captureStartupLog = (chunk) => {
     startupLog = (startupLog + chunk.toString()).slice(-4000);
@@ -1282,7 +1440,13 @@ ${startupLog}`,
   }
   const { endpoint, targets } = await launchChrome();
   const credentials = { email: `phase2a-${randomUUID()}@example.com`, password: `Test-${randomUUID()}` };
-  const signup = await fetch(`${webOrigin}/api/auth/session`, {
+  // Preview mode intentionally refuses local Auth redirects. A second local
+  // server can issue the disposable session without changing Auth policy.
+  const authPort = process.env.TEST_HYBRID_OFFLINE === '1' ? process.env.TEST_HYBRID_AUTH_PORT : undefined;
+  if (authPort && (!/^\d+$/.test(authPort) || Number(authPort) < 1 || Number(authPort) > 65535))
+    throw new Error('Invalid local auth port');
+  const signupOrigin = authPort ? 'http://localhost:' + Number(authPort) : webOrigin;
+  const signup = await fetch(`${signupOrigin}/api/auth/session`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -1306,6 +1470,7 @@ ${startupLog}`,
     body: JSON.stringify({ name: 'Browser deck' }),
   });
   assert.equal(createdDeck.status, 201);
+  if (process.env.TEST_HYBRID_OFFLINE === '1') return checkBilingualLookup({ endpoint, targets }, { session, words });
   if (process.env.TEST_TWO_PROFILES === '1') return testTwoProfiles(targets, session, credentials, words);
   const page = await cdp((await targets()).find((target) => target.type === 'page').webSocketDebuggerUrl);
   await page.call('Page.enable');
@@ -2158,7 +2323,7 @@ ${startupLog}`,
     const state = await studio.evaluate(`(() => {
       const save=document.querySelector('.lc-word-save');
       return {focused:document.activeElement.tagName,visible:document.visibilityState,hasFocus:document.hasFocus(),
-      save:save?.textContent,busy:save?.disabled,deck:document.querySelector('.lc-word-popover select')?.value};
+      save:save?.textContent,busy:save?.disabled,alert:document.querySelector('.lc-word-popover [role=alert]')?.textContent?.slice(0,100),deck:document.querySelector('.lc-word-popover select')?.value};
     })()`);
     throw new Error('Studio save state: ' + JSON.stringify(state), { cause: error });
   }
@@ -2513,25 +2678,11 @@ ${startupLog}`,
       true,
       'Passage controls fit at 320px and leave the reading line visible',
     );
-    await page.evaluate(`(() => {
-      const root=${bubbleHost};
-      root.querySelector('summary').click();
-      [...root.querySelectorAll('.term-chip')].find(el=>el.textContent==='put off').click();
-    })()`);
-    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.phrase-card .hover-translation')`));
-    await page.evaluate(`${bubbleHost}.querySelector('.word-detail-button').click()`);
-    assert.equal(
-      await page.evaluate(`${bubbleHost}.querySelector('.phrase-example').textContent.includes('put something off')`),
-      true,
-    );
-    await page.call('Page.bringToFront');
-    await pressKey(page, 'Escape', 27);
-    await pressKey(page, 'Escape', 27);
-    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.long-content details[open]')`));
-    assert.equal(await page.evaluate(`${bubbleHost}.activeElement.textContent`), 'put off');
     await page.evaluate(`${bubbleHost}.querySelector('.source-token').click()`);
     await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.word-card .hover-translation')`));
+    await page.call('Page.bringToFront');
     await pressKey(page, 'Escape', 27);
+    await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.bubble.long.open')`));
     await page.evaluate(`${bubbleHost}.querySelector('.pin-card').click();document.dispatchEvent(new Event('scroll'))`);
     assert.equal(await page.evaluate(`!!${bubbleHost}.querySelector('.bubble.long.open')`), true);
     await pressKey(page, 'Escape', 27);
@@ -2546,7 +2697,7 @@ ${startupLog}`,
     await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.expand-selection-toggle')`));
     await page.evaluate(`${bubbleHost}.querySelector('.expand-selection-toggle').click()`);
     for (const [action, expected] of [
-      ['phrase', 'put off'],
+      ['left', 'put off'],
       ['sentence', 'They decided to put off the meeting until next week.'],
       ['undo', 'put off'],
     ]) {
@@ -2555,9 +2706,9 @@ ${startupLog}`,
       assert.equal(await page.evaluate('getSelection().toString()'), expected);
     }
     await pressKey(page, 'Escape', 27);
-    console.log('PASS: Selection expands to a phrase and sentence and Undo restores the original phrase.');
+    console.log('PASS: Selection expands to adjacent word and sentence and Undo restores the selection.');
     await page.evaluate(`document.querySelector('#reading-passage').remove()`);
-    console.log('PASS: Narrow reading, nested phrase and word lookup, focus restoration and pinning.');
+    console.log('PASS: Narrow reading, nested word lookup, focus restoration and pinning.');
 
     await page.evaluate(`(() => {
       const prompt = document.querySelector("#bubble-fixture");
@@ -2632,6 +2783,7 @@ ${startupLog}`,
     (entry) => entry.word.toLowerCase() === 'exemplary' && entry.deck === 'Bubble deck',
   );
   assert.ok(capturedWord?.id);
+  await studio.call('Page.bringToFront');
   await studio.call('Page.navigate', { url: `${webOrigin}/learning/vocab?deck=Bubble%20deck` });
   await waitFor(
     () =>
@@ -2669,7 +2821,7 @@ ${startupLog}`,
   })()`);
   await waitFor(
     async () => (await words()).some((entry) => entry.id === capturedWord.id && entry.srs.reps === 1),
-    8000,
+    18000,
     'the first Web grade on the captured term',
   );
   await studio.call('Page.reload');
@@ -2714,6 +2866,7 @@ ${startupLog}`,
   });
   assert.equal(otherTarget.status, 200);
   await popup.evaluate('chrome.runtime.sendMessage({type:"list-words"})');
+  await page.call('Page.bringToFront');
   const savedCardButton = `${bubbleHost}.querySelector('.saved-word-button[data-saved="true"]:enabled')`;
   await waitFor(() => page.evaluate(`!!${savedCardButton}`), 12000, 'the saved word-card action after sync');
   await page.evaluate(`${savedCardButton}.click()`);
@@ -2739,7 +2892,17 @@ ${startupLog}`,
     'Card Undo stays in the originating tab',
   );
   await pressKey(page, 'Enter', 13);
-  await waitFor(() => page.evaluate(`!!${savedCardButton}`), 3500, 'word-card save state after Undo');
+  // The key must still cancel the staged deletion within its original deadline.
+  // Refreshing authenticated highlights and matching saved forms can require several reads.
+  await waitFor(
+    () =>
+      popup.evaluate(
+        '(async()=>!(await chrome.storage.local.get("pendingUndoDeletions")).pendingUndoDeletions?.length)()',
+      ),
+    3500,
+    'Undo cancellation',
+  );
+  await waitFor(() => page.evaluate(`!!${savedCardButton}`), 15000, 'word-card save state after Undo');
   assert.ok((await words()).some((entry) => entry.word.toLowerCase() === 'exemplary' && entry.deck === 'Bubble deck'));
   console.log(
     'PASS: Shadow DOM keyboard Undo restores the saved word-card state while another target keeps the term highlighted.',
@@ -3227,6 +3390,7 @@ ${startupLog}`,
   assert.equal(webSaved.status, 200);
   const webItem = (await words()).find((entry) => entry.word === webWord);
   assert.ok(webItem?.id);
+  await studio.call('Page.bringToFront');
   await studio.call('Page.navigate', { url: `${webOrigin}/learning/vocab` });
   const recallSearch = '.rd-search input.lg-input';
   await studio.call('Emulation.setDeviceMetricsOverride', {
@@ -3646,18 +3810,29 @@ ${startupLog}`,
     `chrome.runtime.sendMessage(${JSON.stringify({ type: 'save-word', item: { ...webPayload, context: 'saved from Extension' } })})`,
   );
   assert.equal(savedFromExtension.error, undefined);
-  await waitFor(
+  const savedRevision = await waitFor(
     async () =>
-      (await words()).some((entry) => entry.id === webConflictItem.id && entry.revision !== webConflictItem.revision),
+      (await words()).find(
+        (entry) =>
+          entry.id === webConflictItem.id &&
+          entry.context === 'saved from Extension' &&
+          entry.revision !== webConflictItem.revision,
+      )?.revision,
     12000,
+    'the newer Extension revision before Web completes deletion',
   );
+  // This includes the five-second Undo window plus the conditional DELETE round trip.
   await waitFor(
     () => studio.evaluate('document.body.innerText.includes("This word changed after deletion was requested")'),
-    12000,
+    20000,
+    'the Web conflict notice after the stale DELETE',
   );
-  assert.ok(
-    (await words()).some((entry) => entry.id === webConflictItem.id && entry.context === 'saved from Extension'),
-    'A newer Extension save must survive the Web deletion',
+  assert.deepEqual(
+    (await words())
+      .filter((entry) => entry.word === webConflictWord)
+      .map(({ id, revision, context }) => ({ id, revision, context })),
+    [{ id: webConflictItem.id, revision: savedRevision, context: 'saved from Extension' }],
+    'Web must preserve exactly one copy of the newer Extension save, including its revision',
   );
   console.log('PASS: Web Undo cannot delete a later Extension save.');
   const fillerSentences = [];

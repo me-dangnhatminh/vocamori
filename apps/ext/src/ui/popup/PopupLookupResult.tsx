@@ -1,10 +1,11 @@
-import { LookupDefinition, LookupMeaning } from '@vocamori/learning-ui/lookup';
+import { SensePicker, type SensePickerProps, LookupDefinition, LookupMeaning } from '@vocamori/learning-ui/lookup';
 import { DeckSaveControl, type DeckSaveControlProps } from '@vocamori/learning-ui/vocabulary';
 import type { DictionaryDefinition } from '@vocamori/shared/linguistics';
 
 import { lucideIcon } from '../icons';
 
 export interface PopupLookupResultProps {
+  picker?: SensePickerProps;
   meaning: string;
   language?: string;
   engineLabel: string;
@@ -34,6 +35,7 @@ export function PopupLookupResult({
   audio,
   actions,
   editor,
+  picker,
 }: PopupLookupResultProps) {
   return (
     <>
@@ -55,6 +57,7 @@ export function PopupLookupResult({
           {phonetic && <small className="ql-phonetic">{phonetic}</small>}
         </div>
       )}
+      {picker && <SensePicker {...picker} />}
       {editor && (
         <>
           {editor.example && !editor.editing && <p className="ql-example">“{editor.example}”</p>}

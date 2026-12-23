@@ -1,4 +1,4 @@
-import { formatPhonetic, isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
+import { senseGroups, formatPhonetic, isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
 
 interface Environment {
@@ -70,6 +70,10 @@ export function createWordHover(host: HTMLElement, env: Environment) {
           .join(' · ');
         details.textContent =
           typeof data.translation === 'string' ? data.translation : vi ? 'Chưa có nghĩa' : 'No translation';
+        if (Array.isArray(data.senses) && data.senses.length)
+          details.textContent = senseGroups(data.senses)
+            .map(([label, items]) => label + ' ' + items.map((item) => item.text).join('; '))
+            .join(' · ');
         more.textContent = vi ? 'Mở thẻ từ' : 'Open word card';
         // The reading deck lives in a separate shadow root below the player.
         // Position its quick card in the same coordinate space as the word.

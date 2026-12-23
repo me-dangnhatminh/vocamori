@@ -1,4 +1,4 @@
-import { MAX_SELECTION_TRANSLATION_CHARS, phraseGuide, type UiLanguage } from '@vocamori/shared';
+import { MAX_SELECTION_TRANSLATION_CHARS, type UiLanguage } from '@vocamori/shared';
 import { EDITING_HOSTS, highlightRange, isInEditableRegion } from './scan';
 import { readSelection, type ReadingSelection } from './selection';
 export { default as EXPANSION_CSS } from './expand-selection.css?inline';
@@ -7,7 +7,6 @@ type Span = { start: number; end: number };
 const labels = {
   left: ['← Word', '← Từ trước'],
   right: ['Word →', 'Từ sau →'],
-  phrase: ['Phrase', 'Cụm từ'],
   sentence: ['Sentence', 'Câu'],
   paragraph: ['Paragraph', 'Đoạn'],
   undo: ['Undo', 'Hoàn tác'],
@@ -22,7 +21,7 @@ function trim(text: string, start: number, end: number): Span {
 }
 
 // Keep UTF-16 offsets in the original DOM text until the browser Range is restored.
-export function selectionTargets(text: string, current: Span, language: string) {
+export function selectionTargets(text: string, current: Span) {
   const targets: Partial<Record<Action, Span>> = {};
   const { start, end } = trim(text, current.start, current.end);
   if (end <= start) return targets;
@@ -32,26 +31,10 @@ export function selectionTargets(text: string, current: Span, language: string) 
       targets[action] = span;
   }
   const tokens = Array.from(words.segment(text)).filter((part) => part.isWordLike);
-  const first = tokens.findIndex((part) => part.index + part.segment.length > start);
-  const last = tokens.findLastIndex((part) => part.index < end);
   const left = tokens.findLast((part) => part.index < start);
   const right = tokens.find((part) => part.index + part.segment.length > end);
   if (left) add('left', { start: left.index, end });
   if (right) add('right', { start, end: right.index + right.segment.length });
-  // Search around the selected occurrence only, even when a phrase repeats.
-  if (first >= 0 && last >= first) {
-    for (let length = 8; length >= 2 && !targets.phrase; length--) {
-      for (let i = Math.max(0, last - length + 1); i <= first; i++) {
-        const final = tokens[i + length - 1];
-        if (!final) break;
-        const span = { start: tokens[i]!.index, end: final.index + final.segment.length };
-        if (phraseGuide(text.slice(span.start, span.end), 'en', language)) {
-          add('phrase', { start: Math.min(start, span.start), end: Math.max(end, span.end) });
-          break;
-        }
-      }
-    }
-  }
   const parts = sentences.segment(text);
   const opening = parts.containing(start);
   const closing = parts.containing(end - 1);
@@ -129,7 +112,7 @@ export function createSelectionExpansion(onChange: (next: ReadingSelection) => v
       if (selection?.rangeCount === 1) current = snapshot(selection.getRangeAt(0));
     }
   }
-  function mount(card: HTMLElement, lang: UiLanguage, sourceLanguage: string) {
+  function mount(card: HTMLElement, lang: UiLanguage) {
     const state = current;
     if (!state) return;
     const vi = lang === 'vi';
@@ -150,7 +133,7 @@ export function createSelectionExpansion(onChange: (next: ReadingSelection) => v
     const buttons = new Map<Action, HTMLButtonElement>();
     const populate = () => {
       if (buttons.size || state !== current) return;
-      const targets = selectionTargets(state.text, state.span, sourceLanguage);
+      const targets = selectionTargets(state.text, state.span);
       targets.undo = history.at(-1);
       for (const key of Object.keys(labels) as Action[]) {
         const span = targets[key];

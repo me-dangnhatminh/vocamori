@@ -1,5 +1,11 @@
+import { analyzeSourceText } from '@vocamori/dictionary';
 import {
-  analyzeSourceText,
+  analyzeSourceText as basicAnalysis,
+  providerSenses,
+  meaningGroup,
+  type DictionaryRequest,
+  type DictionarySense,
+  type TranslationEngineId,
   MAX_SELECTION_TRANSLATION_CHARS,
   normalizeTranslationEngine,
   SUPPORTED_LANGUAGES,
@@ -36,9 +42,11 @@ function fetchWithTimeout(
   return fetch(input, { ...init, signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) });
 }
 
-function readProvider(signal: AbortSignal) {
+class CompletedMiss extends Error {}
+function readProvider(signal: AbortSignal, dictionary = false) {
   return async (url: URL, errorMessage: string): Promise<unknown> => {
     const response = await fetchWithTimeout(url, signal);
+    if (dictionary && response.status === 204) throw new CompletedMiss();
     if (!response.ok) throw new Error(errorMessage);
     return response.json();
   };
@@ -186,6 +194,64 @@ function buildProviderOrder(preferredEngine: string): Array<[string, ProviderFn]
   return ordered.map((name) => [name, PROVIDER_MAP[name]!]);
 }
 
+async function translationKey(request: Request, input: Record<string, unknown>, engine: string) {
+  let apiKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : undefined;
+  if (
+    !apiKey &&
+    process.env.SILICONFLOW_API_KEY &&
+    (engine === 'siliconflow' || input.compare) &&
+    request.headers.has('authorization')
+  ) {
+    try {
+      if (await userClient(request)) apiKey = process.env.SILICONFLOW_API_KEY;
+    } catch {
+      /* Free providers remain available. */
+    }
+  }
+  return apiKey;
+}
+
+export async function dictionaryTranslation(
+  request: Request,
+  query: DictionaryRequest,
+  input: Record<string, unknown>,
+  signal: AbortSignal,
+) {
+  const { word, sourceLanguage, targetLanguage, engine = 'google' } = query;
+  signal.throwIfAborted();
+  const apiKey = await translationKey(request, input, engine);
+  const options = {
+    signal,
+    apiKey,
+    model: typeof input.model === 'string' ? input.model.trim() : undefined,
+    context:
+      query.mode === 'withTranslation' && typeof input.context === 'string'
+        ? input.context.trim().slice(0, 400)
+        : undefined,
+  };
+  for (const [name, translate] of buildProviderOrder(engine)) {
+    signal.throwIfAborted();
+    try {
+      const senses: DictionarySense[] = [];
+      const result =
+        name === 'google'
+          ? await translateWithGoogle(word, sourceLanguage, targetLanguage, readProvider(signal, true), (label, text) =>
+              senses.push({ group: meaningGroup(label), text, sources: [name] }),
+            )
+          : await translate(word, sourceLanguage, targetLanguage, options);
+      signal.throwIfAborted();
+      const normalized = providerSenses(name, result.translation, senses).senses;
+      if (normalized.length)
+        return { engine: name as TranslationEngineId, fallback: name !== engine, senses: normalized };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof CompletedMiss)
+        return { engine: name as TranslationEngineId, fallback: name !== engine, senses: [] };
+    }
+  }
+  throw new Error('Translation unavailable');
+}
+
 export async function handleTranslationRequest(request: Request): Promise<Response> {
   let body: unknown;
   try {
@@ -202,19 +268,7 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
   const targetLanguage = input.targetLanguage;
   const engine = normalizeTranslationEngine(input.engine);
   const context = typeof input.context === 'string' ? input.context.trim().slice(0, 500) : undefined;
-  let apiKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : undefined;
-  if (
-    !apiKey &&
-    process.env.SILICONFLOW_API_KEY &&
-    (engine === 'siliconflow' || input.compare) &&
-    request.headers.has('authorization')
-  ) {
-    try {
-      if (await userClient(request)) apiKey = process.env.SILICONFLOW_API_KEY;
-    } catch {
-      /* Free providers remain available. */
-    }
-  }
+  const apiKey = await translationKey(request, input, engine);
   const model = typeof input.model === 'string' ? input.model.trim() : undefined;
   const compare = Boolean(input.compare);
 
@@ -229,7 +283,7 @@ export async function handleTranslationRequest(request: Request): Promise<Respon
     return Response.json({ error: 'Invalid text or language' }, { status: 400 });
   }
 
-  const analysis = analyzeSourceText(text);
+  const analysis = sourceLanguage === targetLanguage ? basicAnalysis(text) : analyzeSourceText(text);
 
   if (sourceLanguage === targetLanguage) {
     return Response.json({

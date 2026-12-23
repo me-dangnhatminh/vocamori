@@ -147,6 +147,10 @@ export async function handleUndoDeletion(message: DataRecord, sender: Sender): P
     if (!word || word.length > 100) throw new Error('Invalid word');
     const source = typeof message.sourceLanguage === 'string' ? message.sourceLanguage : undefined;
     const variants = new Set(source ? readingForms(word, source) : []);
+    if (source && typeof message.lemma === 'string' && message.lemma.length <= 100) {
+      const lemma = message.lemma.trim().normalize('NFC').toLocaleLowerCase();
+      if (lemma) variants.add(lemma);
+    }
     const owner = (await readLocal<{ session?: Session }>(STORAGE_KEYS.session)).session?.userId || null;
     const result = await handleVocabulary({ type: 'list-words' }, { url: chrome.runtime.getURL('vocabulary.html') });
     let complete = !owner;

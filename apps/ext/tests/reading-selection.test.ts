@@ -105,19 +105,8 @@ test('keyboard lookup ignores shortcuts and text composition, and respects a con
   assert.equal(selectionNavigation({ key: 'ArrowDown', defaultPrevented: true }), false);
 });
 
-test('contextual meanings keep provider output, respect a selected sense and never replace an unrelated target', async () => {
-  const { explainTerm, readingPair } = await import('../src/content/web/insight');
-  const context = 'She runs a company.';
-  const input = { translation: 'chạy', chosen: '' };
-  const view = explainTerm('runs', context, 'en', 'vi', 'vi', 'B1', input);
-  assert.equal(input.translation, 'điều hành');
-  assert.ok(view.choices.includes('chạy'));
-  input.chosen = 'chạy';
-  explainTerm('runs', context, 'en', 'vi', 'vi', 'B1', input);
-  assert.equal(input.translation, 'chạy');
-  const other = { translation: '経営する' };
-  explainTerm('runs', context, 'en', 'ja', 'vi', 'A2', other);
-  assert.equal(other.translation, '経営する');
+test('reading language detection switches language pair conservatively when enabled', async () => {
+  const { readingPair } = await import('../src/content/web/insight');
   assert.deepEqual(readingPair('今日はいい天気です。', 'en', 'vi', true), { source: 'ja', target: 'vi' });
   assert.deepEqual(readingPair('tôi học tiếng Anh', 'en', 'vi', true), { source: 'vi', target: 'en' });
   assert.deepEqual(readingPair('tôi học tiếng Anh', 'en', 'vi', false), { source: 'en', target: 'vi' });

@@ -7,7 +7,6 @@ import { buildSync } from 'esbuild';
 import { resolve } from 'node:path';
 import { renderUiMarkup } from './render-ui-markup.ts';
 import { createRequire } from 'node:module';
-import { US_IPA_PATH } from '../src/features/dictionary/local-ipa.ts';
 
 const require = createRequire(import.meta.url);
 const __dirname = import.meta.dirname;
@@ -158,15 +157,13 @@ test('packaging keeps the WXT API origin and runtime assets', () => {
   const members = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n');
   assert.match(listing, /http:\/\/localhost:3000/);
   assert.match(listing, /bridge-status/, 'packaged background must include the current session bridge');
-  assert.ok(listing.includes(US_IPA_PATH));
-  assert.doesNotMatch(listing, /en_US\.txt\.gz/);
+  assert.doesNotMatch(listing, /en_US\.txt|azidothymidine/);
   assert.deepEqual(
     members.filter((name) => name.endsWith('manifest.json')),
     ['manifest.json'],
   );
   assert.ok(!members.some((name) => /\.(gz|zip|7z|rar|tar|xz|bz2)$/i.test(name)));
-  const original = readFileSync(resolve(root, 'public', US_IPA_PATH));
-  assert.ok(execFileSync('unzip', ['-p', zipPath, US_IPA_PATH], { maxBuffer: original.length + 1 }).equals(original));
+  assert.ok(!members.some((name) => /(?:^|\/)(?:dictionary|ipa)(?:\/|$)|en_US\.txt$/i.test(name)));
   assert.ok(manifest.host_permissions.includes('http://localhost:3000/*'));
   const sourceManifest = JSON.parse(readExtension('manifest.json'));
   assert.deepEqual(manifest, sourceManifest);
@@ -1581,7 +1578,7 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   assert.equal(messages.at(-1).item.word, 'put off');
   assert.equal(messages.at(-1).item.partOfSpeech, 'phrase');
   bubble.querySelector('.word-detail-button').listeners.click();
-  assert.ok(bubble.querySelector('.phrase-example'));
+  assert.equal(bubble.classList.contains('word-detail-open'), true);
   selectedText = 'A subtle difference matters.';
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   trigger.listeners.click();
@@ -2225,7 +2222,13 @@ test('web vocabulary can be removed by heart and lookup counts are per word', as
     type: 'save-word',
     item: { word: 'run', sourceLanguage: 'en', targetLanguage: 'vi', translation: 'chạy', context: 'I run.' },
   });
-  const base = { type: 'list-word-deletion-candidates', word: 'ran', sourceLanguage: 'en', targetLanguage: 'vi' };
+  const base = {
+    type: 'list-word-deletion-candidates',
+    word: 'ran',
+    lemma: 'run',
+    sourceLanguage: 'en',
+    targetLanguage: 'vi',
+  };
   assert.equal((await send(base)).items[0]?.word, 'run');
   assert.equal((await send({ ...base, sourceLanguage: 'fr' })).items.length, 0);
   assert.equal((await send({ ...base, targetLanguage: 'ko' })).items.length, 0);

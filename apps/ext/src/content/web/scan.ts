@@ -5,12 +5,6 @@ export const EDITING_HOSTS = '[contenteditable=""],[contenteditable="true" i],[c
 const HIGHLIGHT_ELEMENTS = 'mark[data-vocamori-highlight],mark[data-vocamori-new-word]';
 const EXCLUDED_HIGHLIGHT_ANCESTORS = `a,script,style,noscript,textarea,input,select,option,button,code,pre,mark,[data-vocamori-highlight],[data-vocamori-new-word],${EDITING_HOSTS}`;
 
-const COMMON_WORDS = new Set(
-  'about after again already also always another because before being between could different during enough every first found from going great having however important inside itself learning little making maybe might never other people really right should simple something through together under until using watch where which while without would your their there these those sentence language translation website browser selected words known saved'.split(
-    ' ',
-  ),
-);
-
 export function isInEditableRegion(node: Node | null | undefined): boolean {
   const element = node?.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node?.parentElement;
   return Boolean(element && (element.isContentEditable || element.closest(EDITING_HOSTS)));
@@ -134,7 +128,7 @@ export function discoverCandidates(
     scanned++;
     for (const token of (node.nodeValue || '').match(/[a-zA-Z]{8,}/g) || []) {
       const word = token.toLowerCase();
-      if (!COMMON_WORDS.has(word) && !seen.has(word)) found.add(word);
+      if (!seen.has(word)) found.add(word);
       if (found.size >= 40) break;
     }
   }

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { buildSync } from 'esbuild';
 import { createModuleShim } from '../../../scripts/testing/module-shim.ts';
-import { US_IPA_PATH } from '../src/features/dictionary/local-ipa.ts';
 
 function bundle(path: string) {
   return buildSync({
@@ -184,23 +182,20 @@ test('recent lookups and explicit notes enforce separate local limits', async ()
   assert.equal(notes[0].context.length, 400);
 });
 
-test('offline saved words load packaged IPA lazily, retry a failed read and reuse the text without decompression', async () => {
-  const requests: string[] = [];
+test('offline saved words use saved pronunciations without loading dictionary data', async () => {
+  const requests: URL[] = [];
   const { local, call } = fixture(async (url) => {
-    requests.push(url.href);
-    if (requests.length === 1) return new Response(null, { status: 404 });
-    return new Response(readFileSync(resolve(import.meta.dirname, '../public', US_IPA_PATH), 'utf8'));
+    requests.push(url);
+    return new Response(null, { status: 503 });
   });
   local.savedWords = [{ ...item, savedAt: 1, phonetic: '/saved/' }];
   assert.equal((await call('offline')).result.phonetic, '/saved/');
-  assert.equal(requests.length, 0);
   local.savedWords = [{ ...item, savedAt: 1 }];
   const miss = (await call('offline')).result;
   assert.equal(miss.translation, item.translation);
   assert.equal(miss.phonetic, '');
-  assert.equal((await call('offline')).result.phonetic, '/ˈɹən/');
-  assert.equal((await call('offline', { ...item, word: 'running' })).result.phonetic, '/ˈɹənɪŋ/');
-  assert.deepEqual(requests, Array(2).fill('chrome-extension://unit/' + US_IPA_PATH));
+  assert.equal((await call('offline', { ...item, word: 'running' })).result.phonetic, '');
+  assert.equal(requests.length, 0);
 });
 
 test('offline lookup excludes other owners, ambiguous matches, other language pairs and staged deletions', async () => {

@@ -1,7 +1,3 @@
-import { createHash } from 'node:crypto';
-import { posix } from 'node:path';
-import { US_IPA_PATH } from '../src/features/dictionary/local-ipa.ts';
-
 // ZIP compression belongs to the outer package. Check bytes too, so a renamed
 // archive or a compressed response saved with a .txt suffix cannot slip through.
 const archiveSuffix =
@@ -18,6 +14,15 @@ const archiveHeaders = [
   '28b52ffd',
   '04224d18', // bzip2, XZ, Zstandard, LZ4
 ].map((hex) => Buffer.from(hex, 'hex'));
+const dictionaryPath = /(?:^|\/)(?:dictionary|ipa|morphology-data)(?:\/|$)|(?:^|\/)en_US\.txt$/i;
+const dictionaryMarkers = [
+  'en_US.txt',
+  'azidothymidine', // IPA lexicon, including a renamed file or inlined source
+  'General American IPA fallback.',
+  'Signals a contrast or nuanced concession between two clauses.',
+  'Introduces the existence or presence of a state, idea, or distinction.',
+  'Connects a past action or experience to the present moment.',
+].map((marker) => Buffer.from(marker));
 
 export function validateExtensionAssets(files: ReadonlyMap<string, Buffer>) {
   if (!files.has('manifest.json')) throw new Error('Extension package needs manifest.json at the archive root');
@@ -33,23 +38,19 @@ export function validateExtensionAssets(files: ReadonlyMap<string, Buffer>) {
       throw new Error(`Unsafe or duplicate extension path: ${name}`);
     names.add(key);
     if (
+      /\.(?:db|sqlite3?)(?:-(?:wal|shm|journal))?$/i.test(name) ||
+      bytes.toString('latin1', 0, 16) === 'SQLite format 3\0'
+    ) {
+      throw new Error('Refusing to package a server database');
+    }
+    if (
       archiveSuffix.test(name) ||
       archiveHeaders.some((header) => bytes.subarray(0, header.length).equals(header)) ||
       bytes.toString('ascii', 257, 262) === 'ustar'
     )
       throw new Error(`Nested archive or compressed extension asset: ${name}`);
+    if (dictionaryPath.test(name) || dictionaryMarkers.some((marker) => bytes.includes(marker))) {
+      throw new Error(`Refusing to package server dictionary data: ${name}`);
+    }
   }
-
-  const notice = posix.join(posix.dirname(US_IPA_PATH), 'NOTICE.txt');
-  const checksum = files
-    .get(notice)
-    ?.toString()
-    .match(/SHA-256:\s*([a-f0-9]{64})\b/)?.[1];
-  const text = files.get(US_IPA_PATH);
-  if (!checksum) throw new Error(`Missing dictionary notice or checksum: ${notice}`);
-  if (!text || createHash('sha256').update(text).digest('hex') !== checksum)
-    throw new Error(`Missing or modified dictionary: ${US_IPA_PATH}`);
-  const worker = files.get('background.js');
-  if (!worker?.includes(US_IPA_PATH) || worker.includes(US_IPA_PATH + '.gz'))
-    throw new Error(`Background worker must load ${US_IPA_PATH}`);
 }

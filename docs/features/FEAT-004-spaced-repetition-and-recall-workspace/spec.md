@@ -154,6 +154,8 @@ Help learners retain saved vocabulary through customizable, context-aware practi
 
 ## 17. Implementation References
 
+**[Opt-in bilingual lookup](../FEAT-002-multi-engine-translation-and-dictionary/spec.md#hybrid-lookup).** For `REQ-013` through `REQ-015`, the Add Vocab dialog preserves manually edited suggestions and saves the selected sense. The Side Panel keeps incomplete results on the current card only. Lookup does not submit a grade or replace a saved schedule.
+
 - `apps/ext/src/ui/sidepanel/PracticeCard.tsx`
 - `apps/ext/src/ui/sidepanel/practice.tsx`
 

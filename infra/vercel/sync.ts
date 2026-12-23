@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 const settingTypes = {
   framework: 'string',
+  commandForIgnoringBuildStep: 'string|null',
   serverlessFunctionRegion: 'string',
   rootDirectory: 'string',
   sourceFilesOutsideRootDirectory: 'boolean',
@@ -42,12 +43,23 @@ function validate({ teamId, name, projectId, git, settings }: ProjectConfig) {
     throw new Error('Set only the project settings supported by this script.');
   }
   for (const [key, type] of Object.entries(settingTypes)) {
-    if (typeof settings[key] !== type || settings[key] === '') throw new Error(`Invalid settings.${key}.`);
+    const value = settings[key];
+    const valid =
+      type === 'string|null'
+        ? value === null || (typeof value === 'string' && value !== '')
+        : typeof value === type && value !== '';
+    if (!valid) throw new Error(`Invalid settings.${key}.`);
   }
 }
 
-function compare(current: Settings, settings: Settings) {
-  return Object.fromEntries(Object.entries(settings).filter(([key, value]) => current[key] !== value));
+export function compare(current: Settings, settings: Settings) {
+  return Object.fromEntries(
+    Object.entries(settings).filter(([key, value]) => {
+      const actual =
+        settingTypes[key as keyof typeof settingTypes] === 'string|null' ? (current[key] ?? null) : current[key];
+      return actual !== value;
+    }),
+  );
 }
 
 export function verifyTarget(current: VercelProject, { teamId, name, projectId, git }: ProjectConfig) {

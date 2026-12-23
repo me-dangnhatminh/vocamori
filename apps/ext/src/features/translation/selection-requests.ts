@@ -29,7 +29,8 @@ type Job = { key?: string; controller?: AbortController; result: Promise<DataRec
 /** Serialize only the storage snapshots, so a slow settings read cannot cancel a newer lookup.
  * Translation and dictionary calls proceed concurrently. No selection is persisted.
  */
-export function createSelectionRequests() {
+export function createSelectionRequests(hybrid = false) {
+  let dataset: string | null = null;
   const active = new Map<string, Job>();
   const cache = new Map<string, { expires: number; result: DataRecord }>();
   let ready = Promise.resolve();
@@ -56,19 +57,48 @@ export function createSelectionRequests() {
     active.delete(slot);
     const now = Date.now();
     for (const [id, entry] of cache) {
-      if (entry.expires > now) break;
+      if (entry.expires > now) continue;
       cache.delete(id);
     }
     const hit = key && cache.get(key);
-    if (hit) return Promise.resolve(hit.result);
+    if (hit) {
+      cache.delete(key!);
+      cache.set(key!, hit);
+      return Promise.resolve(hit.result);
+    }
 
     const controller =
       typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function' ? new AbortController() : undefined;
-    const signal = controller ? AbortSignal.any([controller.signal, AbortSignal.timeout(18000)]) : undefined;
+    const signal = controller
+      ? AbortSignal.any([controller.signal, AbortSignal.timeout(hybrid ? 8000 : 18000)])
+      : undefined;
     const result = fetchResult(signal)
       .then((response) => {
         if (active.get(slot) !== job) throw new Error('Selection changed');
-        if (key && response.translation && !response.dictionaryUnavailable && !response.fallback) {
+        signal?.throwIfAborted();
+        if (
+          hybrid &&
+          (typeof response.datasetVersion === 'string' ||
+            (response.datasetVersion === null && response.partial === false))
+        ) {
+          if (dataset && dataset !== response.datasetVersion) {
+            generation++;
+            cache.clear();
+            for (const [other, pending] of active)
+              if (other !== slot) {
+                pending.controller?.abort();
+                active.delete(other);
+              }
+          }
+          dataset = response.datasetVersion;
+        }
+        if (
+          key &&
+          (!hybrid || (!response.partial && response.datasetVersion)) &&
+          response.translation &&
+          !response.dictionaryUnavailable &&
+          !response.fallback
+        ) {
           cache.delete(key);
           if (cache.size >= CACHE_SIZE) cache.delete(cache.keys().next().value!);
           cache.set(key, { expires: Date.now() + CACHE_TTL_MS, result: response });
@@ -88,11 +118,14 @@ export function createSelectionRequests() {
     hover: boolean,
     identify: (scope: Scope) => string[] | undefined,
     fetchResult: (scope: Scope, signal?: AbortSignal) => Promise<DataRecord>,
+    internal = false,
   ) {
     const snapshot = generation;
     const task = ready.then(async () => {
       const [site, local] = await Promise.all([
-        checkLookupSite(sender),
+        internal
+          ? readSync(defaults).then((settings) => ({ host: sender.url!, model: settings.siliconflowModel }))
+          : checkLookupSite(sender),
         (typeof chrome !== 'undefined' && chrome.storage?.local) || sender.tab?.id !== undefined
           ? readLocal(STORAGE_KEYS.session)
           : undefined,

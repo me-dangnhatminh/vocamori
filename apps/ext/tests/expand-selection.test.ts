@@ -16,10 +16,10 @@ const loaded = createModuleShim();
 runInNewContext(outputFiles[0].text, { module: loaded, exports: loaded.exports });
 const { selectionTargets } = loaded.exports;
 
-function expand(text: string, selection: string, language = 'en') {
+function expand(text: string, selection: string) {
   const start = text.lastIndexOf(selection);
   assert.ok(start >= 0);
-  const targets = selectionTargets(text, { start, end: start + selection.length }, language);
+  const targets = selectionTargets(text, { start, end: start + selection.length });
   return (key: string) => targets[key] && text.slice(targets[key].start, targets[key].end);
 }
 
@@ -27,21 +27,18 @@ test('an expansion uses the selected occurrence and keeps exact text offsets thr
   const paragraph = '🌿 They put off the first trip.   They put   off the meeting until next week.\n  ';
   const choose = expand(paragraph, 'off');
   assert.equal(choose('left'), 'put   off');
-  assert.equal(choose('phrase'), 'put   off');
   assert.equal(choose('right'), 'off the');
   assert.equal(choose('sentence'), 'They put   off the meeting until next week.');
   assert.equal(choose('paragraph'), paragraph.trim());
-  assert.equal(expand(paragraph, 'put   off')('phrase'), undefined);
 });
 
-test('expansion restores complete words and recognizes Vietnamese phrases across whitespace', () => {
+test('expansion restores complete words across whitespace and Unicode boundaries', () => {
   const text = 'Ngồi bên bờ\tsông.';
-  const choose = expand(text, 'sông', 'vi');
-  assert.equal(choose('phrase'), 'bờ\tsông');
+  const choose = expand(text, 'sông');
+  assert.equal(choose('left'), 'bờ\tsông');
   assert.equal(choose('right'), undefined);
   assert.equal(expand('early morning', 'morn')('right'), 'morning');
   assert.equal(expand('early morning', 'arly')('left'), 'early');
-  assert.equal(expand('put off. Turn off the light.', 'off')('phrase'), undefined);
 });
 
 test('the normalized selection limit applies separately to sentences and paragraphs', () => {

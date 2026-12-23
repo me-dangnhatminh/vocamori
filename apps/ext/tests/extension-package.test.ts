@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { posix, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { validateExtensionAssets } from '../scripts/extension-assets.ts';
 import { createZip, verifyZip } from '../scripts/zip.ts';
-import { US_IPA_PATH } from '../src/features/dictionary/local-ipa.ts';
-
-const notice = posix.join(posix.dirname(US_IPA_PATH), 'NOTICE.txt');
 const files = new Map<string, Buffer>([
   ['manifest.json', Buffer.from('{}')],
-  ['background.js', Buffer.from(US_IPA_PATH)],
-  [US_IPA_PATH, readFileSync(resolve(import.meta.dirname, '../public', US_IPA_PATH))],
-  [notice, readFileSync(resolve(import.meta.dirname, '../public', notice))],
+  ['background.js', Buffer.from('fetch("/api/dictionary")')],
 ]);
 
 test('packaging rejects nested archives by filename and signature, even with a misleading suffix', () => {
@@ -26,25 +21,28 @@ test('packaging rejects nested archives by filename and signature, even with a m
   for (const buffer of [gzip, zip]) {
     assert.throws(() => validateExtensionAssets(new Map(files).set('image.png', buffer)), /Nested archive/);
   }
-  assert.throws(() => validateExtensionAssets(new Map(files).set(US_IPA_PATH, gzip)), /compressed/);
+  assert.throws(() => validateExtensionAssets(new Map(files).set('dictionary/en_US.txt', gzip)), /compressed/);
 });
 
-test('packaging requires the original IPA, notice, worker reference and a single root manifest', () => {
-  for (const path of [US_IPA_PATH, notice, 'manifest.json']) {
-    const missing = new Map(files);
-    missing.delete(path);
-    assert.throws(() => validateExtensionAssets(missing), /dictionary|manifest/);
-  }
-  assert.throws(
-    () => validateExtensionAssets(new Map(files).set(US_IPA_PATH, Buffer.from('incomplete'))),
-    /modified dictionary/,
-  );
-  assert.throws(
-    () => validateExtensionAssets(new Map(files).set('background.js', Buffer.from(US_IPA_PATH + '.gz'))),
-    /worker must load/,
-  );
+test('packaging requires a single root manifest', () => {
+  const missing = new Map(files);
+  missing.delete('manifest.json');
+  assert.throws(() => validateExtensionAssets(missing), /manifest/);
   for (const name of ['wrapper/manifest.json', 'MANIFEST.JSON', '../file', '/nested', 'folder\\file']) {
     assert.throws(() => validateExtensionAssets(new Map(files).set(name, Buffer.alloc(0))), /Unsafe/);
+  }
+});
+
+test('packaging rejects dictionary paths, renamed data and dictionary content in a script', () => {
+  for (const [path, text] of [
+    ['dictionary/NOTICE.txt', 'notice'],
+    ['assets/ipa/data.txt', 'word'],
+    ['en_US.txt', 'word'],
+    ['asset.dat', 'azidothymidine\t/eɪˌzaɪdəˈθaɪməˌdaɪn/'],
+    ['background.js', 'fetch("dictionary/en_US.txt")'],
+    ['chunks/index.js', '"Signals a contrast or nuanced concession between two clauses."'],
+  ]) {
+    assert.throws(() => validateExtensionAssets(new Map(files).set(path, Buffer.from(text))), /server dictionary data/);
   }
 });
 
@@ -68,4 +66,14 @@ test('independent ZIP verification detects wrapping, missing entries and changed
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('server databases cannot leak into extension packages under another name', () => {
+  for (const name of ['en-vi.DB', 'local.sqlite3', 'data.sqlite-wal']) {
+    assert.throws(() => validateExtensionAssets(new Map(files).set(name, Buffer.alloc(0))), /server database/);
+  }
+  assert.throws(
+    () => validateExtensionAssets(new Map(files).set('asset.dat', Buffer.from('SQLite format 3\0'))),
+    /server database/,
+  );
 });
