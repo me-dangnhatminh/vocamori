@@ -399,6 +399,52 @@ describe('Recall Deck workspace', () => {
     expect(screen.getByRole('button', { name: 'Delete Deck: Travel' })).toBeEnabled();
   });
 
+  it('preserves a typed example while saving the selected lemma, translation and POS together', async () => {
+    vi.stubEnv('NEXT_PUBLIC_VOCAMORI_HYBRID', '1');
+    try {
+      const fallback = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation((url, opts) =>
+        url === '/api/dictionary'
+          ? respond({
+              word: 'running',
+              sourceLanguage: 'en',
+              targetLanguage: 'vi',
+              datasetVersion: 'sample-1',
+              partial: false,
+              meanings: { n: ['sự chạy'], v: ['chạy'] },
+              senses: [
+                { lemma: 'running', group: 'n', text: 'sự chạy', sources: ['sqlite'] },
+                { lemma: 'run', group: 'v', text: 'chạy', sources: ['sqlite'] },
+              ],
+            })
+          : fallback(url, opts),
+      );
+      const user = userEvent.setup();
+      render(<RecallDeckWorkspace />);
+      await user.click(await screen.findByRole('button', { name: 'My words' }));
+      await user.click(screen.getByRole('button', { name: 'Add Vocab' }));
+      const dialog = within(screen.getByRole('dialog'));
+      await user.type(dialog.getByRole('textbox', { name: 'Vocab' }), 'running');
+      await user.type(dialog.getByRole('textbox', { name: /Example sentence/ }), 'I am running.');
+      await user.click(await dialog.findByRole('button', { name: 'chạy' }));
+      await user.click(dialog.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        const post = vi.mocked(fetch).mock.calls.find(([url, opts]) => url === '/api/words' && opts?.method === 'POST');
+        expect(post).toBeDefined();
+        expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+          word: 'running',
+          lemma: 'run',
+          partOfSpeech: 'verb',
+          translation: 'chạy',
+          context: 'I am running.',
+          deck: 'My words',
+        });
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('starts a new vocabulary entry with English and Vietnamese when saved preferences are outside the pair', async () => {
     dependencies.preferences.sourceLanguage = 'ja';
     dependencies.preferences.targetLanguage = 'en';
@@ -522,7 +568,7 @@ describe('Recall Deck workspace', () => {
     );
   });
 
-  function mockLargeDeck() {
+  function mockLargeDeck(waitForDeckPage?: () => Promise<void>) {
     const fallback = vi.mocked(fetch).getMockImplementation()!;
     const words = ['first word', 'second word', 'matching word'].map((word, index) => ({
       id: `word-${index}`,
@@ -532,10 +578,11 @@ describe('Recall Deck workspace', () => {
       context: '',
       savedAt: 100 - index,
     }));
-    vi.mocked(fetch).mockImplementation((input, options) => {
+    vi.mocked(fetch).mockImplementation(async (input, options) => {
       const url = new URL(String(input), 'http://localhost');
       if (url.pathname === '/api/decks') return respond({ decks: [{ name: 'My words', wordCount: 103 }] });
       if (url.pathname === '/api/words') {
+        if (url.searchParams.has('deck')) await waitForDeckPage?.();
         return url.searchParams.get('q')
           ? respond({ words: [words[2]], nextCursor: null })
           : respond({ words: words.slice(0, 2), nextCursor: 'more-words' });
@@ -561,10 +608,13 @@ describe('Recall Deck workspace', () => {
   });
 
   it('adjusts the paginated Deck total through staging, undo, and commit', async () => {
-    mockLargeDeck();
+    const page = Promise.withResolvers<void>();
+    const waitForDeckPage = vi.fn(() => page.promise);
+    mockLargeDeck(waitForDeckPage);
     const user = userEvent.setup();
     const { rerender } = render(<RecallDeckWorkspace />);
     await user.click(await screen.findByRole('button', { name: 'My words' }));
+    await waitFor(() => expect(waitForDeckPage).toHaveBeenCalled());
     const deleteButton = () => screen.getByRole('button', { name: 'Delete first word' });
 
     await user.click(deleteButton());
@@ -581,6 +631,12 @@ describe('Recall Deck workspace', () => {
       window.dispatchEvent(new CustomEvent('vocamori-deletion-committed', { detail: committed }));
       window.dispatchEvent(new CustomEvent('vocamori-deletion-committed', { detail: committed }));
     });
+    expect(screen.getByText('102 Vocab')).toBeVisible();
+    expect(screen.queryByText('first word')).not.toBeInTheDocument();
+
+    // A page requested before the deletion still contains the removed row.
+    page.resolve();
+    await screen.findByRole('button', { name: 'Load more words' });
     expect(screen.getByText('102 Vocab')).toBeVisible();
     expect(screen.queryByText('first word')).not.toBeInTheDocument();
   });

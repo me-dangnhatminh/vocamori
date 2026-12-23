@@ -214,6 +214,8 @@ The overlay requests `get-caption-terms` and uses the [runtime catalog](../../co
 
 ## 17. Implementation References
 
+**[Opt-in bilingual lookup](../FEAT-002-multi-engine-translation-and-dictionary/spec.md#hybrid-lookup).** For `REQ-017` and `REQ-018`, Studio keeps the selected lemma, part of speech and translation with the original cue, timestamp and Deck. The hover preview lists groups outside the caption node. Caption sources, overlay structure and transfer rules stay unchanged.
+
 - `apps/web/src/app/learning/youtube/page.tsx`
 - `apps/web/src/features/learning-center/YouTubeStudio.tsx`
 - `apps/web/src/features/learning-center/YouTubePlayer.tsx`

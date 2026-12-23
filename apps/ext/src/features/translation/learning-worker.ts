@@ -1,4 +1,3 @@
-import { pronunciation } from '../dictionary/local-ipa';
 import {
   isRecord,
   readingForms,
@@ -211,7 +210,7 @@ async function offline(term: ReadingTerm, owner: string | null) {
     translation: found.translation,
     lemma: found.lemma,
     partOfSpeech: found.partOfSpeech,
-    ...(found.phonetic ? { phonetic: found.phonetic } : await pronunciation(null, term.word, term.sourceLanguage)),
+    phonetic: found.phonetic || '',
     offline: true,
     engine: 'saved',
   };

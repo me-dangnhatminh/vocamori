@@ -22,6 +22,8 @@ const darkBubbleTokens = `
   --color-focus:var(--color-study-accent);
 `;
 
+export const SELECTION_TRIGGER_SIZE = 36;
+
 // The tokens and rules live inside the bubble's Shadow DOM.
 export const WEB_BUBBLE_STYLES = `${tokens}
 :host{
@@ -40,9 +42,9 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 @media(prefers-color-scheme:dark){:host([data-theme="system"]){${darkBubbleTokens}}}
 .bubble{position:fixed;display:none;pointer-events:auto;width:min(340px,calc(100vw - 24px));max-height:min(420px,65vh);overflow:auto;padding:14px 16px;background:var(--color-bg-surface);color:var(--color-text-primary);border:1px solid var(--color-border-default);border-radius:var(--radius-control,14px);box-shadow:var(--shadow-menu,0 12px 32px rgb(0 0 0 / 14%));font:13px/1.45 var(--font-fallback);text-align:left}
 .bubble.open{display:block}
-.selection-trigger{position:fixed;display:none;place-items:center;pointer-events:auto;width:34px;height:34px;padding:4px;border:1px solid var(--color-border-default);border-radius:10px;background:var(--color-bg-surface);box-shadow:0 3px 12px rgb(0 0 0 / 14%);cursor:pointer;z-index:1}
+.selection-trigger{position:fixed;display:none;place-items:center;pointer-events:auto;width:${SELECTION_TRIGGER_SIZE}px;height:${SELECTION_TRIGGER_SIZE}px;padding:0;appearance:none;border:0;background:transparent;box-shadow:none;cursor:pointer;z-index:1}
 .selection-trigger.open{display:grid}
-.selection-trigger img{display:block;width:25px;height:25px;object-fit:contain}
+.selection-trigger img{display:block;width:25px;height:25px;object-fit:contain;border-radius:6px}
 .engine-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--radius-pill);background:var(--color-accent-soft);color:var(--color-accent);font-weight:700;font-size:11px;text-transform:uppercase}
 .term-chips{display:flex;flex-wrap:wrap;gap:6px}
 .term-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;border:1px solid var(--color-accent-border);background:var(--color-bg-surface);color:var(--color-text-primary);font-size:12px;cursor:pointer}
@@ -88,9 +90,6 @@ export const WEB_BUBBLE_STYLES = `${tokens}
 .bubble .long-head,.bubble .head,.bubble .hover-header{cursor:grab;touch-action:none;user-select:none}
 .bubble .long-head:active,.bubble .head:active,.bubble .hover-header:active{cursor:grabbing}
 .bubble button{cursor:pointer}
-.selection-trigger{width:36px;height:36px;padding:4px;border-color:var(--color-accent-border);border-radius:11px;background:var(--color-accent-soft);color:var(--color-accent);transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
-.selection-trigger:hover{border-color:var(--color-accent-border);background:var(--color-accent-soft);box-shadow:0 5px 15px rgb(101 64 208 / 22%);transform:translateY(-1px)}
-.selection-trigger img{display:block;width:25px;height:25px;object-fit:contain;border-radius:6px}
 .hover-tip.word-card,.bubble.word-card{box-sizing:border-box;width:min(352px,calc(100vw - 24px));max-height:min(440px,78vh,var(--available-height,100vh));padding:13px 16px 11px;border:1px solid var(--color-border-default);border-radius:19px;background:var(--color-bg-surface);box-shadow:0 12px 34px rgb(0 0 0 / 16%);font:14px/1.5 var(--font-fallback)}
 .word-card .hover-header{min-height:32px;gap:8px;flex-wrap:wrap}
 .word-card .hover-word{flex:1 1 64px;min-width:0;color:var(--color-text-primary);font-size:22px;font-weight:650;line-height:1.2;letter-spacing:-.035em}

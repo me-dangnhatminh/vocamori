@@ -4,16 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "bun ../../scripts/sync-brand-assets.ts",
+    "predev": "bun ../../scripts/sync-brand-assets.ts && bun run prepare:dictionary",
     "dev": "bun run --bun next dev",
-    "prebuild": "bun scripts/package-web-extension.ts",
+    "prebuild": "bun scripts/package-web-extension.ts && bun run prepare:dictionary",
+    "prepare:dictionary": "bun scripts/prepare-dictionary-probe.ts",
     "build": "bun run --bun next build",
+    "postbuild": "bun scripts/check-dictionary-trace.ts",
     "start": "bun run --bun next start",
     "typecheck": "bun run --bun tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@vocamori/dictionary": "workspace:*",
     "@vocamori/learning-ui": "workspace:*",
     "@vocamori/shared": "workspace:*",
     "@vocamori/ui": "workspace:*",

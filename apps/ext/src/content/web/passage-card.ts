@@ -1,8 +1,5 @@
 import {
-  phrasesInContext,
-  readingInsight,
   segmentCaptionTokens,
-  type ReadingLevel,
   t,
   translateFixedUi,
   type DataRecord,
@@ -19,7 +16,6 @@ type Reader = {
   pin: (value: boolean) => void;
   close: () => void;
   speak: (button: HTMLButtonElement) => void;
-  level: ReadingLevel;
   study: (translation: string) => HTMLElement;
   retry: () => void;
   follow: (term: string, trigger: HTMLElement) => void;
@@ -31,35 +27,6 @@ function section(label: string) {
   summary.textContent = label;
   block.append(summary);
   return block;
-}
-
-function readingNotes(text: string, vi: boolean) {
-  const notes: string[] = [];
-  if (/\bthere\s+(?:is|are|was|were)\b/i.test(text))
-    notes.push(
-      vi
-        ? 'There + be giới thiệu sự vật hoặc sự việc đang được nói đến.'
-        : 'There + be introduces something that exists or happens.',
-    );
-  if (/\b(?:although|though|whereas|however|despite)\b/i.test(text))
-    notes.push(
-      vi
-        ? 'Tìm hai ý tương phản ở hai phía của từ nối.'
-        : 'Look for the two contrasting ideas linked by the connector.',
-    );
-  if (/\b(?:have|has|had)\s+(?:been|done|gone|seen|\w+ed)\b/i.test(text))
-    notes.push(
-      vi
-        ? 'Have/has/had + phân từ có thể diễn tả hành động xảy ra trước mốc thời gian đang nói đến.'
-        : 'Have/has/had + a past participle can place an action before the time being discussed.',
-    );
-  if (/\bto\s+(?:put|get|make|take|do|go|learn|use|be|have)\b/i.test(text))
-    notes.push(
-      vi
-        ? 'To + động từ nguyên mẫu thường diễn tả mục đích hoặc bổ sung ý cho động từ đứng trước.'
-        : 'To + a base verb often gives a purpose or completes the meaning of an earlier verb.',
-    );
-  return notes;
 }
 
 // Each token remains in the original sentence. One tab stop for the whole
@@ -167,13 +134,10 @@ export function passageCard(card: HTMLElement, params: Lookup, reader: Reader) {
     gloss.textContent = translated;
     content.replaceChildren(sourceLine(text, reader.follow, vi), gloss, status);
     const analysis = isRecord(result.analysis) ? result.analysis : {};
-    const phrases = phrasesInContext(text, sourceLanguage);
     const terms = Array.isArray(analysis.keyTerms)
       ? analysis.keyTerms.filter(isRecord).map((item) => String(item.word))
       : [];
-    const examples = [...new Set([...phrases, ...terms])]
-      .filter((term) => term.length <= 100 && text.includes(term))
-      .slice(0, 6);
+    const examples = [...new Set(terms)].filter((term) => term.length <= 100 && text.includes(term)).slice(0, 6);
     if (examples.length) {
       const learn = section(vi ? 'Từ và cụm từ đáng học' : 'Words and phrases');
       const chips = document.createElement('div');
@@ -189,35 +153,13 @@ export function passageCard(card: HTMLElement, params: Lookup, reader: Reader) {
       learn.append(chips);
       content.append(learn);
     }
-    const note = readingInsight(text, text, sourceLanguage, lang, reader.level);
-    const notes = sourceLanguage === 'en' ? readingNotes(text, vi) : [];
-    const info = section(
-      notes.length
-        ? vi
-          ? 'Cách dùng và bản dịch'
-          : 'Usage and translations'
-        : vi
-          ? 'Thông tin bản dịch'
-          : 'Translation details',
-    );
+    const info = section(vi ? 'Thông tin bản dịch' : 'Translation details');
     if (analysis.wordCount && analysis.estimatedLevel && sourceLanguage === 'en') {
       const level = document.createElement('small');
       level.textContent =
         (vi ? 'Ước tính theo độ dài · ' : 'Length estimate · ') +
         t(lang, 'wordLevel', { count: Number(analysis.wordCount), level: String(analysis.estimatedLevel) });
       info.append(level);
-    }
-    for (const item of note.structures) {
-      const line = document.createElement('p');
-      const name = document.createElement('strong');
-      name.textContent = item.pattern;
-      line.append(name, document.createTextNode(' · ' + item.explanation));
-      info.append(line);
-    }
-    for (const note of notes) {
-      const line = document.createElement('p');
-      line.textContent = note;
-      info.append(line);
     }
     info.append(comparisonTools(params, lang, String(result.engine || params.engine)));
     content.append(reader.study(translated), info);

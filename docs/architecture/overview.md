@@ -4,8 +4,8 @@ title: VocaMori System Architecture, Module Boundaries & Data Flows
 type: architecture
 status: draft
 owner: architecture-governance
-version: 1.0.0
-last_reviewed: 2026-10-27
+version: 1.0.1
+last_reviewed: 2026-12-23
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -19,6 +19,7 @@ related_docs:
   - ADR-005
   - ADR-006
   - ADR-007
+  - ADR-011
 ---
 
 # `docs/architecture/overview.md` — System Architecture Overview
@@ -29,7 +30,7 @@ This document describes the architecture observed in the `vocamori-workspace` re
 
 ## 1. High-Level System Topology (`Observed`)
 
-VocaMori is a **Bun monorepo** (`bun@1.4.5`) comprising two runtime applications (`apps/web`, `apps/ext`), three internal shared packages (`packages/shared`, `packages/ui`, `packages/learning-ui`), and a Supabase PostgreSQL 17 backend (`supabase/`).
+VocaMori is a **Bun monorepo** (`bun@1.4.5`) comprising two runtime applications (`apps/web`, `apps/ext`), four internal workspace packages (`packages/shared`, `packages/ui`, `packages/learning-ui`, `packages/dictionary`), and a Supabase PostgreSQL 17 backend (`supabase/`).
 
 ```mermaid
 graph TD
@@ -48,6 +49,7 @@ graph TD
   subgraph "Next.js 15 Server Layer (apps/web)"
     NEXT_API["App Router Route Handlers (/api/**)<br/>runtime = 'nodejs'<br/>auth/session, words, decks, sentences, reviews,<br/>preferences, learning/overview, translate, dictionary"]
     RATE_LIMIT["Rate Limiter (in-memory or shared)<br/>apps/web/src/lib/rate-limit.ts"]
+    DICTIONARY["@vocamori/dictionary<br/>Bilingual lookup, text analysis and IPA"]
     SUPA_CLIENT["Request-Scoped Supabase Verifier<br/>apps/web/src/lib/supabase/server.ts<br/>(authClient & userClient)"]
   end
 
@@ -70,11 +72,13 @@ graph TD
   EXT_BG -->|"HTTPS Fetch (__VOCAMORI_API_ORIGIN__)"| NEXT_API
   EXT_BG -.->|"Direct Fallback on Network TypeError"| EXT_PROVIDERS
   WEB_UI -->|"Fetch (/api/** + Bearer JWT)"| NEXT_API
+  NEXT_API --> DICTIONARY
+  DICTIONARY -.-> PKG_SHARED
   NEXT_API --> RATE_LIMIT
   RATE_LIMIT -.->|"when configured"| OPTIONAL_REDIS
   NEXT_API --> SUPA_CLIENT
   SUPA_CLIENT -->|"Publishable Key + User Bearer JWT"| SUPABASE_DB
-  NEXT_API -->|"Server-side Fetch (8s timeout)"| EXT_PROVIDERS
+  NEXT_API -->|"Server-side provider requests"| EXT_PROVIDERS
 
   WEB_UI -.-> PKG_SHARED
   WEB_UI -.-> PKG_UI
@@ -98,13 +102,14 @@ graph TD
 
 Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/src-architecture.test.ts` (see [`ADR-001`](decisions/ADR-001-workspace-boundaries.md)):
 
-| Workspace Package       | Path                    | Responsibility                                                                                                                                                                                                                                                            | Allowed Workspace Imports                                                                                                          | Prohibited Imports                                                                                      |
-| :---------------------- | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| `@vocamori/shared`      | `packages/shared/`      | Pure TypeScript domain models, constants, Unicode/cursor utilities, deck migration, English/CJK linguistics, Shadowing/Dictation token alignment, SM-2 SRS calculations, and preference validation.                                                                       | None (internal relative imports only)                                                                                              | Any external npm runtime dependency, `chrome`, `next`, `react`, `react-dom`, DOM globals, `@vocamori/*` |
-| `@vocamori/ui`          | `packages/ui/`          | CSS design tokens (`tokens.css`), component styles (`components.css` with `.lg-*` prefix), SVG brand assets (`Logo`), UI hooks, and React 19 primitives.                                                                                                                  | `react`, `react-dom` (peer dependencies)                                                                                           | `@vocamori/web`, `@vocamori/extension`, `@vocamori/shared`, external CSS-in-JS                          |
-| `@vocamori/learning-ui` | `packages/learning-ui/` | Product React presentation for lookup, Deck selection, Undo and review grading.                                                                                                                                                                                           | `@vocamori/shared`, `@vocamori/ui`, `react` (peer)                                                                                 | Application code, browser transport and persistence                                                     |
-| `@vocamori/web`         | `apps/web/`             | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`).                                                                                              | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@vocamori/extension`                                                                                   |
-| `@vocamori/extension`   | `apps/ext/`             | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/platform/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `react`, `react-dom`, `wxt`                                           | `@vocamori/web`, raw `.js` files in `src/`                                                              |
+| Workspace Package       | Path                    | Responsibility                                                                                                                                                                                                                                                            | Allowed Workspace Imports                                                                                                                                                | Prohibited Imports                                                                                      |
+| :---------------------- | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| `@vocamori/shared`      | `packages/shared/`      | Pure TypeScript domain models, constants, Unicode/cursor utilities, deck migration, English/CJK linguistics, Shadowing/Dictation token alignment, SM-2 SRS calculations, and preference validation.                                                                       | None (internal relative imports only)                                                                                                                                    | Any external npm runtime dependency, `chrome`, `next`, `react`, `react-dom`, DOM globals, `@vocamori/*` |
+| `@vocamori/ui`          | `packages/ui/`          | CSS design tokens (`tokens.css`), component styles (`components.css` with `.lg-*` prefix), SVG brand assets (`Logo`), UI hooks, and React 19 primitives.                                                                                                                  | `react`, `react-dom` (peer dependencies)                                                                                                                                 | `@vocamori/web`, `@vocamori/extension`, `@vocamori/shared`, external CSS-in-JS                          |
+| `@vocamori/learning-ui` | `packages/learning-ui/` | Product React presentation for lookup, Deck selection, Undo and review grading.                                                                                                                                                                                           | `@vocamori/shared`, `@vocamori/ui`, `react` (peer)                                                                                                                       | Application code, browser transport and persistence                                                     |
+| `@vocamori/dictionary`  | `packages/dictionary/`  | Server-only bilingual resolution, SQLite snapshot reading, lightweight text-analysis helpers, and US IPA fallback.                                                                                                                                                        | `@vocamori/shared`                                                                                                                                                       | Application code and browser runtimes                                                                   |
+| `@vocamori/web`         | `apps/web/`             | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`).                                                                                              | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `@vocamori/dictionary` (server only), `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@vocamori/extension`                                                                                   |
+| `@vocamori/extension`   | `apps/ext/`             | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/platform/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `react`, `react-dom`, `wxt`                                                                                 | `@vocamori/web`, `@vocamori/dictionary`, raw `.js` files in `src/`                                      |
 
 ---
 
@@ -137,7 +142,7 @@ Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/sr
   - `learning-center/overview-server.ts`: `handleLearningOverviewRequest` (`learning_overview` RPC).
   - `preferences/server.ts`: `handleGetPreferencesRequest`, `handlePatchPreferencesRequest`.
   - `translation/server.ts`: `handleTranslationRequest` (5 providers, fallback chain, `compare` mode, `analyzeSourceText`).
-  - `dictionary/server.ts`: `handleDictionaryLookupRequest` (Free Dictionary API + lemma fallback), `handleDictionaryAudioRequest` (HTTPS audio stream proxy).
+  - `dictionary/server.ts` handles legacy English definitions, bilingual lookup and the HTTPS audio proxy. The [VocaMori Dictionary package](../../packages/dictionary/) resolves eligible English ↔ Vietnamese requests from a gated SQLite snapshot when enabled, or delegates directly to translation providers with US IPA fallback when unpinned. The [bilingual handler](../../apps/web/src/features/dictionary/hybrid.ts) supplies provider fallback and deadlines. The [opt-in probe](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#sqlite-probe) retains its fixture mode. [ADR-011](decisions/ADR-011-read-only-bilingual-dictionary.md) describes the snapshot source pin and rollback; `dictionary-v2.0.0` is pinned for local/Preview with `productionEnabled: false`.
 
 ### 3.2 `apps/ext` (Chrome Manifest V3 Extension)
 
@@ -227,9 +232,9 @@ sequenceDiagram
    - Injects `__VOCAMORI_API_ORIGIN__` (`process.env.EXTENSION_API_ORIGIN`, `https://${process.env.VERCEL_URL}`, or `http://localhost:3000`) via Vite `define` and into `manifest.json` `host_permissions` (`apps/ext/wxt.config.ts`).
 2. **Extension Packaging (`bun run package:ext`)**:
    - Delegates to the `package` script in `apps/ext`, which runs its WXT `build` script before `bun scripts/package-extension.ts`.
-   - Validates `apps/ext/.output/chrome-mv3/manifest.json`, required HTML/JS/CSS/SVG/PNG assets, API origin consistency, and absence of credentials/source maps, then writes `artifacts/vocamori-extension.zip`.
+   - Validates `apps/ext/.output/chrome-mv3/manifest.json`, required runtime assets, API origin consistency and absence of server dictionary data, nested archives, credentials and source maps, then writes `artifacts/vocamori-extension.zip`.
 3. **Web Prebuild & Vercel Deployment (`bun run build:web`)**:
-   - `apps/web/package.json` defines `"prebuild": "bun scripts/package-web-extension.ts"`.
-   - The [origin selector](../../apps/web/scripts/extension-origin.ts) isolates Preview ZIPs from Production. See the [branch mapping](../operations/runbook.md#4-packaging--production-deployment-vercel--supabase). The Web `prebuild` writes `artifacts/vocamori-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/vocamori-extension.zip`.
+   - `apps/web/package.json` defines `"prebuild": "bun scripts/package-web-extension.ts && bun run prepare:dictionary"`.
+   - The [origin selector](../../scripts/extension-origin.ts) isolates Preview ZIPs from Production. See the [branch mapping](../operations/runbook.md#4-packaging--production-deployment-vercel--supabase). The Web `prebuild` writes `artifacts/vocamori-extension.zip`. Next.js reads that archive at build time to serve the landing page download at `/vocamori-extension.zip`.
    - Release packaging rejects non-HTTPS origins in every environment. A separate `--dev` archive supports localhost; Vercel builds still reject it.
    - The Chrome manifest carries a numeric update version and a user-visible product version. Packaging checks both against the Extension package. See [release numbers](../operations/runbook.md#release-numbers).

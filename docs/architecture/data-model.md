@@ -4,8 +4,8 @@ title: VocaMori Database Schema, RLS, Triggers, RPCs & Client Storage Model
 type: data-model
 status: draft
 owner: backend
-version: 1.0.0
-last_reviewed: 2026-12-17
+version: 1.0.1
+last_reviewed: 2026-12-23
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -157,7 +157,7 @@ All 10 shared lexical tables enable RLS, revoke all privileges from `anon` and `
 | `lexical_sources`      | `id` (`bigint identity`)      | `name` (`unique`), `homepage_url`, `license`, `attribution`. Seeded with `'Free Dictionary API'`.                                                                                                                                                                           | **Seeded only** — not yet linked when saving lexemes.                                                                            |
 | `lexemes`              | `id` (`bigint identity`)      | `language_code` (FK `languages`), `lemma` (`1..100` chars), `lemma_key`, `part_of_speech` (`1..80` chars, default `'unknown'`). `UNIQUE (language_code, lemma_key, part_of_speech)`.                                                                                        | **Active** — populated via `ensure_lexemes()` and read when listing/updating `vocabs`.                                           |
 | `forms`                | `id` (`bigint identity`)      | `lexeme_id` (FK `lexemes` cascade), `form` (`1..100` chars), `form_key`, `form_kind in ('canonical', 'other')`, `locale_tag` (BCP 47 regex), `features` (JSONB object). Partial unique index `forms_single_canonical_per_lexeme_idx` ensures 1 `canonical` form per lexeme. | **Active** — populated via `ensure_lexemes()` and queried by `GET /api/words?view=terms`.                                        |
-| `pronunciations`       | `id` (`bigint identity`)      | `lexeme_id`, `locale_tag`, `ipa`, `audio_url`, `check (ipa is not null or audio_url is not null)`.                                                                                                                                                                          | **Schema provisioned; unused at runtime** (`dictionary/server.ts` fetches live from Free Dictionary API).                        |
+| `pronunciations`       | `id` (`bigint identity`)      | `lexeme_id`, `locale_tag`, `ipa`, `audio_url`, `check (ipa is not null or audio_url is not null)`.                                                                                                                                                                          | **Schema provisioned; unused by dictionary lookup.**                                                                             |
 | `senses`               | `id` (`bigint identity`)      | `lexeme_id`, `sense_no >= 1`, `domain`, `usage_locales text[]`. `UNIQUE (lexeme_id, sense_no)`.                                                                                                                                                                             | **Schema provisioned; unused at runtime**.                                                                                       |
 | `sense_glosses`        | `id` (`bigint identity`)      | `sense_id`, `language_code`, `gloss`, `sort_order >= 1`. `UNIQUE (sense_id, language_code, sort_order)`.                                                                                                                                                                    | **Schema provisioned; unused at runtime**.                                                                                       |
 | `sense_translations`   | `id` (`bigint identity`)      | `source_sense_id`, `target_language_code`, `translation`, `translation_key`, `target_sense_id`, `locale_tag`, `rank >= 1`.                                                                                                                                                  | **Schema provisioned; unused at runtime**.                                                                                       |
@@ -272,3 +272,13 @@ Other keys are defined in `apps/ext/src/platform/storage/index.ts`.
 - **`public.sentences` SRS columns**: Adds `review_stage`, `interval_days`, `ease_factor`, `reps`, `lapses`, `due_at`, and `last_reviewed_at` (matching `public.vocabs`).
 - **`public.sentence_reviews`**: Stores idempotent SM-2 sentence review history keyed by `(user_id, client_mutation_id)` with `ON DELETE CASCADE` from `public.sentences` and `SELECT`-only RLS for `(select auth.uid()) = user_id`.
 - **`public.review_sentence(p_sentence_id, p_grade, p_mutation_id)`**: `SECURITY DEFINER` RPC verifying `auth.uid()` and executing SM-2 scheduling with exact parity to `public.review_vocab`.
+
+## 7. VocaMori Dictionary and reading data
+
+The [server package](../../packages/dictionary/) owns bilingual lookup, source analysis and pronunciation data. With no snapshot configured, lookups delegate directly to translation providers and fall back to the server US IPA lexicon when applicable. The [schema 4 builder](../../packages/dictionary/scripts/build-dictionary.ts) creates two read-only SQLite files for a gated snapshot. Each direction has only three tables — `meta`, compressed `blocks` and `forms(key, value, priority, pos_mask)` — with no hardcoded word-preference tables inside the reader. The [reader](../../packages/dictionary/src/snapshot.ts) checks direction, schema, version and file digest before use.
+
+- `en-vi.db` stores compressed sense blocks (primary English/Vietnamese Wiktionary glosses plus optional CC BY-SA 4.0 bilingual supplements such as Skypedia) and resolved form rules (`priority` for surface-first vs lemma-first ordering and `pos_mask` for comparative/superlative POS filtering, derived from source metadata during import).
+- `vi-en.db` stores compressed sense blocks and resolved Vietnamese forms. Each direction opens independently; algorithmic Vietnamese tone/spelling normalization handles old/new diacritics and `i/y` variants at query time.
+- [morphology-data.ts](../../packages/dictionary/src/morphology-data.ts) holds only lightweight English text-analysis and external-API lemma fallback helpers for [analysis.ts](../../packages/dictionary/src/analysis.ts).
+
+The [US IPA lexicon and source notice](../../packages/dictionary/data/ipa/NOTICE.txt) live on the server. The Extension retains selection routing heuristics, account-scoped saved data and lookup caches. These SQLite tables have no learner records or Supabase write path. The existing PostgreSQL ownership rules and [shared cache restrictions](../governance/conflicts.md#conflict-016-shared-dictionary-cache-write-trust) still apply.

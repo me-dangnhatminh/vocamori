@@ -129,6 +129,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -155,6 +156,44 @@ async function openPracticeLookup(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('YouTube Studio', () => {
+  it('saves a selected bilingual sense with the original cue and deck', async () => {
+    vi.stubEnv('NEXT_PUBLIC_VOCAMORI_HYBRID', '1');
+    fixture.preferences.targetLanguage = 'vi';
+    storeTrack();
+    positionLookupTokens();
+    const requests = mockRequests({
+      lookupDictionary: async (word) =>
+        payload({
+          word,
+          sourceLanguage: 'en',
+          targetLanguage: 'vi',
+          datasetVersion: 'test',
+          partial: false,
+          meanings: { n: ['sự luyện tập'], v: ['luyện tập'] },
+          senses: [
+            { lemma: 'practice', group: 'n', text: 'sự luyện tập', sources: ['sqlite'] },
+            { lemma: 'practice', group: 'v', text: 'luyện tập', sources: ['sqlite'] },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<YouTubeStudio />);
+    const card = within(await openPracticeLookup(user));
+    await user.click(await card.findByRole('button', { name: 'luyện tập' }));
+    await user.click(card.getByRole('button', { name: 'Save word' }));
+    await card.findByRole('button', { name: 'Saved' });
+    const post = requests.mock.calls.find(([url, opts]) => url === '/api/words' && opts?.method === 'POST');
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+      word: 'practice',
+      lemma: 'practice',
+      partOfSpeech: 'verb',
+      translation: 'luyện tập',
+      deck: 'My words',
+      context: 'A line to practice.',
+      url: expect.stringContaining('&t=0s'),
+    });
+    expect(requests.mock.calls.filter(([url]) => url === '/api/dictionary')).toHaveLength(1);
+  });
   it('keeps a saved translation language while offering only English and Vietnamese as new choices', async () => {
     fixture.preferences.targetLanguage = 'fr';
     mockRequests();

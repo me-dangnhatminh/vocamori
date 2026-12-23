@@ -1,4 +1,9 @@
-import { deriveLemmaCandidates, lookupEnglishEntry } from '@vocamori/shared';
+import { deriveLemmaCandidates } from '@vocamori/dictionary';
+import { formatPhonetic, isRecord, lookupEnglishEntry } from '@vocamori/shared';
+import { lookupAmericanIpa } from '@vocamori/dictionary/ipa';
+import { hybridVersion } from '../../../../../scripts/dictionary-mode';
+import { dictionaryProbeVersion } from './probe-config';
+
 const ALLOWED_AUDIO_HOSTS = new Set(['api.dictionaryapi.dev', 'ssl.gstatic.com']);
 const WORD_PATTERN = /^\p{L}[\p{L}\p{M}'’\-]*$/u;
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
@@ -21,19 +26,45 @@ export async function handleDictionaryLookupRequest(request: Request): Promise<R
   } catch {
     return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
-  const word =
-    body &&
-    typeof body === 'object' &&
-    !Array.isArray(body) &&
-    typeof (body as Record<string, unknown>).word === 'string'
-      ? (body as Record<string, string>).word.trim().normalize('NFC')
-      : '';
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return Response.json({ error: 'Invalid word' }, { status: 400 });
+  }
+  const input = body as Record<string, unknown>;
+  const word = typeof input.word === 'string' ? input.word.trim().normalize('NFC') : '';
+  if (input.format !== undefined && input.format !== 'vocamori')
+    return Response.json({ error: 'Invalid format' }, { status: 400 });
+  if (input.format === 'vocamori' || 'sourceLanguage' in input || 'targetLanguage' in input) {
+    const hybrid = hybridVersion(process.env);
+    if (hybrid || (input.format === 'vocamori' && !dictionaryProbeVersion(process.env))) {
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
+      try {
+        const { handleBilingual } = await import('./hybrid');
+        return await handleBilingual(request, input, hybrid, signal, englishEntry);
+      } catch {
+        return Response.json({ error: 'Dictionary unavailable' }, { status: 503 });
+      }
+    }
+  }
+  const version =
+    'sourceLanguage' in input || 'targetLanguage' in input ? dictionaryProbeVersion(process.env) : undefined;
+  if (version) {
+    try {
+      const { probeDictionary } = await import('./probe');
+      request.signal.throwIfAborted();
+      return probeDictionary(input, word, version);
+    } catch {
+      return Response.json({ error: 'Dictionary unavailable' }, { status: 503 });
+    }
+  }
   if (!WORD_PATTERN.test(word) || word.length > 100) {
     return Response.json({ error: 'Invalid word' }, { status: 400 });
   }
+  return englishEntry(word, request, AbortSignal.any([request.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]));
+}
+
+async function englishEntry(word: string, request: Request, signal: AbortSignal) {
   try {
     const candidates = deriveLemmaCandidates(word);
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
     const primary = AbortSignal.any([signal, AbortSignal.timeout(3800)]);
     const value = await lookupEnglishEntry(candidates, async (url, secondary) => {
       const deadline = secondary ? signal : primary;
@@ -47,8 +78,9 @@ export async function handleDictionaryLookupRequest(request: Request): Promise<R
       return response.json();
     });
     if (!value) return Response.json({ entry: null });
+    const providerPhonetics = Array.isArray(value.phonetics) ? value.phonetics : [];
     const phonetics = Array.isArray(value.phonetics)
-      ? value.phonetics.map((item) => {
+      ? providerPhonetics.map((item) => {
           if (!item || typeof item !== 'object') return item;
           const phonetic = item as Record<string, unknown>;
           if (typeof phonetic.audio !== 'string' || !phonetic.audio) return item;
@@ -57,6 +89,22 @@ export async function handleDictionaryLookupRequest(request: Request): Promise<R
           return { ...phonetic, audio: proxy.toString() };
         })
       : value.phonetics;
+    if (
+      !formatPhonetic(value.phonetic) &&
+      !providerPhonetics.some((item) => isRecord(item) && formatPhonetic(item.text))
+    ) {
+      const phonetic = await lookupAmericanIpa(word);
+      if (phonetic) {
+        return Response.json({
+          entry: {
+            ...value,
+            phonetic,
+            phonetics: [...(Array.isArray(phonetics) ? phonetics : []), { accent: 'US', text: phonetic }],
+            surfaceWord: word,
+          },
+        });
+      }
+    }
     return Response.json({ entry: { ...value, phonetics, surfaceWord: word } });
   } catch {
     return Response.json({ error: 'Dictionary unavailable' }, { status: 503 });

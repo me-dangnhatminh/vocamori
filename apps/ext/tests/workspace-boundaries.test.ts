@@ -7,7 +7,7 @@ const __dirname = import.meta.dirname;
 const root = resolve(__dirname, '../../..');
 const apps = ['apps/web', 'apps/ext'];
 const sourceRoots = ['apps/web/src', 'apps/ext/src', 'apps/ext/entrypoints'];
-const packageRoots = ['packages/shared/src', 'packages/ui/src', 'packages/learning-ui/src'];
+const packageRoots = ['packages/shared/src', 'packages/ui/src', 'packages/learning-ui/src', 'packages/dictionary/src'];
 
 function* sourceFiles(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -105,6 +105,21 @@ test('app styles consume the shared brand tokens instead of embedding primary co
         /#(?:075d60|48dfba|064d40|78ebcf|a3aefc|ffb7b2|096de8|b9c2ff)(?:[0-9a-f]{2})?\b|var\(--color-legacy-blue\)/i,
         name,
       );
+    }
+  }
+});
+
+test('only Web server code can load VocaMori Dictionary data', () => {
+  for (const dir of [...sourceRoots, 'packages/shared/src', 'packages/ui/src', 'packages/learning-ui/src']) {
+    for (const file of sourceFiles(resolve(root, dir))) {
+      if (
+        dir === 'apps/web/src' &&
+        /\/features\/(dictionary\/(hybrid|probe|probe-config|server)|translation\/server)\.ts$/.test(file)
+      )
+        continue;
+      for (const path of imports(readFileSync(file, 'utf8'))) {
+        assert.doesNotMatch(path, /^(?:@vocamori\/dictionary|.*packages\/dictionary)(?:\/|$)|morphology-data/, file);
+      }
     }
   }
 });

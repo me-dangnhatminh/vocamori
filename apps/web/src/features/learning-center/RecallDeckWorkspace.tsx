@@ -22,6 +22,9 @@ import {
   vocabularyIdentity,
   confirmsWordSave,
   wordCounts,
+  senseFields,
+  visibleSenses,
+  type DictionarySense,
   type RecallMode,
   type RecallSettings,
   type ReviewGrade as Grade,
@@ -60,7 +63,8 @@ import { StudySummary, type StudyResult } from './StudySummary';
 import { SavedSentencesLibrary } from './SavedSentencesLibrary';
 import { loadSavedSentences } from '../vocabulary/load-sentences';
 import { loadSavedWords, loadWordsPage } from '../vocabulary/load-words';
-import { lookupDictionary } from '../dictionary/client';
+import { WebSenses } from '../dictionary/WebSenses';
+import { lookupBilingual, resetLookupSession, lookupDictionary } from '../dictionary/client';
 import { Input, Select, Text, useTheme } from '@vocamori/ui';
 import { ReviewGradeControls } from '@vocamori/learning-ui/practice';
 import { createRecallSettingsStore } from '../preferences/recall-settings-storage';
@@ -249,6 +253,9 @@ function RecallDeckWorkspaceContent() {
   const [formTranslation, setFormTranslation] = useState('');
   const [formPhonetic, setFormPhonetic] = useState('');
   const [formPartOfSpeech, setFormPartOfSpeech] = useState('');
+  useEffect(() => resetLookupSession(user?.id), [user?.id]);
+  const [formSenses, setFormSenses] = useState<DictionarySense[]>([]);
+  const [selectedSense, setSelectedSense] = useState<DictionarySense>();
   const [formLemma, setFormLemma] = useState('');
   const [autoFillBusy, setAutoFillBusy] = useState(false);
   const [autoFillError, setAutoFillError] = useState('');
@@ -361,6 +368,8 @@ function RecallDeckWorkspaceContent() {
 
   useEffect(() => {
     if (modal !== 'word') return;
+    setFormSenses([]);
+    setSelectedSense(undefined);
     const word = formName.trim();
     const controller = new AbortController();
     if (!autoFillDirty.current.translation) setFormTranslation('');
@@ -378,6 +387,35 @@ function RecallDeckWorkspaceContent() {
       void (async () => {
         const token = preferences.translationEngine === 'siliconflow' ? await getAccessToken().catch(() => null) : null;
         if (controller.signal.aborted) return;
+        const result = await lookupBilingual(
+          {
+            word,
+            sourceLanguage: formSourceLanguage,
+            targetLanguage: formTargetLanguage,
+            owner: user.id,
+            engine: preferences.translationEngine,
+            ...translationModel(preferences.translationEngine, preferences.siliconflowModel),
+            token,
+          },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        if (result) {
+          const { entry, translation, senses } = result;
+          const first = visibleSenses(senses)[0];
+          setFormSenses(senses);
+          if (!autoFillDirty.current.translation) {
+            setSelectedSense(first);
+            setFormTranslation(translation.slice(0, 500));
+            setFormLemma(first?.lemma || (!first && entry?.lemma) || '');
+            if (!autoFillDirty.current.partOfSpeech)
+              setFormPartOfSpeech(first ? senseFields(first, word).partOfSpeech : entry?.partOfSpeech || '');
+          }
+          if (entry && !autoFillDirty.current.phonetic) setFormPhonetic(formatPhonetic(entry.phonetic));
+          if (entry && !autoFillDirty.current.context) setFormContext(entry.example);
+          if (result.partial) setAutoFillError('Some suggestions are unavailable. You can continue manually.');
+          return;
+        }
         const translate = fetch('/api/translate', {
           method: 'POST',
           headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -407,9 +445,14 @@ function RecallDeckWorkspaceContent() {
           if (!autoFillDirty.current.context) setFormContext(entry.example);
           setFormLemma(entry.lemma || '');
         }
-      })().finally(() => {
-        if (!controller.signal.aborted) setAutoFillBusy(false);
-      });
+      })()
+        .catch(() => {
+          if (!controller.signal.aborted)
+            setAutoFillError('Some suggestions are unavailable. You can continue manually.');
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setAutoFillBusy(false);
+        });
     }, 400);
     return () => {
       window.clearTimeout(timer);
@@ -520,6 +563,9 @@ function RecallDeckWorkspaceContent() {
     }
   }, [user?.id]);
 
+  // A request started before a deletion can finish after its Undo window closes.
+  const keepWord = useCallback((word: SavedWord) => !word.id || !committedWordIds.current.has(word.id), []);
+
   const loadData = useCallback(async () => {
     const token = await getAccessToken();
     if (!token) throw new Error('Sign in again to load your vocabulary.');
@@ -533,11 +579,11 @@ function RecallDeckWorkspaceContent() {
       throw new Error(deckResult.error || 'Unable to load decks.');
     if (!mounted.current) return;
     setDecks(deckResult.decks);
-    setWords(firstPage.words);
+    setWords(firstPage.words.filter(keepWord));
     setWordsNextCursor(firstPage.nextCursor);
     setDeckCursor(null);
     setDataVersion((version) => version + 1);
-  }, [getAccessToken]);
+  }, [getAccessToken, keepWord]);
 
   const mergeUniqueWords = useCallback((existing: SavedWord[], incoming: SavedWord[]) => {
     const byId = new Map<string, SavedWord>();
@@ -563,7 +609,8 @@ function RecallDeckWorkspaceContent() {
             { ...deckQuery, limit: 100, signal: controller.signal },
           );
           if (!mounted.current || controller.signal.aborted) return;
-          setWords((previous) => mergeUniqueWords(previous, page.words));
+          const items = page.words.filter(keepWord);
+          setWords((previous) => mergeUniqueWords(previous, items));
           setDeckCursor({ query: deckQuery, next: page.nextCursor });
         } catch {
           if (mounted.current && !controller.signal.aborted) setFilterFailed(true);
@@ -574,7 +621,18 @@ function RecallDeckWorkspaceContent() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [ready, user, dataVersion, view, deckQuery, wordsNextCursor, getAccessToken, mergeUniqueWords, filterAttempt]);
+  }, [
+    ready,
+    user,
+    dataVersion,
+    view,
+    deckQuery,
+    wordsNextCursor,
+    getAccessToken,
+    keepWord,
+    mergeUniqueWords,
+    filterAttempt,
+  ]);
 
   const loadMoreWords = useCallback(async () => {
     const signal = deckRequest.current?.signal;
@@ -588,7 +646,8 @@ function RecallDeckWorkspaceContent() {
         { ...deckQuery, limit: 100, cursor: deckNextCursor, signal },
       );
       if (!mounted.current || signal.aborted) return;
-      setWords((previous) => mergeUniqueWords(previous, page.words));
+      const items = page.words.filter(keepWord);
+      setWords((previous) => mergeUniqueWords(previous, items));
       setDeckCursor({ query: deckQuery, next: page.nextCursor });
     } catch (failure) {
       if (mounted.current && !signal.aborted)
@@ -596,7 +655,7 @@ function RecallDeckWorkspaceContent() {
     } finally {
       if (mounted.current) setLoadingMoreWords(false);
     }
-  }, [deckNextCursor, loadingMoreWords, getAccessToken, deckQuery, mergeUniqueWords]);
+  }, [deckNextCursor, loadingMoreWords, getAccessToken, deckQuery, keepWord, mergeUniqueWords]);
 
   useEffect(() => {
     let active = true;
@@ -797,7 +856,7 @@ function RecallDeckWorkspaceContent() {
       try {
         const token = await getAccessToken();
         if (!token) throw new Error('Sign in again to load your vocabulary.');
-        const items = await loadSavedWords({ Authorization: `Bearer ${token}` }, { deck: name });
+        const items = (await loadSavedWords({ Authorization: `Bearer ${token}` }, { deck: name })).filter(keepWord);
         if (!mounted.current) return;
         selected = items.filter((word) => word.deck === name && !undoDeletion.isPending('words', word.id));
         setWords((previous) => mergeUniqueWords(previous, items));
@@ -851,7 +910,7 @@ function RecallDeckWorkspaceContent() {
         if (!token) throw new Error('Sign in again to load your vocabulary.');
         const dueWords = await loadSavedWords({ Authorization: `Bearer ${token}` }, { status: 'due' });
         if (!mounted.current) return;
-        candidates = dueWords.filter((word) => !undoDeletion.isPending('words', word.id));
+        candidates = dueWords.filter((word) => keepWord(word) && !undoDeletion.isPending('words', word.id));
       } catch (failure) {
         if (mounted.current) setError(failure instanceof Error ? failure.message : 'Unable to load vocabulary.');
         return;
@@ -3498,6 +3557,30 @@ function RecallDeckWorkspaceContent() {
                         >
                           {autoFillBusy ? ui('Looking up…') : ui('Auto-fill')}
                         </button>
+                        {!!formSenses.length && (
+                          <WebSenses
+                            key={`${formName.trim()}:${formSourceLanguage}:${formTargetLanguage}:${autoFillRetry}`}
+                            options={{
+                              word: formName.trim(),
+                              sourceLanguage: formSourceLanguage,
+                              targetLanguage: formTargetLanguage,
+                              owner: user?.id,
+                              engine: preferences.translationEngine,
+                              ...translationModel(preferences.translationEngine, preferences.siliconflowModel),
+                            }}
+                            getAccessToken={getAccessToken}
+                            vi={uiLanguage === 'vi'}
+                            senses={formSenses}
+                            selected={selectedSense}
+                            onSelect={(sense) => {
+                              const fields = senseFields(sense, formName.trim());
+                              setSelectedSense(sense);
+                              setFormTranslation(fields.translation);
+                              setFormLemma(fields.lemma);
+                              setFormPartOfSpeech(fields.partOfSpeech);
+                            }}
+                          />
+                        )}
                         {autoFillError && <p role="status">{ui(autoFillError)}</p>}
                       </>
                     )}

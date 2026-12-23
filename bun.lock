@@ -40,6 +40,7 @@
       "version": "0.3.0-beta.7",
       "dependencies": {
         "@supabase/supabase-js": "^2.118.0",
+        "@vocamori/dictionary": "workspace:*",
         "@vocamori/learning-ui": "workspace:*",
         "@vocamori/shared": "workspace:*",
         "@vocamori/ui": "workspace:*",
@@ -59,6 +60,13 @@
         "jsdom": "^26.1.0",
         "typescript": "^5.8.0",
         "vitest": "4.1.12",
+      },
+    },
+    "packages/dictionary": {
+      "name": "@vocamori/dictionary",
+      "version": "0.1.0",
+      "dependencies": {
+        "@vocamori/shared": "workspace:*",
       },
     },
     "packages/learning-ui": {
@@ -441,6 +449,8 @@
     "@vitest/spy": ["@vitest/spy@4.1.12", "", {}, "sha512-RGq9x4JNGNTZHEJxvN0oSiJjeSCExm0n2gZKKJZHY9cX5AVA6M7VJILBT3ZJ/tJ/0J9uWT7fETV9/btoi//vSg=="],
 
     "@vitest/utils": ["@vitest/utils@4.1.12", "", { "dependencies": { "@vitest/pretty-format": "4.1.12", "convert-source-map": "^2.0.0", "tinyrainbow": "^3.1.0" } }, "sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA=="],
+
+    "@vocamori/dictionary": ["@vocamori/dictionary@workspace:packages/dictionary"],
 
     "@vocamori/extension": ["@vocamori/extension@workspace:apps/ext"],
 

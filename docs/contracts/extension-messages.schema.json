@@ -99,6 +99,7 @@
       "required": ["type", "text", "sourceLanguage", "language"],
       "properties": {
         "type": { "const": "translate-selection" },
+        "mode": { "enum": ["lookup", "withTranslation"] },
         "hover": { "type": "boolean" },
         "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "context": { "type": "string", "maxLength": 500 },
@@ -117,6 +118,7 @@
       "required": ["type", "word", "sourceLanguage", "language"],
       "properties": {
         "type": { "const": "lookup-word" },
+        "mode": { "enum": ["lookup", "withTranslation"] },
         "word": { "type": "string", "minLength": 1, "maxLength": 100 },
         "sourceLanguage": { "type": "string" },
         "language": { "type": "string" },
@@ -311,6 +313,7 @@
       "required": ["type", "word"],
       "properties": {
         "type": { "const": "list-word-deletion-candidates" },
+        "lemma": { "type": "string", "minLength": 1, "maxLength": 100 },
         "sourceLanguage": { "type": "string" },
         "word": { "type": "string", "minLength": 1, "maxLength": 100 },
         "targetLanguage": { "type": "string" }

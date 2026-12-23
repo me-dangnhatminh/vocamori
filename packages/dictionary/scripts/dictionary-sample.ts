@@ -1,0 +1,56 @@
+// Self-authored integration fixture. Never import this module from the evaluator or a release builder.
+import type { Inputs } from './build-dictionary.ts';
+
+export const sample: Inputs = {
+  'en-vi': {
+    entries: [
+      ['light', 'noun', 'ánh sáng'],
+      ['light', 'n', 'đèn'],
+      ['light', 'v', 'thắp'],
+      ['light', 'adj', 'nhẹ'],
+      ['light', 'adv', 'nhẹ nhàng'],
+      ['corporation', 'n', 'tập đoàn'],
+      ['corporation', 'n', 'công ty'],
+      ['run', 'v', 'chạy'],
+      ['running', 'n', 'sự chạy'],
+      ['running', 'adj', 'đang hoạt động'],
+      ['work', 'v', 'làm việc'],
+      ['study', 'v', 'học'],
+      ['go', 'v', 'đi'],
+      ['eat', 'v', 'ăn'],
+      ['child', 'n', 'trẻ em'],
+      ['good', 'adj', 'tốt'],
+      ['company', 'n', 'công ty'],
+      ['color', 'n', 'màu sắc'],
+      ['do not', 'phr', 'không'],
+      ['saw', 'n', 'cái cưa'],
+      ['see', 'v', 'nhìn thấy'],
+      ['come', 'v', 'đến'],
+      ['make', 'v', 'làm'],
+    ],
+    forms: {
+      running: 'run',
+      ran: 'run',
+      went: 'go',
+      eaten: 'eat',
+      children: 'child',
+      better: 'good',
+      best: 'good',
+      colour: 'color',
+      "don't": 'do not',
+      saw: 'see',
+    },
+  },
+  'vi-en': {
+    entries: [
+      ['phát triển', 'v', 'develop'],
+      ['phát triển', 'adj', 'developed'],
+      ['phát triển', 'n', 'development'],
+      ['phát triển', 'web', 'grow'],
+      ['công ti', 'n', 'company'],
+      ['đá', 'n', 'stone'],
+      ['đá', 'v', 'kick'],
+    ],
+    forms: { 'công ty': 'công ti' },
+  },
+};

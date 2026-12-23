@@ -30,7 +30,7 @@ const page = (path = '/page') => {
   return { id: 'unit', frameId: 0, url, tab: { url, id: 1 } };
 };
 const popup = { id: 'unit', url: 'chrome-extension://unit/popup.html' };
-function fixture() {
+function fixture(fetch?: (url: URL) => Promise<Response>) {
   const local: Record<string, any> = {};
   const sync: Record<string, unknown> = {};
   const chrome = {
@@ -55,7 +55,8 @@ function fixture() {
     },
   };
   const module = createModuleShim();
-  runInNewContext(worker, { module, exports: module.exports, chrome, URL, crypto, TextEncoder });
+  const self = { location: { href: chrome.runtime.getURL('background.js') } };
+  runInNewContext(worker, { module, exports: module.exports, chrome, URL, crypto, TextEncoder, fetch, self });
   const call = (action: string, entry: object = item, sender: object = page(), expectedOwnerId?: string | null) =>
     module.exports.handleReading({ type: 'reading-tools', action, item: entry, expectedOwnerId }, sender);
   return { local, sync, call };
@@ -179,6 +180,22 @@ test('recent lookups and explicit notes enforce separate local limits', async ()
   assert.equal(items[0].word, 'term50');
   assert.equal(notes[99].word, 'term1');
   assert.equal(notes[0].context.length, 400);
+});
+
+test('offline saved words use saved pronunciations without loading dictionary data', async () => {
+  const requests: URL[] = [];
+  const { local, call } = fixture(async (url) => {
+    requests.push(url);
+    return new Response(null, { status: 503 });
+  });
+  local.savedWords = [{ ...item, savedAt: 1, phonetic: '/saved/' }];
+  assert.equal((await call('offline')).result.phonetic, '/saved/');
+  local.savedWords = [{ ...item, savedAt: 1 }];
+  const miss = (await call('offline')).result;
+  assert.equal(miss.translation, item.translation);
+  assert.equal(miss.phonetic, '');
+  assert.equal((await call('offline', { ...item, word: 'running' })).result.phonetic, '');
+  assert.equal(requests.length, 0);
 });
 
 test('offline lookup excludes other owners, ambiguous matches, other language pairs and staged deletions', async () => {

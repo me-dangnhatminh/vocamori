@@ -20,6 +20,70 @@ components:
         Supabase Auth access token verified via userClient(request).
         Protected operations return 401 for missing or rejected credentials and 503 when verification is temporarily unavailable.
   schemas:
+    BilingualLookup:
+      type: object
+      required: [word, sourceLanguage, targetLanguage, format]
+      oneOf:
+        - properties: { sourceLanguage: { const: en }, targetLanguage: { const: vi } }
+        - properties: { sourceLanguage: { const: vi }, targetLanguage: { const: en } }
+      properties:
+        format: { const: vocamori }
+        word:
+          description: Validate after trimming and NFC normalization
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "^\\p{L}[\\p{L}\\p{M}'’-]*(?: +\\p{L}[\\p{L}\\p{M}'’-]*)*$"
+        engine: { $ref: '#/components/schemas/TranslationEngineId' }
+        mode: { type: string, enum: [lookup, withTranslation], default: lookup }
+        includeDetails:
+          {
+            type: boolean,
+            default: false,
+            description: Request local US IPA on a hit or optional English definitions and proxied audio on a miss,
+          }
+        model: { type: string }
+        apiKey: { type: string, writeOnly: true }
+        context: { type: string, maxLength: 400, writeOnly: true, description: Explicit SiliconFlow context only }
+    BilingualResult:
+      type: object
+      required: [word, sourceLanguage, targetLanguage, meanings, senses, datasetVersion, partial]
+      oneOf:
+        - properties: { sourceLanguage: { const: en }, targetLanguage: { const: vi } }
+        - properties: { sourceLanguage: { const: vi }, targetLanguage: { const: en } }
+      properties:
+        word: { type: string }
+        lemma: { type: string, description: Only when unambiguous }
+        meanings:
+          type: object
+          propertyNames: { enum: [n, v, adj, adv, pron, prep, conj, int, phr, web] }
+          additionalProperties:
+            type: array
+            minItems: 1
+            items: { type: string, minLength: 1 }
+        senses:
+          type: array
+          items:
+            type: object
+            required: [group, text, sources]
+            properties:
+              lemma: { type: string }
+              group: { enum: [n, v, adj, adv, pron, prep, conj, int, phr, web] }
+              text: { type: string, minLength: 1 }
+              sources: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+        details:
+          type: object
+          description: Optional English details, independent of the bilingual senses
+          properties:
+            lemma: { type: string }
+            phonetic: { type: string }
+            phonetics: { type: array, items: { type: object } }
+            meanings: { type: array, items: { type: object } }
+            dictionarySource: { const: google }
+        datasetVersion: { type: [string, 'null'] }
+        partial: { type: boolean }
+        engine: { $ref: '#/components/schemas/TranslationEngineId' }
+        fallback: { type: boolean }
     ErrorResponse:
       type: object
       required: [error]
@@ -269,6 +333,22 @@ paths:
     post:
       summary: Translate text with automatic provider fallback and CEFR analysis
       operationId: handleTranslationRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, sourceLanguage, targetLanguage]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 2000 }
+                sourceLanguage: { type: string }
+                targetLanguage: { type: string }
+                engine: { $ref: '#/components/schemas/TranslationEngineId' }
+                model: { type: string }
+                apiKey: { type: string, writeOnly: true }
+                compare: { type: boolean }
+                context: { type: string, writeOnly: true }
       responses:
         '200':
           description: Translation and text analysis
@@ -309,12 +389,78 @@ paths:
           description: No provider returned a translation within the 12-second provider budget, or the configured rate-limit service was unavailable
   /api/dictionary:
     post:
-      summary: Look up English word definitions and phonetics with lemma fallback
-      description: On primary provider failure, try Google English definitions for the word within the original deadline. The fallback entry sets dictionarySource to google and has no audio.
+      summary: Look up bilingual senses or English word details
+      description: >
+        VocaMori Dictionary resolves English and Vietnamese terms on the server. When a read-only
+        SQLite snapshot is configured, it checks local senses first and falls back to translation
+        providers on a miss, failure, or explicit withTranslation request. Without a snapshot, it
+        delegates directly to translation providers with US IPA fallback. The optional fixture probe
+        supports only lookup and uses SQLite alone. Word-only clients retain the English details
+        operation with Google fallback.
       operationId: handleDictionaryLookupRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/BilingualLookup'
+                - type: object
+                  not: { required: [format] }
+                  required: [word]
+                  properties:
+                    word:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                      pattern: "^\\p{L}[\\p{L}\\p{M}'’-]*$"
+            examples:
+              legacy: { value: { word: light } }
+              enVi: { value: { format: vocamori, word: light, sourceLanguage: en, targetLanguage: vi } }
+              viEn: { value: { format: vocamori, word: phát triển, sourceLanguage: vi, targetLanguage: en } }
+      x-probe-examples:
+        light:
+          request: { word: light, sourceLanguage: en, targetLanguage: vi }
+          success:
+            word: light
+            sourceLanguage: en
+            targetLanguage: vi
+            meanings: { n: [ánh sáng] }
+            senses: [{ lemma: light, group: n, text: ánh sáng, sources: [sqlite] }]
+            datasetVersion: fixture-1
+            partial: false
+        develop:
+          request: { word: phát triển, sourceLanguage: vi, targetLanguage: en }
+          success:
+            word: phát triển
+            sourceLanguage: vi
+            targetLanguage: en
+            meanings: { v: [develop] }
+            senses: [{ lemma: phát triển, group: v, text: develop, sources: [sqlite] }]
+            datasetVersion: fixture-1
+            partial: false
       responses:
         '200':
-          description: Dictionary entry or null after a completed search with no match
+          description: Ordered bilingual senses or a legacy English entry (null for a completed miss)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BilingualResult'
+                  - type: object
+                    required: [entry]
+                    properties:
+                      entry: { type: [object, 'null'] }
+              examples:
+                hit:
+                  value:
+                    entry:
+                      word: light
+                      lemma: light
+                      surfaceWord: light
+                      meanings: [{ partOfSpeech: noun, definitions: [{ definition: Visible illumination. }] }]
+                miss:
+                  value: { entry: null }
         '400':
           description: Invalid word
         '429':

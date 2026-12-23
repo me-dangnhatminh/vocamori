@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { createModuleShim } from '../../../scripts/testing/module-shim.ts';
 
-const buildWorker = (origin: string) =>
+const buildWorker = (origin: string, hybrid = false) =>
   buildSync({
     entryPoints: [resolve(import.meta.dirname, '../src/features/translation/background.ts')],
     bundle: true,
@@ -13,7 +13,7 @@ const buildWorker = (origin: string) =>
     format: 'cjs',
     platform: 'browser',
     target: 'chrome116',
-    define: { __VOCAMORI_API_ORIGIN__: JSON.stringify(origin) },
+    define: { __VOCAMORI_HYBRID__: String(hybrid), __VOCAMORI_API_ORIGIN__: JSON.stringify(origin) },
   }).outputFiles[0].text;
 
 const bundle = buildWorker('https://vocamori.test');
@@ -285,4 +285,88 @@ test('application denials and rate limits cannot enable direct lookup', async ()
     assert.equal(calls.length, 2);
     assert.ok(calls.every((x) => x.url.startsWith('https://preview.vercel.app/api/')));
   }
+});
+
+const hybridBundle = buildWorker('https://vocamori.test', true);
+test('hybrid selection shares eligible calls, expires, invalidates versions and skips personal or partial results', async () => {
+  let datasetVersion: string | null = 'one';
+  const { select, advance, calls, change } = fixture((url, _init, { word }) => {
+    assert.ok(url.endsWith('/api/dictionary'));
+    return ok({
+      word,
+      sourceLanguage: 'en',
+      targetLanguage: 'vi',
+      partial: word === 'partial',
+      datasetVersion,
+      meanings: { v: ['chạy'] },
+      senses: [{ lemma: 'run', group: 'v', text: 'chạy', sources: ['sqlite'] }],
+    });
+  }, hybridBundle);
+  const [a, b] = await Promise.all([select('running'), select('running')]);
+  assert.equal(a.lemma, 'run');
+  assert.equal(b.partOfSpeech, 'verb');
+  await select('running');
+  assert.equal(calls.length, 1);
+  advance(300000);
+  await select('running');
+  assert.equal(calls.length, 2);
+  await select('running', { mode: 'withTranslation' });
+  assert.equal(calls.length, 3);
+  datasetVersion = 'two';
+  await select('other');
+  await select('running');
+  assert.equal(calls.length, 5);
+  for (let i = 0; i < 2; i++) {
+    await select('running', { context: 'running here' });
+    await select('partial');
+    await select('running', { apiKey: 'private' });
+  }
+  assert.equal(calls.length, 11);
+  change({ session: { oldValue: { userId: 'a' }, newValue: { userId: 'b' } } }, 'local');
+  await select('running');
+  assert.equal(calls.length, 12);
+  datasetVersion = null;
+  await select('rollback');
+  assert.equal((await select('running')).datasetVersion, null);
+  await select('running');
+  assert.equal(calls.length, 15);
+});
+test('hybrid recognizes a legacy entry once, without downgrading on service errors', async () => {
+  const old = fixture(
+    (url) => (url.endsWith('/api/dictionary') ? ok({ entry: null }) : ok({ translation: 'cũ' })),
+    hybridBundle,
+  );
+  assert.equal((await old.select('old')).translation, 'cũ');
+  assert.equal(old.calls.length, 2);
+  for (const status of [401, 403, 429, 503]) {
+    const denied = fixture(() => ({ ok: false, status, json: async () => ({ error: 'Unavailable' }) }), hybridBundle);
+    await assert.rejects(denied.select('running'));
+    assert.equal(denied.calls.length, 1);
+  }
+});
+
+test('hybrid protected Preview keeps structured direct senses separate and uncached', async () => {
+  const origin = 'https://preview.vercel.app';
+  const { calls, select } = fixture(
+    (url) => {
+      if (url.startsWith(origin))
+        return { ok: false, status: 401, json: async () => ({ protection: { vercel_auth_enabled: true } }) };
+      assert.ok(url.startsWith('https://translate.googleapis.com/'));
+      return ok([
+        [['nhẹ']],
+        [
+          ['noun', ['ánh sáng']],
+          ['other', ['sáng màu']],
+        ],
+      ]);
+    },
+    buildWorker(origin, true),
+  );
+  const result = await select('light');
+  assert.equal(result.partial, true);
+  assert.equal(result.translation, 'ánh sáng');
+  assert.equal(result.partOfSpeech, 'noun');
+  assert.deepEqual(Array.from(result.meanings.web), ['sáng màu', 'nhẹ']);
+  await select('light');
+  assert.equal(calls.length, 3);
 });

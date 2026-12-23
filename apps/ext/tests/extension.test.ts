@@ -149,11 +149,21 @@ test('packaging keeps the WXT API origin and runtime assets', () => {
   });
   const zipPath = output.trim();
   assert.equal(zipPath.endsWith('.output/vocamori-extension-dev.zip'), true);
+  execFileSync(process.execPath, [script, '--dev', '--verify'], {
+    env: { ...process.env, EXTENSION_API_ORIGIN: 'http://localhost:3000' },
+  });
   const listing = execFileSync('unzip', ['-p', zipPath, 'background.js'], { encoding: 'utf8' });
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zipPath, 'manifest.json'], { encoding: 'utf8' }));
   const members = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n');
   assert.match(listing, /http:\/\/localhost:3000/);
   assert.match(listing, /bridge-status/, 'packaged background must include the current session bridge');
+  assert.doesNotMatch(listing, /en_US\.txt|azidothymidine/);
+  assert.deepEqual(
+    members.filter((name) => name.endsWith('manifest.json')),
+    ['manifest.json'],
+  );
+  assert.ok(!members.some((name) => /\.(gz|zip|7z|rar|tar|xz|bz2)$/i.test(name)));
+  assert.ok(!members.some((name) => /(?:^|\/)(?:dictionary|ipa)(?:\/|$)|en_US\.txt$/i.test(name)));
   assert.ok(manifest.host_permissions.includes('http://localhost:3000/*'));
   const sourceManifest = JSON.parse(readExtension('manifest.json'));
   assert.deepEqual(manifest, sourceManifest);
@@ -1449,9 +1459,22 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   assert.equal(messages.filter((message) => message.type === 'sync-pending-sentences').length, 1);
   windowListeners.online();
   assert.equal(messages.filter((message) => message.type === 'sync-pending-sentences').length, 2);
-  documentListeners.mouseup({ composedPath: () => [paragraph] });
+  documentListeners.mouseup({ clientX: 100, clientY: 110, composedPath: () => [paragraph] });
   const trigger = shadow.children.find((child) => child.classList.contains('selection-trigger'));
   assert.ok(trigger, 'manual mode should provide the VocaMori selection button');
+  assert.equal(trigger.style.left, '82px', 'reverse selection centers the icon above the pointer');
+  assert.equal(trigger.style.top, '74px', 'the button ends at the release point');
+  documentListeners.mouseup({ clientX: 0, clientY: 799, composedPath: () => [paragraph] });
+  assert.equal(trigger.style.left, '8px');
+  assert.equal(trigger.style.top, '756px', 'the entire button stays in the viewport');
+  documentListeners.mouseup({ clientX: 100, clientY: 10, composedPath: () => [paragraph] });
+  assert.equal(trigger.style.left, '100px', 'near the top, show the icon beside the pointer');
+  assert.equal(trigger.style.top, '8px');
+  documentListeners.mouseup({ clientX: 1199, clientY: 10, composedPath: () => [paragraph] });
+  assert.equal(trigger.style.left, '1156px', 'near the top right, use the left side');
+  documentListeners.keyup({ key: 'ArrowRight', shiftKey: true });
+  assert.equal(trigger.style.left, '156px', 'keyboard selection uses the text bounds');
+  assert.equal(trigger.style.top, '58px');
   assert.equal(trigger.children[0].tagName, 'img', 'selection action uses the VocaMori brand icon');
   assert.equal(trigger.children[0].src, 'chrome-extension://test/vocamori-app-icon.png');
   assert.equal(trigger.classList.contains('open'), true);
@@ -1555,7 +1578,7 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   assert.equal(messages.at(-1).item.word, 'put off');
   assert.equal(messages.at(-1).item.partOfSpeech, 'phrase');
   bubble.querySelector('.word-detail-button').listeners.click();
-  assert.ok(bubble.querySelector('.phrase-example'));
+  assert.equal(bubble.classList.contains('word-detail-open'), true);
   selectedText = 'A subtle difference matters.';
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   trigger.listeners.click();
@@ -2199,7 +2222,13 @@ test('web vocabulary can be removed by heart and lookup counts are per word', as
     type: 'save-word',
     item: { word: 'run', sourceLanguage: 'en', targetLanguage: 'vi', translation: 'chạy', context: 'I run.' },
   });
-  const base = { type: 'list-word-deletion-candidates', word: 'ran', sourceLanguage: 'en', targetLanguage: 'vi' };
+  const base = {
+    type: 'list-word-deletion-candidates',
+    word: 'ran',
+    lemma: 'run',
+    sourceLanguage: 'en',
+    targetLanguage: 'vi',
+  };
   assert.equal((await send(base)).items[0]?.word, 'run');
   assert.equal((await send({ ...base, sourceLanguage: 'fr' })).items.length, 0);
   assert.equal((await send({ ...base, targetLanguage: 'ko' })).items.length, 0);

@@ -18,9 +18,12 @@ import {
   resolveSaveDeck,
   formatPhonetic,
   selectPronunciation,
+  senseFields,
+  visibleSenses,
 } from '@vocamori/shared';
 import type {
   DictionaryResult,
+  DictionarySense,
   DictationEvaluationResult,
   LearningSubtitleCue,
   SavedSentence,
@@ -92,7 +95,8 @@ import { extractYouTubeVideoId, youtubeWatchUrl } from './youtube';
 import { YOUTUBE_RECOMMENDATIONS } from './youtube-recommendations';
 import { useShadowingRecorder } from './use-shadowing-recorder';
 import { loadSavedSentences } from '../vocabulary/load-sentences';
-import { lookupDictionary } from '../dictionary/client';
+import { WebSenses } from '../dictionary/WebSenses';
+import { lookupBilingual, resetLookupSession, lookupDictionary } from '../dictionary/client';
 import { loadSavedWords } from '../vocabulary/load-words';
 import { t, translateFixedUi } from '@vocamori/shared/i18n';
 
@@ -164,6 +168,9 @@ function DictationMask({ source, attempt, hintCount }: { source: string; attempt
 }
 
 type WordLookup = {
+  lemma?: string;
+  senses?: DictionarySense[];
+  selected?: DictionarySense;
   word: string;
   context: string;
   timestampMs: number;
@@ -943,6 +950,7 @@ function YouTubeLearningPageContent() {
     videoSwitcher.current?.removeAttribute('open');
     if (id !== videoId) router.push(`/learning/youtube/${encodeURIComponent(id)}`);
   }
+  useEffect(() => resetLookupSession(user?.id), [user?.id]);
   async function lookupWord(raw: string) {
     const word = raw.replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, '');
     if (!word || word.length > 100 || !cue) return;
@@ -971,6 +979,40 @@ function YouTubeLearningPageContent() {
     setLookup(base);
     try {
       const token = preferences.translationEngine === 'siliconflow' ? await getAccessToken().catch(() => null) : null;
+      if (controller.signal.aborted) return;
+      const result = await lookupBilingual(
+        {
+          word,
+          sourceLanguage,
+          targetLanguage,
+          owner: user?.id,
+          engine: preferences.translationEngine,
+          ...translationModel(preferences.translationEngine, preferences.siliconflowModel),
+          token,
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      if (result) {
+        const { entry, senses, translation } = result;
+        const selected = visibleSenses(senses)[0];
+        const definition = entry?.definitions[0];
+        setLookup({
+          ...base,
+          loading: false,
+          selected,
+          senses,
+          phonetic: entry?.phonetic || '',
+          audioUrl: entry?.audio || '',
+          pronunciations: entry?.pronunciations,
+          definition: definition?.definition || '',
+          example: definition?.example || '',
+          ...(selected
+            ? senseFields(selected, word)
+            : { translation, partOfSpeech: definition?.partOfSpeech || '', lemma: entry?.lemma }),
+        });
+        return;
+      }
       const [{ entry: dictionary, available }, translationResponse] = await Promise.all([
         lookupDictionary(word, controller.signal),
         fetch('/api/translate', {
@@ -1044,6 +1086,7 @@ function YouTubeLearningPageContent() {
       if (deadline.signal.aborted || viewScope.current.generation !== generation) return;
       await undoDeletion.prepareWordSave({
         word: lookup.word,
+        ...(lookup.lemma ? { lemma: lookup.lemma } : {}),
         sourceLanguage,
         targetLanguage,
         partOfSpeech: lookup.partOfSpeech || 'unknown',
@@ -1055,6 +1098,7 @@ function YouTubeLearningPageContent() {
         headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           word: lookup.word,
+          lemma: lookup.lemma,
           deletionId: lookup.deletionId,
           context: lookup.context,
           translation: lookup.translation,
@@ -2914,6 +2958,33 @@ function YouTubeLearningPageContent() {
                   />
                 ) : (
                   !lookup.error && <p className="lc-word-empty">{ui('No translation found for this word.')}</p>
+                )}
+                {!!lookup.senses?.length && (
+                  <WebSenses
+                    key={`${lookup.word}:${lookup.sourceLanguage}:${lookup.targetLanguage}`}
+                    senses={lookup.senses}
+                    selected={lookup.selected}
+                    disabled={lookup.saving || lookup.saved}
+                    vi={uiLanguage === 'vi'}
+                    getAccessToken={getAccessToken}
+                    options={{
+                      word: lookup.word,
+                      sourceLanguage: lookup.sourceLanguage,
+                      targetLanguage: lookup.targetLanguage,
+                      owner: user?.id,
+                      engine: preferences.translationEngine,
+                      ...translationModel(preferences.translationEngine, preferences.siliconflowModel),
+                    }}
+                    onSelect={(sense) =>
+                      setLookup({
+                        ...lookup,
+                        ...senseFields(sense, lookup.word),
+                        selected: sense,
+                        deletionId: undefined,
+                        error: '',
+                      })
+                    }
+                  />
                 )}
                 {lookup.error && (
                   <p className="lc-word-error" role="alert">

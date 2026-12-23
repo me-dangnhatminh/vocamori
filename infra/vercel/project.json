@@ -13,6 +13,7 @@
     "rootDirectory": "apps/web",
     "sourceFilesOutsideRootDirectory": true,
     "enableAffectedProjectsDeployments": false,
-    "autoExposeSystemEnvs": true
+    "autoExposeSystemEnvs": true,
+    "commandForIgnoringBuildStep": null
   }
 }

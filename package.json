@@ -12,6 +12,7 @@
     "build:web": "bun run --filter @vocamori/web build",
     "build:ext": "bun run --filter @vocamori/extension build",
     "package:ext": "bun run --filter @vocamori/extension package",
+    "verify:ext": "bun apps/ext/scripts/package-extension.ts --verify",
     "gulp": "bun ./node_modules/gulp-cli/bin/gulp.js",
     "check": "bun run gulp check",
     "docs": "bun scripts/docs/cli.ts",

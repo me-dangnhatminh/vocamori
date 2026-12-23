@@ -1,6 +1,14 @@
-import { pronunciation } from '../dictionary/local-ipa';
 import {
   analyzeSourceText,
+  dictionaryRequest,
+  parseBilingualResult,
+  meaningGroup,
+  providerSenses,
+  type DictionarySense,
+  parseDictionaryEntry,
+  senseFields,
+  visibleSenses,
+  type DictionaryRequest,
   MAX_SELECTION_TRANSLATION_CHARS,
   normalizeTranslationModel,
   normalizeTranslationEngine,
@@ -14,8 +22,10 @@ import { apiRequest } from '../auth/session';
 import { readLocal, STORAGE_KEYS } from '../../platform/storage';
 import { readPreferences } from '../preferences/client';
 import { createSelectionRequests, checkLookupSite } from './selection-requests';
-import { fetchDictionaryEntry } from '../dictionary/background';
+import { fetchDictionaryEntry, safePronunciationAudio } from '../dictionary/background';
 
+declare const __VOCAMORI_HYBRID__: boolean;
+const hybridEnabled = typeof __VOCAMORI_HYBRID__ !== 'undefined' && __VOCAMORI_HYBRID__;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 type Sender = { url?: string; tab?: { id?: number; url?: string } };
@@ -108,6 +118,7 @@ async function directFallbackTranslate(
   model?: string,
   signal?: AbortSignal,
   context?: string,
+  collectSense?: (label: unknown, text: string) => void,
 ): Promise<DirectTranslateOutput> {
   async function readDirectProvider(url: URL, errorMessage: string): Promise<unknown> {
     const response = await fetch(url.toString(), { signal });
@@ -115,7 +126,7 @@ async function directFallbackTranslate(
     return response.json();
   }
   const runners: Record<string, () => Promise<{ translation: string; alternatives?: string[] }>> = {
-    google: () => translateWithGoogle(text, sourceLanguage, targetLanguage, readDirectProvider),
+    google: () => translateWithGoogle(text, sourceLanguage, targetLanguage, readDirectProvider, collectSense),
     siliconflow: () => siliconFlowDirectTranslate(text, sourceLanguage, targetLanguage, apiKey, model, signal, context),
     mymemory: () => translateWithMyMemory(text, sourceLanguage, targetLanguage, readDirectProvider),
     libretranslate: () => libreDirectTranslate(text, sourceLanguage, targetLanguage, signal),
@@ -275,6 +286,116 @@ export function createTranslationService() {
     return String(res.translation);
   };
 
+  const requestHybrid = hybridEnabled ? createSelectionRequests(true) : requestSelection;
+  function bilingual(query: DictionaryRequest, message: TranslationMessage, sender: Sender, internal: boolean) {
+    const { word, sourceLanguage, targetLanguage, engine = 'google', mode = 'lookup' } = query;
+    const apiKey = engine === 'siliconflow' && typeof message.apiKey === 'string' ? message.apiKey.trim() : undefined;
+    const context =
+      mode === 'withTranslation' && engine === 'siliconflow' ? nearbyContext(message.context, word) : undefined;
+    const selectedModel = (saved: string) =>
+      engine === 'siliconflow'
+        ? (normalizeTranslationModel(message.model) ?? normalizeTranslationModel(saved))
+        : undefined;
+    return requestHybrid(
+      sender,
+      message.hover === true,
+      ({ model }) =>
+        message.apiKey || message.context
+          ? undefined
+          : ['v1', word, sourceLanguage, targetLanguage, engine, mode, selectedModel(model) || ''],
+      async ({ ownerId, model: saved }, signal) => {
+        const model = selectedModel(saved);
+        const authenticated = engine === 'siliconflow' && !apiKey && !!ownerId;
+        const permittedContext = authenticated || apiKey ? context : undefined;
+        let raw: DataRecord;
+        try {
+          raw = await apiRequest<DataRecord>(
+            '/api/dictionary',
+            {
+              method: 'POST',
+              signal,
+              body: JSON.stringify({
+                ...query,
+                format: 'vocamori',
+                includeDetails: mode === 'lookup',
+                model,
+                apiKey,
+                context: permittedContext,
+              }),
+            },
+            authenticated,
+            8000,
+            authenticated ? ownerId : undefined,
+          );
+        } catch (error) {
+          signal?.throwIfAborted();
+          if (!(error instanceof TypeError || error instanceof DeploymentChallenge)) throw error;
+          const structured: DictionarySense[] = [];
+          const direct = await directFallbackTranslate(
+            word,
+            sourceLanguage,
+            targetLanguage,
+            engine,
+            apiKey,
+            model,
+            signal,
+            permittedContext,
+            (label, text) => structured.push({ group: meaningGroup(label), text, sources: ['google'] }),
+          );
+          const merged = providerSenses(
+            direct.engine,
+            direct.translation,
+            direct.engine === 'google' ? structured : [],
+          );
+          const first = visibleSenses(merged.senses)[0];
+          if (!first) throw Error('Translation unavailable');
+          return {
+            ...direct,
+            ...merged,
+            ...senseFields(first, word),
+            datasetVersion: null,
+            partial: true,
+            analysis: analyzeSourceText(word),
+            phonetic: '',
+            pronunciations: {},
+          };
+        }
+        signal?.throwIfAborted();
+        const result = parseBilingualResult(raw, query);
+        const legacy = !result && Object.hasOwn(raw, 'entry') && !Object.hasOwn(raw, 'meanings');
+        if (!result && !legacy) throw Error('Invalid dictionary response');
+        const entry =
+          sourceLanguage === 'en'
+            ? parseDictionaryEntry(legacy ? raw.entry : raw.details, safePronunciationAudio)
+            : null;
+        const first = result && visibleSenses(result.senses)[0];
+        const converted = legacy
+          ? await translateFull(word, sourceLanguage, targetLanguage, engine, {
+              signal,
+              ownerId,
+              model,
+              apiKey,
+              context: permittedContext,
+            })
+          : undefined;
+        return {
+          ...result,
+          ...converted,
+          ...(converted ? providerSenses(String(converted.engine || engine), String(converted.translation || '')) : {}),
+          engine: converted?.engine || result?.engine || (first?.sources.includes('vocamori') ? 'vocamori' : 'sqlite'),
+          analysis: analyzeSourceText(word),
+          phonetic: entry?.phonetic || '',
+          pronunciations: entry?.pronunciations || {},
+          definitions: entry?.definitions || [],
+          synonyms: entry?.synonyms || [],
+          dictionarySource: entry?.dictionarySource,
+          ...(first ? senseFields(first, word) : { lemma: entry?.lemma || '', partOfSpeech: entry?.partOfSpeech }),
+        };
+      },
+      internal,
+    );
+  }
+
   const lookupWord = async (message: TranslationMessage, sender: Sender): Promise<DataRecord> => {
     const popup = isPopup(sender.url);
     if (!popup) await checkLookupSite(sender);
@@ -295,6 +416,12 @@ export function createTranslationService() {
     ) {
       throw new Error('Invalid word or language');
     }
+    if (hybridEnabled && message.mode !== undefined && message.mode !== 'lookup' && message.mode !== 'withTranslation')
+      throw Error('Invalid mode');
+    const query =
+      hybridEnabled &&
+      dictionaryRequest({ word, sourceLanguage, targetLanguage: language, engine, mode: message.mode });
+    if (query) return bilingual(query, message, sender, popup);
     const [translationResult, dictionaryResult] = await Promise.allSettled([
       translateFull(word, sourceLanguage, language, engine),
       singleWord && sourceLanguage === 'en' ? fetchDictionaryEntry(word) : Promise.resolve(null),
@@ -309,7 +436,8 @@ export function createTranslationService() {
       translation,
       engine: txData?.engine || engine,
       alternatives: txData?.alternatives || [],
-      ...(await pronunciation(entry, word, sourceLanguage)),
+      phonetic: entry?.phonetic || '',
+      pronunciations: entry?.pronunciations || {},
       definitions: entry?.definitions || [],
       dictionarySource: entry?.dictionarySource,
       lemma: entry?.lemma || '',
@@ -342,6 +470,13 @@ export function createTranslationService() {
     const singleWord = text.length <= 100 && /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(text);
     const contextual = engine === 'siliconflow' || compare;
     const engineModel = (saved: string) => model ?? (contextual ? normalizeTranslationModel(saved) : undefined) ?? '';
+    if (hybridEnabled && message.mode !== undefined && message.mode !== 'lookup' && message.mode !== 'withTranslation')
+      throw Error('Invalid mode');
+    const query =
+      hybridEnabled &&
+      !compare &&
+      dictionaryRequest({ word: text, sourceLanguage, targetLanguage: language, engine, mode: message.mode });
+    if (query) return bilingual(query, message, sender, false);
     return requestSelection(
       sender,
       message.hover === true,
@@ -376,7 +511,8 @@ export function createTranslationService() {
           alternatives: txData?.alternatives || [],
           comparisons: txData?.comparisons || [],
           analysis: txData?.analysis || analyzeSourceText(text),
-          ...(await pronunciation(entry, text, sourceLanguage)),
+          phonetic: entry?.phonetic || '',
+          pronunciations: entry?.pronunciations || {},
           definitions: entry?.definitions || [],
           dictionarySource: entry?.dictionarySource,
           lemma: entry?.lemma || '',

@@ -1,0 +1,2 @@
+# Keep the upstream IPA checksum stable on Windows checkouts.
+packages/dictionary/data/ipa/*.txt text eol=lf

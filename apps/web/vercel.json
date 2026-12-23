@@ -2,6 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "bun run build",
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "main": true,
+      "develop": true
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

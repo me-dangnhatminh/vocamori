@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createRequire } from 'node:module';
+import * as dictionary from '../../../packages/dictionary/src/index.ts';
+import { lookupAmericanIpa } from '../../../packages/dictionary/src/ipa.ts';
 
 const require = createRequire(import.meta.url);
 const __dirname = import.meta.dirname;
@@ -42,7 +44,11 @@ function load(path, account, extra = {}) {
         ? { confirmationOptions: async () => undefined }
         : name === '@vocamori/shared'
           ? shared.exports
-          : { userClient: async () => account, authClient: () => ({ auth: account.auth }) },
+          : name === '@vocamori/dictionary'
+            ? dictionary
+            : name === '@vocamori/dictionary/ipa'
+              ? { lookupAmericanIpa }
+              : { userClient: async () => account, authClient: () => ({ auth: account.auth }) },
     ...extra,
   });
   return module.exports;
@@ -229,6 +235,56 @@ test('dictionary lookup shares one deadline across fallback candidates', async (
   assert.equal(signals.length, 3, 'two primary candidates and one secondary lookup');
   assert.equal(signals[0], signals[1]);
   assert.notEqual(signals[1], signals[2], 'reserve time for the secondary source within the total budget');
+});
+
+test('word-only dictionary clients receive an English entry with proxied audio and reject phrases', async () => {
+  const audio = 'https://api.dictionaryapi.dev/light.mp3';
+  const urls: string[] = [];
+  const service = load('dictionary/server.ts', null, {
+    fetch: async (url: string) => {
+      urls.push(url);
+      return Response.json([{ word: 'light', phonetics: [{ audio, text: '/provider/' }] }]);
+    },
+  });
+  const lookup = (word: string) =>
+    service.handleDictionaryLookupRequest(
+      new Request('http://localhost/api/dictionary', { method: 'POST', body: JSON.stringify({ word }) }),
+    );
+  const response = await lookup('light');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    entry: {
+      word: 'light',
+      surfaceWord: 'light',
+      lemma: 'light',
+      phonetics: [
+        { audio: `http://localhost/api/dictionary/audio?url=${encodeURIComponent(audio)}`, text: '/provider/' },
+      ],
+    },
+  });
+  assert.equal((await lookup('phát triển')).status, 400);
+  assert.deepEqual(urls, ['https://api.dictionaryapi.dev/api/v2/entries/en/light']);
+});
+
+test('dictionary fills missing IPA for the exact input and preserves provider audio and lemma', async () => {
+  const audio = 'https://api.dictionaryapi.dev/media/pronunciations/en/run-us.mp3';
+  const service = load('dictionary/server.ts', null, {
+    fetch: async (url: string) =>
+      url.endsWith('/ran')
+        ? new Response(null, { status: 404 })
+        : Response.json([{ word: 'run', phonetics: [{ audio }] }]),
+  });
+  const response = await service.handleDictionaryLookupRequest(
+    new Request('http://localhost/api/dictionary', { method: 'POST', body: JSON.stringify({ word: 'ran' }) }),
+  );
+  assert.equal(response.status, 200);
+  const { entry } = await response.json();
+  assert.equal(entry.lemma, 'run');
+  assert.equal(entry.surfaceWord, 'ran');
+  const parsed = shared.exports.parseDictionaryEntry(entry, (url) => url);
+  assert.equal(parsed.phonetic, 'ˈɹæn');
+  assert.equal(parsed.pronunciations.US.phonetic, parsed.phonetic);
+  assert.equal(new URL(parsed.pronunciations.US.audio).searchParams.get('url'), audio);
 });
 
 test('dictionary lookup distinguishes a provider failure from a missing word', async () => {
@@ -605,7 +661,7 @@ test('an upstream challenge recovers English definitions without exposing contex
   assert.equal(entry.lemma, 'run');
   assert.equal(entry.dictionarySource, 'google');
   assert.equal(entry.meanings[0].definitions[0].definition, 'move quickly');
-  assert.equal(entry.phonetics, undefined);
+  assert.deepEqual(entry.phonetics, [{ accent: 'US', text: '/ˈɹæn/' }]);
   assert.equal(urls.length, 2);
   assert.equal(urls[1].hostname, 'translate.googleapis.com');
   assert.equal(urls[1].searchParams.get('q'), 'ran');

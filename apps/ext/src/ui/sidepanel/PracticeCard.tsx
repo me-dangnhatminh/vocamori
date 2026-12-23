@@ -64,7 +64,8 @@ export function PracticeCard({
   const [lookupState, setLookupState] = useState<'idle' | 'loading' | 'failed'>('idle');
   const answer = answers[mode] ?? { text: '' };
   const key = services.lookupKey(entry);
-  const cached = services.lookupCache.get(key);
+  const [temporary, setTemporary] = useState<{ key: string; result: WordLookup }>();
+  const cached = services.lookupCache.get(key) ?? (temporary?.key === key ? temporary.result : undefined);
   const meaning = entry.translation || cached?.translation;
   const masked = mode === 'cloze' && maskWordInContext(entry.word, entry.context || '', '_______');
   const flash = mode === 'flashcard';
@@ -93,7 +94,8 @@ export function PracticeCard({
       const result = await services.lookup(entry);
       if (!isCurrent()) return;
       if (services.lookupKey(entry) !== key || !result.translation) throw new Error('Meaning unavailable');
-      services.lookupCache.set(key, result);
+      if (result.partial || result.fallback) setTemporary({ key, result });
+      else services.lookupCache.set(key, result);
       setLookupState('idle');
     } catch {
       if (isCurrent()) setLookupState('failed');

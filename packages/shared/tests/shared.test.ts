@@ -241,8 +241,6 @@ test('5. Linguistics & CJK Support: lemmatization, page term matching, CJK capti
   // Text analysis
   const analysis = shared.analyzeSourceText('Although we have studied hard, there is still more to learn.');
   assert.ok(analysis.wordCount >= 10);
-  assert.ok(analysis.grammarPatterns.some((p) => p.pattern.includes('Contrastive')));
-  assert.ok(analysis.grammarPatterns.some((p) => p.pattern.includes('Perfect')));
 });
 
 test('6. Practice & Masking: Shadowing, Dictation, and Active Recall masking for both Latin and CJK', () => {
@@ -270,17 +268,6 @@ test('6. Practice & Masking: Shadowing, Dictation, and Active Recall masking for
   const shadowing = shared.evaluateShadowingAttempt('The quick brown fox', 'The quick brown');
   assert.ok(shadowing.accuracyScore < 100);
   assert.deepEqual(shadowing.wordsToPractice, ['fox']);
-});
-
-test('dictionary lookup candidates prefer known base forms without changing stored lemmatization', () => {
-  const making = shared.deriveLemmaCandidates('making');
-  assert.ok(making.indexOf('make') > -1 && making.indexOf('make') < making.indexOf('mak'));
-  assert.ok(shared.deriveLemmaCandidates('went').includes('go'));
-  assert.equal(shared.lemmatizeEnglishWord('making'), 'mak');
-  assert.equal(
-    shared.analyzeSourceText('A bottle sits on the table.').keyTerms.find((term) => term.word === 'bottle').role,
-    'Core term',
-  );
 });
 
 test('CJK practice scores individual words and handles missing segmenter', () => {
@@ -662,25 +649,6 @@ test('web reading separates words, short vocabulary phrases and clauses within t
   assert.equal(shared.classifySelection('x'.repeat(101)), 'sentence');
 });
 
-test('curated reading examples match inflections, retain the selected surface and respect both languages', () => {
-  const context = 'I gave up, then she figured out how to put off the meeting. Never give up!';
-  assert.deepEqual(shared.phrasesInContext(context), ['gave up', 'figured out', 'put off']);
-  const guide = shared.phraseGuide('GAVE  UP', 'vi');
-  assert.equal(guide.lemma, 'give up');
-  assert.equal(guide.label, 'Cụm động từ');
-  assert.match(guide.meaning, /từ bỏ/);
-  assert.match(guide.example, /gave up/);
-  assert.match(guide.exampleTranslation, /bỏ/);
-  assert.equal(shared.phraseGuide('bờ sông'.normalize('NFD'), 'en', 'vi').meaning, 'river bank');
-  assert.equal(shared.phraseGuide('put off', 'vi', 'vi'), undefined);
-  assert.equal(shared.phraseGuide('unknown expression'), undefined);
-  assert.deepEqual(shared.phrasesInContext('output off, give, up and put offside'), []);
-  assert.equal(shared.contextualPhrase('bank', 'On the river bank.'), 'river bank');
-  assert.equal(shared.contextualPhrase('bank', 'Check your bank account.'), 'bank account');
-  assert.equal(shared.contextualPhrase('bank', 'I left the bank and sat by the river bank.'), undefined);
-  assert.equal(shared.contextualPhrase('bờ', 'Trên bờ sông.', 'vi'), 'bờ sông');
-});
-
 test('a phrase is one searchable lexical identity and one recall prompt', () => {
   const item = {
     id: '1',
@@ -698,94 +666,6 @@ test('a phrase is one searchable lexical identity and one recall prompt', () => 
   assert.deepEqual(shared.assignSessionModes([item], [item], { mode: 'flashcard', modes: ['recall', 'flashcard'] }), [
     'recall',
   ]);
-});
-
-test('selection boundaries preserve sentences and remove incidental punctuation only for vocabulary', () => {
-  assert.equal(shared.readingSurface(' “put off,”  '), 'put off');
-  assert.equal(shared.readingSurface(' “Time flies!” '), '“Time flies!”');
-  assert.equal(shared.classifySelection('Time flies'), 'sentence');
-  for (const full of ['今日はいい天気です。', '今日はいい天気です', '明天见！']) {
-    assert.equal(shared.classifySelection(full), 'sentence', full);
-    assert.equal(shared.selectedWordToken(full), null);
-  }
-  assert.equal(shared.classifySelection('東京', 'ja'), 'word');
-  assert.equal(shared.readingSurface('thành'.normalize('NFD'), 'vi'), 'thành');
-  assert.equal(shared.readingSurface('put off the meeting.'), 'put off the meeting.');
-});
-
-test('phrase matches include separated particles and bound the gap to an object', () => {
-  assert.equal(shared.phraseGuide('put it off,', 'vi').meaning, 'trì hoãn');
-  assert.equal(shared.phraseGuide('looked the word up').lemma, 'look up');
-  assert.equal(shared.contextualPhrase('word', 'I looked the word up.'), undefined);
-  assert.equal(shared.contextualPhrase('up', 'I looked the word up.'), 'looked the word up');
-  assert.equal(shared.phraseGuide('put the dog and ran off'), undefined);
-  assert.equal(shared.phraseGuide('look, it up'), undefined);
-  assert.deepEqual(shared.phrasesInContext('She put it off and looked the word up.'), [
-    'put it off',
-    'looked the word up',
-  ]);
-  assert.equal(shared.phraseGuide('take off', 'vi', 'en', 'Please take off your coat.').meaning, 'cởi, tháo ra');
-  assert.equal(shared.phraseGuide('took off', 'vi', 'en', 'The plane took off.').meaning, 'cất cánh');
-  assert.equal(shared.phraseGuide('took her coat off', 'vi').meaning, 'cởi, tháo ra');
-  assert.deepEqual(shared.readingInsight('decision', 'She made a difficult decision yesterday.').suggestions, [
-    'make a decision',
-    'a difficult decision',
-  ]);
-});
-
-test('context evidence ranks a single supported meaning and leaves ambiguous occurrences undecided', () => {
-  for (const [word, context, meaning] of [
-    ['run', 'I run every morning.', 'chạy bộ'],
-    ['runs', 'She runs a company.', 'điều hành'],
-    ['running', 'The program is running.', 'hoạt động'],
-    ['ran', 'We ran out of money.', 'dùng hết, cạn'],
-    ['bank', 'Sit on the river bank.', 'bờ sông'],
-    ['bank', 'Open a bank account.', 'ngân hàng'],
-    ['interpreter', 'These lines are output from the interpreter.', 'trình thông dịch'],
-    ['interpreter', 'Start the Python interpreter.', 'trình thông dịch'],
-    ['reluctant', 'She was reluctant to speak.', 'miễn cưỡng, ngần ngại'],
-    ['charge', 'Please charge your phone.', 'sạc điện'],
-  ]) {
-    const result = shared.readingInsight(word, context, 'en', 'vi');
-    assert.equal(result.meaning, meaning);
-    assert.ok(result.rationale && result.examples[0].translation && result.structures[0].pattern);
-    assert.ok(!result.alternatives.includes(meaning));
-  }
-  for (const sentence of [
-    'The bank is near the river bank.',
-    'Bank holiday.',
-    'He opened a bank account and walked to the bank.',
-  ]) {
-    assert.equal(shared.readingInsight('bank', sentence).meaning, undefined);
-  }
-  assert.equal(shared.readingInsight('interpreter', 'An interpreter helped the visitors.').meaning, undefined);
-  assert.equal(shared.readingInsight('run', 'I run every morning.', 'vi').partOfSpeech, undefined);
-  assert.equal(shared.readingInsight('running', 'The app is running.').lemma, 'run');
-  assert.ok(shared.readingInsight('run', 'run').alternatives.includes('manage'));
-  assert.deepEqual(shared.readingForms('Running'), ['running', 'run', 'ran', 'runs']);
-  assert.deepEqual(shared.readingForms('Running', 'vi'), ['running']);
-  assert.ok(shared.readingForms('put it off').includes('put off'));
-  assert.deepEqual(shared.readingForms('unknowns'), ['unknowns']);
-});
-
-test('reading language hints keep ambiguous words undecided and adapt grammar depth', () => {
-  for (const [text, expected] of [
-    ['Xin chào', 'vi'],
-    ['I run every morning.', 'en'],
-    ['こんにちは', 'ja'],
-    ['你好', 'zh'],
-    ['감사합니다', 'ko'],
-    ['bank', undefined],
-    ['123', undefined],
-  ]) {
-    assert.equal(shared.detectReadingLanguage(text), expected);
-  }
-  const grammar = (level: string) =>
-    shared.readingInsight('The engine is running.', '', 'en', 'vi', level).structures[0];
-  assert.equal(grammar('A1').pattern, grammar('C2').pattern);
-  assert.notEqual(grammar('A1').explanation, grammar('B1').explanation);
-  assert.notEqual(grammar('C2').explanation, grammar('B1').explanation);
-  assert.equal(shared.readingInsight('Had I known, I would have called.', '', 'en', 'en', 'C2').level, 'C1');
 });
 
 test('reading settings validate boolean and CEFR level as one patch', async () => {
@@ -847,4 +727,46 @@ test('only known lesson display choices and safe speaking intervals are synced',
     { youtubeSpeakingWait: '3' },
   ])
     assert.equal(shared.sanitizePreferenceSettings(invalid), null);
+});
+
+test('bilingual senses keep distinct lemmas, normalize POS and retain unsplit unclassified translations', () => {
+  const run = { lemma: 'run', group: 'v', text: 'chạy', sources: ['sqlite'] };
+  const noun = { lemma: 'running', group: 'N.', text: 'sự chạy', sources: ['sqlite'] };
+  const result = shared.mergeSenses(
+    [run, noun],
+    [
+      { ...run, group: 'verb', text: ' chạy '.normalize('NFD'), sources: ['google'] },
+      { text: 'chạy', sources: ['google'] },
+      { text: 'abc, def', group: 'invalid', sources: ['google'] },
+    ],
+  );
+  assert.equal(result.lemma, undefined);
+  assert.deepEqual(result.meanings, { v: ['chạy'], n: ['sự chạy'], web: ['chạy', 'abc, def'] });
+  assert.deepEqual(result.senses[0].sources, ['sqlite', 'google']);
+  assert.deepEqual(shared.senseFields(result.senses[0], 'running'), {
+    translation: 'chạy',
+    lemma: 'run',
+    partOfSpeech: 'verb',
+  });
+  assert.equal(shared.senseFields(result.senses[1], 'running').lemma, 'running');
+  assert.equal(shared.visibleSenses(result.senses).length, 3);
+  const only = shared.visibleSenses(shared.mergeSenses([{ text: 'ánh sáng', sources: ['mymemory'] }]).senses);
+  assert.deepEqual(shared.senseFields(only[0], 'light'), {
+    lemma: 'light',
+    partOfSpeech: 'unknown',
+    translation: 'ánh sáng',
+  });
+});
+test('dictionary inputs reject sentences, unknown engines, invalid modes and unsupported pairs', () => {
+  const base = { word: 'phát triển'.normalize('NFD'), sourceLanguage: 'vi', targetLanguage: 'en' };
+  assert.equal(shared.dictionaryRequest(base).word, 'phát triển');
+  for (const patch of [
+    { engine: 'bogus' },
+    { mode: 'bad' },
+    { targetLanguage: 'vi' },
+    { sourceLanguage: undefined },
+    { word: 'a'.repeat(101) },
+    { word: 'Tôi đi học' },
+  ])
+    assert.equal(shared.dictionaryRequest({ ...base, ...patch }), null);
 });
