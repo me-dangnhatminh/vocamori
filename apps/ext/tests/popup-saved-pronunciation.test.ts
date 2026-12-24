@@ -46,41 +46,105 @@ test('saved shelf renders word, safe translation and context and searches the me
   assert.equal(savedWordText({ word: 'hello' }).context, null);
 });
 
-test('pronunciation follows the saved source language and falls back when dictionary audio fails', async () => {
+test('word playback uses the saved language and voice, with dictionary audio only after English voice failure', async () => {
   const spoken = [],
     played = [];
   class SpeechSynthesisUtterance {
-    declare text: string;
-    constructor(text) {
+    declare readonly text: string;
+    constructor(text: string) {
       this.text = text;
     }
   }
   class Audio {
-    constructor(url) {
-      played.push(url);
+    declare readonly src: string;
+    constructor(src: string) {
+      this.src = src;
     }
     play() {
+      played.push(this);
       return Promise.reject(new Error('offline'));
     }
   }
-  const window: Record<string, any> = { speechSynthesis: { speak: (utterance) => spoken.push(utterance) } };
+  const voices = [
+    { name: 'Google UK English', lang: 'en-GB', localService: false },
+    { name: 'Microsoft UK English', lang: 'en-GB', localService: false },
+    { name: 'Local', lang: 'en-GB', localService: true },
+  ];
+  const window: Record<string, any> = {
+    speechSynthesis: {
+      getVoices: () => voices,
+      speak: (utterance) => spoken.push(utterance),
+    },
+  };
   const { speakPronunciation } = load('features/dictionary/pronunciation', { window, SpeechSynthesisUtterance, Audio });
-  const dictionary = { pronunciations: { US: { audio: 'dictionary.mp3' } } };
-  for (const language of ['ja', 'fr', 'vi'])
-    speakPronunciation('test', dictionary, language, 'US', () => assert.fail('speech is available'));
+  const dictionary = { pronunciations: { US: { audio: 'us.mp3' }, UK: { audio: 'uk.mp3' } } };
+  const settings = { pronunciationAccent: 'UK', voiceEngine: 'microsoft', speechRate: 0.75 };
+  let unavailable = 0;
+  const callbacks = {
+    onError: () => {
+      unavailable++;
+    },
+  };
+  for (const language of ['ja', 'fr', 'vi']) {
+    speakPronunciation('test', dictionary, language, settings, callbacks);
+    spoken.at(-1).onerror();
+  }
   assert.deepEqual(
     spoken.map((item) => item.lang),
     ['ja-JP', 'fr-FR', 'vi-VN'],
   );
   assert.equal(played.length, 0, 'English dictionary audio is not used for other languages');
-  speakPronunciation('test', dictionary, 'en', 'UK', () => assert.fail('speech is available'));
+  assert.equal(unavailable, 3);
+  speakPronunciation('test', dictionary, 'en', settings, callbacks);
+  assert.equal(spoken.at(-1).voice, voices[1]);
+  assert.equal(spoken.at(-1).lang, 'en-GB');
+  assert.equal(spoken.at(-1).rate, 0.75);
+  assert.equal(played.length, 0);
+  spoken.at(-1).onerror();
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.equal(played.length, 1);
-  assert.equal(spoken.at(-1).lang, 'en-GB');
+  assert.equal(played[0].src, 'uk.mp3');
+  assert.equal(played[0].playbackRate, 0.75);
+  assert.equal(spoken.at(-1).voice, voices[2]);
+  assert.equal(unavailable, 3);
   window.speechSynthesis = undefined;
-  let unavailable = false;
-  speakPronunciation('test', null, 'ja', 'US', () => {
-    unavailable = true;
+  speakPronunciation('test', null, 'ja', settings, callbacks);
+  assert.equal(unavailable, 4);
+});
+
+test('reading controls follow rate and accent changes, stop on a second press and ignore stale completion', () => {
+  const spoken = [];
+  const window = { speechSynthesis: { speak: (utterance) => spoken.push(utterance) } };
+  const { createReadingAudio } = load('content/web/reading-audio', {
+    window,
+    SpeechSynthesisUtterance: class {
+      declare readonly text: string;
+      constructor(text: string) {
+        this.text = text;
+      }
+    },
   });
-  assert.equal(unavailable, true);
+  const settings = { pronunciationAccent: 'US', voiceEngine: 'auto', speechRate: 1 };
+  const player = createReadingAudio(() => settings);
+  const button = {
+    title: 'Read selected text',
+    setAttribute(name, value) {
+      this[name] = value;
+    },
+  };
+  player.play(button, 'put off', 'en', false);
+  assert.equal(spoken[0].lang, 'en-US');
+  assert.equal(button.title, 'Stop playback');
+  player.play(button, 'put off', 'en', false);
+  assert.equal(button.title, 'Read selected text');
+  assert.equal(spoken.length, 1);
+  settings.pronunciationAccent = 'UK';
+  settings.speechRate = 1.25;
+  player.play(button, 'They put off the meeting.', 'en', false);
+  spoken[0].onend();
+  assert.equal(button.title, 'Stop playback');
+  assert.equal(spoken[1].lang, 'en-GB');
+  assert.equal(spoken[1].rate, 1.25);
+  spoken[1].onend();
+  assert.equal(button.title, 'Read selected text');
 });

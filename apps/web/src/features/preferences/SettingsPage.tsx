@@ -13,6 +13,7 @@ import {
 import { Button, Input, Select, useTheme } from '@vocamori/ui';
 import '@vocamori/ui/styles.css';
 import './settings.css';
+import { VoiceSettings, type VoicePreferences } from '@vocamori/learning-ui/voice-settings';
 import { SessionLoading } from '../learning-center/SessionLoading';
 import { LearningCenterNav } from '../learning-center/LearningCenterNav';
 import { useLearningCenter } from '../learning-center/LearningCenterContext';
@@ -23,6 +24,7 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const copy = (en: string, vi: string) => (uiLanguage === 'vi' ? vi : en);
   const [draft, setDraft] = useState(preferences);
+  const [voiceChanges, setVoiceChanges] = useState<Partial<VoicePreferences>>({});
   const [language, setLanguage] = useState<UiLanguage>(uiLanguage);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<'saved' | 'error' | ''>('');
@@ -36,6 +38,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (owner.current !== user?.id) {
       owner.current = user?.id;
+      setVoiceChanges({});
       dirty.current = false;
       languageSyncPending.current = false;
       setStatus('');
@@ -66,6 +69,7 @@ export default function SettingsPage() {
         translationEngine: draft.translationEngine,
         captionEngine: draft.captionEngine,
         siliconflowModel: draft.siliconflowModel,
+        ...voiceChanges,
       });
       if (owner.current !== savingOwner) return;
       if (language !== uiLanguage || languageSyncPending.current) {
@@ -75,6 +79,7 @@ export default function SettingsPage() {
         languageSyncPending.current = false;
       }
       dirty.current = false;
+      setVoiceChanges({});
       setStatus('saved');
     } catch {
       if (owner.current === savingOwner) setStatus('error');
@@ -95,7 +100,7 @@ export default function SettingsPage() {
           <form onSubmit={(event) => void save(event)} aria-busy={saving} className="lc-settings-form">
             <fieldset disabled={saving}>
               <legend>{copy('Languages', 'Ngôn ngữ')}</legend>
-              <div className="lc-settings-fields">
+              <div className="lc-settings-fields lc-settings-trio">
                 <label>
                   {t(uiLanguage, 'language')}
                   <Select
@@ -204,6 +209,17 @@ export default function SettingsPage() {
                 </label>
               </div>
             </fieldset>
+            <VoiceSettings
+              key={user.id}
+              draft={{ ...preferences, sourceLanguage: draft.sourceLanguage, ...voiceChanges }}
+              uiLanguage={uiLanguage}
+              disabled={saving}
+              onChange={(patch) => {
+                dirty.current = true;
+                setStatus('');
+                setVoiceChanges((previous) => ({ ...previous, ...patch }));
+              }}
+            />
             <div className="lc-settings-save">
               <Button type="submit" loading={saving}>
                 {saving ? t(uiLanguage, 'saving') : t(uiLanguage, 'saveSettings')}

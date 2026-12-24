@@ -538,6 +538,15 @@
   color: var(--color-study-text);
   font: 500 15px/1.4 var(--font-fallback);
 }
+.caption-lookup-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.caption-lookup-heading button {
+  flex-shrink: 0;
+}
 .caption-lookup strong {
   color: var(--primitive-leaf);
 }

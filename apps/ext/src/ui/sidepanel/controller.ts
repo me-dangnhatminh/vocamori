@@ -1,3 +1,4 @@
+import type { VoicePreferences } from '@vocamori/learning-ui/voice-settings';
 import { mountPanelTabs } from './tabs';
 import { savedWordText } from './saved';
 import { API_BASE_URL } from '../../platform/api';
@@ -41,6 +42,7 @@ import {
   libraryDecks as collectDecks,
   isWordDue as isReviewDue,
   readPreferenceSettings,
+  type PreferenceSettings,
   type DataRecord,
   resolveUiLanguage,
   translateFixedUi,
@@ -51,10 +53,12 @@ const LIBRARY_INCREMENT = 50;
 
 export function mountVocabulary({
   onFilters,
+  onVoiceSettings,
   onStage,
   requestSearchFocus,
 }: {
   onFilters: (filters: VocabularyFilters) => void;
+  onVoiceSettings: (value: PreferenceSettings | null) => void;
   onStage: (stage: ReactNode, focus?: boolean) => void;
   requestSearchFocus: () => void;
 }) {
@@ -244,6 +248,7 @@ export function mountVocabulary({
     matchMedia('(max-width: 520px)'),
     (tabName) => {
       section = tabName;
+      renderVoiceSettings();
       if (tabName === 'practice') {
         practice.activate();
         configurePractice(practice.currentPlan().deck);
@@ -257,10 +262,16 @@ export function mountVocabulary({
     },
   );
 
+  function renderVoiceSettings() {
+    $('#menu-voice-summary').textContent = settings.pronunciationAccent + ' · ' + settings.speechRate + '×';
+    onVoiceSettings(section === 'settings' && !$('#subview-voice').hidden ? settings : null);
+  }
+
   function showSettingsSubview(subviewName: string | null | undefined = null, focus = false) {
     $('#settings-home-view').hidden = !!subviewName;
     for (const view of document.querySelectorAll<HTMLElement>('.settings-subview'))
       view.hidden = view.id !== 'subview-' + subviewName;
+    renderVoiceSettings();
     content.scrollTop = 0;
     $('#settings-feedback').hidden = true;
     if (subviewName === 'highlights') refreshPreviewContrast();
@@ -756,6 +767,7 @@ export function mountVocabulary({
   }
 
   function renderSettings() {
+    renderVoiceSettings();
     for (const field of settingFields) {
       const key = field.dataset.setting!;
       const value = settings[key as keyof typeof settings];
@@ -874,10 +886,12 @@ export function mountVocabulary({
     await refreshPageWords();
   }
 
-  function speak(word: string, result: any, sourceLanguage?: string) {
-    const preferred = settings.pronunciationAccent;
+  let cancelWord: (() => void) | undefined;
+  function speak(word: string, result: WordLookup | undefined, sourceLanguage?: string) {
     const language = sourceLanguage || settings.sourceLanguage || 'en';
-    speakPronunciation(word, result, language, preferred, () => setStatus('Audio unavailable.'));
+    cancelWord = speakPronunciation(word, result, language, settings, {
+      onError: () => setStatus('Audio unavailable.'),
+    });
   }
 
   function renderLookup(details: any, entry: any, result = lookupCache.get(lookupKey(entry))) {
@@ -1808,6 +1822,7 @@ export function mountVocabulary({
       const previousOwner = isRecord(changes.session?.oldValue) ? changes.session.oldValue.userId : undefined;
       const currentOwner = isRecord(changes.session?.newValue) ? changes.session.newValue.userId : undefined;
       if (changes.session && previousOwner !== currentOwner) {
+        cancelWord?.();
         preferenceRequest++;
         scrollPositions.clear();
         filters = { ...initialVocabularyFilters, language: resolveUiLanguage(settings.uiLanguage) };
@@ -1862,7 +1877,11 @@ export function mountVocabulary({
   return {
     selectScope,
     setSearch,
+    saveVoiceSettings(patch: Partial<VoicePreferences>) {
+      void saveSettings(patch);
+    },
     dispose() {
+      cancelWord?.();
       lifetime.abort();
       disposed = true;
       wordsRequestVersion++;

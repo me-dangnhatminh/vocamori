@@ -4,13 +4,14 @@ import {
   onRuntimeMessage,
   sendRuntimeMessageWithCallback as send,
 } from '../../platform/messaging';
+import type { SpeechSettings } from '../../features/dictionary/pronunciation';
 import { captionNodes } from './caption-nodes';
 import { createWordFill } from './word-fill';
 import { readingProgress } from './study-model';
 import { captionIndex } from './word-index';
 import { createWordHover } from './word-hover';
 
-interface ViewState extends YoutubePreferences {
+interface ViewState extends YoutubePreferences, SpeechSettings {
   language: string;
   target: string;
   ui: UiLanguage;

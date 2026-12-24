@@ -75,8 +75,10 @@ export function usePreferences({
       /* Storage may be unavailable. */
     }
 
+    // A focus read can supersede a slower initial read. Establish the full account snapshot once.
+    let loaded = false;
     function refresh(focus = false) {
-      const readVersion = version.current;
+      const readVersion = ++version.current;
       void (async () => {
         if (focus) await writes.current.catch(() => {});
         const token = await dependencies.current.getAccessToken();
@@ -89,12 +91,16 @@ export function usePreferences({
         const result = (await response.json()) as { settings?: unknown };
         if (!stillCurrent() || readVersion !== version.current) return;
         const settings = readPreferenceSettings(result.settings);
-        if (focus) {
+        if (focus && loaded) {
           setPreferences((previous) => ({
             ...previous,
             activeDeck: settings.activeDeck ?? DEFAULT_PREFERENCES.activeDeck,
+            voiceEngine: settings.voiceEngine ?? DEFAULT_PREFERENCES.voiceEngine,
+            pronunciationAccent: settings.pronunciationAccent ?? DEFAULT_PREFERENCES.pronunciationAccent,
+            speechRate: settings.speechRate ?? DEFAULT_PREFERENCES.speechRate,
           }));
         } else {
+          loaded = true;
           setPreferences({ ...DEFAULT_PREFERENCES, ...settings });
           try {
             window.localStorage.setItem(cacheKey(owner), JSON.stringify(settings));

@@ -5,7 +5,6 @@ import {
   createUuidV4,
   evaluateDictationAttempt,
   isWordDue,
-  resolveSpeechLocale,
   type DictationEvaluationResult,
   type ReviewGrade,
   type SavedSentence,
@@ -16,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useReviewClock } from './useReviewClock';
 import { useLearningCenter } from './LearningCenterContext';
+import { useStudySpeech } from './useStudySpeech';
 import { t, translateFixedUi } from '@vocamori/shared/i18n';
 import { extractYouTubeVideoId } from './youtube';
 
@@ -85,8 +85,8 @@ export function SavedSentencesLibrary({
   const returnFocus = useRef<string | null>(null);
   const answerInput = useRef<HTMLTextAreaElement>(null);
   const libraryHeading = useRef<HTMLHeadingElement>(null);
-  const speechGeneration = useRef(0);
-  const { preferences, uiLanguage, user, getAccessToken } = useLearningCenter();
+  const speech = useStudySpeech();
+  const { uiLanguage, user, getAccessToken } = useLearningCenter();
 
   const readySentences = useMemo(
     () => sentences.filter((sentence) => isNewSentence(sentence) || isWordDue(sentence, now)),
@@ -110,30 +110,15 @@ export function SavedSentencesLibrary({
     setReviewError('');
     setReviewStatus('');
     pendingMutation.current = null;
-    return () => {
-      speechGeneration.current++;
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    };
   }, [user?.id]);
 
   function speak(sentence: SavedSentence) {
-    const generation = ++speechGeneration.current;
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-      setSpeechError(true);
-      return;
-    }
     setSpeechError(false);
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(sentence.sourceText);
-      utterance.lang = resolveSpeechLocale(sentence.sourceLanguage, preferences.pronunciationAccent);
-      utterance.onerror = () => {
-        if (speechGeneration.current === generation) setSpeechError(true);
-      };
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      setSpeechError(true);
-    }
+    speech.play({
+      text: sentence.sourceText,
+      language: sentence.sourceLanguage,
+      onError: () => setSpeechError(true),
+    });
   }
 
   const activeSentence =
@@ -170,8 +155,7 @@ export function SavedSentencesLibrary({
   }
 
   function finishPractice() {
-    speechGeneration.current++;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    speech.cancel();
     returnFocus.current = practice?.id || null;
     setPractice(null);
     setAnswer('');

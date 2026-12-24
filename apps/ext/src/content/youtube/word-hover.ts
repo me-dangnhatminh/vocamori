@@ -1,9 +1,10 @@
-import { senseGroups, formatPhonetic, isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
+import { t, senseGroups, formatPhonetic, isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
+import { speakPronunciation, type SpeechSettings } from '../../features/dictionary/pronunciation';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
 
 interface Environment {
   current: () => HTMLVideoElement | null;
-  options: () => YoutubePreferences;
+  options: () => YoutubePreferences & SpeechSettings;
   pair: () => { sourceLanguage: string; targetLanguage: string; engine: string; vi: boolean };
   open: (word: string, context: string, node: HTMLElement) => void;
 }
@@ -12,11 +13,17 @@ export function createWordHover(host: HTMLElement, env: Environment) {
   const tip = document.createElement('div');
   tip.className = 'caption-lookup';
   tip.hidden = true;
+  const header = document.createElement('div');
+  header.className = 'caption-lookup-heading';
   const heading = document.createElement('strong');
+  const listen = document.createElement('button');
+  listen.type = 'button';
+  header.append(heading, listen);
+  let stopAudio: (() => void) | undefined;
   const details = document.createElement('span');
   const more = document.createElement('button');
   more.type = 'button';
-  tip.append(heading, details, more);
+  tip.append(header, details, more);
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let lookupTimer: ReturnType<typeof setTimeout> | undefined;
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -25,6 +32,9 @@ export function createWordHover(host: HTMLElement, env: Environment) {
   let selected: { word: string; sentence: string; node: HTMLElement } | undefined;
   function cancel(resume = false) {
     version++;
+    stopAudio?.();
+    stopAudio = undefined;
+    listen.onclick = null;
     if (pauseTimer !== undefined) clearTimeout(pauseTimer);
     if (lookupTimer !== undefined) clearTimeout(lookupTimer);
     if (leaveTimer !== undefined) clearTimeout(leaveTimer);
@@ -75,6 +85,33 @@ export function createWordHover(host: HTMLElement, env: Environment) {
             .map(([label, items]) => label + ' ' + items.map((item) => item.text).join('; '))
             .join(' · ');
         more.textContent = vi ? 'Mở thẻ từ' : 'Open word card';
+        const label = t(vi ? 'vi' : 'en', 'listen');
+        listen.textContent = label;
+        listen.onclick = (event) => {
+          event.stopPropagation();
+          if (!valid()) return;
+          let playing = true;
+          const reset = () => {
+            playing = false;
+            stopAudio = undefined;
+            listen.textContent = label;
+          };
+          if (stopAudio) {
+            stopAudio();
+            reset();
+            return;
+          }
+          listen.textContent = vi ? 'Dừng' : 'Stop';
+          const cleanup = speakPronunciation(word, data, sourceLanguage, env.options(), {
+            isCurrent: valid,
+            onEnd: reset,
+            onError() {
+              reset();
+              listen.textContent = vi ? 'Thử lại' : 'Retry';
+            },
+          });
+          if (playing) stopAudio = cleanup;
+        };
         // The reading deck lives in a separate shadow root below the player.
         // Position its quick card in the same coordinate space as the word.
         const root = node.getRootNode?.() as ShadowRoot | undefined;

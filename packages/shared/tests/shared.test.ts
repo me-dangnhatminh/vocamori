@@ -770,3 +770,28 @@ test('dictionary inputs reject sentences, unknown engines, invalid modes and uns
   ])
     assert.equal(shared.dictionaryRequest({ ...base, ...patch }), null);
 });
+
+test('speech preferences validate whole patches and preserve independent accent and video speed on read', () => {
+  const schema = JSON.parse(
+    fs.readFileSync(new URL('../../../docs/contracts/preferences.schema.json', import.meta.url), 'utf8'),
+  );
+  assert.deepEqual(schema.properties.voiceEngine.enum, shared.VOICE_ENGINES);
+  assert.deepEqual(schema.properties.speechRate.enum, shared.SPEECH_RATES);
+  for (const voiceEngine of shared.VOICE_ENGINES)
+    for (const speechRate of shared.SPEECH_RATES) {
+      const patch = { voiceEngine, speechRate, pronunciationAccent: 'UK' };
+      assert.deepEqual(shared.sanitizePreferenceSettings(patch), patch);
+    }
+  for (const patch of [{ speechRate: 0.5 }, { speechRate: '1' }, { voiceEngine: 'edge' }, { voiceEngine: null }])
+    assert.equal(shared.sanitizePreferenceSettings({ ...patch, uiLanguage: 'vi' }), null);
+  const read = shared.resolvePreferences({
+    pronunciationAccent: 'UK',
+    voiceEngine: 'old',
+    speechRate: 2,
+    subtitleSpeed: 1.5,
+  });
+  assert.deepEqual(
+    [read.voiceEngine, read.speechRate, read.pronunciationAccent, read.subtitleSpeed],
+    ['auto', 1, 'UK', 1.5],
+  );
+});

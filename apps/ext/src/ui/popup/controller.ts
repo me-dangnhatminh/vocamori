@@ -1,11 +1,11 @@
 import { openWorkspace } from '../navigation';
-import { speakPronunciation } from '../../features/dictionary/pronunciation';
+import { stopSpeech } from '@vocamori/learning-ui/speech';
+import { speakPronunciation, type SpeechSettings } from '../../features/dictionary/pronunciation';
 import { renderLucideIcons } from '../icons';
 import {
   TRANSLATION_ENGINE_SHORT_LABELS,
   DEFAULT_DECK_NAME,
   DEFAULT_PREFERENCES,
-  type EnglishAccent,
   errorMessage,
   isRecord,
   libraryDecks,
@@ -84,7 +84,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   const quickLookupInput = qs('#quick-lookup-input');
   const quickLookupHelp = qs('#quick-lookup-help');
   const lookupStatus = qs('#quick-lookup-status');
-  let accent: EnglishAccent = DEFAULT_PREFERENCES.pronunciationAccent;
+  let speech: SpeechSettings = DEFAULT_PREFERENCES;
   let lookupRevision = 0;
   let lookupStatusLabel: string | null = '';
   let renderActiveLookup: (() => void) | undefined;
@@ -97,6 +97,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
   }
 
   function clearLookupResult() {
+    stopSpeech();
     renderActiveLookup = undefined;
     syncLookupDeck = undefined;
     setLookupResult(null);
@@ -145,7 +146,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
 
   readPreferencesWithCallback((settings) => {
     if (popupEvents.signal.aborted) return;
-    accent = settings.pronunciationAccent;
+    speech = settings;
     renderLanguagePair(settings.sourceLanguage, settings.targetLanguage);
     renderLanguage(settings.uiLanguage);
     translationEngine = settings.translationEngine;
@@ -211,14 +212,6 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
         const example = res.definitions?.find((definition) => definition.example)?.example || '';
         let editing = false;
         let draft = { meaning: res.translation || '', example };
-        const ipa = formatPhonetic(selectPronunciation(res.pronunciations, accent)?.phonetic || res.phonetic);
-        const phonetic =
-          ipa ||
-          (lookupSourceLanguage === 'en' && /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(query)
-            ? uiLanguage === 'vi'
-              ? 'Chưa có IPA'
-              : 'IPA unavailable'
-            : '');
         const definitions = (res.definitions ?? []).filter((item) => item.definition).slice(0, 2);
         let decks: string[] | undefined;
         let deck: string = DEFAULT_DECK_NAME;
@@ -229,6 +222,16 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
 
         function renderResult() {
           if (revision !== lookupRevision) return;
+          const ipa = formatPhonetic(
+            selectPronunciation(res.pronunciations, speech.pronunciationAccent)?.phonetic || res.phonetic,
+          );
+          const phonetic =
+            ipa ||
+            (lookupSourceLanguage === 'en' && /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(query)
+              ? uiLanguage === 'vi'
+                ? 'Chưa có IPA'
+                : 'IPA unavailable'
+              : '');
           setLookupResult({
             picker: res.senses?.length
               ? {
@@ -302,14 +305,10 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
             audio: {
               label: t(uiLanguage, 'listen'),
               onListen: () =>
-                speakPronunciation(
-                  query,
-                  res,
-                  lookupSourceLanguage,
-                  accent,
-                  () => setLookupStatus('Audio unavailable.'),
-                  () => revision === lookupRevision,
-                ),
+                speakPronunciation(query, res, lookupSourceLanguage, speech, {
+                  onError: () => setLookupStatus('Audio unavailable.'),
+                  isCurrent: () => revision === lookupRevision,
+                }),
             },
             actions: decks && {
               decks,
@@ -426,8 +425,9 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     if (area === 'sync' && changes.activeDeck) syncLookupDeck?.(changes.activeDeck.newValue);
     if (area === 'sync') {
       const settings = changedPreferences(changes);
-      if (settings.pronunciationAccent) accent = settings.pronunciationAccent;
+      speech = { ...speech, ...settings };
       if (settings.uiLanguage) renderLanguage(settings.uiLanguage);
+      else if (settings.pronunciationAccent) renderActiveLookup?.();
       const nextSource = settings.sourceLanguage ?? sourceLanguage.value;
       const nextTarget = settings.targetLanguage ?? language.value;
       const nextEngine = settings.translationEngine ?? translationEngine;
@@ -451,6 +451,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
     lookupRevision++;
     renderActiveLookup = undefined;
     syncLookupDeck = undefined;
+    stopSpeech();
     popupEvents.abort();
     stopStorageChanges();
   };

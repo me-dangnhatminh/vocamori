@@ -80,3 +80,37 @@ it('retains a failed optimistic interface language selection through background 
   expect(result.current.uiLanguage).toBe('vi');
   expect(document.documentElement.lang).toBe('vi');
 });
+
+it('refreshes voice settings on focus and ignores a slower initial read', async () => {
+  const initial = Promise.withResolvers<Response>();
+  const settings = { sourceLanguage: 'vi', voiceEngine: 'system', pronunciationAccent: 'UK', speechRate: 1.25 };
+  const fetchPreferences = vi
+    .fn()
+    .mockReturnValueOnce(initial.promise)
+    .mockResolvedValueOnce(Response.json({ settings }));
+  vi.stubGlobal('fetch', fetchPreferences);
+  const { result } = renderHook(() =>
+    usePreferences({
+      ownerId: 'reader',
+      getCurrentOwner: () => 'reader',
+      getAccessToken: async () => 'token',
+      onCloudChange: vi.fn(),
+    }),
+  );
+  await waitFor(() => expect(fetchPreferences).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+  });
+  await waitFor(() => expect(result.current.preferences).toMatchObject(settings));
+  await act(async () => initial.resolve(Response.json({ settings: { speechRate: 0.75 } })));
+  expect(result.current.preferences).toMatchObject(settings);
+  fetchPreferences.mockResolvedValueOnce(
+    Response.json({ settings: { ...settings, speechRate: 0.75, voiceEngine: 'google' } }),
+  );
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+  });
+  await waitFor(() =>
+    expect(result.current.preferences).toMatchObject({ ...settings, speechRate: 0.75, voiceEngine: 'google' }),
+  );
+});

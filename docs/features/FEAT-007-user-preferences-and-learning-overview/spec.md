@@ -5,7 +5,7 @@ type: feature-spec
 status: draft
 owner: shared-domain
 version: 1.0.1
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-24
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -84,6 +84,8 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
   - Booleans: `enabled`, `autoTranslateSelection`, `instantWordSelection`, `detectReadingSource`, `savedWordHoverTranslation`, `newWordsEnabled`, `autoPauseSubtitle`, `bilingualParagraphMode`.
   - Strings (`<= 100` NFC chars): `sourceLanguage`, `targetLanguage`, `translationEngine`, `captionEngine`, `siliconflowModel`, `pronunciationAccent`, `siteMode`, `highlightStyle`, `highlightColor`, `activeDeck`.
   - Strict Enums:
+    - `voiceEngine`: `"auto" | "google" | "microsoft" | "system"` (default `"auto"`). Selects browser speech synthesis voice preference; `"system"` restricts playback to local device voices without requesting dictionary audio.
+    - `speechRate`: `0.75 | 1 | 1.25` (default `1`). Controls speech synthesis and dictionary audio playback speed across Web and Extension independently of `subtitleSpeed`.
     - `subtitleSpeed`: `0.5 | 0.75 | 1.0 | 1.25 | 1.5`
     - `youtubeGuide` selects `progress` (default), `word`, `line` or `off` for timed lessons. Live captions without timing retain sentence focus.
     - `youtubeAnchor` selects `top`, `second` (default) or `center` for following the active line. `youtubeTheme` follows YouTube in `auto` (default) or selects `light` or `dark`. `youtubeOverlay` defaults to false and optionally mirrors captions over the video in Watch.
@@ -157,6 +159,7 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - **`AC-007-13`** Side Panel Settings can set `readingLevel` (A1 through C2, initially B1) and `detectReadingSource` (initially off). Both use the validated preference patch. The local reading history switch is an account-scoped storage control and never synchronizes.
 
 - **`AC-007-14`** Given a learner with no saved Web appearance, the first paint and subsequent scheme changes follow the device. An explicit selection survives reload and overrides device changes. In the same theme, primary buttons on Landing, Settings, Review, Studio, Popup and Side Panel and the active Home and Settings tabs share foreground and background colors. Button text, inactive transcript lines, mode descriptions and subtitle labels meet 4.5:1 contrast. The [shared palette](../../../packages/ui/src/styles/tokens.css) supplies focus and hover colors.
+- **`AC-007-15` (`observed`)**: **Given** Web `/settings` or Extension Side Panel Settings (`subview-voice`), **When** a learner selects `voiceEngine`, `pronunciationAccent` or `speechRate`, **Then** preview playback uses the unsaved draft without mutating stored preferences, invalid values are rejected atomically on write and fall back to defaults on read, and Web refreshes voice preferences on window focus without overwriting unsaved voice edits.
 
 ## 15. Related API/Data Contracts
 
@@ -174,6 +177,9 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - [Theme initialization](../../../apps/web/src/app/layout.tsx), [theme hook](../../../packages/ui/src/hooks/use-theme.ts), [workspace colors](../../../apps/web/src/styles/web-ui-theme.css) and [logo distribution](../../../scripts/sync-brand-assets.ts)
 
 - `packages/shared/src/preferences/index.ts`
+- `packages/learning-ui/src/speech.ts`
+- `packages/learning-ui/src/VoiceSettings.tsx`
+- `apps/web/src/features/learning-center/useStudySpeech.ts`
 - `packages/shared/src/vocabulary/index.ts`
 - `apps/web/src/app/api/preferences/route.ts`
 - `apps/web/src/app/api/learning/overview/route.ts`
@@ -206,8 +212,9 @@ The existing `activeDeck` preference is also changed by lookup Deck pickers. Web
 - `supabase/tests/learning_center.sql`
 - `apps/ext/tests/recall-settings-sync.test.ts` (account isolation, retries, local unowned legacy preservation and per-Deck deletion)
 - `apps/ext/tests/preferences-owner-race.test.ts` (atomic rejection, restricted content patches, offline account projection, and Web-only Recall settings excluded from Chrome sync quota)
-- `apps/web/src/features/preferences/__tests__/use-preferences.test.ts` (legacy cache, late reads, and optimistic language retry)
-- [Web Settings language controls](../../../apps/web/src/app/settings/__tests__/page.test.tsx) cover the available choices and retention of saved language values during an engine-only update.
+- `apps/web/src/features/preferences/__tests__/use-preferences.test.ts` (legacy cache, late reads, focus refresh of voice settings, and optimistic language retry)
+- `apps/web/scripts/speech.test.ts` (browser voice selection, local/offline restriction, fallback order, and cancellation isolation)
+- [Web Settings language controls](../../../apps/web/src/app/settings/__tests__/page.test.tsx) cover the available choices, draft voice preview and retention of saved language and unsaved voice values during updates.
 - `supabase/tests/recall_preferences.sql` (atomic per-Deck merge and deletion)
 
 ## 19. Known Gaps

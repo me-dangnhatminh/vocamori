@@ -81,7 +81,7 @@ test('lookup is the only Popup task and all management destinations have named c
   assert.match(panel, /aria-describedby="password-hint"[^>]*id="password"/);
   assert.doesNotMatch(panel, /rail-open-|rail-shortcuts/);
   assert.equal([...panel.matchAll(/role="tab"/g)].length, 3);
-  for (const destination of ['languages', 'engines', 'reading', 'account', 'access', 'highlights']) {
+  for (const destination of ['languages', 'voice', 'engines', 'reading', 'account', 'access', 'highlights']) {
     assert.ok(panel.includes('data-open-subview="' + destination + '"'));
     assert.ok(panel.includes('id="subview-' + destination + '"'));
   }

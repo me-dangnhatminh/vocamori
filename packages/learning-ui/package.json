@@ -10,6 +10,8 @@
     ".": "./src/index.ts",
     "./vocabulary": "./src/vocabulary/index.ts",
     "./lookup": "./src/lookup/index.ts",
+    "./voice-settings": "./src/VoiceSettings.tsx",
+    "./speech": "./src/speech.ts",
     "./practice": "./src/practice/index.tsx",
     "./styles.css": "./src/styles.css",
     "./undo.css": "./src/vocabulary/undo-notice.css"
