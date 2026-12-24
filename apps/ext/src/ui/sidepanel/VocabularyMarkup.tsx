@@ -30,6 +30,7 @@ const speedLabels = {
   1.5: '1.5x (Rapid)',
 };
 interface VocabularyMarkupProps {
+  voiceSettings?: ReactNode;
   stage?: ReactNode;
   filters?: VocabularyFilters;
   searchRef?: Ref<HTMLInputElement>;
@@ -39,6 +40,7 @@ interface VocabularyMarkupProps {
 
 export function VocabularyMarkup({
   stage,
+  voiceSettings,
   filters = initialVocabularyFilters,
   searchRef,
   onSearch,
@@ -465,6 +467,16 @@ export function VocabularyMarkup({
                     <span data-lucide="chevronRight" aria-hidden="true"></span>
                   </span>
                 </button>
+                <button type="button" className="menu-row menu-row-btn" data-open-subview="voice">
+                  <span className="menu-icon icon-teal" aria-hidden="true">
+                    <span data-lucide="volume2"></span>
+                  </span>
+                  <span className="menu-label">Voice &amp; pronunciation</span>
+                  <span className="menu-value">
+                    <span id="menu-voice-summary"></span>
+                    <span data-lucide="chevronRight" aria-hidden="true"></span>
+                  </span>
+                </button>
                 <button type="button" className="menu-row menu-row-btn" data-open-subview="reading">
                   <span className="menu-icon icon-teal" aria-hidden="true">
                     <span data-lucide="bookOpen"></span>
@@ -610,6 +622,15 @@ export function VocabularyMarkup({
                   <select className="subview-select" id="save-destination" />
                 </label>
               </div>
+            </section>
+            <section className="settings-subview" id="subview-voice" hidden aria-labelledby="voice-title">
+              <header className="subview-header">
+                <button type="button" className="back-btn" data-back-settings="" aria-label="Back to settings">
+                  <span data-lucide="chevronLeft" aria-hidden="true" />
+                </button>
+                <h2 id="voice-title">Voice &amp; pronunciation</h2>
+              </header>
+              <div data-vocabulary-react>{voiceSettings}</div>
             </section>
             <section className="settings-subview" id="subview-reading" hidden aria-labelledby="reading-title">
               <header className="subview-header">

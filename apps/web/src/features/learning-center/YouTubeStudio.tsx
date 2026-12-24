@@ -4,7 +4,6 @@ import {
   evaluateDictationAttempt,
   evaluateShadowingAttempt,
   segmentCaptionTokens,
-  resolveSpeechLocale,
   vocabularyIdentity,
   confirmsWordSave,
   DEFAULT_DECK_NAME,
@@ -67,6 +66,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLearningCenter } from './LearningCenterContext';
+import { useStudySpeech } from './useStudySpeech';
 import { LearningCenterMenu } from './LearningCenterMenu';
 import { YouTubePlayer } from './YouTubePlayer';
 import type { YouTubePlayerApi } from './YouTubePlayer';
@@ -1438,16 +1438,13 @@ function YouTubeLearningPageContent() {
           : evaluateShadowingAttempt(cue.sourceText, attempt),
     });
   }
+  const { play, cancel } = useStudySpeech();
+  useEffect(() => cancel, [cancel, videoId, lookup?.word]);
+
   function speakSaved(text: string, language: string) {
-    if (!('speechSynthesis' in window)) {
-      setError('Speech playback is unavailable.');
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = resolveSpeechLocale(language, preferences.pronunciationAccent);
-    window.speechSynthesis.speak(utterance);
+    play({ text, language, onError: () => setError(t(uiLanguage, 'speechUnavailable')) });
   }
+
   async function deleteSaved(kind: 'words' | 'sentences', id: string | undefined) {
     if (!id) {
       setError('This item is not yet available to delete. Reload the lesson.');
@@ -2911,33 +2908,19 @@ function YouTubeLearningPageContent() {
                 aria-label={t(uiLanguage, 'pronunciationFor', { word: lookup.word })}
                 onClick={() => {
                   const request = lookupRequest.current;
-                  const fallback = () => {
-                    if (!request || request.signal.aborted || lookupRequest.current !== request) return;
-                    if (
-                      typeof window !== 'undefined' &&
-                      'speechSynthesis' in window &&
-                      typeof SpeechSynthesisUtterance !== 'undefined'
-                    ) {
-                      const utterance = new SpeechSynthesisUtterance(lookup.word);
-                      utterance.lang = resolveSpeechLocale(
-                        lookup.sourceLanguage,
-                        lookupPronunciation?.accent ?? preferences.pronunciationAccent,
-                      );
-                      window.speechSynthesis.speak(utterance);
-                    } else
+                  if (!request) return;
+                  play({
+                    text: lookup.word,
+                    language: lookup.sourceLanguage,
+                    audioUrl: lookupPronunciation?.audio || lookup.audioUrl,
+                    isCurrent: () => !request.signal.aborted && lookupRequest.current === request,
+                    onError: () =>
                       setLookup((current) =>
-                        current?.word === lookup.word ? { ...current, error: 'Audio unavailable.' } : current,
-                      );
-                  };
-                  const audio = lookupPronunciation?.audio || lookup.audioUrl;
-                  if (!audio) fallback();
-                  else {
-                    try {
-                      void new Audio(audio).play().catch(fallback);
-                    } catch {
-                      fallback();
-                    }
-                  }
+                        current?.word === lookup.word
+                          ? { ...current, error: t(uiLanguage, 'speechUnavailable') }
+                          : current,
+                      ),
+                  });
                 }}
               >
                 <Volume2 aria-hidden="true" size={16} />

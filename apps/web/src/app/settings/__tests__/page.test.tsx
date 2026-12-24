@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
       translationEngine: 'google',
       captionEngine: 'google',
       siliconflowModel: '',
+      speechRate: 1,
+      voiceEngine: 'auto',
+      pronunciationAccent: 'US',
     },
   },
 }));
@@ -47,6 +50,9 @@ beforeEach(() => {
     translationEngine: 'google',
     captionEngine: 'google',
     siliconflowModel: '',
+    speechRate: 1,
+    voiceEngine: 'auto',
+    pronunciationAccent: 'US',
   };
   mocks.updatePreferences.mockReset().mockResolvedValue(undefined);
   mocks.setUiLanguage.mockReset().mockResolvedValue(undefined);
@@ -90,6 +96,74 @@ describe('Settings page', () => {
     await userEvent.selectOptions(source, 'en');
     expect(source.querySelector('option[value="ja"]')).toBeNull();
     expect(target).toHaveValue('fr');
+  });
+
+  it('previews draft speech settings without saving and cancels playback on draft change', async () => {
+    const british = { name: 'Microsoft (Natural)', lang: 'en-GB', localService: false };
+    const speak = vi.fn();
+    const cancel = vi.fn();
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        constructor(public text: string) {}
+      },
+    );
+    vi.stubGlobal('speechSynthesis', {
+      speak,
+      cancel,
+      getVoices: () => [{ name: 'Google UK', lang: 'en-GB', localService: false }, british],
+    });
+    try {
+      render(<SettingsPage />);
+      const speed = screen.getByRole('combobox', { name: 'Speed' });
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Voice' }), 'microsoft');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'English accent' }), 'UK');
+      await userEvent.selectOptions(speed, '0.75');
+      const button = screen.getByRole('button', { name: 'Preview voice' });
+      await userEvent.click(button);
+      expect(speak).toHaveBeenCalledWith(expect.objectContaining({ lang: 'en-GB', voice: british, rate: 0.75 }));
+      await userEvent.click(screen.getByRole('button', { name: 'Stop preview' }));
+      expect(cancel).toHaveBeenCalledOnce();
+      await userEvent.click(button);
+      await userEvent.selectOptions(speed, '1.25');
+      expect(cancel).toHaveBeenCalledTimes(2);
+      expect(button).toHaveAccessibleName('Preview voice');
+      expect(mocks.updatePreferences).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+      expect(mocks.updatePreferences).toHaveBeenCalledWith(
+        expect.objectContaining({
+          voiceEngine: 'microsoft',
+          speechRate: 1.25,
+          pronunciationAccent: 'UK',
+        }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('retains unsaved voice edits on refresh without overwriting other voice choices', async () => {
+    const { rerender } = render(<SettingsPage />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Speed' }), '0.75');
+    mocks.state.preferences = { ...mocks.state.preferences, voiceEngine: 'system', pronunciationAccent: 'UK' };
+    rerender(<SettingsPage />);
+    expect(screen.getByRole('combobox', { name: 'Voice' })).toHaveValue('system');
+    expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveValue('0.75');
+    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    const [patch] = mocks.updatePreferences.mock.calls[0]!;
+    expect(patch.speechRate).toBe(0.75);
+    expect(patch).not.toHaveProperty('voiceEngine');
+    expect(patch).not.toHaveProperty('pronunciationAccent');
+  });
+
+  it('announces an unavailable voice and clears the error when selecting another engine', async () => {
+    mocks.state.uiLanguage = 'vi';
+    render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Nghe thử' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể phát âm thanh.');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Giọng đọc' }), 'system');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(mocks.updatePreferences).not.toHaveBeenCalled();
   });
 
   it('saves the selected engines and SiliconFlow model', async () => {

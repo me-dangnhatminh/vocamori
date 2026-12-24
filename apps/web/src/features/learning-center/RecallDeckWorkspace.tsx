@@ -16,7 +16,6 @@ import {
   isSelectableLanguageCode,
   matchesSavedWordQuery,
   recallQueue,
-  resolveSpeechLocale,
   SUPPORTED_LANGUAGES,
   translationModel,
   vocabularyIdentity,
@@ -59,6 +58,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReviewClock } from './useReviewClock';
 import { useLearningCenter } from './LearningCenterContext';
+import { useStudySpeech } from './useStudySpeech';
 import { StudySummary, type StudyResult } from './StudySummary';
 import { SavedSentencesLibrary } from './SavedSentencesLibrary';
 import { loadSavedSentences } from '../vocabulary/load-sentences';
@@ -1088,26 +1088,18 @@ function RecallDeckWorkspaceContent() {
     if (!meaning) void loadMeaning(current);
   }
 
+  const speech = useStudySpeech();
+
   function speak(text: string, language = 'en') {
-    if (!('speechSynthesis' in window)) {
-      setError('Trình duyệt không hỗ trợ phát âm.');
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = resolveSpeechLocale(language, preferences.pronunciationAccent);
-    utterance.rate = 0.88;
-    window.speechSynthesis.speak(utterance);
+    speech.play({ text, language, onError: () => setError(t(uiLanguage, 'speechUnavailable')) });
   }
 
   useEffect(() => {
-    if (view !== 'study' || !current) return;
-    answerInput.current?.focus();
-    if (activeMode !== 'dictation') return;
-    speak(current.word, current.sourceLanguage);
-    return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    };
+    if (view === 'study' && current) {
+      answerInput.current?.focus();
+      if (activeMode === 'dictation') speak(current.word, current.sourceLanguage);
+    }
+    return speech.cancel;
     // Playback belongs to the card, not to changes in its answer state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, activeMode, session?.results.length, current?.id]);

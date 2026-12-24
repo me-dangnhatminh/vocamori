@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { VoiceSettings } from '@vocamori/learning-ui/voice-settings';
+import type { PreferenceSettings } from '@vocamori/shared';
 import '@vocamori/ui/styles.css';
 import '@vocamori/learning-ui/styles.css';
 import './styles.css';
@@ -9,6 +11,7 @@ import { initialVocabularyFilters } from './filters';
 
 export function Vocabulary() {
   const [filters, setFilters] = useState(initialVocabularyFilters);
+  const [voiceSettings, setVoiceSettings] = useState<PreferenceSettings | null>(null);
   const [stage, setStage] = useState<ReactNode>(null);
   const focusPracticeAfterRender = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -17,6 +20,7 @@ export function Vocabulary() {
 
   useLayoutEffect(() => {
     const mounted = mountVocabulary({
+      onVoiceSettings: setVoiceSettings,
       onFilters: setFilters,
       onStage: (content, focus = false) => {
         focusPracticeAfterRender.current = focus;
@@ -58,6 +62,16 @@ export function Vocabulary() {
     <VocabularyMarkup
       filters={filters}
       stage={stage}
+      voiceSettings={
+        voiceSettings && (
+          <VoiceSettings
+            draft={voiceSettings}
+            uiLanguage={voiceSettings.uiLanguage ?? 'en'}
+            disabled={false}
+            onChange={(patch) => controller.current?.saveVoiceSettings(patch)}
+          />
+        )
+      }
       searchRef={searchRef}
       onSearch={(search) => controller.current?.setSearch(search)}
       onScope={(scope) => controller.current?.selectScope(scope)}

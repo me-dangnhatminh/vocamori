@@ -56,6 +56,8 @@ export function startWebContent({
     targetLanguage,
     translationEngine,
     pronunciationAccent,
+    voiceEngine,
+    speechRate,
     autoTranslateSelection,
     instantWordSelection,
     readingLevel,
@@ -70,7 +72,7 @@ export function startWebContent({
   } = DEFAULT_PREFERENCES;
   let configuredSource = sourceLanguage,
     configuredTarget = targetLanguage;
-  const audio = createReadingAudio();
+  const audio = createReadingAudio(() => ({ pronunciationAccent, voiceEngine, speechRate }));
   const reading = createReadingTools({ language: () => uiLanguage, open: followTerm });
   const expansion = createSelectionExpansion((next) => {
     anchor = next.rect;
@@ -234,6 +236,8 @@ export function startWebContent({
       uiLanguage,
       translationEngine,
       pronunciationAccent,
+      voiceEngine,
+      speechRate,
       autoTranslateSelection,
       instantWordSelection,
       readingLevel,
@@ -336,6 +340,8 @@ export function startWebContent({
           .querySelectorAll<HTMLButtonElement>('.saved-word-button')
           .forEach((button) => updateSavedButton(button, button.dataset.word || ''));
       }
+      voiceEngine = settings.voiceEngine ?? voiceEngine;
+      speechRate = settings.speechRate ?? speechRate;
       pronunciationAccent = settings.pronunciationAccent ?? pronunciationAccent;
       autoTranslateSelection = settings.autoTranslateSelection ?? autoTranslateSelection;
       instantWordSelection = settings.instantWordSelection ?? instantWordSelection;
@@ -1133,8 +1139,8 @@ export function startWebContent({
       const play = cardButton(ui('Read selected text'), 'speaker', () => audio.play(play, word, sourceLanguage, vi));
       type.append(play);
       container.append(type);
-    } else if (result) {
-      renderPronunciation(word, result, container);
+    } else if (result || error !== 'Translating…') {
+      renderPronunciation(word, result ?? {}, container);
     }
     if (result?.translation) {
       const row = document.createElement('div');
@@ -1474,9 +1480,7 @@ export function startWebContent({
         update();
       });
     }
-    speak.addEventListener('click', () =>
-      audio.play(speak, word, sourceLanguage, uiLanguage === 'vi', result, currentAccent ?? pronunciationAccent),
-    );
+    speak.addEventListener('click', () => audio.play(speak, word, sourceLanguage, uiLanguage === 'vi', result));
     update();
     row.append(accent, phonetic, speak);
     parent.append(row);

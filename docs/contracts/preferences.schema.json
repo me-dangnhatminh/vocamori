@@ -18,6 +18,8 @@
     "translationEngine": { "type": "string", "maxLength": 100 },
     "captionEngine": { "type": "string", "maxLength": 100 },
     "siliconflowModel": { "type": "string", "maxLength": 100 },
+    "voiceEngine": { "enum": ["auto", "google", "microsoft", "system"] },
+    "speechRate": { "enum": [0.75, 1, 1.25] },
     "pronunciationAccent": { "type": "string", "maxLength": 100 },
     "newWordsEnabled": { "type": "boolean" },
     "siteMode": { "type": "string", "maxLength": 100 },

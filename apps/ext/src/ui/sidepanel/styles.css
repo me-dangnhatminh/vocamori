@@ -121,7 +121,7 @@ summary:focus-visible {
    ===================================================== */
 .panel-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 66px;
+  grid-template-columns: minmax(0, 1fr) 5.75rem;
   height: 100vh;
   min-height: 0;
   overflow: hidden;
@@ -199,7 +199,7 @@ main {
 }
 
 .rail-button {
-  width: 54px;
+  width: 4.75rem;
   min-height: 50px;
   height: auto;
   padding: 6px 2px;
@@ -2409,4 +2409,77 @@ dialog button {
   .rail-nav .rail-button .icon {
     display: none;
   }
+}
+
+.settings-page:has(#subview-voice:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+.settings-page:has(#subview-voice:not([hidden])) #settings-feedback {
+  order: 1;
+}
+#subview-voice .vm-voice-settings {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#subview-voice legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#subview-voice .lc-settings-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+@container (max-width: 30rem) {
+  #subview-voice .lc-settings-fields {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  #subview-voice label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 19rem) {
+  #subview-voice .lc-settings-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+#subview-voice label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+}
+#subview-voice :is(select, .lg-btn) {
+  min-height: 44px;
+  min-width: 0;
+}
+#subview-voice select {
+  font-weight: 400;
+}
+#subview-voice .lc-settings-voice-hint {
+  margin-block: 10px 18px;
+  color: var(--color-text-secondary);
+}
+#subview-voice .lc-settings-preview {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+  text-align: center;
+}
+#settings-voice-sample {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+#subview-voice [role='alert'] {
+  color: var(--color-danger);
 }

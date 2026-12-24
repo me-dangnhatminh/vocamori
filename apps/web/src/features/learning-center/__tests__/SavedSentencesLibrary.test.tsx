@@ -9,7 +9,7 @@ vi.mock('../LearningCenterContext', () => ({
   useLearningCenter: () => ({
     uiLanguage: state.uiLanguage,
     user: { id: state.userId },
-    preferences: { pronunciationAccent: state.pronunciationAccent },
+    preferences: { pronunciationAccent: state.pronunciationAccent, voiceEngine: 'microsoft', speechRate: 1.25 },
   }),
 }));
 
@@ -199,7 +199,7 @@ describe('Saved sentences', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Speech playback is unavailable.');
   });
 
-  it('plays a sentence in the selected pronunciation accent', () => {
+  it('plays a sentence at the selected speed, voice and accent and cancels its own clip on replay', () => {
     const speak = vi.fn();
     const cancel = vi.fn();
     class FakeUtterance {
@@ -207,12 +207,23 @@ describe('Saved sentences', () => {
       constructor(public text: string) {}
     }
     vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
-    vi.stubGlobal('speechSynthesis', { speak, cancel });
+    const british = { name: 'Microsoft UK', lang: 'en-GB' };
+    vi.stubGlobal('speechSynthesis', {
+      speak,
+      cancel,
+      getVoices: () => [{ name: 'Google UK', lang: 'en-GB' }, british],
+    });
     try {
       render(<SavedSentencesLibrary sentences={[sentence(1)]} busy={false} onDelete={vi.fn()} />);
-      fireEvent.click(screen.getByRole('button', { name: /listen sentence 1/i }));
+      const listen = screen.getByRole('button', { name: /listen sentence 1/i });
+      fireEvent.click(listen);
+      expect(cancel).not.toHaveBeenCalled();
+      expect(speak).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'Sentence 1', lang: 'en-GB', rate: 1.25, voice: british }),
+      );
+      fireEvent.click(listen);
       expect(cancel).toHaveBeenCalledOnce();
-      expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'Sentence 1', lang: 'en-GB' }));
+      expect(speak).toHaveBeenCalledTimes(2);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -253,6 +253,59 @@ test('hover resumes only its own pause, ignores brief crossings and suppresses l
   assert.equal(video.paused, true);
 });
 
+test('caption hover reads the word only on request and releases its audio on exit', () => {
+  const { world, advance, calls } = clock();
+  const spoken = [];
+  let playing = false;
+  world.window = {
+    speechSynthesis: {
+      speak(utterance) {
+        spoken.push(utterance);
+        playing = true;
+      },
+      cancel() {
+        playing = false;
+      },
+    },
+  };
+  world.SpeechSynthesisUtterance = class {
+    declare readonly text: string;
+    constructor(text: string) {
+      this.text = text;
+    }
+  };
+  world.document.createElement = () => ({
+    style: {},
+    children: [],
+    append(...items) {
+      this.children.push(...items);
+    },
+    addEventListener() {},
+  });
+  const video = { paused: true };
+  const host = { getBoundingClientRect: () => ({ top: 0, left: 0, width: 500, height: 300 }) };
+  const hover = world.createWordHover(host, {
+    current: () => video,
+    options: () => ({ youtubeHover: 'all', pronunciationAccent: 'UK', speechRate: 0.75 }),
+    pair: () => ({ sourceLanguage: 'en', targetLanguage: 'vi' }),
+  });
+  hover.enter(host, 'light', 'Turn on the light.', false);
+  advance(400);
+  calls[0].respond({ translation: 'ánh sáng' });
+  assert.equal(spoken.length, 0);
+  const listen = hover.tip.children[0].children[1];
+  assert.equal(listen.textContent, 'Listen');
+  listen.onclick({ stopPropagation() {} });
+  assert.equal(spoken[0].text, 'light');
+  assert.equal(spoken[0].lang, 'en-GB');
+  assert.equal(spoken[0].rate, 0.75);
+  assert.equal(playing, true);
+  hover.leave();
+  advance(200);
+  assert.equal(playing, false);
+  assert.equal(listen.onclick, null);
+});
+
 test('caption drags preserve phrase order and respect punctuation and sentence boundaries', () => {
   const tokens = segmentCaptionTokens('I ran into an old friend, yesterday.', 'en');
   const ix = (text: string) => tokens.findIndex((token) => token.text === text);

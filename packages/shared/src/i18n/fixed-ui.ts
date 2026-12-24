@@ -1,6 +1,7 @@
 // Text from extension markup. User-created content is never passed through this table.
 const pairs: readonly (readonly [string, string])[] = [
   ['Account & sync', 'Tài khoản và đồng bộ'],
+  ['Voice & pronunciation', 'Giọng đọc và phát âm'],
   ['Language & translation', 'Ngôn ngữ và dịch'],
   ['Default save Deck', 'Bộ từ lưu mặc định'],
   ['Notes & tools', 'Ghi chú và công cụ'],

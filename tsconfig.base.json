@@ -19,6 +19,8 @@
       "@vocamori/ui/assets/*": ["./packages/ui/src/assets/*"],
       "@vocamori/learning-ui": ["./packages/learning-ui/src/index.ts"],
       "@vocamori/learning-ui/vocabulary": ["./packages/learning-ui/src/vocabulary/index.ts"],
+      "@vocamori/learning-ui/voice-settings": ["./packages/learning-ui/src/VoiceSettings.tsx"],
+      "@vocamori/learning-ui/speech": ["./packages/learning-ui/src/speech.ts"],
       "@vocamori/learning-ui/lookup": ["./packages/learning-ui/src/lookup/index.ts"],
       "@vocamori/learning-ui/practice": ["./packages/learning-ui/src/practice/index.tsx"],
       "@vocamori/learning-ui/styles.css": ["./packages/learning-ui/src/styles.css"],

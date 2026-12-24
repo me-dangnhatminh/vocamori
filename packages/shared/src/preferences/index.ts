@@ -66,6 +66,10 @@ export function siteAllowed(domain: string, siteMode: string, siteRules: SiteRul
 
 export type RecallSettingsPatch = Record<string, RecallSettings | null>;
 
+export const VOICE_ENGINES = ['auto', 'google', 'microsoft', 'system'] as const;
+export type VoiceEngine = (typeof VOICE_ENGINES)[number];
+export const SPEECH_RATES = [0.75, 1, 1.25] as const;
+
 export interface UserPreferences {
   sourceLanguage: string;
   targetLanguage: string;
@@ -74,6 +78,8 @@ export interface UserPreferences {
   captionEngine: string;
   siliconflowModel: string;
   pronunciationAccent: EnglishAccent;
+  voiceEngine: VoiceEngine;
+  speechRate: number;
   subtitleMode: SubtitleLanguageMode;
   subtitleSpeed: number;
   subtitleSecondaryLanguage: string;
@@ -140,6 +146,8 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
   captionEngine: DEFAULT_TRANSLATION_ENGINE,
   siliconflowModel: '',
   pronunciationAccent: 'US',
+  voiceEngine: 'auto',
+  speechRate: 1,
   newWordsEnabled: false,
   siteMode: 'blacklist',
   siteRules: { blacklist: [], whitelist: [] },
@@ -176,6 +184,14 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceSettings> = {
 };
 
 export const ALLOWED_PREFERENCE_KEYS = new Set([...Object.keys(DEFAULT_PREFERENCES), 'uiLanguage', 'recallSettings']);
+
+export function normalizeVoiceEngine(value: unknown): VoiceEngine {
+  return VOICE_ENGINES.find((engine) => engine === value) ?? DEFAULT_PREFERENCES.voiceEngine;
+}
+
+export function normalizeSpeechRate(value: unknown): number {
+  return SPEECH_RATES.find((rate) => rate === value) ?? DEFAULT_PREFERENCES.speechRate;
+}
 
 export function normalizePronunciationAccent(value: unknown): EnglishAccent {
   return value === 'UK' ? 'UK' : DEFAULT_PREFERENCES.pronunciationAccent;
@@ -324,6 +340,8 @@ function parsePreferenceSettings(value: unknown, reading: boolean): Record<strin
 }
 
 function parsePreferenceValue(key: string, setting: unknown): unknown {
+  if (key === 'voiceEngine') return normalizeVoiceEngine(setting) === setting ? setting : null;
+  if (key === 'speechRate') return normalizeSpeechRate(setting) === setting ? setting : null;
   if (key === 'youtubeSpeakingWait')
     return typeof setting === 'number' && [0, 3, 5, 8, 10, 15].includes(setting) ? setting : null;
   if (key === 'youtubeAnchor')
