@@ -1,0 +1,59 @@
+name: Task
+description: Track a defined piece of engineering, documentation or maintenance work.
+title: '[Task]: '
+labels: ['task']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove credentials and personal data from text and attachments.
+        [Report security vulnerabilities privately](https://github.com/me-dangnhatminh/vocamori/security/advisories/new).
+
+        **Definition of Ready** — Start when the scope is clear, you know how to verify each
+        acceptance criterion and all blockers are resolved.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Task Type
+      options:
+        - Implementation
+        - Refactoring
+        - Testing
+        - Documentation
+        - Infrastructure / CI
+        - Chore
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Goal and Scope
+      description: What should change and why? Mention anything deliberately excluded.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: List the observable outcomes that mean this task is complete.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: Which test, command or manual steps will confirm those outcomes?
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and Open Questions
+      description: Describe any prerequisite or decision that could block this task.

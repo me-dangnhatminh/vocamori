@@ -1,0 +1,69 @@
+name: Bug Report
+description: Report unexpected behavior in an existing feature.
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove credentials and personal data from text and attachments.
+        [Report security vulnerabilities privately](https://github.com/me-dangnhatminh/vocamori/security/advisories/new).
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: List the shortest sequence that triggers the bug. If it happens intermittently, describe when you last saw it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What should have happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What happened instead? Include any error message or screenshot that helps explain the issue.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - I cannot complete the task
+        - I can complete the task with a workaround
+        - The issue is cosmetic
+        - Other or unsure
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the affected app or extension version, browser and operating system if known.
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs
+      description: Paste only the relevant lines after removing sensitive information.
+      render: text
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Before Submitting
+      options:
+        - label: I searched existing issues for this problem.
+          required: true
+        - label: I removed sensitive information from the report and attachments.
+          required: true

@@ -1,0 +1,46 @@
+name: Feature Request
+description: Suggest a new capability or an improvement to an existing feature.
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove credentials and personal data from text and attachments.
+        [Report security vulnerabilities privately](https://github.com/me-dangnhatminh/vocamori/security/advisories/new).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What are you trying to do, who is affected and what gets in the way?
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired Outcome
+      description: What would you be able to do if this problem were solved? A concrete example helps.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Share an approach, mockup or alternative you have considered.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Include any workarounds, related issues or examples of how to verify success.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Before Submitting
+      options:
+        - label: I searched existing issues for this request.
+          required: true
