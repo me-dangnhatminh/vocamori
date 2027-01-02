@@ -134,3 +134,34 @@ test('render refuses incomplete predicates and stale cue offsets', () => {
   assert.equal(render(p, resolve(cue, [{ ...habit, form: { start: 1, end: 2 } }])), null);
   assert.equal(render(passage('They used to read.'), choice), null);
 });
+
+test('repeated reading names cannot make the winning form depend on order', () => {
+  const p = passage('She used to read.');
+  const a = { ...habit, form: { start: 1, end: 3 } },
+    b = { ...habit, support: ['lexicon: used'] };
+  for (const readings of [
+    [a, b],
+    [b, a],
+  ]) {
+    const r = analyze(p, 'D', { rules: { used: () => readings } });
+    assert.equal(r.choices[0].selected, null);
+    assert.deepEqual(r.notes, []);
+  }
+});
+test('a split cannot hide the required construction and punctuation cannot complete it', () => {
+  for (const [text, form] of [
+    ['She used to.', { start: 1, end: 3 }],
+    ['She used to read.', { start: 1, end: 3, resume: 3 }],
+  ] as const) {
+    const p = passage(text);
+    const r = analyze(p, 'D', { rules: { used: () => [{ ...habit, form }] } });
+    assert.equal(render(p, r.choices[0]), null);
+    assert.ok(r.choices[0].spanError);
+  }
+  const p = passage('She has been.');
+  const r = analyze(p, 'D', {
+    rules: { perfect: () => [{ ...habit, conceptId: 'present-perfect-continuous', form: { start: 1, end: 2 } }] },
+  });
+  assert.deepEqual(r.notes, []);
+  assert.ok(r.choices[0].spanError);
+});

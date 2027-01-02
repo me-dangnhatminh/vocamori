@@ -1,3 +1,4 @@
+import { isWord } from '../../../src/tokens.ts';
 import type { Note } from '../../../src/index.ts';
 import { byTrigger, Sentence } from '../../contextual/engine/context.ts';
 import templates from '../../contextual/engine/templates.json';
@@ -49,6 +50,13 @@ export function render(p: Passage, choice: Choice): Note | null {
   if (
     resume !== undefined &&
     (!tokens[resume] || resume <= start + 1 || resume > end || (cue.i > start && cue.i < resume))
+  )
+    return null;
+  if (!isWord(tokens[end].word) || (resume !== undefined && !isWord(tokens[resume].word))) return null;
+  if (resume !== undefined && cue.family !== 'perfect' && conceptId !== 'be-used-to') return null;
+  if (
+    conceptId === 'present-perfect-continuous' &&
+    (!tokens[end].word.endsWith('ing') || !tokens.slice(resume ?? start + 1, end).some((t) => t.word === 'been'))
   )
     return null;
   if (cue.family !== 'contrast' && end <= cue.i) return null;

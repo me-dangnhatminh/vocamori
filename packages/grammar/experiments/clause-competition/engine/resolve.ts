@@ -6,6 +6,13 @@ const relation = (detail: string) => /^(subject|auxiliary|predicate|complement|c
 
 export function resolve(cue: Cue, readings: Reading[]): Choice {
   const ordered = [...readings].sort((a, b) => a.sense.localeCompare(b.sense));
+  if (new Set(ordered.map((r) => r.sense)).size !== ordered.length)
+    return {
+      cue,
+      readings: ordered.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+      selected: null,
+      reason: 'duplicate reading name',
+    };
   const supported = ordered.filter((r) => r.support.some(relation));
   const plausible = supported.filter((r) => !r.against.some(relation));
   const winner = plausible.length === 1 ? plausible[0] : null;
