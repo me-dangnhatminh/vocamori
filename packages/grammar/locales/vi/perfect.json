@@ -1,0 +1,21 @@
+{
+  "question": "“{phrase}” ở thì hiện tại hoàn thành. Người nói hỏi xem đến lúc này sự việc đã xảy ra hay chưa.",
+  "action": "“{phrase}” ở thì hiện tại hoàn thành. Người nói hỏi xem đến lúc này chủ ngữ đã {verb} hay chưa.",
+  "negative": "“{phrase}” ở thì hiện tại hoàn thành. Dạng phủ định cho biết sự việc chưa xảy ra trong khoảng thời gian đang xét tính đến hiện tại.",
+  "verbs": {
+    "eaten": "ăn",
+    "arrived": "đến nơi",
+    "slept": "ngủ",
+    "left": "rời đi",
+    "finished": "làm xong",
+    "returned": "quay lại",
+    "woken": "thức dậy",
+    "fallen": "ngã",
+    "written": "viết",
+    "seen": "thấy",
+    "read": "đọc",
+    "spoken": "nói",
+    "replied": "trả lời",
+    "paid": "thanh toán"
+  }
+}

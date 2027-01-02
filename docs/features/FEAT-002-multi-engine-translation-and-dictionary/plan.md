@@ -4,9 +4,9 @@ title: Thử nghiệm nhận diện 12 cấu trúc tiếng Anh cho Passage Card
 type: feature-plan
 status: draft
 owner: backend
-version: 1.0.0
+version: 1.0.1
 last_reviewed: 2027-01-02
-implementation_state: planned
+implementation_state: existing
 evidence_level: proposed
 depends_on:
   - FEAT-002
@@ -20,6 +20,8 @@ related_docs:
 ---
 
 # POC ngữ pháp cho Passage Card
+
+Đã có [bản thử cục bộ](../../../packages/grammar/README.md) và [báo cáo đánh giá](grammar-evaluation.md). Các ngưỡng dưới đây vẫn là đề xuất cho thử nghiệm.
 
 ## 1. Quyết định cần đưa ra
 

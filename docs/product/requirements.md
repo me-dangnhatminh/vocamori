@@ -5,8 +5,8 @@ description: Learner outcomes, measurable limits and rules shared across VocaMor
 type: requirements
 status: draft
 owner: product
-version: 2.0.1
-last_reviewed: 2026-12-23
+version: 2.0.2
+last_reviewed: 2027-01-02
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -44,6 +44,8 @@ Use the [glossary](glossary.md) for terminology and [product vision](vision.md) 
 [Linked-session recovery](../features/FEAT-001-auth-and-session/spec.md#19-known-gaps) can require signing in again when the Extension is unavailable.
 
 ### Translation and lookup
+
+The [offline grammar experiment](../features/FEAT-002-multi-engine-translation-and-dictionary/plan.md) evaluates English grammar notes for `REQ-007` and passage navigation for `REQ-020`. [AC-002-30](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#offline-grammar-experiment) applies only to the local preview. Production contracts and limits stay unchanged.
 
 For `REQ-006` and `REQ-007`, changing a spelling link, lemma hint, or sense priority in the bilingual dictionary must require only rebuilding and publishing a new [versioned SQLite snapshot](../architecture/data-model.md#7-vocamori-dictionary-and-reading-data) without reader code changes. Keep lookup and sense selection consistent with the released dataset. Evaluation must exclude sample-only aliases.
 

@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.4
+version: 1.0.5
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -159,6 +159,10 @@ Web and the Extension request `format: "vocamori"` for eligible English ↔ Viet
 
 - **`AC-002-29` (observed in local tests)** With no snapshot configured, `format: "vocamori"` delegates to translation providers with `datasetVersion: null` and supplies exact-spelling US IPA fallback from the server lexicon when available. Both clients accept complete results with a null version, evict prior snapshot entries and skip caching these responses. Requesting another translation preserves existing senses and merges additional provider meanings.
 
+### Offline grammar experiment
+
+- **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
+
 ## 15. Related API/Data Contracts
 
 - OpenAPI: `POST /api/translate`, `POST /api/dictionary`, `GET /api/dictionary/audio` in [`docs/contracts/openapi.yaml`](../../contracts/openapi.yaml).
@@ -170,6 +174,8 @@ Web and the Extension request `format: "vocamori"` for eligible English ↔ Viet
 - `apps/web/src/lib/rate-limit.ts`
 
 ## 17. Implementation References
+
+The [offline grammar package](../../../packages/grammar/README.md) builds the local Passage Card preview with real detections. Its [manifest](../../../packages/grammar/data/manifest.json), lexical data, trigger rules and Vietnamese notes are independent of the dictionary snapshot. The [released analyzer](../../../packages/dictionary/src/analysis.ts) remains the comparison baseline.
 
 - `apps/ext/src/ui/popup/PopupLookupResult.tsx`
 - `apps/ext/src/ui/popup/controller.ts`
@@ -214,6 +220,8 @@ The [Web client](../../../apps/web/src/features/dictionary/client.ts) and [worke
 
 ## 18. Test References
 
+- [Grammar tests](../../../packages/grammar/tests/), [Chromium interaction checks](../../../packages/grammar/scripts/browser.ts) and the [independent evaluation](grammar-evaluation.md) cover the offline experiment.
+
 - [Storage and API](../../../apps/web/scripts/hybrid-dictionary.test.ts), [Web cache](../../../apps/web/scripts/hybrid-client.test.ts), [worker](../../../apps/ext/tests/selection-translation.test.ts) and [browser checks](../../../scripts/testing/browser/test-phase-2a-browser.ts) cover snapshot lookup and client compatibility.
 
 - `apps/ext/tests/popup-accessibility.test.ts`
@@ -233,7 +241,7 @@ The [Web client](../../../apps/web/src/features/dictionary/client.ts) and [worke
 
 ## 19. Known Gaps
 
-- The [English grammar analyzer](../../../packages/dictionary/src/analysis.ts) returns labels and explanations without source ranges. The [Passage Card prototype](../../prototype/passage-card-prototype.html) uses hand-authored examples. The [grammar POC plan](plan.md) proposes an offline evaluation of twelve concepts before any client or API changes.
+- The production analyzer returns labels and explanations without source ranges. The offline detector uses a bounded vocabulary and context rules. It can miss a question after a line break without punctuation, for example a subtitle beginning with “Has she eaten yet?” after an unpunctuated line. See the [evaluation](grammar-evaluation.md) for limits on interpreting scores.
 
 Google definitions depend on provider availability and response format. The server lexicon covers General American entries only. Multiple readings can occur for one spelling. No contextual pronunciation is inferred.
 
@@ -246,6 +254,8 @@ Google definitions depend on provider availability and response format. The serv
 - Some headwords are inaccessible to bilingual lookup. The [selection classifier](../../../packages/shared/src/linguistics/phrases.ts) treats short expressions like `bạn bè` and `can opener` as sentences. The current translation path still handles sentences.
 
 ## 20. Open Questions
+
+- Which grammar explanations and ambiguous usages can an independent reader confirm before any expansion or integration?
 
 - Which reviewed sources and attribution terms may be distributed in the release package? Who will verify the contextual senses, their order, POS and usable pronunciations on the release snapshot?
 

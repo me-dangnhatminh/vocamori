@@ -1,0 +1,633 @@
+[
+  {
+    "id": "prose-01",
+    "domain": "prose",
+    "text": "The harbor used to smell of oranges. As the last fishing boats came in, the old men on the steps would stand up to count them.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 11,
+            "end": 24
+          }
+        ]
+      },
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 37,
+            "end": 70
+          }
+        ]
+      },
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 112,
+            "end": 125
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-02",
+    "domain": "prose",
+    "text": "There were two letters on the mat. One was addressed to a woman who has never lived here. I slipped it back under the door.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 0,
+            "end": 10
+          }
+        ]
+      },
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 68,
+            "end": 83
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-03",
+    "domain": "prose",
+    "text": "April was unusually warm. The hedges turned green almost overnight, yet the pear tree in the yard remained bare.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 37,
+            "end": 49
+          }
+        ]
+      },
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 68,
+            "end": 71
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-04",
+    "domain": "prose",
+    "text": "The first few miles were easy. By the time we reached the pass, the snow was too deep to cross on foot. We pitched our tent there.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 77,
+            "end": 94
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-05",
+    "domain": "prose",
+    "text": "I can still picture the way my aunt mixed paint on a saucer. She used to let me name the colors.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 20,
+            "end": 27
+          }
+        ]
+      },
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 65,
+            "end": 76
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-06",
+    "domain": "prose",
+    "text": "My cousin has been running the hotel since my uncle retired. Although she is used to long hours, she misses her morning swim.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 10,
+            "end": 26
+          }
+        ]
+      },
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 61,
+            "end": 69
+          }
+        ]
+      },
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 74,
+            "end": 95
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-07",
+    "domain": "prose",
+    "text": "On both sides of the canal, there are paths for cyclists. At the bend near the old mill, there are steps down to a small jetty.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 28,
+            "end": 37
+          }
+        ]
+      },
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 89,
+            "end": 98
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-08",
+    "domain": "prose",
+    "text": "Lena had always wanted a room of her own. Now she stood in the doorway, trying to decide where the desk would go.",
+    "expected": []
+  },
+  {
+    "id": "prose-09",
+    "domain": "prose",
+    "text": "The conductor raised his baton. As the music began, a child near the front turned pale and reached for her mother's hand.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 32,
+            "end": 50
+          }
+        ]
+      },
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 75,
+            "end": 86
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prose-10",
+    "domain": "prose",
+    "text": "By the time I got there, the meeting was nearly over. A man in a blue coat asked how many people were still waiting outside.",
+    "expected": []
+  },
+  {
+    "id": "subtitles-01",
+    "domain": "subtitles",
+    "text": "— Have you seen my keys?\n— In the blue bowl.\n— I looked there twice.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 2,
+            "end": 6
+          },
+          {
+            "start": 11,
+            "end": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-02",
+    "domain": "subtitles",
+    "text": "— Hey, there's a taxi outside.\n— Good. I've been waiting since six.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 7,
+            "end": 14
+          }
+        ]
+      },
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 40,
+            "end": 56
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-03",
+    "domain": "subtitles",
+    "text": "— Did you use to play here?\n— Every Saturday. Why?",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 10,
+            "end": 21
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-04",
+    "domain": "subtitles",
+    "text": "— It’s too noisy to talk here.\n— Let's go outside. I need some air anyway.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 7,
+            "end": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-05",
+    "domain": "subtitles",
+    "text": "— Why are you whispering?\n— I came back to get my jacket. Dad’s asleep.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 40,
+            "end": 56
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-06",
+    "domain": "subtitles",
+    "text": "— You’re not cold?\n— Nah. I'm used to it.\n— Well, my lips turned blue ten minutes ago!",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 27,
+            "end": 40
+          }
+        ]
+      },
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 58,
+            "end": 69
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-07",
+    "domain": "subtitles",
+    "text": "— Can this be fixed?\n— Probably. Can this be fixed by Friday? That's another question.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 2,
+            "end": 5
+          },
+          {
+            "start": 11,
+            "end": 19
+          }
+        ]
+      },
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 33,
+            "end": 36
+          },
+          {
+            "start": 42,
+            "end": 50
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-08",
+    "domain": "subtitles",
+    "text": "— Watch the way she lands.\n— Wow. She makes it look easy.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 8,
+            "end": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subtitles-09",
+    "domain": "subtitles",
+    "text": "— Are we there yet?\n— Almost. See the red roof over there? That's the school.",
+    "expected": []
+  },
+  {
+    "id": "subtitles-10",
+    "domain": "subtitles",
+    "text": "— How much for two?\n— Take them. They're yours.\n— Really? Thanks!",
+    "expected": []
+  },
+  {
+    "id": "technical-01",
+    "domain": "technical",
+    "text": "The database has reached its storage limit. Older snapshots can be removed from the console. Check the retention policy first.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 13,
+            "end": 24
+          }
+        ]
+      },
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 60,
+            "end": 74
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-02",
+    "domain": "technical",
+    "text": "To reduce latency, cache the result locally. However, a cached response must not be reused across accounts.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 0,
+            "end": 17
+          }
+        ]
+      },
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 45,
+            "end": 52
+          }
+        ]
+      },
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 72,
+            "end": 90
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-03",
+    "domain": "technical",
+    "text": "There is a gap in the audit trail. The service has been dropping events since the last restart. The gap starts at 08:14 UTC.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 0,
+            "end": 8
+          }
+        ]
+      },
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 47,
+            "end": 64
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-04",
+    "domain": "technical",
+    "text": "An LED turns red when the battery runs low. The second indicator is used to show the charging rate.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 7,
+            "end": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-05",
+    "domain": "technical",
+    "text": "The backup job used to run at midnight. It now starts at 02:00 to avoid congestion.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 15,
+            "end": 26
+          }
+        ]
+      },
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 63,
+            "end": 82
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-06",
+    "domain": "technical",
+    "text": "A request may be valid even if the body is empty. The headers should be checked before the payload is parsed.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 62,
+            "end": 79
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-07",
+    "domain": "technical",
+    "text": "Are there any pending jobs? If the queue is empty, the worker may be stopped safely.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 0,
+            "end": 9
+          }
+        ]
+      },
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 62,
+            "end": 76
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-08",
+    "domain": "technical",
+    "text": "The sample is too small to support a firm conclusion. Despite the increase in traffic, the error rate has remained stable.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 14,
+            "end": 34
+          }
+        ]
+      },
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 54,
+            "end": 61
+          }
+        ]
+      },
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 102,
+            "end": 114
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-09",
+    "domain": "technical",
+    "text": "Normalize text before computing offsets. Keep the original UTF-16 units for display. The value of n determines the size of the window.",
+    "expected": []
+  },
+  {
+    "id": "technical-10",
+    "domain": "technical",
+    "text": "The guide explains the way in which clients select a region. Whereas older clients select a region at startup, current clients update it after each request.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 19,
+            "end": 35
+          }
+        ]
+      },
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 61,
+            "end": 68
+          }
+        ]
+      }
+    ]
+  }
+]

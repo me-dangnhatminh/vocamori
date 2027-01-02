@@ -69,6 +69,10 @@
         "@vocamori/shared": "workspace:*",
       },
     },
+    "packages/grammar": {
+      "name": "@vocamori/grammar",
+      "version": "0.1.0",
+    },
     "packages/learning-ui": {
       "name": "@vocamori/learning-ui",
       "version": "0.1.0",
@@ -453,6 +457,8 @@
     "@vocamori/dictionary": ["@vocamori/dictionary@workspace:packages/dictionary"],
 
     "@vocamori/extension": ["@vocamori/extension@workspace:apps/ext"],
+
+    "@vocamori/grammar": ["@vocamori/grammar@workspace:packages/grammar"],
 
     "@vocamori/learning-ui": ["@vocamori/learning-ui@workspace:packages/learning-ui"],
 

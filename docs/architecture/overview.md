@@ -4,8 +4,8 @@ title: VocaMori System Architecture, Module Boundaries & Data Flows
 type: architecture
 status: draft
 owner: architecture-governance
-version: 1.0.1
-last_reviewed: 2026-12-23
+version: 1.0.2
+last_reviewed: 2027-01-02
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -30,7 +30,7 @@ This document describes the architecture observed in the `vocamori-workspace` re
 
 ## 1. High-Level System Topology (`Observed`)
 
-VocaMori is a **Bun monorepo** (`bun@1.4.5`) comprising two runtime applications (`apps/web`, `apps/ext`), four internal workspace packages (`packages/shared`, `packages/ui`, `packages/learning-ui`, `packages/dictionary`), and a Supabase PostgreSQL 17 backend (`supabase/`).
+VocaMori is a **Bun monorepo** (`bun@1.4.5`) comprising two runtime applications (`apps/web`, `apps/ext`), five internal workspace packages (`packages/shared`, `packages/ui`, `packages/learning-ui`, `packages/dictionary`, `packages/grammar`), and a Supabase PostgreSQL 17 backend (`supabase/`).
 
 ```mermaid
 graph TD
@@ -108,6 +108,7 @@ Enforced by `apps/ext/tests/workspace-boundaries.test.ts` and `apps/ext/tests/sr
 | `@vocamori/ui`          | `packages/ui/`          | CSS design tokens (`tokens.css`), component styles (`components.css` with `.lg-*` prefix), SVG brand assets (`Logo`), UI hooks, and React 19 primitives.                                                                                                                  | `react`, `react-dom` (peer dependencies)                                                                                                                                 | `@vocamori/web`, `@vocamori/extension`, `@vocamori/shared`, external CSS-in-JS                          |
 | `@vocamori/learning-ui` | `packages/learning-ui/` | Product React presentation for lookup, Deck selection, Undo and review grading.                                                                                                                                                                                           | `@vocamori/shared`, `@vocamori/ui`, `react` (peer)                                                                                                                       | Application code, browser transport and persistence                                                     |
 | `@vocamori/dictionary`  | `packages/dictionary/`  | Server-only bilingual resolution, SQLite snapshot reading, lightweight text-analysis helpers, and US IPA fallback.                                                                                                                                                        | `@vocamori/shared`                                                                                                                                                       | Application code and browser runtimes                                                                   |
+| `@vocamori/grammar`     | `packages/grammar/`     | Offline English grammar experiment and local Passage Card preview. No production consumers.                                                                                                                                                                               | Detector uses only local TypeScript and JSON. Evaluation scripts compare against dictionary analysis.                                                                    | Application code and external runtime dependencies                                                      |
 | `@vocamori/web`         | `apps/web/`             | Next.js 15 App Router web frontend (`/`, `/home`, `/learning`, `/learning/vocab`, `/learning/youtube`, `/learning/youtube/[id]`) and Node.js backend API routes (`/api/**`).                                                                                              | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `@vocamori/dictionary` (server only), `@supabase/supabase-js`, `lucide-react`, `next`, `react`, `react-dom` | `@vocamori/extension`                                                                                   |
 | `@vocamori/extension`   | `apps/ext/`             | WXT Chrome Manifest V3 extension: thin `entrypoints/`, background service worker (`src/background/`), feature services (`src/features/`), Chrome storage/messaging/API adapters (`src/platform/`), content scripts (`src/content/`), and Popup/Side Panel UI (`src/ui/`). | `@vocamori/shared`, `@vocamori/ui`, `@vocamori/learning-ui`, `react`, `react-dom`, `wxt`                                                                                 | `@vocamori/web`, `@vocamori/dictionary`, raw `.js` files in `src/`                                      |
 

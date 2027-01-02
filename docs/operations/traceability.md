@@ -4,8 +4,8 @@ title: VocaMori Requirement-to-Test Traceability Matrix
 type: traceability
 status: draft
 owner: architecture-governance
-version: 1.0.2
-last_reviewed: 2026-12-24
+version: 1.0.3
+last_reviewed: 2027-01-02
 implementation_state: existing
 evidence_level: observed
 depends_on:
@@ -208,6 +208,10 @@ The entrypoints below exercise the shared rules through the installed Extension 
 | REQ-NFR-001–004                                                                                   | Rate-limited Web routes, request-scoped authentication, deployment headers and WXT/prebuild packaging                                              | Runtime configuration and package boundaries. `learning-center-api.test.ts`, `security-headers.test.ts`, `src-architecture.test.ts`, `workspace-boundaries.test.ts`, Extension packaging checks and CI fixture build.                                                                                                                                                                                                                                                                                                                                    |
 
 ## Verification history
+
+### Offline Passage Card grammar experiment
+
+For `REQ-007`, `REQ-020`, `BR-ARCH-001` and [AC-002-30](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#offline-grammar-experiment), the [analysis suite](../../packages/grammar/tests/analysis.test.ts) checks all 160 development cases, normalized offsets, repeat handling, data validation, rollback and one-to-one scoring. The [evaluation suite](../../packages/grammar/tests/evaluation.test.ts) checks corpus integrity. [Workspace boundaries](../../apps/ext/tests/workspace-boundaries.test.ts) isolate the detector from production. [Chromium checks](../../packages/grammar/scripts/browser.ts) cover the three prototype highlights, keyboard and pointer selection, tab state, user text and empty results at 320 and 1,280 px. See [reproduction commands](../../packages/grammar/README.md) and [evaluation results](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-evaluation.md).
 
 **Dictionary probe, 2026-12-21.** For `REQ-006` / [FEAT-002](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#sqlite-probe), the [fixture suite](../../apps/web/scripts/dictionary-fixtures.test.ts) exercises the server portion of `AC-002-20` and `AC-002-21` with zero provider calls, NFC input and concurrent requests. It checks `AC-002-23` with read-only SQLite, missing files, checksum failures, damaged gzip data, direction isolation and a version rollback. [Legacy handler tests](../../apps/ext/tests/learning-center-api.test.ts) cover `AC-002-10` and `AC-002-22` with a proxied audio hit, phrase rejection, confirmed miss and upstream failure. A local Next.js build under Bun 1.4.5 with Preview settings served 75 successful bilingual requests over three Node 24.22.1 starts (fixture 1 → 2 → 1). The [trace check](../../apps/web/scripts/check-dictionary-trace.ts) found the four files only on the lookup route. The local production configuration excluded them even with the flag set. The Extension ZIP contained no SQLite files. Client reuse and explicit translation were outside the probe.
 

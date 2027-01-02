@@ -1,0 +1,50 @@
+[
+  {
+    "conceptId": "existential",
+    "explanation": "Dùng “{phrase}” để nói hoặc hỏi về sự hiện diện của người hay vật được nhắc đến ngay sau đó. Trong tiếng Việt thường dùng “có”."
+  },
+  {
+    "conceptId": "present-perfect",
+    "explanation": "“{phrase}” ở thì hiện tại hoàn thành. Sự việc được xét từ quá khứ đến thời điểm hiện tại."
+  },
+  {
+    "conceptId": "as-time",
+    "explanation": "“{phrase}” cho biết thời điểm diễn ra sự việc ở mệnh đề chính. Có thể dịch “as” là “khi” hoặc “trong lúc”."
+  },
+  {
+    "conceptId": "turn-change",
+    "explanation": "Trong “{phrase}”, tính từ sau “turn” cho biết màu sắc hoặc trạng thái mới của chủ ngữ. Có thể dịch là “chuyển sang” hoặc “trở nên”."
+  },
+  {
+    "conceptId": "purpose",
+    "explanation": "“{phrase}” trả lời câu hỏi “để làm gì?” cho hành động chính. Khi dịch, có thể bắt đầu cụm này bằng “để”."
+  },
+  {
+    "conceptId": "contrast",
+    "explanation": "“{phrase}” báo hiệu sự tương phản giữa hai ý hoặc một kết quả trái với điều người đọc có thể dự đoán."
+  },
+  {
+    "conceptId": "manner",
+    "explanation": "“{phrase}” dẫn vào phần miêu tả cách một người làm gì đó hoặc cách một sự việc diễn ra."
+  },
+  {
+    "conceptId": "used-to",
+    "explanation": "“{phrase}” nói đến thói quen hoặc trạng thái trong quá khứ, thường ngầm so sánh với hiện tại. Có thể hiểu “used to” là “đã từng”."
+  },
+  {
+    "conceptId": "be-used-to",
+    "explanation": "“{phrase}” diễn tả mức độ quen thuộc với một việc hay hoàn cảnh. Sau giới từ “to” là danh từ, đại từ hoặc động từ đuôi -ing."
+  },
+  {
+    "conceptId": "present-perfect-continuous",
+    "explanation": "“{phrase}” nhấn mạnh quá trình của một hoạt động bắt đầu trong quá khứ, kéo dài đến hiện tại hoặc vừa mới dừng."
+  },
+  {
+    "conceptId": "modal-passive",
+    "explanation": "Trong “{phrase}”, “be” đi với quá khứ phân từ. Chủ ngữ chịu tác động của hành động, còn động từ khuyết thiếu cho biết khả năng, dự định hoặc mức độ cần thiết."
+  },
+  {
+    "conceptId": "too-to",
+    "explanation": "Trong “{phrase}”, “too” diễn tả mức độ vượt quá giới hạn, khiến việc nêu sau “to” khó hoặc không thể thực hiện được."
+  }
+]

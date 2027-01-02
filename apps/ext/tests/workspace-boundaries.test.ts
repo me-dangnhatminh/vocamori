@@ -7,7 +7,13 @@ const __dirname = import.meta.dirname;
 const root = resolve(__dirname, '../../..');
 const apps = ['apps/web', 'apps/ext'];
 const sourceRoots = ['apps/web/src', 'apps/ext/src', 'apps/ext/entrypoints'];
-const packageRoots = ['packages/shared/src', 'packages/ui/src', 'packages/learning-ui/src', 'packages/dictionary/src'];
+const packageRoots = [
+  'packages/shared/src',
+  'packages/ui/src',
+  'packages/learning-ui/src',
+  'packages/dictionary/src',
+  'packages/grammar/src',
+];
 
 function* sourceFiles(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -119,6 +125,25 @@ test('only Web server code can load VocaMori Dictionary data', () => {
         continue;
       for (const path of imports(readFileSync(file, 'utf8'))) {
         assert.doesNotMatch(path, /^(?:@vocamori\/dictionary|.*packages\/dictionary)(?:\/|$)|morphology-data/, file);
+      }
+    }
+  }
+});
+
+test('offline grammar experiment has no runtime dependencies or production consumers', () => {
+  const grammar = resolve(root, 'packages/grammar');
+  const manifest = JSON.parse(readFileSync(resolve(grammar, 'package.json'), 'utf8'));
+  assert.deepEqual(manifest.dependencies ?? {}, {});
+  for (const file of sourceFiles(resolve(grammar, 'src'))) {
+    for (const specifier of imports(readFileSync(file, 'utf8'))) {
+      assert.ok(specifier.startsWith('.') && resolve(file, '..', specifier).startsWith(grammar + sep), file);
+    }
+  }
+  for (const directory of [...sourceRoots, ...packageRoots.filter((dir) => dir !== 'packages/grammar/src')]) {
+    for (const file of sourceFiles(resolve(root, directory))) {
+      for (const specifier of imports(readFileSync(file, 'utf8'))) {
+        assert.doesNotMatch(specifier, /^(?:@vocamori\/grammar|.*packages\/grammar)(?:\/|$)/, file);
+        if (specifier.startsWith('.')) assert.ok(!resolve(file, '..', specifier).startsWith(grammar + sep), file);
       }
     }
   }

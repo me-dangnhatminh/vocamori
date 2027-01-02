@@ -1,0 +1,30 @@
+[
+  { "conceptId": "existential", "pattern": "there + be", "triggers": "there" },
+  { "conceptId": "present-perfect", "pattern": "have / has + V3", "triggers": "have has haven't hasn't 've 's" },
+  { "conceptId": "as-time", "pattern": "as + mệnh đề thời gian", "triggers": "as" },
+  { "conceptId": "turn-change", "pattern": "turn + tính từ", "triggers": "turn turns turned turning" },
+  { "conceptId": "purpose", "pattern": "to + động từ nguyên mẫu", "triggers": "to" },
+  {
+    "conceptId": "contrast",
+    "pattern": "Tương phản và nhượng bộ",
+    "triggers": "although though despite whereas yet however nevertheless nonetheless but while still spite"
+  },
+  { "conceptId": "manner", "pattern": "the way + mệnh đề", "triggers": "the" },
+  { "conceptId": "used-to", "pattern": "used to + động từ nguyên mẫu", "triggers": "used use" },
+  {
+    "conceptId": "be-used-to",
+    "pattern": "be used to + danh từ / V-ing",
+    "triggers": "am is are was were isn't aren't wasn't weren't 's 're 'm be been being"
+  },
+  {
+    "conceptId": "present-perfect-continuous",
+    "pattern": "have / has been + V-ing",
+    "triggers": "have has haven't hasn't 've 's"
+  },
+  {
+    "conceptId": "modal-passive",
+    "pattern": "Động từ khuyết thiếu + be + V3",
+    "triggers": "can can't cannot could couldn't may might mightn't must mustn't should shouldn't shall will won't would wouldn't 'll 'd"
+  },
+  { "conceptId": "too-to", "pattern": "too + tính từ / trạng từ + to + động từ", "triggers": "too" }
+]

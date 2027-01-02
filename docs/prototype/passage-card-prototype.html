@@ -92,6 +92,19 @@
       #selection:focus-visible {outline-color:white}
       .hint {justify-content:center;gap:7px;text-align:center;margin-top:13px;color:white;text-shadow:0 1px 4px #0a2625;font-size:13px}
       .hint svg {width:15px}
+      #source.custom {white-space:pre-wrap;overflow-wrap:anywhere}
+      #editor {color:var(--ink);width:min(470px,94vw);padding:20px;border:none;border-radius:18px}
+      #editor::backdrop {background:#102d2966}
+      #editor label {font-size:16px;font-weight:650}
+      #editor p {font-size:13px;color:var(--dim);padding-block:5px 12px}
+      #editor textarea {font:inherit;width:100%;padding:10px;border-radius:8px;border:1px solid var(--dim);resize:vertical;max-height:45vh}
+      #editor textarea:focus {outline:2px solid var(--green)}
+      #editor footer {display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+      #editor button {background:var(--pale);color:var(--green);border-radius:9px;padding:9px 16px;font-weight:600}
+      #editor button[type=submit] {background:var(--green);color:white}
+      .custom ~ #tabs button {padding-inline:2px}
+      #selection {overflow-wrap:anywhere}
+      #grammar>p,#vocabulary>p {padding-block:10px}
       @container(max-width:370px) {
         header {padding:9px 10px 9px 14px}
         .pair,.back {gap:5px;font-size:13px}
@@ -105,7 +118,7 @@
         .bar {padding-block:10px;gap:8px}
         .brand {font-size:17px}
         .switch {width:100%}
-        .switch button {flex:1}
+        .switch button {flex:1;padding-inline:6px}
         main {min-height:calc(100svh - 100px);padding:23px 12px 32px}
         #passage {max-height:clamp(255px,100svh - 306px,460px)}
       }
@@ -135,8 +148,21 @@
       <div class="switch" role="group" aria-label="Văn bản mẫu">
         <button id="short" aria-pressed="true">Câu</button>
         <button id="long" aria-pressed="false">Đoạn văn</button>
+        <button id="custom" aria-pressed="false" aria-haspopup="dialog" hidden>Tự nhập</button>
       </div>
     </div>
+    <dialog id="editor" aria-labelledby="input-label">
+      <form>
+        <label id="input-label" for="input">Thử một đoạn tiếng Anh</label>
+        <p>Nhập tối đa 2.000 ký tự. Bản thử phân tích ngữ pháp ngay trên máy.</p>
+        <textarea id="input" lang="en" rows="5" required spellcheck="false">
+Has she eaten yet? We have been waiting for an hour.</textarea>
+        <footer>
+          <button type="button" id="cancel">Huỷ</button>
+          <button type="submit">Phân tích</button>
+        </footer>
+      </form>
+    </dialog>
     <main>
       <svg id="landscape" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
@@ -262,7 +288,9 @@
         <p class="hint"><span data-icon="pointer"></span><span id="hint"></span></p>
       </div>
     </main>
+    <!-- grammar-preview -->
     <script>
+      const preview = window.grammarPreview
       const $ = id => document.getElementById(id)
       const paths = {
         arrow:'M3 12h18m-6-6 6 6-6 6', back:'M21 12H3m6-6-6 6 6 6',
@@ -471,7 +499,11 @@
         $('card').hidden=false
         $('passage').hidden=$('pair').hidden=$('copy').hidden=Boolean(next)
         $('lookup').hidden=$('back').hidden=!next
-        $('hint').textContent=next ? 'Bấm Quay lại hoặc Esc để xem lại bản dịch.' : 'Bấm vào một từ trong câu gốc để tra nghĩa.'
+        $('copy').hidden=Boolean(next || sample.custom)
+        $('hint').textContent=sample.custom
+          ? ($('grammar').querySelector('.study') ? 'Chọn ghi chú để xem vị trí trong câu.' : 'Chọn Tự nhập để thử câu khác.')
+          :
+          next ? 'Bấm Quay lại hoặc Esc để xem lại bản dịch.' : 'Bấm vào một từ trong câu gốc để tra nghĩa.'
         refreshTools()
       }
       function openWord(term,line,index,trigger) {
@@ -507,10 +539,11 @@
       }
       $('selection').onclick=()=>{
         showView(null)
-        $('source').querySelector('[tabindex="0"]').focus()
+        const target=$('source').querySelector('[tabindex="0"]') || $('tabs').querySelector('[aria-selected="true"]')
+        target.focus()
       }
       document.addEventListener('keydown',event=>{
-        if(event.key!=='Escape'||$('card').hidden) return
+        if(event.key!=='Escape'||$('card').hidden||$('editor').open) return
         if(lookup) $('back').click()
         else $('close').click()
       })
@@ -566,13 +599,14 @@
         }
         if(!row || !reveal) return
         const words=groups.get(row)
+        if(!words.length) return
         const source=$('source')
         const bounds=source.getBoundingClientRect()
         const top=words[0].getBoundingClientRect().top
         const bottom=words.at(-1).getBoundingClientRect().bottom
         if(top<bounds.top || bottom>bounds.bottom) source.scrollTop+=(top+bottom-bounds.top-bounds.bottom)/2
       }
-      function studyRow(panel,phrase,title,description) {
+      function studyRow(panel,phrase,title,description,spans) {
         const row=document.createElement('button')
         row.className='study'
         const heading=document.createElement('strong')
@@ -581,10 +615,13 @@
         body.textContent=description
         row.append(heading,body)
         panel.append(row)
-        const start=$('source').textContent.toLowerCase().indexOf(phrase.toLowerCase())
+        if(!spans) {
+          const start=$('source').textContent.toLowerCase().indexOf(phrase.toLowerCase())
+          spans=[{start,end:start+phrase.length}]
+        }
         const words=Array.from($('source').children).filter(word=>{
           const offset=Number(word.dataset.offset)
-          return offset>=start && offset<start+phrase.length
+          return spans.some(({start,end})=>offset>=start && offset+word.textContent.length<=end)
         })
         groups.set(row,words)
         row.onfocus=row.onpointerenter=()=>highlight(row,true)
@@ -593,7 +630,7 @@
         }
         return row
       }
-      function renderStudy() {
+      function renderStudy(analysis) {
         groups.clear()
         const vocabulary=$('vocabulary')
         const grammar=$('grammar')
@@ -606,9 +643,21 @@
           row.append(icon('right'))
           row.onclick=()=>openWord(term,line,line.en.toLowerCase().indexOf(term),row)
         }
-        for(const [phrase,pattern,note] of notes) {
-          if(!$('source').textContent.toLowerCase().includes(phrase.toLowerCase())) continue
-          const row=studyRow(grammar,phrase,pattern,note)
+        if(sample.custom) {
+          const empty=document.createElement('p')
+          empty.textContent='Từ vựng minh họa chỉ có trong hai mẫu có sẵn.'
+          vocabulary.append(empty)
+        }
+        const results=analysis ?? notes
+          .filter(([phrase])=>$('source').textContent.toLowerCase().includes(phrase.toLowerCase()))
+          .map(([phrase,pattern,explanation])=>({phrase,pattern,explanation}))
+        if(!results.length) {
+          const empty=document.createElement('p')
+          empty.textContent='Chưa nhận ra cấu trúc nào trong 12 mẫu đang thử.'
+          grammar.append(empty)
+        }
+        for(const {phrase,pattern,explanation,spans} of results) {
+          const row=studyRow(grammar,phrase,pattern,explanation,spans)
           row.setAttribute('aria-pressed',row===grammar.firstElementChild)
           row.onclick=()=>{
             for(const item of grammar.children) item.setAttribute('aria-pressed',item===row)
@@ -653,21 +702,34 @@
         sample=samples[index]
         $('short').setAttribute('aria-pressed',index===0)
         $('long').setAttribute('aria-pressed',index===1)
-        renderWords()
-        $('selection').textContent=sentences[0].en+(index===0 ? '' : ' […]')
+        $('custom').setAttribute('aria-pressed',Boolean(sample.custom))
+        const text=sample.lines.map(line=>line.en).join(' ')
+        const analysis=preview?.analyzeGrammar(text)
+        $('source').classList.toggle('custom',Boolean(sample.custom))
+        if(sample.custom) preview.renderText($('source'),text,analysis)
+        else renderWords()
+        $('selection').textContent=sample.custom
+          ? Array.from(text).slice(0,65).join('')+(Array.from(text).length>65 ? '…' : '')
+          : sentences[0].en+(index===0 ? '' : ' […]')
         $('translation').textContent=sample.lines.map(line=>line.vi).join(' ')
         $('second').textContent=sample.lines.map(line=>line.alternative).join(' ')
         compare(false)
-        renderStudy()
+        $('compare').hidden=Boolean(sample.custom)
+        renderStudy(analysis)
         showView(null)
         sourcePositions.clear()
         $('source').scrollTop=0
-        activateTab(tabs[0])
+        activateTab(tabs[preview ? 2 : 0])
         for(const panel of document.querySelectorAll('[role="tabpanel"]')) panel.scrollTop=0
       }
       $('short').onclick=()=>renderSample(0)
       $('long').onclick=()=>renderSample(1)
-      renderSample(0)
+      preview?.attach(text=>{
+        samples[2]={label:'đoạn văn',custom:true,lines:[{en:text,vi:'Bản thử chỉ phân tích ngữ pháp cho đoạn tự nhập.'}],terms:[]}
+        renderSample(2)
+        tabs[2].focus()
+      })
+      renderSample(preview ? 1 : 0)
     </script>
   </body>
 </html>

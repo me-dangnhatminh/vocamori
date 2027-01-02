@@ -1,0 +1,2788 @@
+[
+  {
+    "id": "existential-01",
+    "target": "existential",
+    "text": "🛬 Behind the terminal, There was a tiny chapel.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 24,
+            "end": 33
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-02",
+    "target": "existential",
+    "text": "Were there any objections to the revised timetable?",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 0,
+            "end": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-03",
+    "target": "existential",
+    "text": "Look, there's a loose screw on this chair.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 6,
+            "end": 13
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-04",
+    "target": "existential",
+    "text": "Before the upgrade there were two ways in.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 19,
+            "end": 29
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-05",
+    "target": "existential",
+    "text": "There isn't much daylight in December.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 0,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-06",
+    "target": "existential",
+    "text": "Are there tickets left for tonight's show?",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 0,
+            "end": 9
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-07",
+    "target": "existential",
+    "text": "Near the coast there is very little shade.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 15,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-08",
+    "target": "existential",
+    "text": "The sign says there are no vacancies.",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 14,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-09",
+    "target": "existential",
+    "text": "Was he right when he said there was a leak?",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 26,
+            "end": 35
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-10",
+    "target": "existential",
+    "text": "Was there ever a bridge here?",
+    "expected": [
+      {
+        "conceptId": "existential",
+        "spans": [
+          {
+            "start": 0,
+            "end": 9
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "existential-11",
+    "target": "existential",
+    "text": "The boat tied up over there was ours.",
+    "expected": []
+  },
+  {
+    "id": "existential-12",
+    "target": "existential",
+    "text": "All the spices in there are stale.",
+    "expected": []
+  },
+  {
+    "id": "existential-13",
+    "target": "existential",
+    "text": "Getting there is half the fun.",
+    "expected": []
+  },
+  {
+    "id": "existential-14",
+    "target": "existential",
+    "text": "The children playing there were my cousins.",
+    "expected": []
+  },
+  {
+    "id": "existential-15",
+    "target": "existential",
+    "text": "There she is, by the fountain!",
+    "expected": []
+  },
+  {
+    "id": "existential-16",
+    "target": "existential",
+    "text": "From there we headed north.",
+    "expected": []
+  },
+  {
+    "id": "existential-17",
+    "target": "existential",
+    "text": "I put it there before lunch.",
+    "expected": []
+  },
+  {
+    "id": "existential-18",
+    "target": "existential",
+    "text": "That one right there is mine.",
+    "expected": []
+  },
+  {
+    "id": "existential-19",
+    "target": "existential",
+    "text": "Was the lighthouse there last year?",
+    "expected": []
+  },
+  {
+    "id": "existential-20",
+    "target": "existential",
+    "text": "A trip there would cost a fortune.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-01",
+    "target": "present-perfect",
+    "text": "Our director has signed both copies.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 13,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-02",
+    "target": "present-perfect",
+    "text": "The hikers have just reached base camp.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 11,
+            "end": 28
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-03",
+    "target": "present-perfect",
+    "text": "No one has seen this comet since 1986.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 7,
+            "end": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-04",
+    "target": "present-perfect",
+    "text": "We’ve made enough soup for everyone.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 2,
+            "end": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-05",
+    "target": "present-perfect",
+    "text": "She hasn't told anyone about the move.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 4,
+            "end": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-06",
+    "target": "present-perfect",
+    "text": "Have your parents heard the news?",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 0,
+            "end": 4
+          },
+          {
+            "start": 18,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-07",
+    "target": "present-perfect",
+    "text": "The last bus has gone already.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 13,
+            "end": 21
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-08",
+    "target": "present-perfect",
+    "text": "Has anyone found my blue scarf?",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 0,
+            "end": 3
+          },
+          {
+            "start": 11,
+            "end": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-09",
+    "target": "present-perfect",
+    "text": "Your email address has been verified.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 19,
+            "end": 36
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-10",
+    "target": "present-perfect",
+    "text": "I have never flown alone before.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 2,
+            "end": 18
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-11",
+    "target": "present-perfect",
+    "text": "I had lost my passport by then.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-12",
+    "target": "present-perfect",
+    "text": "We have sixteen wooden chairs.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-13",
+    "target": "present-perfect",
+    "text": "The village has seven bridges.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-14",
+    "target": "present-perfect",
+    "text": "They have fresh bread on Wednesdays.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-15",
+    "target": "present-perfect",
+    "text": "What has four legs and a tail?",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-16",
+    "target": "present-perfect",
+    "text": "I have my hair cut at the market.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-17",
+    "target": "present-perfect",
+    "text": "I have to board the ferry now.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-18",
+    "target": "present-perfect",
+    "text": "The cabins have heated floors and stone walls.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-19",
+    "target": "present-perfect",
+    "text": "Do you have enough time for lunch?",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-20",
+    "target": "present-perfect",
+    "text": "Her jacket has faded patches on both sleeves.",
+    "expected": []
+  },
+  {
+    "id": "as-time-01",
+    "target": "as-time",
+    "text": "As the train pulled away, a boy waved from the platform.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 0,
+            "end": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-02",
+    "target": "as-time",
+    "text": "I heard a creak as I opened the door.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 16,
+            "end": 36
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-03",
+    "target": "as-time",
+    "text": "As midnight approached, the queue grew longer.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 0,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-04",
+    "target": "as-time",
+    "text": "As the lights went out, someone screamed.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 0,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-05",
+    "target": "as-time",
+    "text": "Two cyclists passed us as we crossed the bridge.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 23,
+            "end": 47
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-06",
+    "target": "as-time",
+    "text": "As I was washing the dishes, my phone rang.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 0,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-07",
+    "target": "as-time",
+    "text": "As the plane landed, everyone clapped.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 0,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-08",
+    "target": "as-time",
+    "text": "As the curtain rose, the audience fell silent.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 0,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-09",
+    "target": "as-time",
+    "text": "A dog barked as she stepped outside.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 13,
+            "end": 35
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-10",
+    "target": "as-time",
+    "text": "As we walked home, snow began to fall.",
+    "expected": [
+      {
+        "conceptId": "as-time",
+        "spans": [
+          {
+            "start": 0,
+            "end": 17
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "as-time-11",
+    "target": "as-time",
+    "text": "As you are already aware, the vote is final.",
+    "expected": []
+  },
+  {
+    "id": "as-time-12",
+    "target": "as-time",
+    "text": "As a former nurse, Tom recognized the symptoms.",
+    "expected": []
+  },
+  {
+    "id": "as-time-13",
+    "target": "as-time",
+    "text": "Treat her as you would a friend.",
+    "expected": []
+  },
+  {
+    "id": "as-time-14",
+    "target": "as-time",
+    "text": "Send the file as soon as you can.",
+    "expected": []
+  },
+  {
+    "id": "as-time-15",
+    "target": "as-time",
+    "text": "I work as a sound engineer.",
+    "expected": []
+  },
+  {
+    "id": "as-time-16",
+    "target": "as-time",
+    "text": "As the office is closed on Sundays, please come on Monday.",
+    "expected": []
+  },
+  {
+    "id": "as-time-17",
+    "target": "as-time",
+    "text": "The service was as fast as promised.",
+    "expected": []
+  },
+  {
+    "id": "as-time-18",
+    "target": "as-time",
+    "text": "It's just as I suspected.",
+    "expected": []
+  },
+  {
+    "id": "as-time-19",
+    "target": "as-time",
+    "text": "As we lack the funds, the project cannot proceed.",
+    "expected": []
+  },
+  {
+    "id": "as-time-20",
+    "target": "as-time",
+    "text": "She spoke as if she owned the place.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-01",
+    "target": "turn-change",
+    "text": "In September the poplars turn yellow.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 25,
+            "end": 36
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-02",
+    "target": "turn-change",
+    "text": "The sky turned dark within minutes.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 8,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-03",
+    "target": "turn-change",
+    "text": "Leave milk outside and it turns sour.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 26,
+            "end": 36
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-04",
+    "target": "turn-change",
+    "text": "His face turned pale at the news.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 9,
+            "end": 20
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-05",
+    "target": "turn-change",
+    "text": "⚠️ A warning light turned bright orange.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 19,
+            "end": 39
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-06",
+    "target": "turn-change",
+    "text": "The weather turned cold overnight.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 12,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-07",
+    "target": "turn-change",
+    "text": "Our discussion turned bitter after the vote.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 15,
+            "end": 28
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-08",
+    "target": "turn-change",
+    "text": "Her hair began to turn grey at thirty.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 18,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-09",
+    "target": "turn-change",
+    "text": "The road was wet and the traffic signal turned green.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 40,
+            "end": 52
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-10",
+    "target": "turn-change",
+    "text": "By the second act the crowd was turning restless.",
+    "expected": [
+      {
+        "conceptId": "turn-change",
+        "spans": [
+          {
+            "start": 32,
+            "end": 48
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turn-change-11",
+    "target": "turn-change",
+    "text": "He turned right at the bakery.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-12",
+    "target": "turn-change",
+    "text": "She turned the red knob twice.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-13",
+    "target": "turn-change",
+    "text": "Turn off the hallway lights.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-14",
+    "target": "turn-change",
+    "text": "Their fortune took a surprising turn.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-15",
+    "target": "turn-change",
+    "text": "Sam turned thirty on Friday.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-16",
+    "target": "turn-change",
+    "text": "I turned down a perfectly good job.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-17",
+    "target": "turn-change",
+    "text": "The frog turned into a prince.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-18",
+    "target": "turn-change",
+    "text": "Please turn back before dark.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-19",
+    "target": "turn-change",
+    "text": "The conversation turned to local politics.",
+    "expected": []
+  },
+  {
+    "id": "turn-change-20",
+    "target": "turn-change",
+    "text": "We watched the wheel turn slowly.",
+    "expected": []
+  },
+  {
+    "id": "purpose-01",
+    "target": "purpose",
+    "text": "Mara left the house early to avoid traffic.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 26,
+            "end": 42
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-02",
+    "target": "purpose",
+    "text": "In order to save fuel, we switched off the engine.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 0,
+            "end": 21
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-03",
+    "target": "purpose",
+    "text": "We stopped to buy some fruit at a roadside stall.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 11,
+            "end": 28
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-04",
+    "target": "purpose",
+    "text": "At the café he raised his hand to ask a question.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 31,
+            "end": 48
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-05",
+    "target": "purpose",
+    "text": "I moved closer to hear her better.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 15,
+            "end": 26
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-06",
+    "target": "purpose",
+    "text": "To protect your account, choose a long password.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 0,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-07",
+    "target": "purpose",
+    "text": "The crew lowered a rope to rescue the climber.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 24,
+            "end": 45
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-08",
+    "target": "purpose",
+    "text": "She went upstairs to change.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 18,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-09",
+    "target": "purpose",
+    "text": "I took an evening job to pay the rent.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 22,
+            "end": 37
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-10",
+    "target": "purpose",
+    "text": "Put on gloves in order to prevent burns.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 14,
+            "end": 39
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "purpose-11",
+    "target": "purpose",
+    "text": "I promised to visit my uncle next week.",
+    "expected": []
+  },
+  {
+    "id": "purpose-12",
+    "target": "purpose",
+    "text": "The committee decided to postpone the vote.",
+    "expected": []
+  },
+  {
+    "id": "purpose-13",
+    "target": "purpose",
+    "text": "She's happy to help us.",
+    "expected": []
+  },
+  {
+    "id": "purpose-14",
+    "target": "purpose",
+    "text": "The next train to arrive is yours.",
+    "expected": []
+  },
+  {
+    "id": "purpose-15",
+    "target": "purpose",
+    "text": "I need to get more sleep.",
+    "expected": []
+  },
+  {
+    "id": "purpose-16",
+    "target": "purpose",
+    "text": "We expect the numbers to improve.",
+    "expected": []
+  },
+  {
+    "id": "purpose-17",
+    "target": "purpose",
+    "text": "They asked me to wait outside.",
+    "expected": []
+  },
+  {
+    "id": "purpose-18",
+    "target": "purpose",
+    "text": "It's difficult to describe the sound.",
+    "expected": []
+  },
+  {
+    "id": "purpose-19",
+    "target": "purpose",
+    "text": "He refused to sign the lease.",
+    "expected": []
+  },
+  {
+    "id": "purpose-20",
+    "target": "purpose",
+    "text": "Do you know how to open the hatch?",
+    "expected": []
+  },
+  {
+    "id": "contrast-01",
+    "target": "contrast",
+    "text": "Even though my hands shook, I finished the song.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 0,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-02",
+    "target": "contrast",
+    "text": "The room was tiny, yet it felt like home.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 19,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-03",
+    "target": "contrast",
+    "text": "Despite the fog, our flight left on time.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 0,
+            "end": 7
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-04",
+    "target": "contrast",
+    "text": "Sales rose in April, whereas profits fell.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 21,
+            "end": 28
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-05",
+    "target": "contrast",
+    "text": "The train was late. However, we caught the ferry.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 20,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-06",
+    "target": "contrast",
+    "text": "Although nobody spoke, we all understood.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 0,
+            "end": 8
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-07",
+    "target": "contrast",
+    "text": "He stayed awake even though he was exhausted.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 16,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-08",
+    "target": "contrast",
+    "text": "In spite of a slow start, the team came second.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 0,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-09",
+    "target": "contrast",
+    "text": "I prefer tea, while Jo prefers coffee.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 14,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-10",
+    "target": "contrast",
+    "text": "The repair held, though the seam still showed.",
+    "expected": [
+      {
+        "conceptId": "contrast",
+        "spans": [
+          {
+            "start": 17,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contrast-11",
+    "target": "contrast",
+    "text": "Do we know the winner yet?",
+    "expected": []
+  },
+  {
+    "id": "contrast-12",
+    "target": "contrast",
+    "text": "Please sit here while I check the bookings.",
+    "expected": []
+  },
+  {
+    "id": "contrast-13",
+    "target": "contrast",
+    "text": "However you travel, keep the receipt.",
+    "expected": []
+  },
+  {
+    "id": "contrast-14",
+    "target": "contrast",
+    "text": "Another visitor arrived a little while later.",
+    "expected": []
+  },
+  {
+    "id": "contrast-15",
+    "target": "contrast",
+    "text": "That was his funniest joke yet.",
+    "expected": []
+  },
+  {
+    "id": "contrast-16",
+    "target": "contrast",
+    "text": "Use the points however you like.",
+    "expected": []
+  },
+  {
+    "id": "contrast-17",
+    "target": "contrast",
+    "text": "While the pasta was cooking, we set the table.",
+    "expected": []
+  },
+  {
+    "id": "contrast-18",
+    "target": "contrast",
+    "text": "The printer is not ready yet.",
+    "expected": []
+  },
+  {
+    "id": "contrast-19",
+    "target": "contrast",
+    "text": "Take however many copies you need.",
+    "expected": []
+  },
+  {
+    "id": "contrast-20",
+    "target": "contrast",
+    "text": "They danced for a while.",
+    "expected": []
+  },
+  {
+    "id": "manner-01",
+    "target": "manner",
+    "text": "I admire the way you handle criticism.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 9,
+            "end": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-02",
+    "target": "manner",
+    "text": "Fold the paper the way I did.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 15,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-03",
+    "target": "manner",
+    "text": "The new system changed the way that people paid for bread.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 23,
+            "end": 35
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-04",
+    "target": "manner",
+    "text": "Listen to the way she pronounces my name.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 10,
+            "end": 17
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-05",
+    "target": "manner",
+    "text": "The way in which he held the brush surprised me.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 0,
+            "end": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-06",
+    "target": "manner",
+    "text": "He tied the rope the way his father taught him.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 17,
+            "end": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-07",
+    "target": "manner",
+    "text": "She corrected the way that I stood.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 14,
+            "end": 26
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-08",
+    "target": "manner",
+    "text": "We miss the way you laugh.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 8,
+            "end": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-09",
+    "target": "manner",
+    "text": "The way the engine vibrates worries me.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 0,
+            "end": 7
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-10",
+    "target": "manner",
+    "text": "Try chopping onions the way chefs do.",
+    "expected": [
+      {
+        "conceptId": "manner",
+        "spans": [
+          {
+            "start": 20,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manner-11",
+    "target": "manner",
+    "text": "Which is the way to the pier?",
+    "expected": []
+  },
+  {
+    "id": "manner-12",
+    "target": "manner",
+    "text": "We met on the way home.",
+    "expected": []
+  },
+  {
+    "id": "manner-13",
+    "target": "manner",
+    "text": "The way was blocked by a fallen tree.",
+    "expected": []
+  },
+  {
+    "id": "manner-14",
+    "target": "manner",
+    "text": "How far is your hotel?",
+    "expected": []
+  },
+  {
+    "id": "manner-15",
+    "target": "manner",
+    "text": "By the way, who bought the milk?",
+    "expected": []
+  },
+  {
+    "id": "manner-16",
+    "target": "manner",
+    "text": "A child stood in the way of the cart.",
+    "expected": []
+  },
+  {
+    "id": "manner-17",
+    "target": "manner",
+    "text": "I walked all the way from the library.",
+    "expected": []
+  },
+  {
+    "id": "manner-18",
+    "target": "manner",
+    "text": "This is the way out.",
+    "expected": []
+  },
+  {
+    "id": "manner-19",
+    "target": "manner",
+    "text": "The way through the forest is muddy.",
+    "expected": []
+  },
+  {
+    "id": "manner-20",
+    "target": "manner",
+    "text": "How do you spell your surname?",
+    "expected": []
+  },
+  {
+    "id": "used-to-01",
+    "target": "used-to",
+    "text": "Grandma used to grow tomatoes here.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 8,
+            "end": 20
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-02",
+    "target": "used-to",
+    "text": "That corner used to be a cinema.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 12,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-03",
+    "target": "used-to",
+    "text": "Did you use to live in Leeds?",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 8,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-04",
+    "target": "used-to",
+    "text": "I didn't use to like olives.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 9,
+            "end": 20
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-05",
+    "target": "used-to",
+    "text": "We used to meet every other Monday.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 3,
+            "end": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-06",
+    "target": "used-to",
+    "text": "When I was small, I used to think the moon followed me.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 20,
+            "end": 33
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-07",
+    "target": "used-to",
+    "text": "People used to travel by horse.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 7,
+            "end": 21
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-08",
+    "target": "used-to",
+    "text": "My brothers used to fight over the radio.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 12,
+            "end": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-09",
+    "target": "used-to",
+    "text": "What did the shop use to sell?",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 18,
+            "end": 29
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-10",
+    "target": "used-to",
+    "text": "Our dog used to sleep under the stairs.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 8,
+            "end": 21
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-11",
+    "target": "used-to",
+    "text": "A scalpel is used to make small cuts.",
+    "expected": []
+  },
+  {
+    "id": "used-to-12",
+    "target": "used-to",
+    "text": "The cable used to connect the drives broke.",
+    "expected": []
+  },
+  {
+    "id": "used-to-13",
+    "target": "used-to",
+    "text": "What tool did you use to remove it?",
+    "expected": []
+  },
+  {
+    "id": "used-to-14",
+    "target": "used-to",
+    "text": "Charcoal was used to filter the water.",
+    "expected": []
+  },
+  {
+    "id": "used-to-15",
+    "target": "used-to",
+    "text": "A keycard can be used to enter the lab.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 10,
+            "end": 21
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-16",
+    "target": "used-to",
+    "text": "She used two different paints.",
+    "expected": []
+  },
+  {
+    "id": "used-to-17",
+    "target": "used-to",
+    "text": "Which method is most often used to estimate demand?",
+    "expected": []
+  },
+  {
+    "id": "used-to-18",
+    "target": "used-to",
+    "text": "He used my phone to call you yesterday.",
+    "expected": [
+      {
+        "conceptId": "purpose",
+        "spans": [
+          {
+            "start": 17,
+            "end": 28
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-19",
+    "target": "used-to",
+    "text": "We are used to hearing strange sounds.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 3,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "used-to-20",
+    "target": "used-to",
+    "text": "The bridge is rarely used today.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-01",
+    "target": "be-used-to",
+    "text": "The sailors are used to rough seas.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 12,
+            "end": 34
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-02",
+    "target": "be-used-to",
+    "text": "I'm used to walking long distances.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 1,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-03",
+    "target": "be-used-to",
+    "text": "Are your guests used to eating this late?",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 0,
+            "end": 3
+          },
+          {
+            "start": 16,
+            "end": 30
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-04",
+    "target": "be-used-to",
+    "text": "After six months she was used to the cold.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 21,
+            "end": 41
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-05",
+    "target": "be-used-to",
+    "text": "My parents aren't used to driving at night.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 11,
+            "end": 33
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-06",
+    "target": "be-used-to",
+    "text": "We were used to sharing a desk.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 3,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-07",
+    "target": "be-used-to",
+    "text": "He is used to being alone.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 3,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-08",
+    "target": "be-used-to",
+    "text": "Is he used to the noise by now?",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 0,
+            "end": 2
+          },
+          {
+            "start": 6,
+            "end": 23
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-09",
+    "target": "be-used-to",
+    "text": "They are quite used to it.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 5,
+            "end": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-10",
+    "target": "be-used-to",
+    "text": "I am used to getting up before sunrise.",
+    "expected": [
+      {
+        "conceptId": "be-used-to",
+        "spans": [
+          {
+            "start": 2,
+            "end": 20
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-11",
+    "target": "be-used-to",
+    "text": "This powder is used to clean silver.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-12",
+    "target": "be-used-to",
+    "text": "They used to fish in the bay.",
+    "expected": [
+      {
+        "conceptId": "used-to",
+        "spans": [
+          {
+            "start": 5,
+            "end": 17
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-used-to-13",
+    "target": "be-used-to",
+    "text": "The back door was used to move the piano.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-14",
+    "target": "be-used-to",
+    "text": "I am going to study tonight.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-15",
+    "target": "be-used-to",
+    "text": "The lamps are used to attract insects.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-16",
+    "target": "be-used-to",
+    "text": "My old bike is used twice a day.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-17",
+    "target": "be-used-to",
+    "text": "A hand lens is often used to examine the leaves.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-18",
+    "target": "be-used-to",
+    "text": "She is accustomed to the altitude.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-19",
+    "target": "be-used-to",
+    "text": "These pictures were used to identify the thief.",
+    "expected": []
+  },
+  {
+    "id": "be-used-to-20",
+    "target": "be-used-to",
+    "text": "Which words are used to describe motion?",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-continuous-01",
+    "target": "present-perfect-continuous",
+    "text": "I have been thinking about your offer.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 2,
+            "end": 20
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-02",
+    "target": "present-perfect-continuous",
+    "text": "He’s been studying law for two years.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 2,
+            "end": 18
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-03",
+    "target": "present-perfect-continuous",
+    "text": "Have they been playing all afternoon?",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 0,
+            "end": 4
+          },
+          {
+            "start": 10,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-04",
+    "target": "present-perfect-continuous",
+    "text": "The pump has been leaking since March.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 9,
+            "end": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-05",
+    "target": "present-perfect-continuous",
+    "text": "We haven't been sleeping well lately.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 3,
+            "end": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-06",
+    "target": "present-perfect-continuous",
+    "text": "Has the company been hiring again?",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 0,
+            "end": 3
+          },
+          {
+            "start": 16,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-07",
+    "target": "present-perfect-continuous",
+    "text": "Someone has been reading my diary.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 8,
+            "end": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-08",
+    "target": "present-perfect-continuous",
+    "text": "My eyes hurt because I've been staring at this map.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 22,
+            "end": 38
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-09",
+    "target": "present-perfect-continuous",
+    "text": "Our neighbors have been building an extension.",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 14,
+            "end": 32
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-10",
+    "target": "present-perfect-continuous",
+    "text": "How long have you been driving?",
+    "expected": [
+      {
+        "conceptId": "present-perfect-continuous",
+        "spans": [
+          {
+            "start": 9,
+            "end": 13
+          },
+          {
+            "start": 18,
+            "end": 30
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-11",
+    "target": "present-perfect-continuous",
+    "text": "The agreement has been signed.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 14,
+            "end": 29
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-12",
+    "target": "present-perfect-continuous",
+    "text": "We had been talking for an hour.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-continuous-13",
+    "target": "present-perfect-continuous",
+    "text": "The baby is sleeping upstairs.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-continuous-14",
+    "target": "present-perfect-continuous",
+    "text": "By Friday I will have been teaching for a decade.",
+    "expected": []
+  },
+  {
+    "id": "present-perfect-continuous-15",
+    "target": "present-perfect-continuous",
+    "text": "The whole village has been quiet lately.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 18,
+            "end": 26
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-16",
+    "target": "present-perfect-continuous",
+    "text": "I have enjoyed working here.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 2,
+            "end": 14
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-17",
+    "target": "present-perfect-continuous",
+    "text": "They have been in the waiting room since noon.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 5,
+            "end": 14
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-18",
+    "target": "present-perfect-continuous",
+    "text": "His only concern has been finding a place to stay.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 17,
+            "end": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-19",
+    "target": "present-perfect-continuous",
+    "text": "The team has already finished training.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 9,
+            "end": 29
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "present-perfect-continuous-20",
+    "target": "present-perfect-continuous",
+    "text": "Some of the chairs have been reserved.",
+    "expected": [
+      {
+        "conceptId": "present-perfect",
+        "spans": [
+          {
+            "start": 19,
+            "end": 37
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-01",
+    "target": "modal-passive",
+    "text": "Hard hats must be worn on site.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 10,
+            "end": 22
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-02",
+    "target": "modal-passive",
+    "text": "Your parcel should be delivered today.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 12,
+            "end": 31
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-03",
+    "target": "modal-passive",
+    "text": "All entries will be checked twice.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 12,
+            "end": 27
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-04",
+    "target": "modal-passive",
+    "text": "Can the reservation be changed online?",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 0,
+            "end": 3
+          },
+          {
+            "start": 20,
+            "end": 30
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-05",
+    "target": "modal-passive",
+    "text": "Files may be stored locally.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 6,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-06",
+    "target": "modal-passive",
+    "text": "The two solutions could be combined.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 18,
+            "end": 35
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-07",
+    "target": "modal-passive",
+    "text": "Private keys must never be shared.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 13,
+            "end": 33
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-08",
+    "target": "modal-passive",
+    "text": "No request should be rejected without a reason.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 11,
+            "end": 29
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-09",
+    "target": "modal-passive",
+    "text": "Will our tickets be sent by mail?",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 0,
+            "end": 4
+          },
+          {
+            "start": 17,
+            "end": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-10",
+    "target": "modal-passive",
+    "text": "A missing signature might be overlooked.",
+    "expected": [
+      {
+        "conceptId": "modal-passive",
+        "spans": [
+          {
+            "start": 20,
+            "end": 39
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "modal-passive-11",
+    "target": "modal-passive",
+    "text": "The floor must be clean.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-12",
+    "target": "modal-passive",
+    "text": "Users should be able to log in.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-13",
+    "target": "modal-passive",
+    "text": "It could be raining near the summit.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-14",
+    "target": "modal-passive",
+    "text": "A guest will be here soon.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-15",
+    "target": "modal-passive",
+    "text": "Can this be true?",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-16",
+    "target": "modal-passive",
+    "text": "The pilot may be asleep.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-17",
+    "target": "modal-passive",
+    "text": "The data was copied to tape.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-18",
+    "target": "modal-passive",
+    "text": "You must have a badge.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-19",
+    "target": "modal-passive",
+    "text": "We will review the budget tomorrow.",
+    "expected": []
+  },
+  {
+    "id": "modal-passive-20",
+    "target": "modal-passive",
+    "text": "The gate should be open by now.",
+    "expected": []
+  },
+  {
+    "id": "too-to-01",
+    "target": "too-to",
+    "text": "This print is too small to read.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 14,
+            "end": 31
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-02",
+    "target": "too-to",
+    "text": "The luggage was too heavy for us to carry.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 16,
+            "end": 41
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-03",
+    "target": "too-to",
+    "text": "The bell rang too softly to wake the baby.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 14,
+            "end": 32
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-04",
+    "target": "too-to",
+    "text": "It is too late to cancel the trip.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 6,
+            "end": 24
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-05",
+    "target": "too-to",
+    "text": "My sister is too young to drive.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 13,
+            "end": 31
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-06",
+    "target": "too-to",
+    "text": "The metal was too hot to touch.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 14,
+            "end": 30
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-07",
+    "target": "too-to",
+    "text": "The price rose too fast for me to react.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 15,
+            "end": 39
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-08",
+    "target": "too-to",
+    "text": "The lake looks too deep to cross.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 15,
+            "end": 32
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-09",
+    "target": "too-to",
+    "text": "You sound too tired to argue.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 10,
+            "end": 28
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-10",
+    "target": "too-to",
+    "text": "This problem seems too complex to solve without help.",
+    "expected": [
+      {
+        "conceptId": "too-to",
+        "spans": [
+          {
+            "start": 19,
+            "end": 39
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "too-to-11",
+    "target": "too-to",
+    "text": "Can I come to the fair too?",
+    "expected": []
+  },
+  {
+    "id": "too-to-12",
+    "target": "too-to",
+    "text": "She ate too much cake at lunch.",
+    "expected": []
+  },
+  {
+    "id": "too-to-13",
+    "target": "too-to",
+    "text": "This train is fast enough to win.",
+    "expected": []
+  },
+  {
+    "id": "too-to-14",
+    "target": "too-to",
+    "text": "My bag is heavy too.",
+    "expected": []
+  },
+  {
+    "id": "too-to-15",
+    "target": "too-to",
+    "text": "It costs two dollars to enter.",
+    "expected": []
+  },
+  {
+    "id": "too-to-16",
+    "target": "too-to",
+    "text": "You talk too fast for me.",
+    "expected": []
+  },
+  {
+    "id": "too-to-17",
+    "target": "too-to",
+    "text": "The instructions tell you what to do.",
+    "expected": []
+  },
+  {
+    "id": "too-to-18",
+    "target": "too-to",
+    "text": "That was too close for comfort.",
+    "expected": []
+  },
+  {
+    "id": "too-to-19",
+    "target": "too-to",
+    "text": "She was only too happy to help.",
+    "expected": []
+  },
+  {
+    "id": "too-to-20",
+    "target": "too-to",
+    "text": "This road is very hard to follow.",
+    "expected": []
+  }
+]
