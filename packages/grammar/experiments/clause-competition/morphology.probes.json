@@ -1,0 +1,46 @@
+[
+  {
+    "id": "dev-morph-known",
+    "text": "The room turned quiet."
+  },
+  {
+    "id": "dev-morph-new",
+    "text": "The crowd turned happy."
+  },
+  {
+    "id": "dev-morph-inflected",
+    "text": "The room turned quieter."
+  },
+  {
+    "id": "dev-morph-unknown",
+    "text": "The room turned zufric."
+  },
+  {
+    "id": "dev-morph-direction",
+    "text": "They turned right at the gate."
+  },
+  {
+    "id": "dev-morph-object",
+    "text": "They turned happy faces toward the stage."
+  },
+  {
+    "id": "dev-morph-verb",
+    "text": "They used to bike."
+  },
+  {
+    "id": "dev-morph-forms",
+    "text": "Work works worked working began begun bought wrote written zufric zufriced zufricing."
+  },
+  {
+    "id": "dev-morph-empty",
+    "text": "🧭 Has she been working? She used to bike. They turned happy. She has been used to walking. She used to bike."
+  },
+  {
+    "id": "dev-morph-control",
+    "text": "There is hope. It can be used to bike. She is too tired to bike. She stopped to bike."
+  },
+  {
+    "id": "dev-morph-control-all",
+    "text": "There is hope. It can be used to bike. She is too tired to bike. She stopped to bike. It can be used to clean it. It is too cold to swim. She stopped to rest."
+  }
+]

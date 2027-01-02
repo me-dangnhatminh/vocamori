@@ -2,12 +2,15 @@ import type { Span } from '../../../src/index.ts';
 import { analyze as clause, type Trace } from '../../clause/engine/index.ts';
 import type { Passage } from '../../pattern/model.ts';
 import { collect, families } from './candidates.ts';
+import { evidenceFor, lexicalAnnotation } from './morphology.ts';
 import { render } from './render.ts';
 import { resolve } from './resolve.ts';
 import type { Arm, Cue, Evidence, Rules, Run } from './types.ts';
 import { used } from './used.ts';
+import { perfect } from './perfect.ts';
+import { discourse } from './discourse.ts';
 
-const competition: Rules = { used };
+const competition: Rules = { used, perfect, as: discourse, way: discourse, contrast: discourse };
 type Options = {
   rules?: Rules;
   evidenceFor?: (p: Passage, sentence: number) => Evidence[][];
@@ -36,18 +39,33 @@ function frozenOccurrence(p: Passage, t: Trace) {
 export function analyze(p: Passage, arm: Arm, options: Options = {}): Run {
   if (arm === 'L') return { notes: clause(p).notes, choices: [] };
   const cues = collect(p);
-  const baseline = clause(p, undefined, { trace: true });
+  const source = arm === 'M' || arm === 'DM' ? (options.evidenceFor ?? evidenceFor) : undefined;
+  const evidence = p.tokens.map((tokens, sentence) => {
+    const signals = source?.(p, sentence);
+    return signals?.length === tokens.length ? signals : tokens.map(() => []);
+  });
+  const lexical = clause(p, undefined, { trace: true });
+  const augmented = evidence.some((sentence) => sentence.some((tags) => tags.length))
+    ? clause(p, evidence.map(lexicalAnnotation), { trace: true })
+    : undefined;
+  // Preserve all four out-of-scope concepts from the exact unannotated run.
+  const baseline = augmented
+    ? {
+        notes: [
+          ...lexical.notes.filter((n) => !families.has(n.conceptId)),
+          ...augmented.notes.filter((n) => families.has(n.conceptId)),
+        ],
+        traces: augmented.traces,
+      }
+    : lexical;
   const rules = options.rules ?? competition;
   const run: Run = { notes: [], choices: [] };
   const replaced = new Set<string>();
-  const evidence: Evidence[][][] = [];
   for (const cue of cues) {
     const { family, sentence } = cue;
     const rule = arm !== 'M' && family !== 'turn' ? rules[family] : undefined;
     if (!rule) continue;
-    const signals = (evidence[sentence] ??=
-      (arm === 'DM' && options.evidenceFor?.(p, sentence)) || p.tokens[sentence].map(() => []));
-    const readings = rule(p, cue, signals);
+    const readings = rule(p, cue, evidence[sentence]);
     if (!readings.length) continue;
     const choice = resolve(cue, readings);
     replaced.add(occurrence(cue));
