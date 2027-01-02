@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { methods as competitionMethods } from '../experiments/clause-competition/methods.ts';
 import { methodNames as clauseMethods } from '../experiments/clause/methods.ts';
 import { methodNames } from '../experiments/methods.ts';
 import { buildPreview } from './build-preview.ts';
@@ -109,6 +110,75 @@ try {
       while (!(await evaluate("document.readyState==='complete' && !!document.querySelector('#examples option')")))
         await delay(25, undefined, { signal: timeout });
       assert.equal(await fits(), true);
+      if (await evaluate("!!$('competition')")) {
+        const switchTo = async (code: string) => {
+          await evaluate(`document.querySelector('[data-variant=${code}]').focus()`);
+          await press(' ', 32);
+          assert.equal(await evaluate('variant'), code);
+          assert.equal(await fits(), true);
+        };
+        assert.deepEqual(await evaluate('modes'), competitionMethods);
+        await evaluate("subset.value='all';subset.onchange()");
+        const pick = async (condition: string) => {
+          const index = await evaluate<number>(`runs.findIndex(r=>${condition})`);
+          assert(index >= 0, condition);
+          await evaluate(`examples.value=String(${index});examples.onchange()`);
+        };
+        await pick('r.results.DM.some(n=>n.spans.length>1)');
+        const original = await source();
+        for (const code of Object.keys(competitionMethods)) {
+          await switchTo(code);
+          assert.equal(await source(), original);
+          assert.equal(await evaluate("$('peers').querySelectorAll('details').length"), 5);
+        }
+        const index = await evaluate<number>('selected.results.DM.findIndex(n=>n.spans.length>1)');
+        await click(`#grammar button:nth-child(${index + 1})`);
+        const segments = await evaluate(
+          `selected.results.DM[${index}].spans.map(s=>selected.text.slice(s.start,s.end))`,
+        );
+        assert.deepEqual(await highlighted(), segments);
+        await click('#tab-grammar');
+        await press('ArrowLeft', 37);
+        assert.equal(await evaluate('document.activeElement.id'), 'tab-vocabulary');
+        await press('ArrowRight', 39);
+        assert.equal(await source(), original);
+        assert.deepEqual(await highlighted(), segments);
+        await pick('r.pair');
+        const first = await source();
+        await click('#sibling');
+        assert.notEqual(await source(), first);
+        await click('#sibling');
+        assert.equal(await source(), first);
+        for (const filter of ['DM-L', 'DM-D', 'DM-M', 'D-L', 'M-L', 'DM-A', 'DM-R']) {
+          const [a, b] = filter.split('-');
+          const count = await evaluate<number>(
+            `runs.filter(r=>JSON.stringify(r.results.${a})!==JSON.stringify(r.results.${b})).length`,
+          );
+          assert.equal(await evaluate(`subset.querySelector('[value="${filter}"]').disabled`), !count);
+          if (count) {
+            await evaluate(`subset.value='${filter}';subset.onchange()`);
+            assert.equal(await evaluate('examples.length'), count);
+          }
+        }
+        await evaluate("subset.value='all';subset.onchange()");
+        if (await evaluate('!!selected.traces')) {
+          await pick('r.traces.DM.some(c=>c.readings.length>1)');
+          await click('#audit > summary');
+          assert.equal(
+            await evaluate("$('audit').querySelectorAll('section').length===selected.traces.DM.length"),
+            true,
+          );
+          await click('#audit section details summary');
+          assert.equal(await evaluate("!!$('audit').querySelector('section details[open]')"), true);
+        } else assert.equal(await evaluate("$('audit').hidden"), true);
+        await pick('!r.results.DM.length');
+        await click('[data-variant=DM]');
+        assert.deepEqual(await highlighted(), []);
+        assert.equal(await evaluate("!!document.querySelector('#grammar p')"), true);
+        assert.equal(await fits(), true);
+        console.log(`Passage Card competition passed at ${width}px`);
+        continue;
+      }
       const contextual = await evaluate("!!$('subset')");
       const labels = await evaluate(
         `Object.fromEntries(Array.from(document.querySelectorAll('[data-variant]'), b => [b.dataset.variant,b.firstChild.textContent]))`,

@@ -19,6 +19,18 @@ export type Issue = {
 
 const triggers = new Map(rules.map(({ conceptId, triggers }) => [conceptId, new Set(triggers.split(' '))]));
 
+export function labelTokens(text: string) {
+  // Keep the tokenizer's auxiliary splits, including the original apostrophe offset.
+  const tokens = [...sentences(text)].flat();
+  // Nouns keep the suffix in one token. Accept the suffix as an auxiliary
+  // only when the current rule licenses it, without changing the detector.
+  const suffixes = tokens.flatMap(({ word, end }) => {
+    const suffix = /.+?('(?:s|ve|ll|d|re))$/.exec(word)?.[1];
+    return suffix ? [{ word: suffix, start: end - suffix.length, end }] : [];
+  });
+  return { tokens, suffixes };
+}
+
 export function auditLabels(rows: Item[]): Issue[] {
   const issues: Issue[] = [];
   for (const { id, text, expected } of rows) {
@@ -28,14 +40,7 @@ export function auditLabels(rows: Item[]): Issue[] {
       flag(whole, 'invalid-text');
       continue;
     }
-    // Keep the tokenizer's auxiliary splits, including the original apostrophe offset.
-    const tokens = [...sentences(text)].flat();
-    // Nouns keep the suffix in one token. Accept the suffix as an auxiliary
-    // only when the current rule licenses it, without changing the detector.
-    const suffixes = tokens.flatMap(({ word, end }) => {
-      const suffix = /.+?('(?:s|ve|ll|d|re))$/.exec(word)?.[1];
-      return suffix ? [{ word: suffix, start: end - suffix.length, end }] : [];
-    });
+    const { tokens, suffixes } = labelTokens(text);
     const ends = new Set(tokens.map((token) => token.end));
     for (const { conceptId, spans, trigger } of expected) {
       const words = triggers.get(conceptId);
@@ -78,7 +83,10 @@ export function auditLabels(rows: Item[]): Issue[] {
   return issues;
 }
 
-if (import.meta.main) {
+if (import.meta.main && ['audit', 'lock', 'run', 'confirm'].includes(process.argv[2])) {
+  const { intake } = await import('./intake.ts');
+  intake(process.argv[2], process.argv[3], process.argv[4], process.argv[5]);
+} else if (import.meta.main) {
   const root = resolve(import.meta.dirname, '../../../..');
   const files = process.argv.slice(2);
   const history = [

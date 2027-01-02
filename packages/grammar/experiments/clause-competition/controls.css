@@ -1,0 +1,19 @@
+#competition summary {
+  overflow-wrap: anywhere;
+}
+#competition #audit section details p {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+#competition #peers h2 {
+  font-size: 16px;
+}
+.bar .switch button {
+  font-size: 13px;
+  padding: 8px;
+}
+@media (max-width: 420px) {
+  .bar .switch button {
+    padding: 6px 4px;
+  }
+}
