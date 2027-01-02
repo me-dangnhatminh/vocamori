@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalize } from '../../src/index.ts';
-import { align, prepare, startModel } from './model.ts';
-import { compare, infer, validateInput } from './infer.ts';
+import { align, startModel } from './model.ts';
+import { prepare, validateInput } from '../shared/passage.ts';
+import { compare, infer } from './infer.ts';
 import { regression } from './regression.ts';
 import { detect } from './signals.ts';
 

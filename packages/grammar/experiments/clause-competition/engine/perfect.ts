@@ -2,7 +2,7 @@ import { determiner, isProgressive, type Token } from '../../../src/tokens.ts';
 import { selectPerfect } from '../../clause/engine/perfect.ts';
 import { Cue as ClauseCue, lexicon, modifier, skip } from '../../clause/engine/roles.ts';
 import { Sentence, words } from '../../contextual/engine/context.ts';
-import type { Passage } from '../../pattern/model.ts';
+import type { Passage } from '../../shared/passage.ts';
 import type { Cue, Evidence, Reading } from './types.ts';
 
 class PerfectSentence extends Sentence {

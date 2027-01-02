@@ -1,7 +1,7 @@
 import { compile, data } from '../../../src/data.ts';
 import { concepts, type Span } from '../../../src/index.ts';
 import { Context, determiner, isBe, pronoun, type Token } from '../../../src/tokens.ts';
-import type { Pos, Relation } from '../../pattern/model.ts';
+import type { Pos, Relation } from '../../shared/passage.ts';
 import lex from './lexicon.json';
 import templates from './templates.json';
 

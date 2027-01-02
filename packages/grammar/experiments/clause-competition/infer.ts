@@ -1,7 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { analyzeGrammar, type Note } from '../../src/index.ts';
-import { validateInput } from '../pattern/infer.ts';
-import { prepare, type Input } from '../pattern/model.ts';
+import { validateInput, prepare, type Input } from '../shared/passage.ts';
 import { analyze as contextual } from '../contextual/engine/index.ts';
 import { analyze } from './engine/index.ts';
 import type { Arm, Choice } from './engine/types.ts';

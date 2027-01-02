@@ -13,12 +13,12 @@ import clauseProbes from '../clause/probes.json';
 import probes from './probes.ts';
 import { infer, type TraceRow } from './infer.ts';
 import { focus, methods, variants } from './methods.ts';
-import { prepare } from '../pattern/model.ts';
+import { prepare } from '../shared/passage.ts';
 import { analyze as baseline } from '../clause/engine/index.ts';
 
 const unaffected = (n: Note) => !(focus as readonly string[]).includes(n.conceptId) && n.conceptId !== 'turn-change';
 const turn = (n: Note) => n.conceptId === 'turn-change';
-export function regression(
+function regression(
   pattern = '.tmp/grammar-pattern',
   contextual = '.tmp/grammar-contextual',
   clause = '.tmp/grammar-clause',

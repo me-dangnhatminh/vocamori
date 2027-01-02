@@ -1,3 +1,4 @@
+import { group } from '../shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { protocolDigest, sha } from './integrity.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ import cases from '../../evaluation/cases.json';
 import passages from '../../evaluation/passages.json';
 import previous from '../contextual/engine/probes.json';
 import probes from './probes.json';
-import { check, focus, group, sampleComplete, type Item, type Prediction } from './evaluation/protocol.ts';
+import { check, focus, sampleComplete, type Item, type Prediction } from './evaluation/protocol.ts';
 
 type Source = { id: string; origin: string; rights: string; sampling: string; sha256: string; excerpts: string[] };
 type Text = { id: string; text: string; pair?: string };

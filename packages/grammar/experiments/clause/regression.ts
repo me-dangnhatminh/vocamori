@@ -8,7 +8,7 @@ import cases from '../../evaluation/cases.json';
 import passages from '../../evaluation/passages.json';
 import previousProbes from '../contextual/engine/probes.json';
 import additionalProbes from './probes.json';
-import { methodNames, variants } from './methods.ts';
+import { methodNames, clauseVariants as variants } from '../shared/methods.ts';
 import { infer } from './infer.ts';
 import { analyze } from './engine/index.ts';
 
@@ -21,7 +21,7 @@ function readAnswers(path: string) {
 const location = ({ conceptId, spans }: Note) => ({ conceptId, spans });
 const unrelated = (n: Note) => !['purpose', 'present-perfect'].includes(n.conceptId);
 
-export async function regression(
+async function regression(
   pattern = resolve(import.meta.dirname, '../../../../.tmp/grammar-pattern'),
   contextual = resolve(import.meta.dirname, '../../../../.tmp/grammar-contextual'),
 ) {
@@ -109,7 +109,7 @@ export async function regression(
     return { name, rows: rows.length, totals, transitions };
   });
   return {
-    methods: methodNames(),
+    methods: methodNames(variants),
     kind: 'development',
     labelled: training.length,
     uniqueTexts: new Set(input.map((r) => r.text)).size,

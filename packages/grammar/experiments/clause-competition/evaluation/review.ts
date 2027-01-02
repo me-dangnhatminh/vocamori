@@ -1,3 +1,4 @@
+import { read } from '../../shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { writeFileSync, realpathSync } from 'node:fs';
 import {
@@ -6,7 +7,7 @@ import {
   audit,
   type Review,
 } from '../../clause/evaluation/review.ts';
-import { check, read, blinded, slots } from './protocol.ts';
+import { check, blinded, slots } from './protocol.ts';
 
 // Clause restricts this verdict to simple perfect. Extend only eligibility,
 // keeping the original opaque review keys and all displayed content intact.
@@ -20,7 +21,7 @@ export function reconcile(bank: ReturnType<typeof blinded>, review: Review) {
     review,
   );
 }
-export function form(bank: ReturnType<typeof blinded>) {
+function form(bank: ReturnType<typeof blinded>) {
   return frozenForm(bank).replace(
     "note.conceptId !== 'present-perfect'",
     "!['present-perfect','present-perfect-continuous'].includes(note.conceptId)",

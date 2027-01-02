@@ -2,7 +2,7 @@ import { isWord } from '../../../src/tokens.ts';
 import type { Note } from '../../../src/index.ts';
 import { byTrigger, Sentence } from '../../contextual/engine/context.ts';
 import templates from '../../contextual/engine/templates.json';
-import type { Passage } from '../../pattern/model.ts';
+import type { Passage } from '../../shared/passage.ts';
 import { families } from './candidates.ts';
 import type { Choice, Form } from './types.ts';
 

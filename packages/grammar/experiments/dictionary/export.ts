@@ -1,10 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { dictionaryFiles, dictionaryPin } from '../../../../../scripts/dictionary-mode.ts';
-import { fingerprint } from '../../../../dictionary/src/probe-storage.ts';
-import { decodeBlock, verifySnapshot } from '../../../../dictionary/src/snapshot.ts';
-import { digest, mapping, project } from './lookup.ts';
+import { sha } from '../clause/integrity.ts';
+import { dictionaryFiles, dictionaryPin } from '../../../../scripts/dictionary-mode.ts';
+import { fingerprint } from '../../../dictionary/src/probe-storage.ts';
+import { decodeBlock, verifySnapshot } from '../../../dictionary/src/snapshot.ts';
+import { mapping, project } from './lookup.ts';
 
 function* rows(db: DatabaseSync): Generator<[string, string[]]> {
   for (const row of db.prepare('SELECT first,payload FROM blocks ORDER BY first').iterate()) {
@@ -38,7 +39,7 @@ function build(dir: string, output: string) {
       mapping,
       counts,
       notice: readFileSync(join(dir, 'NOTICE.txt'), 'utf8'),
-      sha256: digest(data),
+      sha256: sha(data),
       bytes: Buffer.byteLength(data),
     };
     mkdirSync(dirname(output), { recursive: true });

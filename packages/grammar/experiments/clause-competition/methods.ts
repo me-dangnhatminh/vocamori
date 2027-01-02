@@ -1,7 +1,9 @@
+import { methods as baseline } from '../shared/methods.ts';
+
 export const methods = {
-  A: 'pattern',
-  R: 'contextual',
-  L: 'clause',
+  A: baseline.A,
+  R: baseline.R,
+  L: baseline.L,
   D: 'clause-competition',
   M: 'clause-morphology',
   DM: 'clause-competition-morphology',

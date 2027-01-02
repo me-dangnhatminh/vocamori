@@ -4,10 +4,10 @@
 
 ## Cách chạy
 
-Từ gốc repo, có thể chạy `clause` bằng Bun. [Hàm prepare](../../pattern/model.ts) bỏ khoảng trắng hai đầu, chuẩn hóa NFC và giới hạn 2.000 đơn vị UTF-16.
+Từ gốc repo, có thể chạy `clause` bằng Bun. [Hàm prepare](../../shared/passage.ts) bỏ khoảng trắng hai đầu, chuẩn hóa NFC và giới hạn 2.000 đơn vị UTF-16.
 
 ```sh
-bun -e 'import {prepare} from "./packages/grammar/experiments/pattern/model.ts";
+bun -e 'import {prepare} from "./packages/grammar/experiments/shared/passage.ts";
 import {analyze} from "./packages/grammar/experiments/clause/engine/index.ts";
 console.log(analyze(prepare({id:"demo",text:"To repair the pump before lunch, we packed our tools."}),undefined,{trace:true}))'
 bun test --timeout 60000 packages/grammar/experiments/clause/engine.test.ts

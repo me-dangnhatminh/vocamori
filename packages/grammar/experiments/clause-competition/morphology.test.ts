@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { snapshot } from './build-morphology.ts';
 import data from './data/morphology.json';
-import { prepare, type Passage } from '../pattern/model.ts';
+import { prepare, type Passage } from '../shared/passage.ts';
 import { analyze } from './engine/index.ts';
 import { evidenceFor } from './engine/morphology.ts';
 import type { Arm } from './engine/types.ts';

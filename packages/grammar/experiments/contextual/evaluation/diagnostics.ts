@@ -1,14 +1,6 @@
+import { location } from '../../shared/evaluation.ts';
 import { score } from '../../../scripts/score.ts';
-import {
-  location,
-  reviewKey,
-  type Arm,
-  type Item,
-  type Label,
-  type Prediction,
-  type Trace,
-  type Traces,
-} from './protocol.ts';
+import { reviewKey, type Arm, type Item, type Label, type Prediction, type Trace, type Traces } from './protocol.ts';
 import type { Decisions } from './review.ts';
 
 const intersects = (a: Label, b: Label) =>
@@ -34,7 +26,7 @@ export function boundaries(missing: Label[], extra: Label[]) {
   return new Set(matched.values());
 }
 
-export type Observation = { answer: Label; prediction: Label; ok: boolean };
+type Observation = { answer: Label; prediction: Label; ok: boolean };
 function locate(expected: Label[], notes: (Label & { ok: boolean })[], traces?: Trace[]) {
   const shared: Observation[] = [];
   const missing: Label[] = [];

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Item } from './evaluation/protocol.ts';
-import { configurations, evaluate, type Prediction } from './dictionary/report.ts';
-import { inspectChanges } from './dictionary/ablation.ts';
-import { createRunner } from './dictionary/infer.ts';
-import { project } from './dictionary/lookup.ts';
-import { prepare } from '../pattern/model.ts';
+import type { Item } from '../clause-competition/evaluation/protocol.ts';
+import { configurations, type Prediction } from './config.ts';
+import { evaluate } from './report.ts';
+import { inspectChanges } from './ablation.ts';
+import { createRunner } from './infer.ts';
+import { project } from './lookup.ts';
+import { prepare } from '../shared/passage.ts';
 
 const note = { conceptId: 'manner', pattern: 'the way', explanation: 'Cách thức', spans: [{ start: 0, end: 7 }] };
 const cases: Item[] = [true, false].map((positive, i) => ({

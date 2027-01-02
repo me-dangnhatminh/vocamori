@@ -16,7 +16,7 @@ export type Item = base.Item & {
   }[];
 };
 export type { Prediction, TraceRow };
-export { group, location, reviewKey, read, domains, sampleComplete } from '../../clause/evaluation/protocol.ts';
+export { reviewKey, domains, sampleComplete } from '../../clause/evaluation/protocol.ts';
 
 // A fixed one-to-one mapping lets the frozen validator and blind form see all
 // six arrays. Never expose these legacy slot names in reports or traces.

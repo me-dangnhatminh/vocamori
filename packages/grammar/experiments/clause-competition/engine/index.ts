@@ -1,6 +1,6 @@
 import type { Span } from '../../../src/index.ts';
 import { analyze as clause, type Trace } from '../../clause/engine/index.ts';
-import type { Passage } from '../../pattern/model.ts';
+import type { Passage } from '../../shared/passage.ts';
 import { collect, families } from './candidates.ts';
 import { evidenceFor, lexicalAnnotation } from './morphology.ts';
 import { render } from './render.ts';

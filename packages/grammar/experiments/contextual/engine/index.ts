@@ -1,7 +1,7 @@
 import type { Note, Span } from '../../../src/index.ts';
 import { Context } from '../../../src/tokens.ts';
 import { detectors } from '../../../src/rules.ts';
-import type { Annotation, Failure, Passage } from '../../pattern/model.ts';
+import type { Annotation, Failure, Passage } from '../../shared/passage.ts';
 import { Candidate, Sentence, byTrigger, type Concept, type Parsed, type Reading, type Trace } from './context.ts';
 import { familiar, habit, passive, perfect } from './auxiliary.ts';
 import { degree, purpose } from './infinitives.ts';

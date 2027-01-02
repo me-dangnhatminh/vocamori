@@ -1,10 +1,12 @@
+import { draws } from '../../shared/bootstrap.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { concepts } from '../../../src/index.ts';
 import { boundaries } from './diagnostics.ts';
-import { intervals, draws, type Sample } from './intervals.ts';
+import { intervals, type Sample } from './intervals.ts';
 import { reviewKey, type Traces } from './protocol.ts';
-import { blinded, check, report, type Item, type Prediction } from './report.ts';
+import { report } from './report.ts';
+import { blinded, check, type Item, type Prediction } from './protocol.ts';
 import { form, reconcile, type Decisions } from './review.ts';
 
 const target = 'present-perfect';

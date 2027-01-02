@@ -1,21 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { cpus } from 'node:os';
-import { readdirSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { grammarBytes, inputs, lengths, repeatToLength, samples, warmup } from '../experiments/shared/benchmark.ts';
 
-const samples = 300;
-const warmup = 40;
-const inputs = {
-  passage:
-    'We set off at dawn to catch the first light over the mountains. As the sun rose, the water slowly turned gold. Have you ever seen it? ',
-  punctuation: '...?!,;: - !? () [ ] ',
-  repeated: 'have have have have have ',
-};
 function benchmark(analyze: (text: string) => unknown) {
   const results = [];
   for (const [kind, seed] of Object.entries(inputs)) {
-    for (const length of [100, 500, 2000]) {
-      const text = seed.repeat(Math.ceil(length / seed.length)).slice(0, length);
+    for (const length of lengths) {
+      const text = repeatToLength(seed, length);
       for (let i = 0; i < warmup; i++) analyze(text);
       const timings: number[] = [];
       for (let i = 0; i < samples; i++) {
@@ -56,13 +47,6 @@ if (engine === 'core' || engine === 'poc') {
   const engines = ['core', 'poc'].map((id) =>
     JSON.parse(execFileSync(process.execPath, [import.meta.filename, id], { encoding: 'utf8' })),
   );
-  const jsonBytes = ['data', 'locales'].reduce((sum, dir) => {
-    const base = resolve(import.meta.dirname, '..', dir);
-    for (const name of readdirSync(base, { recursive: true, encoding: 'utf8' })) {
-      if (name.endsWith('.json')) sum += statSync(resolve(base, name)).size;
-    }
-    return sum;
-  }, 0);
   console.log(
     JSON.stringify(
       {
@@ -73,7 +57,7 @@ if (engine === 'core' || engine === 'poc') {
         cpu: cpus()[0]?.model,
         warmup,
         samples,
-        jsonBytes,
+        jsonBytes: grammarBytes(),
         engines,
       },
       null,

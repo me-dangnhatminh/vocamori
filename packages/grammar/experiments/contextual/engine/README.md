@@ -14,12 +14,12 @@ bun "$contextual/regression.ts" .tmp/grammar-pattern > .tmp/grammar-contextual-r
 bun "$contextual/infer.ts" .tmp/grammar-pattern/inputs.json .tmp/grammar-contextual-traces.json > .tmp/grammar-contextual-predictions.json
 ```
 
-[CLI](../infer.ts) đọc mảng JSON từ đường dẫn đầu tiên hoặc stdin. Mỗi phần tử chỉ có `id` duy nhất và `text`. [Bộ chuẩn bị của nhóm khớp mẫu](../../pattern/model.ts) cắt khoảng trắng hai đầu, chuẩn hóa NFC và giới hạn 2.000 đơn vị UTF-16. Đầu ra theo thứ tự đầu vào gồm ID và bốn mảng [Note](../../../README.md#dữ-liệu-và-vị-trí) trước giới hạn hiển thị. A và C gọi nguyên [hàm so sánh nhóm khớp mẫu](../../pattern/infer.ts), gồm bước đối chiếu nhãn B của C. S nhận phân tích của tiến trình C trực tiếp. Nếu một câu bị lỗi, `fallback.C` ghi lý do C dùng A, `fallback.S` ghi lý do S dùng R. Mỗi trường chỉ xuất hiện khi có lỗi, liệt kê theo thứ tự câu lỗi và ngăn bằng dấu phẩy. Giữ mọi câu trong mẫu số.
+[CLI](../infer.ts) đọc mảng JSON từ đường dẫn đầu tiên hoặc stdin. Mỗi phần tử chỉ có `id` duy nhất và `text`. [Bộ chuẩn bị văn bản dùng chung](../../shared/passage.ts) cắt khoảng trắng hai đầu, chuẩn hóa NFC và giới hạn 2.000 đơn vị UTF-16. Đầu ra theo thứ tự đầu vào gồm ID và bốn mảng [Note](../../../README.md#dữ-liệu-và-vị-trí) trước giới hạn hiển thị. A và C gọi nguyên [hàm so sánh nhóm khớp mẫu](../../pattern/infer.ts), gồm bước đối chiếu nhãn B của C. S nhận phân tích của tiến trình C trực tiếp. Nếu một câu bị lỗi, `fallback.C` ghi lý do C dùng A, `fallback.S` ghi lý do S dùng R. Mỗi trường chỉ xuất hiện khi có lỗi, liệt kê theo thứ tự câu lỗi và ngăn bằng dấu phẩy. Giữ mọi câu trong mẫu số.
 
 R (`contextual`) chạy riêng bằng TypeScript mà không khởi động Python. Hàm [analyze](index.ts) chỉ đọc văn bản, token và tín hiệu được cấp. Đổi ID không ảnh hưởng đến ghi chú.
 
 ```sh
-bun -e 'import {prepare} from "./packages/grammar/experiments/pattern/model.ts";
+bun -e 'import {prepare} from "./packages/grammar/experiments/shared/passage.ts";
 import {analyze} from "./packages/grammar/experiments/contextual/engine/index.ts";
 console.log(analyze(prepare({id:"demo",text:"How far have they travelled?"}),undefined,{trace:true}))'
 ```

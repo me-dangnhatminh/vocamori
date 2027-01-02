@@ -2,7 +2,7 @@ import { concepts, type Note } from '../../src/index.ts';
 import { compile, data } from '../../src/data.ts';
 import { detectors } from '../../src/rules.ts';
 import { Context, isBe, type Match, type Token } from '../../src/tokens.ts';
-import type { Pos, Relation } from './model.ts';
+import type { Pos, Relation } from '../shared/passage.ts';
 
 const { words, byTrigger, perfect } = compile(data, concepts);
 const noun = (tag?: Pos) => tag?.pos === 'NOUN' || tag?.pos === 'PROPN';

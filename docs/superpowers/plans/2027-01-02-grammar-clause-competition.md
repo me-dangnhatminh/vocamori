@@ -4,7 +4,7 @@ title: POC Clause Competition và so sánh bốn phương pháp với cùng dict
 type: feature-plan
 status: draft
 owner: backend
-version: 1.0.4
+version: 1.0.5
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: proposed
@@ -25,7 +25,7 @@ related_docs:
 
 **Tiến độ ngày 02-01-2027.** Đã có [mã và hướng dẫn chạy](../../../packages/grammar/experiments/clause-competition/README.md) và [báo cáo phát triển](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-competition-evaluation.md). Chưa phân xử nhãn cũ hoặc chạy đề xác nhận. Các ngưỡng dưới đây giữ nguyên.
 
-**Cập nhật ngày 02-01-2027.** Đã [so sánh bốn phương pháp với cùng dictionary](#so-sánh-bốn-phương-pháp-với-cùng-dictionary) trên đề đã mở. Xem [kết quả và các ca sai](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-dictionary-evaluation.md) cùng [hướng dẫn tái hiện](../../../packages/grammar/experiments/clause-competition/dictionary/README.md). Chưa chạy bước xác nhận độc lập ở việc 8.
+**Cập nhật ngày 02-01-2027.** Đã [so sánh bốn phương pháp với cùng dictionary](#so-sánh-bốn-phương-pháp-với-cùng-dictionary) trên đề đã mở. Xem [kết quả và các ca sai](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-dictionary-evaluation.md) cùng [hướng dẫn tái hiện](../../../packages/grammar/experiments/dictionary/README.md). Chưa chạy bước xác nhận độc lập ở việc 8.
 
 **Mục tiêu của đợt Clause Competition ban đầu.** Kiểm tra xem việc xét các nghĩa có thể có tại cùng một vị trí có giúp Passage Card giải thích đúng hơn mà vẫn giữ được các ghi chú hữu ích khi gặp từ mới hay không.
 
@@ -97,7 +97,7 @@ Với mỗi việc có mã, viết kiểm thử trước và chạy `bun test --
 
 - [x] Viết `engine.test.ts` kiểm tra L trùng từng trường với [Clause](../../../packages/grammar/experiments/clause/engine/index.ts), đổi thứ tự cách đọc vẫn cho cùng kết quả, hai tín hiệu mâu thuẫn không đủ phân xử thì bỏ qua đúng vị trí. Hai từ kích hoạt giống nhau trong một đoạn phải có khóa riêng.
 - [x] Tạo `engine/types.ts`, `engine/candidates.ts` với `collect(p: Passage): Cue[]` và `engine/resolve.ts` với `resolve(cue: Cue, readings: Reading[]): Choice`. Thu thập từ token gốc trước khi bộ cũ loại ứng viên. Ghi cả cách hiểu cạnh tranh, bằng chứng thuận, nghịch và nguồn. Ưu tiên quan hệ chủ ngữ, trợ động từ, vị ngữ và bổ ngữ. Một hậu tố, một từ khóa hay thứ tự luật không đủ để thắng.
-- [x] Nối `analyze(p: Passage, arm: Arm): Run` trong `engine/index.ts`. Dùng `Passage` từ [model.ts](../../../packages/grammar/experiments/pattern/model.ts). L gọi thẳng đối chứng. Với cấu hình khác, chỉ thay các quyết định thuộc phạm vi đang bật. Trong `engine/render.ts`, dùng `render(p: Passage, choice: Choice): Note | null` với các mẫu tiếng Việt hiện có. Nếu không thể dựng khoảng an toàn, ghi riêng lỗi dựng khoảng. Kiểm thử không thay nghĩa khi đổi vùng tô, không thay vùng tô khi đổi mẫu và giữ nguyên các ghi chú ngoài phạm vi.
+- [x] Nối `analyze(p: Passage, arm: Arm): Run` trong `engine/index.ts`. Dùng `Passage` từ [passage.ts](../../../packages/grammar/experiments/shared/passage.ts). L gọi thẳng đối chứng. Với cấu hình khác, chỉ thay các quyết định thuộc phạm vi đang bật. Trong `engine/render.ts`, dùng `render(p: Passage, choice: Choice): Note | null` với các mẫu tiếng Việt hiện có. Nếu không thể dựng khoảng an toàn, ghi riêng lỗi dựng khoảng. Kiểm thử không thay nghĩa khi đổi vùng tô, không thay vùng tô khi đổi mẫu và giữ nguyên các ghi chú ngoài phạm vi.
 
 ### Việc 3 · Thói quen, quen thuộc và công dụng
 
@@ -128,7 +128,7 @@ Với mỗi việc có mã, viết kiểm thử trước và chạy `bun test --
 
 - [x] Viết `evaluation/report.test.ts` và `inference.test.ts`. Kiểm tra chấm trùng, sai nghĩa dù đúng vùng tô, bỏ sót, mất ghi chú đúng, từ chối toàn bộ, cụm nguồn liên quan, thiếu phiếu, nhãn tranh chấp và đề cũ. Mẫu số rỗng trả `null`. Các ca thiếu bằng chứng phải trả `decision: null`.
 - [x] Tạo `infer.ts`, `evaluation/report.ts`, `evaluation/review.ts`, `regression.ts`. Suy luận chỉ nhận `{id,text}[]`, trả từng hàng `{id,A,R,L,D,M,DM}` với mảng `Note[]` cho từng phương pháp. Ghi dấu vết riêng, không chuyển nhãn, mục tiêu hay nguồn vào bộ nhận diện. Đối chiếu từng trường A, R, L với bản đã khóa. Chạy trên 1.630 mẫu có nhãn, 126 lượt thăm dò cũ và mọi cặp phát triển mới. Không cộng câu thăm dò vào điểm. Kiểm tra riêng khi không có Python và khi tắt ghi dấu vết, dự đoán phải giống từng trường.
-- [x] Tạo `replay.ts` và `benchmark.ts`. Ở gốc repo, thêm nhóm lệnh đề xuất `grammar:competition:{corpus,infer,regression,score,review,replay,bench}` vào `package.json` theo [quy ước đối số Clause](../../../packages/grammar/experiments/clause/README.md). Mở rộng [bài kiểm tra Chromium](../../../packages/grammar/scripts/browser.ts) cho thẻ chuyển phương pháp, lọc trường hợp bất đồng, giữ nguồn, vùng tô, chuột, bàn phím và trạng thái rỗng ở 320 và 1.280 px.
+- [x] Tạo `replay/build.ts` và `benchmark.ts`. Ở gốc repo, thêm nhóm lệnh đề xuất `grammar:competition:{corpus,infer,regression,score,review,replay,bench}` vào `package.json` theo [quy ước đối số Clause](../../../packages/grammar/experiments/clause/README.md). Mở rộng [bài kiểm tra Chromium](../../../packages/grammar/scripts/browser.ts) cho thẻ chuyển phương pháp, lọc trường hợp bất đồng, giữ nguồn, vùng tô, chuột, bàn phím và trạng thái rỗng ở 320 và 1.280 px.
 - [x] Dùng [phép đo Clause](../../../packages/grammar/experiments/clause/benchmark.ts) trên cùng máy, báo p50/p95 khi khởi động và khi đã nóng, CPU, RSS, byte JSON và chi phí dấu vết. Tách kết quả có và không có dữ liệu bổ sung. Chạy lại cả các trang đối chứng.
 
 ### Việc 8 · Xác nhận một lần trên dữ liệu độc lập
@@ -196,7 +196,7 @@ Dùng M và DM để giữ cố định phần hình thái có sẵn khi bật d
 
 ### Việc 10 · Nối một chỉ mục vào bốn phương pháp
 
-- [x] Đặt mã thử trong `packages/grammar/experiments/clause-competition/dictionary/` và `dictionary.test.ts` cạnh `morphology.test.ts`. Cả bốn dùng cùng tệp, SHA-256, cách chuẩn hóa và quy tắc ánh xạ đã khóa trước khi chấm. Dùng chung một hàm tra cứu để xác định tập ứng viên theo token, độc lập với phương pháp và nhãn của đề. Ghi riêng nhóm có trong nguồn, ứng viên đủ điều kiện, tín hiệu từng phương pháp nhận và tín hiệu bị bỏ qua.
+- [x] Đặt mã thử trong `packages/grammar/experiments/dictionary/` cùng hai bộ kiểm thử `dictionary.test.ts` và `report.test.ts`. Cả bốn dùng cùng tệp, SHA-256, cách chuẩn hóa và quy tắc ánh xạ đã khóa trước khi chấm. Dùng chung một hàm tra cứu để xác định tập ứng viên theo token, độc lập với phương pháp và nhãn của đề. Ghi riêng nhóm có trong nguồn, ứng viên đủ điều kiện, tín hiệu từng phương pháp nhận và tín hiệu bị bỏ qua.
 - [x] Chỉ thêm ứng viên `VB`, `JJ`, `NN` khi mục từ và dạng chữ phù hợp với nhãn. Không suy ra thì, phân từ hay số của danh từ chỉ từ nhóm từ điển. Giữ các khả năng đồng thời, loại trùng theo `lemma` và `pos`, giữ thứ tự cũ rồi thêm theo thứ tự cố định. Đếm những lần [`lexicalAnnotation`](../../../packages/grammar/experiments/clause-competition/engine/morphology.ts) phải thu hẹp nhiều khả năng.
 - [x] **Pattern.** Dùng [`createAnalyzer`](../../../packages/grammar/src/index.ts) với bản sao dữ liệu. Hợp nhất ứng viên `VB` hợp lệ theo [định dạng lexicon](../../../packages/grammar/src/data.ts) vào `base` trước khi chạy. Đếm từ không biểu diễn được. Giữ nguyên các nhóm có vai trò cụ thể như `state`, `predicateAdjective` và `existentialNoun`. Biết một từ là tính từ chưa đủ để kết luận nó chỉ trạng thái sau `turn`.
 - [x] **Contextual.** Truyền `lexicalAnnotation` của riêng phần bổ sung qua [`analyze(p, annotations)`](../../../packages/grammar/experiments/contextual/engine/index.ts), dùng `dep: '_'` làm giá trị trống. Không tạo quan hệ cú pháp. Ghi nguồn dictionary trong báo cáo riêng, tránh nhầm với [nhãn spaCy trong dấu vết cũ](../../../packages/grammar/experiments/contextual/engine/context.ts).

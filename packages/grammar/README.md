@@ -2,9 +2,31 @@
 
 Bộ nhận diện này chạy trên máy, tách khỏi luồng dịch và từ điển SQLite. Xem [12 cấu trúc](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/plan.md) và [kết quả đánh giá](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-evaluation.md).
 
+## Tổ chức mã nguồn
+
+- [src/index.ts](src/index.ts) là điểm vào duy nhất của `@vocamori/grammar`. Bộ nhận diện dùng dữ liệu trong [data](data/) và [locales](locales/).
+- [experiments/shared](experiments/shared/) chứa phần chuẩn bị văn bản, tên phương pháp, tiện ích chấm điểm, lấy mẫu bootstrap, đo chi phí và dựng trang replay. Mỗi thí nghiệm giữ bộ suy luận, các phép so sánh và điều kiện chọn phương pháp riêng.
+- [experiments/dictionary](experiments/dictionary/README.md) chạy bốn phương pháp với cùng chỉ mục. Chỉ bước xuất chỉ mục đọc bản phát hành SQLite.
+- [scripts/browser.ts](scripts/browser.ts) chạy kiểm thử giao diện. [Các mô-đun trình duyệt](scripts/browser/) quản lý Chromium và kiểm tra thẻ, trang xem thử cùng các trang replay.
+
+## Đối chiếu kết quả
+
+Mốc trước khi sắp xếp lại mã là `d5fdccab2daa40247c1771b05119f6b3c4a80f8e`. [Danh sách SHA-256 lịch sử](experiments/baseline.sha256) ghi mã của 14 tệp khóa tại mốc đó. Để kiểm tra từ gốc repo mà vẫn giữ nguyên thư mục làm việc, chạy trong Bash.
+
+```sh
+set -eu
+root=$PWD
+old=$(mktemp -d)
+git archive d5fdccab2daa40247c1771b05119f6b3c4a80f8e packages/grammar | tar -x -C "$old"
+(cd "$old" && sha256sum -c "$root/packages/grammar/experiments/baseline.sha256")
+bun -e 'import {protocol} from "./packages/grammar/experiments/clause-competition/confirmation.ts"; console.log(protocol())'
+```
+
+Lệnh cuối kiểm tra đệ quy các tệp khóa hiện tại của Clause Competition. Dùng mã giao thức tương ứng với phiên bản mã nguồn khi kiểm tra bằng chứng. Các tập dữ liệu, dự đoán và điểm số giữ nguyên. Với [lượt chạy từ điển](experiments/dictionary/README.md), chỉ trường `frozen` trong `result.json` đổi theo giao thức. Để kiểm tra đầu ra của bản cũ, dùng `experiments/clause-competition/dictionary/development.sha256` trong bản trích xuất.
+
 ## Phương pháp nhận diện
 
-[Tên phương pháp](experiments/clause/methods.ts) dùng chung cho thẻ so sánh và báo cáo. Mã một hoặc hai chữ là khóa trong dự đoán đã lưu và các phép so sánh theo cặp. Giữ các khóa này để đọc được tệp cũ. Phiếu rà nghĩa ẩn cả tên và mã.
+[Tên phương pháp](experiments/shared/methods.ts) và [các biến thể Clause Competition](experiments/clause-competition/methods.ts) dùng chung cho thẻ so sánh và báo cáo. Mã một hoặc hai chữ là khóa trong dự đoán đã lưu và các phép so sánh theo cặp. Giữ các khóa này để đọc được tệp cũ. Phiếu rà nghĩa ẩn cả tên và mã.
 
 | Tên                             | Mã  | Cách ra quyết định                                                                   | Tín hiệu bổ sung                                                 |
 | ------------------------------- | --- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -32,7 +54,7 @@ Trong hồ sơ lịch sử, v1, v2, v3 lần lượt chỉ đợt đo ban đầu
 
 ## Dùng chung từ điển Anh–Việt
 
-[So sánh bốn phương pháp](experiments/clause-competition/dictionary/README.md) dùng `grammar:dictionary:export`, `grammar:dictionary:run` và `grammar:dictionary:bench` để xuất chỉ mục, chấm điểm và đo chi phí. [Báo cáo phát triển](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-dictionary-evaluation.md) tách kết quả trên câu, đoạn tự nhiên và lượt chỉ bổ sung động từ. Chưa tích hợp vào ứng dụng.
+[So sánh bốn phương pháp](experiments/dictionary/README.md) dùng `grammar:dictionary:export`, `grammar:dictionary:run` và `grammar:dictionary:bench` để xuất chỉ mục, chấm điểm và đo chi phí. [Báo cáo phát triển](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-dictionary-evaluation.md) tách kết quả trên câu, đoạn tự nhiên và lượt chỉ bổ sung động từ. Chưa tích hợp vào ứng dụng.
 
 ## Xem thử
 

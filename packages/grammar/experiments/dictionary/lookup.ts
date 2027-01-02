@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { dictionaryPin } from '../../../../../scripts/dictionary-mode.ts';
-import { normalize, sentences, isWord } from '../../../src/tokens.ts';
-import morphology from '../data/morphology.json' with { type: 'json' };
-import type { Evidence } from '../engine/types.ts';
+import { sha } from '../clause/integrity.ts';
+import { dictionaryPin } from '../../../../scripts/dictionary-mode.ts';
+import { normalize, sentences, isWord } from '../../src/tokens.ts';
+import morphology from '../clause-competition/data/morphology.json' with { type: 'json' };
+import type { Evidence } from '../clause-competition/engine/types.ts';
 
 export const mapping = {
   version: 1,
@@ -18,10 +18,6 @@ const order = Object.keys(mapping.tags) as Group[];
 const irregular = new Map(Object.entries(morphology.data.irregular));
 const patternWord = /^[a-z']+$/;
 const source = 'dictionary-v2.0.0';
-
-export function digest(data: Buffer | string) {
-  return createHash('sha256').update(data).digest('hex');
-}
 
 export function candidates(word: string, groups: readonly Group[]): Evidence[] {
   if (!/^[\p{L}][\p{L}\p{M}]*(?:'[\p{L}][\p{L}\p{M}]*)*$/u.test(word)) return [];
@@ -87,7 +83,7 @@ type Manifest = {
   sha256: string;
   bytes: number;
 };
-export type Index = Lexicon & { manifest: Manifest; sha256: string };
+type Index = Lexicon & { manifest: Manifest; sha256: string };
 
 // Lock the development export, including the attribution and mapping. Changing the
 // release or the projection requires rebuilding and comparing the new artifact.
@@ -95,7 +91,7 @@ const manifestDigest = 'feb843ba416acd1667816fd56ca9383046bcf5f5c77ec95fcae7d536
 
 export function loadIndex(path: string): Index {
   const raw = readFileSync(path + '.manifest.json');
-  if (digest(raw) !== manifestDigest) throw Error('Wrong grammar dictionary index manifest');
+  if (sha(raw) !== manifestDigest) throw Error('Wrong grammar dictionary index manifest');
   const manifest: Manifest = JSON.parse(raw.toString('utf8'));
   const bytes = readFileSync(path);
   if (
@@ -105,7 +101,7 @@ export function loadIndex(path: string): Index {
     JSON.stringify(dictionaryPin.files) !== JSON.stringify(manifest.source.files) ||
     JSON.stringify(manifest.mapping) !== JSON.stringify(mapping) ||
     bytes.length !== manifest.bytes ||
-    digest(bytes) !== manifest.sha256
+    sha(bytes) !== manifest.sha256
   )
     throw Error('Wrong grammar dictionary index');
   const { entries, verbs, unrepresentable } = compile(new Map(JSON.parse(bytes.toString('utf8'))));

@@ -6,7 +6,7 @@ import lexicon from './lexicon.json';
 export { lexicon };
 
 // All positions are sentence-local token indices. No character ranges are used to infer roles.
-export type Roles = {
+type Roles = {
   verb: number | null;
   predicate: number | null;
   subject: number | null;

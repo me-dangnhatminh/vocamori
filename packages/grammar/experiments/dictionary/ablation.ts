@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
-import { prepare, type Input } from '../../pattern/model.ts';
+import { prepare, type Input } from '../shared/passage.ts';
 import { createRunner } from './infer.ts';
 import type { Lexicon } from './lookup.ts';
-import { methods, type Prediction } from './report.ts';
+import { methods, type Prediction } from './config.ts';
 
 // Exploratory diagnostic AFTER scoring. Remove one (word, group) at every
 // occurrence in this input. No answer, trace or diagnostic can affect the score.

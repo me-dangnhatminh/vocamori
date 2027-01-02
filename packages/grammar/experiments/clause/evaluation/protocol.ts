@@ -1,13 +1,14 @@
+import { clauseVariants as variants } from '../../shared/methods.ts';
+import { group } from '../../shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { concepts, type Span } from '../../../src/index.ts';
 import * as base from '../../contextual/evaluation/protocol.ts';
-import { variants, type Variant } from '../methods.ts';
 import type { Prediction } from '../infer.ts';
 
-export { domains, group, location, read, reviewKey } from '../../contextual/evaluation/protocol.ts';
+export { domains, reviewKey } from '../../contextual/evaluation/protocol.ts';
 export type { Prediction };
 export const arms = variants;
-export type Arm = Variant;
+export type Arm = (typeof arms)[number];
 export type Item = Omit<base.Item, 'expected'> & {
   expected: (base.Label & { trigger?: Span; sense?: string })[];
   source?: string;
@@ -77,7 +78,7 @@ export function sampleComplete(rows: Item[]) {
       return size('flip') === 20 && size('positive') === 10 && size('negative') === 10;
     }) &&
     base.domains.every((domain) => {
-      const sources = base.group(
+      const sources = group(
         rows.filter((r) => r.domain === domain),
         (r) => r.source ?? r.cluster,
       );

@@ -34,7 +34,7 @@ bun run grammar:clause:bench > "$out/cost.json"
 
 Dừng khi có lỗi. [Bộ chạy](infer.ts) chỉ nhận mảng gồm `id` và `text`. Ba phương pháp dùng cú pháp chia sẻ kết quả phân tích. Khi lỗi, C dùng A, S dùng R và Y dùng L tại câu bị ảnh hưởng. Kiểm tra `fallback` trước khi đọc điểm. Không đưa dấu vết hay văn bản vào ứng dụng. Tệp HTML tự chứa văn bản và dự đoán, chỉ dùng cục bộ.
 
-- Mở `replay.html` để đổi giữa [sáu phương pháp](methods.ts), lọc văn bản khác nhau, xem câu cùng cặp và căn cứ chọn hoặc bỏ qua. Mặc định so `clause` với `contextual`. Bỏ đối số dấu vết cuối nếu chỉ cần đối chiếu kết quả. Người rà nghĩa chỉ mở phiếu riêng theo [hướng dẫn chấm](evaluation/README.md).
+- Mở `replay.html` để đổi giữa [sáu phương pháp](../shared/methods.ts), lọc văn bản khác nhau, xem câu cùng cặp và căn cứ chọn hoặc bỏ qua. Mặc định so `clause` với `contextual`. Bỏ đối số dấu vết cuối nếu chỉ cần đối chiếu kết quả. Người rà nghĩa chỉ mở phiếu riêng theo [hướng dẫn chấm](evaluation/README.md).
 - [Hồi quy](regression.ts) tách các bước chọn nghĩa, dựng khoảng và giải thích. `transitions` lưu các vị trí khớp thêm và mất ở từng bước. 126 lượt thăm dò chỉ kiểm tra tính nhất quán. [Phép đo Linux](benchmark.ts) lưu p50, p95, CPU, RSS, kích thước dữ liệu và ảnh hưởng của dấu vết. Thời gian thay đổi theo máy nên được ghi [riêng](cost.json).
 - Chạy `bun run --filter '@vocamori/grammar' test` có và không có `GRAMMAR_PYTHON`. Để quay lại phương pháp cũ, dùng các [lệnh đối chứng](../../README.md#phương-pháp-nhận-diện).
 

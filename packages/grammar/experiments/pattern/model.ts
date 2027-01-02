@@ -1,20 +1,8 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { normalize, sentences, type Token } from '../../src/tokens.ts';
-
-export type Pos = { tag: string; pos: string };
-export type Relation = { head: number; dep: string };
-export type Failure = 'alignment' | 'missing' | 'model' | 'timeout' | 'pos-mismatch';
-export type Annotation = { tags: Pos[]; relations?: Relation[] } | { error: Failure };
-export type Input = { id: string; text: string };
-export type Passage = Input & { tokens: Token[][] };
-
-export function prepare({ id, text }: Input): Passage {
-  text = normalize(text);
-  if (text.length > 2000) throw new RangeError('Grammar input exceeds 2,000 UTF-16 code units');
-  return { id, text, tokens: [...sentences(text)] };
-}
+import type { Token } from '../../src/tokens.ts';
+import type { Pos, Relation, Annotation, Failure, Passage } from '../shared/passage.ts';
 
 export function align(text: string, tokens: Token[], raw: unknown, parse: boolean): Annotation {
   if (!Array.isArray(raw)) return { error: 'missing' };

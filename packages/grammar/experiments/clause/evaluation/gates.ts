@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { protocolDigest } from '../integrity.ts';
-import { methods } from '../methods.ts';
+import { methods } from '../../shared/methods.ts';
 import { focus, type Item, type Prediction } from './protocol.ts';
 import type { Sets } from './report.ts';
 

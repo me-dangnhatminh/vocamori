@@ -4,16 +4,17 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { loadIndex, project } from './dictionary/lookup.ts';
+import { loadIndex, project } from './lookup.ts';
 import { data } from '../../src/data.ts';
 import { analyzeGrammar } from '../../src/index.ts';
-import { prepare } from '../pattern/model.ts';
+import { prepare } from '../shared/passage.ts';
 import { analyze as contextual } from '../contextual/engine/index.ts';
-import { analyze } from './engine/index.ts';
-import { families } from './engine/candidates.ts';
-import { evidenceFor } from './engine/morphology.ts';
-import { createRunner, type Method } from './dictionary/infer.ts';
-import probes from './morphology.probes.json';
+import { analyze } from '../clause-competition/engine/index.ts';
+import { families } from '../clause-competition/engine/candidates.ts';
+import { evidenceFor } from '../clause-competition/engine/morphology.ts';
+import { methods } from './config.ts';
+import { createRunner } from './infer.ts';
+import probes from '../clause-competition/morphology.probes.json';
 
 test('projection merges spelling collisions, deduplicates groups and accounts for every row', () => {
   const { entries, counts } = project([
@@ -69,8 +70,7 @@ if (snapshot)
       const out = join(dir, 'index.json');
       const copy = join(dir, 'snapshot');
       cpSync(snapshot, copy, { recursive: true });
-      const build = () =>
-        spawnSync('node', [join(import.meta.dirname, 'dictionary/export.ts'), copy, out], { encoding: 'utf8' });
+      const build = () => spawnSync('node', [join(import.meta.dirname, 'export.ts'), copy, out], { encoding: 'utf8' });
       const first = build();
       assert.equal(first.status, 0, first.stderr);
       const index = loadIndex(out);
@@ -109,7 +109,6 @@ const dictionary = project([
   ['ice cream', ['n']],
   ['h2o', ['n']],
 ]);
-const methods: Method[] = ['A', 'R', 'M', 'DM'];
 
 test('retain irregular evidence, collapse duplicate lemmas and report alternative tags in order', () => {
   const p = passage('Work wrote read quibble quibbled ice cream H2O.');

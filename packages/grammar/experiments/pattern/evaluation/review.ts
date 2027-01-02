@@ -1,7 +1,8 @@
+import { read } from '../../shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { blinded, check, read, validateDecisions, type Decisions } from './report.ts';
+import { blinded, check, validateDecisions, type Decisions } from './report.ts';
 
 export function reconcile(keys: string[], first: Decisions, second: Decisions, tieBreak: Decisions = {}) {
   const merged: Decisions = {};

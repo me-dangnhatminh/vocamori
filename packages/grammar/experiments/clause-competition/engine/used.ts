@@ -1,7 +1,7 @@
 import { determiner, isBe, pronoun } from '../../../src/tokens.ts';
 import { modifier, objectAfter } from '../../clause/engine/roles.ts';
 import { Sentence, words } from '../../contextual/engine/context.ts';
-import type { Passage } from '../../pattern/model.ts';
+import type { Passage } from '../../shared/passage.ts';
 import type { Cue, Evidence, Reading } from './types.ts';
 
 function auxiliary(c: Sentence, i: number, left: number) {

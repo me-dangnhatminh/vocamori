@@ -1,15 +1,14 @@
-import { data } from '../../../src/data.ts';
-import { analyzeGrammar, createAnalyzer, type Note } from '../../../src/index.ts';
-import type { Token } from '../../../src/tokens.ts';
-import { analyze as contextual } from '../../contextual/engine/index.ts';
-import { prepare, type Passage, type Pos } from '../../pattern/model.ts';
-import { analyze } from '../engine/index.ts';
-import { evidenceFor, lexicalAnnotation } from '../engine/morphology.ts';
-import type { Choice, Evidence } from '../engine/types.ts';
+import { data } from '../../src/data.ts';
+import { analyzeGrammar, createAnalyzer, type Note } from '../../src/index.ts';
+import type { Token } from '../../src/tokens.ts';
+import { analyze as contextual } from '../contextual/engine/index.ts';
+import { prepare, type Passage, type Pos } from '../shared/passage.ts';
+import { analyze } from '../clause-competition/engine/index.ts';
+import { evidenceFor, lexicalAnnotation } from '../clause-competition/engine/morphology.ts';
+import type { Choice, Evidence } from '../clause-competition/engine/types.ts';
+import type { Method, Mode } from './config.ts';
 import { candidates, type Lexicon } from './lookup.ts';
 
-export type Method = 'A' | 'R' | 'M' | 'DM';
-export type Mode = 'base' | 'full' | 'verbs';
 export type TokenTrace = Token & {
   sentence: number;
   i: number;

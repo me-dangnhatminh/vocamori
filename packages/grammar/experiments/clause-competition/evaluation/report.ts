@@ -1,21 +1,11 @@
-import assert from 'node:assert/strict';
+import { draws, seed } from '../../shared/bootstrap.ts';
+import { evaluateSets, runClauseReport, group, location } from '../../shared/evaluation.ts';
 import { concepts, type Span } from '../../../src/index.ts';
 import { boundaries } from '../../contextual/evaluation/diagnostics.ts';
 import { families } from '../engine/candidates.ts';
 import { methods } from '../methods.ts';
-import { all, contrasts, draws, measure, pairs, seed, type Runs } from './statistics.ts';
-import {
-  blinded,
-  check,
-  domains,
-  group,
-  location,
-  read,
-  sampleComplete,
-  type Item,
-  type Prediction,
-  type TraceRow,
-} from './protocol.ts';
+import { all, contrasts, measure, pairs, type Runs } from './statistics.ts';
+import { blinded, check, domains, sampleComplete, type Item, type Prediction, type TraceRow } from './protocol.ts';
 import { reconcile, type Review, type Final } from './review.ts';
 import { gates } from './gates.ts';
 import { confirmed, type Evidence } from '../confirmation.ts';
@@ -162,20 +152,9 @@ function summarize(rows: Item[], predictions: Prediction[], review?: Final, trac
 }
 export type Sets = Record<string, ReturnType<typeof summarize>>;
 function evaluate(rows: Item[], predictions: Prediction[], review?: Final, traces?: TraceRow[]) {
-  const sets: Sets = {};
-  for (const name of ['cases', 'passages', ...domains]) {
-    const indices = rows.flatMap((r, i) =>
-      (name === 'cases' ? !r.domain : name === 'passages' ? !!r.domain : r.domain === name) ? [i] : [],
-    );
-    if (indices.length)
-      sets[name] = summarize(
-        indices.map((i) => rows[i]),
-        indices.map((i) => predictions[i]),
-        review,
-        traces && indices.map((i) => traces[i]),
-      );
-  }
-  return sets;
+  return evaluateSets(rows, predictions, traces, domains, (items, outputs, details) =>
+    summarize(items, outputs, review, details),
+  );
 }
 export function report(
   rows: Item[],
@@ -206,18 +185,4 @@ export function report(
     decision: verified ? gates(sets) : null,
   };
 }
-if (import.meta.main) {
-  const [answers, predictions, decisions, traces, evidence] = process.argv.slice(2);
-  assert(
-    answers && predictions && process.argv.length <= 7,
-    'Expected answers predictions [decisions|-] [traces|-] [evidence]',
-  );
-  const optional = (path?: string) => (path && path !== '-' ? read(path) : undefined);
-  console.log(
-    JSON.stringify(
-      report(read(answers), read(predictions), optional(decisions), optional(traces), optional(evidence)),
-      null,
-      2,
-    ),
-  );
-}
+if (import.meta.main) runClauseReport(report);

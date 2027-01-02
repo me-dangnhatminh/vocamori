@@ -1,7 +1,8 @@
+import { read } from '../../shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { blinded, check, read } from './protocol.ts';
+import { blinded, check } from './protocol.ts';
 
 export type Decisions = Record<string, { verdict: 'ok' | 'wrong' | 'reversed'; reason: string }>;
 export type Review = { first: Decisions; second: Decisions; tieBreak?: Decisions };

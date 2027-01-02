@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyze as contextual } from '../contextual/engine/index.ts';
-import { prepare, startModel, type Annotation } from '../pattern/model.ts';
+import { startModel } from '../pattern/model.ts';
+import { prepare, type Annotation } from '../shared/passage.ts';
 import { analyze, type Stage } from './engine/index.ts';
 
 const passage = (text: string) => prepare({ id: 'local', text });

@@ -4,7 +4,7 @@ import rules from '../../data/en/rules.json';
 import { normalize, sentences, type Span } from '../../src/tokens.ts';
 import type { Item } from '../clause/evaluation/protocol.ts';
 
-export type Issue = {
+type Issue = {
   id: string;
   span: Span;
   reason:

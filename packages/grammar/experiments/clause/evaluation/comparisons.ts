@@ -1,17 +1,7 @@
 import { analyze, change, transitions, boundaries } from '../../contextual/evaluation/diagnostics.ts';
 import { intervals, comparisons } from '../../contextual/evaluation/intervals.ts';
-import { concepts } from '../../../src/index.ts';
-import {
-  group,
-  location,
-  project,
-  reviewKey,
-  type Arm,
-  type Item,
-  type Prediction,
-  type Trace,
-  type Traces,
-} from './protocol.ts';
+import { pairs, location } from '../../shared/evaluation.ts';
+import { project, reviewKey, type Arm, type Item, type Prediction, type Trace, type Traces } from './protocol.ts';
 import type { Final } from './review.ts';
 
 export function allArms<T>(fn: (arm: Arm) => T) {
@@ -20,29 +10,6 @@ export function allArms<T>(fn: (arm: Arm) => T) {
 
 type Detail = ReturnType<typeof analyze>['details'][number];
 type Runs = Record<Arm, Detail[]>;
-
-function pairs(rows: Item[], details: Detail[]) {
-  const outcomes = [
-    ...group(
-      rows.map((row, i) => ({ ...row, ok: !details[i].fp && !details[i].fn })),
-      (r) => r.pair!,
-    ).values(),
-  ].map((pair) => ({
-    pair: pair[0].pair,
-    target: pair[0].target,
-    relation: pair[0].relation,
-    ok: pair.every((r) => r.ok),
-  }));
-  const counts = (subset: typeof outcomes) => ({ passed: subset.filter((x) => x.ok).length, total: subset.length });
-  return {
-    ...counts(outcomes),
-    byRelation: Object.fromEntries(
-      ['positive', 'negative', 'flip'].map((k) => [k, counts(outcomes.filter((x) => x.relation === k))]),
-    ),
-    byTarget: Object.fromEntries(concepts.map((k) => [k, counts(outcomes.filter((x) => x.target === k))])),
-    failed: outcomes.filter((x) => !x.ok).map((x) => x.pair),
-  };
-}
 
 // Attribute only missing labels with a matching trigger. Do not count a
 // correctly rejected alternative as an error or a failed span as abstention.

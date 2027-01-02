@@ -1,11 +1,11 @@
+import { group } from '../../shared/evaluation.ts';
 import { analyze, change, transitions } from '../../contextual/evaluation/diagnostics.ts';
-import { draws, seed } from '../../contextual/evaluation/intervals.ts';
+import { bootstrap, interval, contrastMetrics } from '../../shared/bootstrap.ts';
 import { variants, focus, type Method } from '../methods.ts';
-import { group, reviewKey, type Item, type Prediction } from './protocol.ts';
+import { reviewKey, type Item, type Prediction } from './protocol.ts';
 import type { Final } from './review.ts';
 
-export { draws, seed };
-export const comparisons = [
+const comparisons = [
   ['L', 'R'],
   ['D', 'L'],
   ['M', 'L'],
@@ -39,42 +39,6 @@ export function measure(rows: Item[], predictions: Prediction[], review?: Final)
 }
 const rate = (a: number, b: number) => (b ? a / b : null);
 const diff = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
-function interval(values: number[]) {
-  values.sort((x, y) => x - y);
-  return {
-    valid: values.length,
-    low: values[Math.floor(values.length * 0.025)] ?? null,
-    high: values[Math.ceil(values.length * 0.975) - 1] ?? null,
-  };
-}
-function bootstrap<T extends { cluster: string; stratum: string; counts: number[] }>(
-  items: T[],
-  metrics: (sum: number[]) => number[],
-) {
-  const width = items[0].counts.length;
-  const add = (a: number[], b: number[]) => {
-    for (let i = 0; i < width; i++) a[i] += b[i];
-    return a;
-  };
-  const zero = () => Array<number>(width).fill(0);
-  const strata = [...group(items, (r) => r.stratum).values()].map((rs) =>
-    [...group(rs, (r) => r.cluster).values()].map((cluster) => cluster.reduce((sum, r) => add(sum, r.counts), zero())),
-  );
-  const values = metrics(zero()).map(() => [] as number[]);
-  let state = seed;
-  for (let j = 0; j < draws; j++) {
-    const sum = zero();
-    for (const s of strata)
-      for (let i = 0; i < s.length; i++) {
-        state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-        add(sum, s[Math.floor((state / 2 ** 32) * s.length)]);
-      }
-    metrics(sum).forEach((v, i) => {
-      if (Number.isFinite(v)) values[i].push(v);
-    });
-  }
-  return { clusters: strata.flat().length, strata: strata.length, ci: values.map(interval) };
-}
 export function contrasts(rows: Item[], runs: Runs, reviewed: boolean) {
   const pairs = comparisons.map(([a, b]) => ({ a, b, changes: runs[a].map((x, i) => change(x, runs[b][i])) }));
   const items = rows.map((r, i) => ({
@@ -88,19 +52,7 @@ export function contrasts(rows: Item[], runs: Runs, reviewed: boolean) {
       ...pairs.flatMap(({ changes }) => [changes[i].shared.net, changes[i].shared.n]),
     ],
   }));
-  const indices = pairs.map(({ a, b }) => [variants.indexOf(a) * 3, variants.indexOf(b) * 3]);
-  function metrics(s: number[]) {
-    const ds: number[] = [];
-    for (const [j, [a, b]] of indices.entries()) {
-      const k = variants.length * 3 + j * 2;
-      ds.push(
-        s[a] / (s[a] + s[a + 1]) - s[b] / (s[b] + s[b + 1]),
-        s[a] / (s[a] + s[a + 2]) - s[b] / (s[b] + s[b + 2]),
-        reviewed ? s[k] / s[k + 1] : NaN,
-      );
-    }
-    return ds;
-  }
+  const metrics = contrastMetrics(variants, comparisons, reviewed);
   const total = metrics(items.reduce((acc, r) => r.counts.map((v, i) => v + (acc[i] ?? 0)), [] as number[]));
   const { ci, clusters, strata } = bootstrap(items, metrics);
   const value = (i: number) => (Number.isFinite(total[i]) ? total[i] : null);

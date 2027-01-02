@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { concepts } from '../../src/index.ts';
-import { prepare } from '../pattern/model.ts';
+import { prepare } from '../shared/passage.ts';
 import { analyze, type Stage } from './engine/index.ts';
 import { infer, type TraceRow } from './infer.ts';
 

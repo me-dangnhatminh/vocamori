@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Note } from '../../src/index.ts';
-import { compare, validateInput } from '../pattern/infer.ts';
-import { prepare, startModel, type Annotation, type Input, type Passage } from '../pattern/model.ts';
+import { compare } from '../pattern/infer.ts';
+import { startModel } from '../pattern/model.ts';
+import { prepare, validateInput, type Annotation, type Input, type Passage } from '../shared/passage.ts';
 import { analyze, type Trace } from './engine/index.ts';
 
 export type Prediction = {

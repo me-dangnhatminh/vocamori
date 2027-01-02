@@ -1,5 +1,5 @@
 import type { Note } from '../../../src/index.ts';
-import type { Annotation, Passage } from '../../pattern/model.ts';
+import type { Annotation, Passage } from '../../shared/passage.ts';
 import { analyze as contextual, type Stage } from '../../contextual/engine/index.ts';
 import { perfect } from '../../contextual/engine/auxiliary.ts';
 import { byTrigger, Candidate, Sentence, type Parsed } from '../../contextual/engine/context.ts';

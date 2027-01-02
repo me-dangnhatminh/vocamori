@@ -1,6 +1,6 @@
-import assert from 'node:assert/strict';
-import { draws, seed } from '../../contextual/evaluation/intervals.ts';
-import { methodNames } from '../methods.ts';
+import { evaluateSets, runClauseReport, group } from '../../shared/evaluation.ts';
+import { draws, seed } from '../../shared/bootstrap.ts';
+import { methodNames } from '../../shared/methods.ts';
 import { allArms, contrasts, filterConcept, measure } from './comparisons.ts';
 import { confirmed, gates, type Evidence } from './gates.ts';
 import {
@@ -9,8 +9,6 @@ import {
   check,
   domains,
   focus,
-  group,
-  read,
   sampleComplete,
   type Item,
   type Prediction,
@@ -55,20 +53,9 @@ function summarize(rows: Item[], predictions: Prediction[], review?: Final, trac
 export type Sets = Record<string, ReturnType<typeof summarize>>;
 
 function evaluate(rows: Item[], predictions: Prediction[], review?: Final, traces?: Traces[]) {
-  const sets: Sets = {};
-  for (const name of ['cases', 'passages', ...domains]) {
-    const indices = rows.flatMap(({ domain }, i) =>
-      (name === 'cases' ? !domain : name === 'passages' ? !!domain : domain === name) ? [i] : [],
-    );
-    if (indices.length)
-      sets[name] = summarize(
-        indices.map((i) => rows[i]),
-        indices.map((i) => predictions[i]),
-        review,
-        traces && indices.map((i) => traces[i]),
-      );
-  }
-  return sets;
+  return evaluateSets(rows, predictions, traces, domains, (items, outputs, details) =>
+    summarize(items, outputs, review, details),
+  );
 }
 
 export function report(rows: Item[], predictions: Prediction[], review?: Review, traces?: Traces[], proof?: Evidence) {
@@ -96,18 +83,4 @@ export function report(rows: Item[], predictions: Prediction[], review?: Review,
   };
 }
 
-if (import.meta.main) {
-  const [answers, predictions, decisions, traces, evidence] = process.argv.slice(2);
-  assert(
-    answers && predictions && process.argv.length <= 7,
-    'Expected answers predictions [decisions|-] [traces|-] [evidence]',
-  );
-  const optional = (path?: string) => (path && path !== '-' ? read(path) : undefined);
-  console.log(
-    JSON.stringify(
-      report(read(answers), read(predictions), optional(decisions), optional(traces), optional(evidence)),
-      null,
-      2,
-    ),
-  );
-}
+if (import.meta.main) runClauseReport(report);

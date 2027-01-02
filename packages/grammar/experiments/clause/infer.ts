@@ -5,7 +5,7 @@ import {
   type Prediction as Controls,
   type TraceRow as ControlTrace,
 } from '../contextual/infer.ts';
-import type { Annotation, Input, Passage } from '../pattern/model.ts';
+import type { Annotation, Input, Passage } from '../shared/passage.ts';
 import { analyze, type Trace } from './engine/index.ts';
 
 export type Prediction = Controls & {

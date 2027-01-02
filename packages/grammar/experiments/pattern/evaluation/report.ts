@@ -1,17 +1,17 @@
-import { methodNames } from '../../methods.ts';
+import { methodNames, patternVariants as variants } from '../../shared/methods.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { read, location as idOf, evaluateSets, type Count } from '../../shared/evaluation.ts';
+import { bootstrap, draws, seed, pairedRates } from '../../shared/bootstrap.ts';
 import { score, validate } from '../../../scripts/score.ts';
 import type { Prediction } from '../infer.ts';
 import { normalize, type Note } from '../../../src/index.ts';
 
-export const arms = ['A', 'B', 'C'] as const;
+export const arms = variants;
 type Arm = (typeof arms)[number];
 export type Item = Parameters<typeof score>[0][number] & { cluster: string };
-type Count = { tp: number; fp: number; fn: number };
 export type Decisions = Record<string, { verdict: 'ok' | 'wrong' | 'reversed'; reason?: string }>;
-export const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+
 export function check(rows: Item[], predictions: Prediction[]) {
   validate(rows);
   assert.equal(rows.length, predictions.length);
@@ -79,8 +79,6 @@ function analyze(rows: Item[], predictions: Prediction[], arm: Arm, reviews?: De
   return { summary: { ...total, empty, reversed: reviews ? reversed : null, byConcept }, details };
 }
 type Detail = ReturnType<typeof analyze>['details'][number];
-const idOf = (n: Pick<Note, 'conceptId' | 'spans'>) =>
-  JSON.stringify([n.conceptId, n.spans.map((s) => [s.start, s.end])]);
 function changes(left: Detail[], right: Detail[]) {
   const diff = (a: Detail['correct'], b: Detail['correct']) => {
     const rest = b.map(idOf);
@@ -114,57 +112,24 @@ function changes(left: Detail[], right: Detail[]) {
     rows,
   };
 }
-export const seed = 20270102;
-const draws = 10000;
 const pairs = [
   [0, 1],
   [1, 2],
   [0, 2],
 ] as const;
 // Resample entire source documents or challenge families, with one common draw per arm.
-export function intervals(data: Record<Arm, (Count & { cluster: string })[]>) {
-  let state = seed;
-  const clusters = new Map<string, Count[]>();
-  for (const [i, { cluster }] of data.A.entries()) {
-    const group = clusters.get(cluster) ?? arms.map(() => ({ tp: 0, fp: 0, fn: 0 }));
-    clusters.set(cluster, group);
-    arms.forEach((arm, j) => {
+function intervals(data: Record<Arm, (Count & { cluster: string })[]>) {
+  const samples = data.A.map(({ cluster }, i) => ({
+    cluster,
+    stratum: 'all',
+    counts: arms.flatMap((arm) => {
       const row = data[arm][i];
       assert.equal(cluster, row.cluster);
-      group[j].tp += row.tp;
-      group[j].fp += row.fp;
-      group[j].fn += row.fn;
-    });
-  }
-  const population = [...clusters.values()];
-  const values = pairs.map(() => ({ precision: [] as number[], recall: [] as number[] }));
-  for (let d = 0; d < draws; d++) {
-    const counts = arms.map(() => ({ tp: 0, fp: 0, fn: 0 }));
-    for (let j = 0; j < population.length; j++) {
-      state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-      const group = population[Math.floor((state / 2 ** 32) * population.length)];
-      for (let k = 0; k < 3; k++) {
-        counts[k].tp += group[k].tp;
-        counts[k].fp += group[k].fp;
-        counts[k].fn += group[k].fn;
-      }
-    }
-    const precision = counts.map((x) => x.tp / (x.tp + x.fp));
-    const recall = counts.map((x) => x.tp / (x.tp + x.fn));
-    for (const [index, [x, y]] of pairs.entries()) {
-      if (Number.isFinite(precision[y] - precision[x])) values[index].precision.push(precision[y] - precision[x]);
-      if (Number.isFinite(recall[y] - recall[x])) values[index].recall.push(recall[y] - recall[x]);
-    }
-  }
-  function ci(v: number[]) {
-    v.sort((a, b) => a - b);
-    return {
-      valid: v.length,
-      low: v[Math.floor(v.length * 0.025)] ?? null,
-      high: v[Math.ceil(v.length * 0.975) - 1] ?? null,
-    };
-  }
-  return values.map((v) => ({ clusters: population.length, precision: ci(v.precision), recall: ci(v.recall) }));
+      return [row.tp, row.fp, row.fn];
+    }),
+  }));
+  const { clusters, ci } = bootstrap(samples, (sum) => pairs.flatMap(([x, y]) => pairedRates(sum, y, x)));
+  return pairs.map((_, i) => ({ clusters, precision: ci[2 * i], recall: ci[2 * i + 1] }));
 }
 function summarize(rows: Item[], predictions: Prediction[], reviews?: Decisions) {
   const runs = arms.map((arm) => analyze(rows, predictions, arm, reviews));
@@ -197,19 +162,10 @@ export function report(rows: Item[], predictions: Prediction[], reviews?: Decisi
       blind.map((r) => r.key),
       reviews,
     );
-  const domains = ['cases', 'passages', ...new Set(rows.flatMap((r) => (r.domain ? [r.domain] : [])))];
-  const sets: Record<string, ReturnType<typeof summarize>> = {};
-  for (const name of domains) {
-    const indices = rows.flatMap((r, i) =>
-      (name === 'cases' ? !r.domain : name === 'passages' ? !!r.domain : r.domain === name) ? [i] : [],
-    );
-    if (indices.length)
-      sets[name] = summarize(
-        indices.map((i) => rows[i]),
-        indices.map((i) => predictions[i]),
-        reviews,
-      );
-  }
+  const domains = [...new Set(rows.flatMap((r) => (r.domain ? [r.domain] : [])))];
+  const sets = evaluateSets(rows, predictions, undefined, domains, (items, outputs) =>
+    summarize(items, outputs, reviews),
+  );
   return { methods: methodNames(arms), seed, draws, reviewed: !!reviews, reviewCount: blind.length, sets };
 }
 if (import.meta.main) {

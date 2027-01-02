@@ -1,7 +1,8 @@
+import { location, read } from '../../shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { writeFileSync, realpathSync } from 'node:fs';
 import * as base from '../../contextual/evaluation/review.ts';
-import { arms, blinded, check, location, read, type Item, type Prediction } from './protocol.ts';
+import { arms, blinded, check, type Item, type Prediction } from './protocol.ts';
 
 export type Decisions = Record<
   string,

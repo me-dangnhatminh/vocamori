@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { prepare, type Input } from '../../pattern/model.ts';
-import { contextualManifest, verifiedJson } from '../history.ts';
-import { configs, type Prediction } from './report.ts';
+import { sha } from '../clause/integrity.ts';
+import { prepare, type Input } from '../shared/passage.ts';
+import { contextualManifest, verifiedJson } from '../clause-competition/history.ts';
+import { configs, type Prediction } from './config.ts';
 import { createRunner } from './infer.ts';
-import { loadIndex, digest } from './lookup.ts';
+import { loadIndex } from './lookup.ts';
 
 function measure(key: string, file: string) {
   const config = configs.find((c) => c.key === key);
@@ -35,7 +36,7 @@ function measure(key: string, file: string) {
     key,
     inputs: inputs.length,
     index: index?.sha256 ?? null,
-    output: digest(JSON.stringify(notes)),
+    output: sha(JSON.stringify(notes)),
     loadMs: loaded - start,
     setupMs: ready - loaded,
     p50Ms: times[Math.ceil(times.length * 0.5) - 1],
@@ -49,7 +50,7 @@ function benchmark(dir: string) {
   assert.equal(process.platform, 'linux', 'RSS units in this benchmark are for Linux');
   const file = join(dir, 'index.json');
   const bytes = readFileSync(file);
-  const index = digest(bytes);
+  const index = sha(bytes);
   const rows: Prediction[] = JSON.parse(readFileSync(join(dir, 'predictions.json'), 'utf8'));
   const source = verifiedJson<Input[]>('.tmp/grammar-contextual', contextualManifest, 'inputs.json');
   assert.deepEqual(
@@ -69,7 +70,7 @@ function benchmark(dir: string) {
       assert.equal(result.index, mode === 'base' ? null : index);
       assert.equal(
         result.output,
-        digest(JSON.stringify(rows.map((row) => row.notes[key]))),
+        sha(JSON.stringify(rows.map((row) => row.notes[key]))),
         'Worker predictions differ for ' + key,
       );
       samples.push(result);

@@ -4,7 +4,7 @@ title: Bốn phương pháp nhận diện ngữ pháp với dictionary VocaMori
 type: report
 status: draft
 owner: backend
-version: 1.0.0
+version: 1.0.1
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -21,7 +21,9 @@ related_docs:
 
 **Chưa chọn phương pháp để đưa vào Passage Card.** Trên 180 đoạn đã mở, Clause Competition thêm từ điển (DM+) khớp đúng 92/115 vị trí và báo nhầm 3 lần. DM gốc khớp 90, Clause với bộ hình thái cũ (M) khớp 94, đều báo nhầm 3 lần. Một trong hai vị trí DM+ lấy lại phụ thuộc vào việc coi mạo từ `a` là động từ. Trên 480 câu, DM+ tiến bộ rõ hơn, chủ yếu ở `used-to`.
 
-[Thiết kế](../../superpowers/plans/2027-01-02-grammar-clause-competition.md#so-sánh-bốn-phương-pháp-với-cùng-dictionary) · [Lệnh tái hiện](../../../packages/grammar/experiments/clause-competition/dictionary/README.md) · [Mã kiểm tra đầu ra](../../../packages/grammar/experiments/clause-competition/dictionary/development.sha256) · [Đánh giá trước](grammar-clause-competition-evaluation.md)
+[Thiết kế](../../superpowers/plans/2027-01-02-grammar-clause-competition.md#so-sánh-bốn-phương-pháp-với-cùng-dictionary) · [Lệnh tái hiện](../../../packages/grammar/experiments/dictionary/README.md) · [Mã kiểm tra đầu ra](../../../packages/grammar/experiments/dictionary/development.sha256) · [Đánh giá trước](grammar-clause-competition-evaluation.md)
+
+Khi [tổ chức lại mã thử nghiệm](../../../packages/grammar/README.md#đối-chiếu-kết-quả), cả 12 cấu hình cho cùng dự đoán, dấu vết và điểm số. Trong 13 tệp đã khóa, chỉ `result.json` đổi trường `frozen` ghi mã kiểm tra giao thức. Các số đo thời gian và bộ nhớ bên dưới thuộc lần đo ban đầu.
 
 ## Tám cấu hình chính
 
@@ -42,7 +44,7 @@ Bốn cấu hình bổ sung dùng cùng chỉ mục. Pattern chỉ có thể th�
 
 ## Lợi ích và đánh đổi
 
-Các cột thay đổi tính bằng điểm phần trăm, kèm khoảng 95% mô tả dữ liệu đã xem. [Bộ chấm](../../../packages/grammar/experiments/clause-competition/dictionary/report.ts) dùng 10.000 lượt lấy mẫu ghép cặp, seed `20270102`, giữ nguyên 103 cụm theo cấu trúc ở bộ câu và 60 cụm theo loại nguồn ở bộ đoạn. Mỗi hàng lấy cấu hình bên trái trừ bên phải.
+Các cột thay đổi tính bằng điểm phần trăm, kèm khoảng 95% mô tả dữ liệu đã xem. [Bộ chấm](../../../packages/grammar/experiments/dictionary/report.ts) dùng 10.000 lượt lấy mẫu ghép cặp, seed `20270102`, giữ nguyên 103 cụm theo cấu trúc ở bộ câu và 60 cụm theo loại nguồn ở bộ đoạn. Mỗi hàng lấy cấu hình bên trái trừ bên phải.
 
 | Tập  | So sánh  | Đúng mới / mất | Nhầm mới / bỏ được |               Δ precision |                  Δ recall |
 | ---- | -------- | -------------: | -----------------: | ------------------------: | ------------------------: |
@@ -94,7 +96,7 @@ M:VB đạt 95/115 vị trí đúng trên đoạn nhưng chỉ đạt 92,34% pre
 
 ## Vì sao một ghi chú thay đổi
 
-Sau khi chấm, [phép kiểm tra thăm dò](../../../packages/grammar/experiments/clause-competition/dictionary/ablation.ts) bỏ lần lượt từng cặp khóa và từ loại ở mọi lần xuất hiện trong cùng văn bản rồi so đầu ra. Kết quả nằm trong `ablation.json`. Các phép thử này không làm thay đổi điểm, luật hoặc danh sách từ.
+Sau khi chấm, [phép kiểm tra thăm dò](../../../packages/grammar/experiments/dictionary/ablation.ts) bỏ lần lượt từng cặp khóa và từ loại ở mọi lần xuất hiện trong cùng văn bản rồi so đầu ra. Kết quả nằm trong `ablation.json`. Các phép thử này không làm thay đổi điểm, luật hoặc danh sách từ.
 
 - **Hai vị trí mới trên đoạn của DM+.** Ở `t06-2`, bỏ nhóm động từ của `rely` làm mất ghi chú “used to rely”. Ở `p19-3`, bỏ nhóm động từ của `a` làm mất ghi chú “as we turned into the avenue”. [Luật thời gian](../../../packages/grammar/experiments/clause-competition/engine/discourse.ts) tìm vị ngữ sau chủ ngữ ngắn. Trong “encountered a reprieve”, nó có thể lấy `a` làm vị ngữ. Vùng tô đúng theo nhãn nhưng dấu hiệu này sai ngữ cảnh.
 - **Bốn ghi chú DM từng mất so với M.** Chỉ `p19-3` xuất hiện trở lại. Ở `p02-1`, `p14-1`, `s19-2`, `but` nằm đầu câu sau khi tách token. DM+ vẫn ghi thiếu căn cứ. Luật xét hai vế không dùng tín hiệu từ loại mới khi kiểm tra câu trước, và không có câu trước ở đầu đoạn. Cần kiểm tra quan hệ giữa các vế.
@@ -103,9 +105,9 @@ Sau khi chấm, [phép kiểm tra thăm dò](../../../packages/grammar/experimen
 
 ## Chi phí và tái hiện
 
-Từ 123.709 mục Anh–Việt, [bộ xuất](../../../packages/grammar/experiments/clause-competition/dictionary/export.ts) loại 49.052 mục nhiều token và 4.678 mục thiếu nhóm phù hợp, gộp ba khóa trùng sau chuẩn hóa. Còn 69.976 khóa và 12.002 động từ tương thích Pattern. Trong 13.829 token trên 660 văn bản, gồm cả dấu câu, 7.210 khớp khóa và 6.963 có ứng viên. Có 3.474 token nhận động từ trong lượt chỉ bổ sung động từ. Đây là độ phủ đầu vào. Độ chính xác từ loại vẫn chưa có nhãn độc lập để tính.
+Từ 123.709 mục Anh–Việt, [bộ xuất](../../../packages/grammar/experiments/dictionary/export.ts) loại 49.052 mục nhiều token và 4.678 mục thiếu nhóm phù hợp, gộp ba khóa trùng sau chuẩn hóa. Còn 69.976 khóa và 12.002 động từ tương thích Pattern. Trong 13.829 token trên 660 văn bản, gồm cả dấu câu, 7.210 khớp khóa và 6.963 có ứng viên. Có 3.474 token nhận động từ trong lượt chỉ bổ sung động từ. Đây là độ phủ đầu vào. Độ chính xác từ loại vẫn chưa có nhãn độc lập để tính.
 
-Chỉ mục dùng chung chiếm 1.461.168 byte, gzip còn 275.119 byte. Hai lần xuất mất khoảng 1,74 và 3,41 giây, gồm xác minh nguồn. [Phép đo](../../../packages/grammar/experiments/clause-competition/dictionary/bench.ts) dùng Bun 1.4.5 trên Linux, Intel i7-1185G7. Mỗi ô là trung vị ba vòng, mỗi cấu hình chạy trong tiến trình riêng, khởi động trước 40 mẫu. p50 và p95 gồm chuẩn bị và kiểm tra token, không gồm nạp chỉ mục hay lưu dấu vết. CPU đo cả 660 mẫu. RSS là đỉnh của cả tiến trình. Chênh lệch nhỏ dễ chịu ảnh hưởng của tải máy.
+Chỉ mục dùng chung chiếm 1.461.168 byte, gzip còn 275.119 byte. Hai lần xuất mất khoảng 1,74 và 3,41 giây, gồm xác minh nguồn. [Phép đo](../../../packages/grammar/experiments/dictionary/benchmark.ts) dùng Bun 1.4.5 trên Linux, Intel i7-1185G7. Mỗi ô là trung vị ba vòng, mỗi cấu hình chạy trong tiến trình riêng, khởi động trước 40 mẫu. p50 và p95 gồm chuẩn bị và kiểm tra token, không gồm nạp chỉ mục hay lưu dấu vết. CPU đo cả 660 mẫu. RSS là đỉnh của cả tiến trình. Chênh lệch nhỏ dễ chịu ảnh hưởng của tải máy.
 
 | Cấu hình | Nạp chỉ mục (ms) | Tạo bộ nhận diện (ms) | p50 (ms) | p95 (ms) | CPU (ms) | RSS (MiB) |
 | -------- | ---------------: | --------------------: | -------: | -------: | -------: | --------: |

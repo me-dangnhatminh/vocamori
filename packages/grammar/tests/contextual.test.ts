@@ -1,3 +1,4 @@
+import { group } from '../experiments/shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import baseline from '../evaluation/cases.json';
 import passages from '../evaluation/passages.json';
 import { concepts, normalize } from '../src/index.ts';
 import probes from '../experiments/contextual/engine/probes.json';
-import { check, domains, group, type Item } from '../experiments/contextual/evaluation/protocol.ts';
+import { check, domains, type Item } from '../experiments/contextual/evaluation/protocol.ts';
 
 const read = (file: string) => readFileSync(new URL('../experiments/' + file, import.meta.url), 'utf8');
 const lines = (file: string) =>

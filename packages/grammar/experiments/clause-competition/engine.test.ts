@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyze as clause } from '../clause/engine/index.ts';
-import { prepare } from '../pattern/model.ts';
+import { prepare } from '../shared/passage.ts';
 import { collect } from './engine/candidates.ts';
 import { analyze } from './engine/index.ts';
 import { render } from './engine/render.ts';

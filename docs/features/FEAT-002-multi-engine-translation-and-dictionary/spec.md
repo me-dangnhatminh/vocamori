@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.15
+version: 1.0.16
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -173,7 +173,9 @@ The [method catalog](../../../packages/grammar/README.md#phương-pháp-nhận-d
 
 The [Clause competing readings experiment](../../superpowers/plans/2027-01-02-grammar-clause-competition.md) isolates sense selection from lexical coverage for the same 12 concepts. The [six-method local replay](../../../packages/grammar/experiments/clause-competition/README.md) and [development evaluation](grammar-clause-competition-evaluation.md) show fewer false positives in sentence pairs and lower recall on passages. The thresholds stand. The disputed contrast label, independent lexical annotations, semantic review and confirmation remain open.
 
-The [four-method dictionary comparison](grammar-dictionary-evaluation.md) tested Pattern, Contextual, Clause and Clause Competition on the same 12 concepts with and without a shared index derived from dictionary v2.0.0. The [offline evaluation](../../../packages/grammar/experiments/clause-competition/dictionary/README.md) found two additional matching notes on 180 passages for Clause Competition. One depended on interpreting the article “a” as a verb. The experiment remains local pending independent review and confirmation.
+The [offline package](../../../packages/grammar/README.md#tổ-chức-mã-nguồn) shares input preparation, scoring helpers and replay tooling across experiments. Its only package entry point remains [src/index.ts](../../../packages/grammar/src/index.ts).
+
+The [four-method dictionary comparison](grammar-dictionary-evaluation.md) tested Pattern, Contextual, Clause and Clause Competition on the same 12 concepts with and without a shared index derived from dictionary v2.0.0. The [offline evaluation](../../../packages/grammar/experiments/dictionary/README.md) found two additional matching notes on 180 passages for Clause Competition. One depended on interpreting the article “a” as a verb. The experiment remains local pending independent review and confirmation.
 
 - **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
 

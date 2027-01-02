@@ -1,5 +1,5 @@
 import { byTrigger } from '../../contextual/engine/context.ts';
-import type { Passage } from '../../pattern/model.ts';
+import type { Passage } from '../../shared/passage.ts';
 import type { Cue, Family } from './types.ts';
 
 export const families = new Map<string, Family>([

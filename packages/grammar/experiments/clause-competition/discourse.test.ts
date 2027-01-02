@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { prepare } from '../pattern/model.ts';
+import { prepare } from '../shared/passage.ts';
 import probes from './discourse.probes.json';
 import { discourse } from './engine/discourse.ts';
 import { analyze } from './engine/index.ts';

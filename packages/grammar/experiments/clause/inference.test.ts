@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { infer, type TraceRow } from './infer.ts';
 import { infer as contextual } from '../contextual/infer.ts';
-import { methodNames } from './methods.ts';
+import { methodNames, clauseVariants as variants } from '../shared/methods.ts';
 
 test('clause comparison maintains a stable six-method catalog and refuses labels or duplicate IDs', async () => {
-  assert.deepEqual(methodNames(), {
+  assert.deepEqual(methodNames(variants), {
     A: 'pattern',
     C: 'pattern-syntax',
     R: 'contextual',

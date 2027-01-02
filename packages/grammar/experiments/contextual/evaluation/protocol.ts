@@ -1,3 +1,5 @@
+import { contextualVariants as variants } from '../../shared/methods.ts';
+import { group, location } from '../../shared/evaluation.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { validate } from '../../../scripts/score.ts';
@@ -7,9 +9,8 @@ import type { Prediction } from '../infer.ts';
 import type { Trace as EngineTrace } from '../engine/index.ts';
 
 export type { Prediction };
-export { read } from '../../pattern/evaluation/report.ts';
 
-export const arms = ['A', 'C', 'R', 'S'] as const;
+export const arms = variants;
 export type Arm = (typeof arms)[number];
 export type Label = Pick<Note, 'conceptId' | 'spans'> & { required?: string; avoid?: string };
 export type Item = {
@@ -26,18 +27,7 @@ export type Item = {
 export type Trace = Pick<EngineTrace, 'conceptId' | 'trigger' | 'sense' | 'spans' | 'explanation'>;
 export type Traces = { id: string; R: Trace[]; S: Trace[] };
 export const domains = ['prose', 'subtitles', 'technical'];
-export const location = (note: Label) => JSON.stringify([note.conceptId, note.spans.map((s) => [s.start, s.end])]);
 const present = (s: unknown) => typeof s === 'string' && !!s.trim();
-
-export function group<T>(items: T[], key: (item: T) => string) {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const k = key(item);
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k)!.push(item);
-  }
-  return groups;
-}
 
 export function check(rows: Item[], predictions: Prediction[], traces?: Traces[]) {
   validate(rows);

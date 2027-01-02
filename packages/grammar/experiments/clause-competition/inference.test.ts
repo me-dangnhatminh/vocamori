@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { analyzeGrammar } from '../../src/index.ts';
 import { analyze as contextual } from '../contextual/engine/index.ts';
 import { analyze as clause } from '../clause/engine/index.ts';
-import { prepare } from '../pattern/model.ts';
+import { prepare } from '../shared/passage.ts';
 import { infer, type TraceRow } from './infer.ts';
 import { methods } from './methods.ts';
 

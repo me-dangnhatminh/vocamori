@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { prepare } from '../pattern/model.ts';
+import { prepare } from '../shared/passage.ts';
 import { analyze } from './engine/index.ts';
 import { perfect } from './engine/perfect.ts';
 import type { Evidence } from './engine/types.ts';

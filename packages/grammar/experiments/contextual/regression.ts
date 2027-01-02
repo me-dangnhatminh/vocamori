@@ -13,7 +13,7 @@ import { infer } from './infer.ts';
 const read = (root: string, path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
 
 // The answer key remains local. Exclude old annotations, labels and all other metadata at the boundary.
-export async function regression(root = resolve(import.meta.dirname, '../../../../.tmp/grammar-pattern')) {
+async function regression(root = resolve(import.meta.dirname, '../../../../.tmp/grammar-pattern')) {
   const old: unknown = read(root, 'answers.json');
   validate(old);
   const sets = {

@@ -1,45 +1,15 @@
-import { methodNames, methods } from '../../methods.ts';
+import { draws, seed } from '../../shared/bootstrap.ts';
+import { evaluateSets, pairs, group, read } from '../../shared/evaluation.ts';
+import { methodNames, methods } from '../../shared/methods.ts';
 import assert from 'node:assert/strict';
 import { concepts } from '../../../src/index.ts';
 import { analyze, change, transitions } from './diagnostics.ts';
-import { comparisons, draws, intervals, seed } from './intervals.ts';
-import {
-  arms,
-  blinded,
-  check,
-  domains,
-  group,
-  read,
-  type Arm,
-  type Item,
-  type Prediction,
-  type Traces,
-} from './protocol.ts';
+import { comparisons, intervals } from './intervals.ts';
+import { arms, blinded, check, domains, type Arm, type Item, type Prediction, type Traces } from './protocol.ts';
 import { reconcile, type Decisions, type Review } from './review.ts';
-
-export { arms, blinded, check, read, type Item, type Prediction } from './protocol.ts';
 
 function allArms<T>(fn: (arm: Arm) => T) {
   return { A: fn('A'), C: fn('C'), R: fn('R'), S: fn('S') };
-}
-
-function pairs(rows: Item[], details: ReturnType<typeof analyze>['details']) {
-  const cases = rows.flatMap((row, i) => (row.pair ? [{ ...row, ok: !details[i].fp && !details[i].fn }] : []));
-  const outcomes = [...group(cases, (r) => r.pair!).values()].map((pair) => ({
-    pair: pair[0].pair,
-    target: pair[0].target,
-    relation: pair[0].relation,
-    ok: pair.every((x) => x.ok),
-  }));
-  const counts = (subset: typeof outcomes) => ({ passed: subset.filter((x) => x.ok).length, total: subset.length });
-  return {
-    ...counts(outcomes),
-    byRelation: Object.fromEntries(
-      ['positive', 'negative', 'flip'].map((k) => [k, counts(outcomes.filter((x) => x.relation === k))]),
-    ),
-    byTarget: Object.fromEntries(concepts.map((k) => [k, counts(outcomes.filter((x) => x.target === k))])),
-    failed: outcomes.filter((x) => !x.ok).map((x) => x.pair),
-  };
 }
 
 function summarize(rows: Item[], predictions: Prediction[], decisions?: Decisions, traces?: Traces[]) {
@@ -86,20 +56,9 @@ function summarize(rows: Item[], predictions: Prediction[], decisions?: Decision
 
 type Sets = Record<string, ReturnType<typeof summarize>>;
 function evaluate(rows: Item[], predictions: Prediction[], decisions?: Decisions, traces?: Traces[]) {
-  const sets: Sets = {};
-  for (const name of ['cases', 'passages', ...domains]) {
-    const indices = rows.flatMap(({ domain }, i) =>
-      (name === 'cases' ? !domain : name === 'passages' ? !!domain : domain === name) ? [i] : [],
-    );
-    if (indices.length)
-      sets[name] = summarize(
-        indices.map((i) => rows[i]),
-        indices.map((i) => predictions[i]),
-        decisions,
-        traces && indices.map((i) => traces[i]),
-      );
-  }
-  return sets;
+  return evaluateSets(rows, predictions, traces, domains, (items, outputs, details) =>
+    summarize(items, outputs, decisions, details),
+  );
 }
 
 function complete(rows: Item[]) {

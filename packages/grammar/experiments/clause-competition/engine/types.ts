@@ -1,5 +1,5 @@
 import type { Note, Span } from '../../../src/index.ts';
-import type { Passage } from '../../pattern/model.ts';
+import type { Passage } from '../../shared/passage.ts';
 
 export type Arm = 'L' | 'D' | 'M' | 'DM';
 export type Family = 'used' | 'perfect' | 'way' | 'as' | 'contrast' | 'turn';

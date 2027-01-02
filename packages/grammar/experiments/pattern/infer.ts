@@ -1,20 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyzeGrammar, type Note } from '../../src/index.ts';
-import { prepare, startModel, type Annotation, type Input, type Passage, type Failure } from './model.ts';
+import { startModel } from './model.ts';
+import { prepare, validateInput, type Annotation, type Input, type Passage, type Failure } from '../shared/passage.ts';
 import { detect } from './signals.ts';
 
 export type Prediction = { id: string; A: Note[]; B: Note[]; C: Note[]; fallback?: string };
-export function validateInput(rows: unknown): asserts rows is Input[] {
-  assert(Array.isArray(rows), 'Expected a JSON array');
-  const ids = new Set<string>();
-  for (const row of rows) {
-    assert(row && typeof row.id === 'string' && row.id.trim() && !ids.has(row.id), 'Missing or duplicate id');
-    assert(typeof row.text === 'string' && Object.keys(row).length === 2, 'Only id and text are accepted');
-    ids.add(row.id);
-  }
-}
-
 export function compare(
   { id, text, tokens }: Passage,
   pos: Annotation[],

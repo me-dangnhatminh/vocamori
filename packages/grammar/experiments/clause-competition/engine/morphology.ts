@@ -1,5 +1,5 @@
 import { words } from '../../contextual/engine/context.ts';
-import type { Annotation, Passage } from '../../pattern/model.ts';
+import type { Annotation, Passage } from '../../shared/passage.ts';
 import snapshot from '../data/morphology.json';
 import type { Evidence } from './types.ts';
 
