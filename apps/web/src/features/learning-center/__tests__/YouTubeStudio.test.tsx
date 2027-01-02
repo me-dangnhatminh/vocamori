@@ -179,7 +179,17 @@ describe('YouTube Studio', () => {
     const user = userEvent.setup();
     render(<YouTubeStudio />);
     const card = within(await openPracticeLookup(user));
-    await user.click(await card.findByRole('button', { name: 'luyện tập' }));
+    const sense = await card.findByRole('button', { name: 'luyện tập' });
+    await user.click(sense);
+    const translation = card.getByRole('tab', { name: 'Translation' });
+    expect(card.getByRole('tabpanel')).toHaveTextContent('A line to practice.');
+    await user.click(translation);
+    await user.keyboard('{ArrowRight}');
+    expect(card.getByRole('tab', { name: 'Definitions', selected: true })).toHaveFocus();
+    expect(card.getByRole('tabpanel')).toHaveTextContent('No dictionary definitions');
+    await user.keyboard('{ArrowRight}');
+    expect(translation).toHaveFocus();
+    expect(sense).toHaveAttribute('aria-pressed', 'true');
     await user.click(card.getByRole('button', { name: 'Save word' }));
     await card.findByRole('button', { name: 'Saved' });
     const post = requests.mock.calls.find(([url, opts]) => url === '/api/words' && opts?.method === 'POST');

@@ -156,6 +156,9 @@ test('popup lookup renders its selected Deck and save state with the shared cont
     onSave() {},
   };
   const lookup = {
+    word: 'meaning',
+    vi: true,
+    close: { label: 'Đóng', onClose() {} },
     meaning: 'nghĩa',
     language: 'vi',
     engineLabel: 'Google',
@@ -163,13 +166,16 @@ test('popup lookup renders its selected Deck and save state with the shared cont
     definitions: [{ partOfSpeech: 'noun', definition: 'example', example: '' }],
   };
   const idle = renderUiMarkup('popup-lookup-result', { ...lookup, actions });
-  assert.match(idle, /class="listen-button".*?Nghe<\/button>/);
+  assert.match(idle, /class="listen-button" aria-label="Nghe"/);
+  assert.match(idle, /class="hover-word">meaning/);
+  assert.match(idle, /role="tab"[^>]*aria-selected="true"[^>]*>Bản dịch/);
+  assert.match(idle, /role="tab"[^>]*aria-selected="false"[^>]*>Định nghĩa/);
   assert.ok(idle.indexOf('ql-save-btn') < idle.indexOf('class="ql-def"'));
   assert.match(renderUiMarkup('vocabulary.html'), /id="more-words".*?aria-controls="all-words"/);
   assert.match(idle, /<strong lang="vi">nghĩa<\/strong>/);
   assert.match(idle, /<select[^>]*class="lg-select[^>]*aria-label="Lưu vào bộ từ"/);
   assert.match(idle, /<option value="Deck A" selected="">Deck A<\/option>/);
-  assert.match(idle, /<button type="button" class="lg-btn[^>]*><span>Lưu<\/span><\/button>/);
+  assert.match(idle, /<button type="button" class="lg-btn[^>]*>.*?<span>Lưu<\/span><\/button>/);
 
   const busy = renderUiMarkup('popup-lookup-result', {
     ...lookup,
@@ -201,6 +207,9 @@ test('Quick Lookup previews the context and keeps meaning edits within the save 
     onInput() {},
   };
   const result = {
+    word: 'persistent',
+    vi: true,
+    close: { label: 'Đóng', onClose() {} },
     meaning: editor.meaning,
     engineLabel: 'Dictionary',
     definitions: [],
@@ -215,7 +224,8 @@ test('Quick Lookup previews the context and keeps meaning edits within the save 
     },
   };
   const preview = renderUiMarkup('popup-lookup-result', { ...result, editor });
-  assert.match(preview, /A persistent cough/);
+  assert.match(preview, /A <mark>persistent<\/mark> cough/);
+  assert.match(preview, /role="tab"[^>]*>Ghi chú/);
   assert.match(preview, /aria-expanded="false">Sửa nghĩa và ví dụ/);
   const edit = renderUiMarkup('popup-lookup-result', {
     ...result,

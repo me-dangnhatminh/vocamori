@@ -1,4 +1,7 @@
-import { t, senseGroups, formatPhonetic, isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
+import { t, formatPhonetic, isRecord, type DataRecord, type YoutubePreferences } from '@vocamori/shared';
+import { wordHeader, wordPeek } from '../web/word-card';
+import { wordIcon } from '../web/bubble-helpers';
+import { cardButton } from '../web/card-tools';
 import { speakPronunciation, type SpeechSettings } from '../../features/dictionary/pronunciation';
 import { sendRuntimeMessageWithCallback as send } from '../../platform/messaging';
 
@@ -11,19 +14,10 @@ interface Environment {
 
 export function createWordHover(host: HTMLElement, env: Environment) {
   const tip = document.createElement('div');
-  tip.className = 'caption-lookup';
+  tip.className = 'caption-lookup vm-card vm-word';
   tip.hidden = true;
-  const header = document.createElement('div');
-  header.className = 'caption-lookup-heading';
-  const heading = document.createElement('strong');
-  const listen = document.createElement('button');
-  listen.type = 'button';
-  header.append(heading, listen);
+  let listen: HTMLButtonElement | undefined;
   let stopAudio: (() => void) | undefined;
-  const details = document.createElement('span');
-  const more = document.createElement('button');
-  more.type = 'button';
-  tip.append(header, details, more);
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let lookupTimer: ReturnType<typeof setTimeout> | undefined;
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +28,7 @@ export function createWordHover(host: HTMLElement, env: Environment) {
     version++;
     stopAudio?.();
     stopAudio = undefined;
-    listen.onclick = null;
+    if (listen) listen.onclick = null;
     if (pauseTimer !== undefined) clearTimeout(pauseTimer);
     if (lookupTimer !== undefined) clearTimeout(lookupTimer);
     if (leaveTimer !== undefined) clearTimeout(leaveTimer);
@@ -75,39 +69,54 @@ export function createWordHover(host: HTMLElement, env: Environment) {
       selected = { node, word, sentence };
       function display(data: DataRecord) {
         if (!valid()) return;
-        heading.textContent = [word, formatPhonetic(data.phonetic), data.partOfSpeech]
-          .filter((x) => typeof x === 'string' && x && x !== 'unknown')
-          .join(' · ');
-        details.textContent =
-          typeof data.translation === 'string' ? data.translation : vi ? 'Chưa có nghĩa' : 'No translation';
-        if (Array.isArray(data.senses) && data.senses.length)
-          details.textContent = senseGroups(data.senses)
-            .map(([label, items]) => label + ' ' + items.map((item) => item.text).join('; '))
-            .join(' · ');
-        more.textContent = vi ? 'Mở thẻ từ' : 'Open word card';
+        const { header, title, actions } = wordHeader(word);
+        const row = document.createElement('div');
+        row.className = 'pronunciation';
+        const ipa = document.createElement('span');
+        ipa.className = 'word-ipa';
+        ipa.textContent =
+          formatPhonetic(data.phonetic) || (sourceLanguage === 'en' ? (vi ? 'Chưa có IPA' : 'IPA unavailable') : '');
         const label = t(vi ? 'vi' : 'en', 'listen');
-        listen.textContent = label;
-        listen.onclick = (event) => {
+        const speaker = document.createElement('button');
+        speaker.type = 'button';
+        listen = speaker;
+        const soundState = (playing: boolean, name: string) => {
+          speaker.innerHTML = wordIcon(playing ? 'stop' : 'speaker');
+          speaker.title = name;
+          speaker.setAttribute('aria-label', name);
+          speaker.setAttribute('aria-pressed', String(playing));
+        };
+        soundState(false, label);
+        row.append(ipa, speaker);
+        title.append(row);
+        actions.append(cardButton(vi ? 'Đóng' : 'Close', 'close', () => cancel(true)));
+        tip.replaceChildren(
+          header,
+          wordPeek(data, vi, () => {
+            if (selected) env.open(selected.word, selected.sentence, selected.node);
+          }),
+        );
+        speaker.onclick = (event) => {
           event.stopPropagation();
           if (!valid()) return;
           let playing = true;
           const reset = () => {
             playing = false;
             stopAudio = undefined;
-            listen.textContent = label;
+            soundState(false, label);
           };
           if (stopAudio) {
             stopAudio();
             reset();
             return;
           }
-          listen.textContent = vi ? 'Dừng' : 'Stop';
+          soundState(true, vi ? 'Dừng' : 'Stop');
           const cleanup = speakPronunciation(word, data, sourceLanguage, env.options(), {
             isCurrent: valid,
             onEnd: reset,
             onError() {
               reset();
-              listen.textContent = vi ? 'Thử lại' : 'Retry';
+              soundState(false, vi ? 'Thử lại' : 'Retry');
             },
           });
           if (playing) stopAudio = cleanup;
@@ -158,9 +167,6 @@ export function createWordHover(host: HTMLElement, env: Environment) {
     if (leaveTimer !== undefined) clearTimeout(leaveTimer);
   });
   tip.addEventListener('pointerleave', leave);
-  more.addEventListener('click', (event) => {
-    event.stopPropagation();
-    if (selected) env.open(selected.word, selected.sentence, selected.node);
-  });
+  tip.addEventListener('click', (event) => event.stopPropagation());
   return { tip, cancel, enter, leave };
 }

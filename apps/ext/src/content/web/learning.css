@@ -20,7 +20,7 @@ strong {
 p {
   margin: 5px 0;
 }
-:is(button, input) {
+:is(button, textarea) {
   display: inline-block;
   font: inherit;
   box-sizing: border-box;
@@ -44,10 +44,29 @@ button {
 button:hover {
   background: var(--color-bg-accent-soft);
 }
-input {
+textarea {
   width: 100%;
 }
 :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+.notes-tab {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.notes-tab strong:first-child {
+  margin-top: 0;
+}
+.notes-tab textarea {
+  min-height: 84px;
+  padding: 10px;
+  border-radius: 10px;
+  resize: vertical;
+}
+.notes-tab textarea + button {
+  background: var(--vm-green);
+  color: var(--vm-surface);
+  padding: 8px 13px;
 }

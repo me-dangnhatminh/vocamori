@@ -94,14 +94,14 @@ Turn normal web reading into an interactive vocabulary-building experience where
    - A `MutationObserver` batches added/changed DOM nodes via `requestAnimationFrame` and highlights them incrementally.
 2. **Word Card & Hover Tip Flow**:
    - After 300 ms on a saved highlight with no open selection, the reader first tries a unique, owner-scoped cached translation. A miss uses an independent lookup channel in the [translation worker](../FEAT-002-multi-engine-translation-and-dictionary/spec.md#14-acceptance-criteria).
-   - Clicking a `<mark>` or clicking the selection trigger button on a single word opens `bubble` as a draggable Word Card (`makeDraggableCard`), increments the lookup counter (`record-word-lookup`), allows toggling Known (`☑`/`☐`) or Saved (`♥`), switching `US`/`UK` pronunciation, and expanding `"Chi tiết"` (`detail = true`) to view morphology, available dictionary details, examples and page context.
+   - A click opens the [Word Card](../../prototype/word-card-prototype.html) with Translation, Definitions and Notes tabs. Hover uses the shared preview and opens the full card on request. The header offers pronunciation, Deck selection and save. Translation shows the selected meaning and available context. Word Shelf manages Known status. The card records explicit word lookups without displaying counts. Translate sentence makes the displayed sentence the explicit translation request. Definitions includes available morphology, examples and comparison. Notes loads the local study panel on activation. Switching tabs preserves drafts and does not count another lookup.
 3. **Passage flow**
-   - A passage offers speech, copy, sentence save and pinning. Expand vocabulary or translation details as needed. The length-based English level is an estimate. Grammar notes use selected patterns. Comparison sends text to multiple services only on explicit request.
-   - Source words support arrow navigation. Opening a word or recommended phrase preserves passage state. Back or Escape restores the originating term, expanded sections and scroll. Pinning keeps the selection card visible when the page scrolls. Outside clicks dismiss it.
+   - The [Passage Card](../../prototype/passage-card-prototype.html) keeps the source above Translation, Vocabulary and Grammar. The toolbar offers speech, copy and sentence save. Vocabulary shows suggested terms, the length-based English level estimate and article review. Grammar shows supplied patterns or an empty state. Comparison sends text to multiple services only on explicit request.
+   - Source words support arrow navigation. Opening a word or recommended phrase preserves passage state. Back or Escape restores the originating term, expanded sections and scroll. Page scrolls and outside clicks dismiss the card. Scrolling inside the card keeps it open.
 
 4. **Adjust and study**
    - Expand a captured selection inside one visible, unchanged prose block by adjacent word, sentence or paragraph. Undo restores the preceding span. An editor, hidden text, changed DOM or a block over 16,384 UTF-16 units can disable expansion. The [selection limit](../../product/requirements.md#product-constraints) still applies.
-   - Nearby page text is used locally for selection handling and is sent only through the existing explicit SiliconFlow path. Bilingual dictionary lookups let the learner choose the meaning used on a new save. Local language detection is off by default and falls back to the configured pair.
+   - Automatic selection handling keeps nearby text local except for the existing explicit SiliconFlow context path. Bilingual dictionary lookups let the learner choose the meaning used on a new save. Local language detection is off by default and falls back to the configured pair.
    - The detail card or passage exposes notes and a quick review of up to five recent terms from the same article and language pair. This exercise is independent of scheduled Deck grades. Local history defaults off. Keep up to 50 recent items per account and up to 100 explicitly added notes separately. Store origin plus path and up to 400 context characters. An account-local HMAC over the path, origin and query separates articles without persisting raw query strings. Fragments do not affect the article. Unscoped legacy entries remain available through Word Shelf. Notes and quiz contents render in a nested closed shadow root. A path or query change closes the reader. A worker notification clears cards, Undo notices and highlights on owner transitions because local storage events are unavailable to content scripts. Word Shelf provides separate deletion controls. Private tabs cannot use the article history service.
 
 ## 11. Alternative Flows
@@ -121,7 +121,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - **`AC-006-01` (`observed`)**: **Given** saved terms `["minutes", "C++", "猫", "勉強"]` on an allowed webpage, **When** `highlightTree` and `wordsOnPage` scan the page text, **Then** exact Unicode tokens, symbol terms (`C++`), and unspaced CJK terms are matched and wrapped in `<mark data-vocamori-highlight="true">`, while partial Latin substrings (e.g., `"learn"` inside `"relearn"`) are not matched.
 - **`AC-006-02` (`observed`)**: **Given** `autoTranslateSelection = true`, **When** a user selects a single word on a webpage, **Then** the icon appears unless instant word lookup is on. **When** the user selects a multi-word phrase, **Then** the corresponding phrase or passage card opens after selection settles. Whenever the trigger is shown, place the icon just above the mouse release point, or beside it if there is no room above. Keep it inside the viewport. Keyboard selection anchors it beside the text. Keep the button background transparent with no border or shadow, including on hover. Retain the keyboard focus outline.
-- **`AC-006-03` (`observed`)**: **Given** a single word looked up in the Word Card, **When** the user clicks the Heart (`♥`) button, **Then** it saves/removes the word in the active deck without altering the Known (`☑`) state, and **When** the user clicks the Known button, **Then** it updates `knownWords` without deleting the saved word.
+- **`AC-006-03` (`observed`)**: **Given** a single word looked up in the Word Card, **When** the user clicks the Heart (`♥`) button, **Then** it saves/removes the word in the active deck without changing `knownWords`.
 - **`AC-006-04` (`observed`)**: **Given** an open translation card, **When** the user drags `.long-head`, `.head`, or `.hover-header`, **Then** `makeDraggableCard` repositions the card within `[12px, viewport - size - 12px]` without intercepting clicks on action buttons inside the header.
 - **`AC-006-05` (`observed`)**: **Given** a normalized web selection of 2,000 characters, **When** the user selects it, **Then** the translation control is available; a selection over 2,000 characters does not issue a translation request.
 
@@ -133,13 +133,13 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 - **`AC-006-09` (`observed`)** Initial and inserted reading content highlights an exact saved word when the following block begins without source whitespace. Inline formatting inside a larger Latin word does not create an additional match. A saved phrase split across inline emphasis resolves to the same lookup from each linked mark. A standalone occurrence of a single CJK character does not cause that character to be marked inside another segmented word.
 
-- **`AC-006-10` (`observed`)** The click and hover word cards keep their rendered bounds inside the viewport when a long translation loads. After opening Details with the keyboard, focus moves to Back. Returning to the compact card restores focus to Details. Arrow keys inside the Deck selector keep the card open. In compact hover mode keyboard focus skips unloaded Deck controls.
+- **`AC-006-10` (`observed`)** The click and hover word cards keep their rendered bounds inside the viewport when a long translation loads. Opening the full hover card by keyboard focuses Back. Returning restores focus to the preview action. Both card types support Left, Right, Home and End on tabs. Arrow keys inside the Deck selector keep the card open. In compact hover mode keyboard focus skips unloaded Deck controls.
 
 - **`AC-006-11` (`observed`)** At 320 px, a translated passage card keeps all toolbar buttons inside its bounds and the Close button dismisses the card.
 
 - **`AC-006-12`** When a domain is excluded, the trigger, shortcut, hover and automatic translation stay inactive. Selection inside or across a native editor causes no lookup.
 - **`AC-006-13`** A short phrase selection such as “put off” opens the phrase card and supports speech and vocabulary saving without overriding a learner’s chosen bilingual sense. When offline, saved items and eligible cached results remain available. An uncached selection receives no new IPA or translation.
-- **`AC-006-14`** At 320 px, a reader can drill into a passage term, return by keyboard, pin the card across page scrolls and dismiss it. Placement uses rendered bounds and available space.
+- **`AC-006-14`** At 320 px, a reader can drill into a passage term, return by keyboard and dismiss the card by scrolling the page. Placement uses rendered bounds and available space.
 - **`AC-006-15`** From a selected term the learner can extend to either adjacent word, a sentence or a paragraph and step back. Never include an editor or exceed the existing selection limit.
 - **`AC-006-16`** A brief pointer crossing triggers no lookup. After 300 ms hover prefers a unique local translation and yields to an open reading card. Repeated audio controls stop playback.
 - **`AC-006-17`** With local history enabled an explicit lookup contributes to a page summary and recall exercise. Hover never records history. Disabling collection stops new entries. Explicit notes are independent and Word Shelf can erase them. History and notes are partitioned by account, with no cross-page list in content scripts. Two pages sharing a path and differing in their query have independent lookups, notes and erasure. Changing accounts clears the previous card and hover text.
@@ -161,7 +161,8 @@ Turn normal web reading into an interactive vocabulary-building experience where
 - `apps/ext/entrypoints/web.content.ts`
 - `apps/ext/src/content/web/index.ts`
 - `apps/ext/src/content/web/expand-selection.ts`, `insight.ts`, `reading-audio.ts`, `learning.ts`, `apps/ext/src/features/translation/learning-worker.ts` and `apps/ext/src/ui/sidepanel/reading-history.ts`
-- `apps/ext/src/content/web/selection.ts`, `selection-position.ts`, `passage-card.ts`, `card-tools.ts` and `reading.css`
+- `apps/ext/src/content/web/selection.ts`, `selection-position.ts`, `word-card.ts`, `passage-card.ts`, `card-tabs.ts`, `card-tools.ts`, `reading.css` and `passage.css`
+- [Shared card styles](../../../packages/learning-ui/src/lookup/card.css) and [labels and navigation](../../../packages/learning-ui/src/lookup/card-model.ts)
 - `packages/shared/src/linguistics/phrases.ts`
 - `apps/ext/src/content/web/bubble-helpers.ts`
 - `apps/ext/src/content/web/bubble-styles.ts`
@@ -188,7 +189,7 @@ Turn normal web reading into an interactive vocabulary-building experience where
 
 The speaker can still use text-to-speech for a word without IPA.
 
-- Phrase boundaries are heuristic. Grammar notes in server text analysis cover selected clause patterns. Translation quality and context use depend on the configured provider. A selection covering almost the entire viewport may still overlap the card.
+- Phrase boundaries are heuristic. The shared analyzer currently returns no grammar patterns. The separate offline experiment is outside the reader bundle. Translation quality and context use depend on the configured provider. A selection covering almost the entire viewport may still overlap the card.
 
 - `CONFLICT-004`: `bilingualParagraphMode` exists in `ALLOWED_PREFERENCE_KEYS` but is not implemented in `web.ts`.
 - Inline phrase matching covers each scanned subtree. Inserting a single fragment beside already highlighted text may require a refresh.

@@ -464,9 +464,6 @@
   max-height: 70%;
   box-shadow: 0 4px 18px #0002;
 }
-:host([data-theme='light']) .caption-lookup :is(strong, button) {
-  color: var(--color-study-accent-hover);
-}
 :host([data-theme='light']) :is(.study-controls, .study-menu, .dictation-settings, .exercise, .study-toolbar) {
   --color-study-hover: #eff4f2;
   --color-study-workspace: #f1f5f4;

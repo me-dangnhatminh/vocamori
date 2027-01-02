@@ -522,35 +522,10 @@
   position: absolute;
   z-index: 6;
   pointer-events: auto;
-  display: grid;
-  gap: 6px;
-  width: max-content;
-  max-width: min(320px, 95%);
+  max-width: 95%;
   max-height: 46%;
   overflow: auto;
-  text-align: left;
-  overflow-wrap: anywhere;
-  background: var(--color-study-surface);
-  border: 1px solid var(--color-study-line-strong);
-  border-radius: 13px;
-  padding: 12px 15px;
-  box-shadow: 0 6px 24px #0006;
-  color: var(--color-study-text);
-  font: 500 15px/1.4 var(--font-fallback);
 }
-.caption-lookup-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.caption-lookup-heading button {
-  flex-shrink: 0;
-}
-.caption-lookup strong {
-  color: var(--primitive-leaf);
-}
-.caption-lookup button,
 .original .listen-reveal {
   color: var(--color-study-accent-hover);
   font: 600 14px/1.5 var(--font-fallback);

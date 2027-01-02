@@ -200,97 +200,6 @@ a:focus-visible {
   overflow: hidden;
 }
 
-.ql-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.plan-badge {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-.ql-head strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 15px;
-  color: var(--color-focus);
-}
-
-.ql-sound,
-.listen-button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.listen-button {
-  border: 0;
-  border-radius: 9px;
-  justify-content: center;
-  min-width: 34px;
-  min-height: 34px;
-  font-weight: 650;
-  background: var(--color-bg-accent-soft);
-  color: var(--color-action-primary);
-}
-.listen-button .icon {
-  width: 16px;
-  height: 16px;
-}
-.listen-button:hover {
-  background: var(--color-action-primary);
-  color: var(--color-action-on-primary);
-}
-.ql-sound .listen-button {
-  padding-inline: 10px;
-}
-.ql-phonetic {
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.ql-def {
-  display: flex;
-  gap: var(--space-1);
-  margin: 4px 0;
-  overflow-wrap: anywhere;
-  color: var(--color-text-primary);
-  font-size: 12px;
-}
-
-.ql-def p {
-  min-width: 0;
-  margin: 0;
-}
-
-.ql-def span {
-  color: var(--color-text-secondary);
-}
-
-.ql-deck-select {
-  flex: 1;
-  min-width: 0;
-  margin-block: var(--space-2);
-  color-scheme: light dark;
-}
-
-:root[data-theme='light'] .ql-deck-select {
-  color-scheme: light;
-}
-:root[data-theme='dark'] .ql-deck-select {
-  color-scheme: dark;
-}
-
-.ql-save-btn {
-  max-width: 52%;
-  padding-block: var(--space-1);
-}
-
 /* Language Bar */
 .language-section {
   display: grid;
@@ -435,16 +344,14 @@ a:focus-visible {
   max-width: 100%;
   white-space: normal;
 }
-.popup-shell .quick-lookup-result,
-.ql-head,
-.ql-head strong,
-.ql-sound {
+.popup-shell .quick-lookup-result {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.ql-head,
-.ql-sound {
-  flex-wrap: wrap;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .quick-lookup-result .vm-card {
+    color-scheme: dark;
+  }
 }
 @media (max-width: 300px) {
   .language-section {
@@ -500,12 +407,8 @@ footer a {
   text-decoration: underline;
 }
 
-.ql-example {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.ql-edit {
+.vm-card .ql-edit {
+  display: block;
   background: transparent;
   border: 0;
   color: var(--color-action-primary);
@@ -532,9 +435,6 @@ footer a {
   font: inherit;
 }
 
-.quick-lookup-result:has(.ql-editor) .ql-sound {
-  display: none;
-}
 .ql-editor textarea:first-of-type {
   line-height: 1.3;
 }

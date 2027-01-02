@@ -1,0 +1,423 @@
+/* Loaded directly in the reader and caption shadow roots as well as in React. */
+.vm-card {
+  color-scheme: light;
+  --vm-green: light-dark(#06664d, var(--color-study-accent));
+  --vm-dim: light-dark(#52655f, var(--color-study-muted));
+  --vm-line: light-dark(#e2eae6, var(--color-study-line));
+  --vm-pale: light-dark(#e5f5ed, var(--color-study-accent-soft));
+  --vm-ink: light-dark(#192c28, var(--color-study-text));
+  --vm-surface: light-dark(#fff, var(--color-study-surface));
+  container-type: inline-size;
+  background: var(--vm-surface);
+  color: var(--vm-ink);
+  text-align: left;
+  font:
+    14px/1.42 'Segoe UI',
+    system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  border-radius: 17px;
+  box-shadow:
+    0 13px 36px #122d2940,
+    0 1px 4px #112f2926;
+}
+:host([data-theme='dark']) .vm-card,
+:root[data-theme='dark'] .vm-card {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :host([data-theme='system']) .vm-card,
+  :root[data-theme='system'] .vm-card {
+    color-scheme: dark;
+  }
+}
+.vm-card,
+.vm-card * {
+  box-sizing: border-box;
+}
+.vm-card[hidden],
+.vm-card [hidden] {
+  display: none !important;
+}
+.vm-card :where(button) {
+  cursor: pointer;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 550;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.vm-card button:disabled {
+  cursor: default;
+  opacity: 0.56;
+}
+.vm-card :focus-visible {
+  outline: 2px solid var(--vm-green);
+  outline-offset: 1px;
+}
+.vm-card svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.vm-card.vm-word {
+  width: min(374px, 100%, calc(100vw - 24px));
+}
+.vm-card .hover-header,
+.vm-card .hover-actions,
+.vm-card .pronunciation {
+  display: flex;
+  align-items: center;
+}
+.vm-card .hover-header {
+  padding: 14px 16px 4px;
+  gap: 5px;
+  justify-content: space-between;
+}
+.vm-card .hover-header > div:first-of-type {
+  min-width: 0;
+  flex: 1;
+}
+.vm-card .hover-word {
+  display: block;
+  font-size: 27px;
+  font-weight: 740;
+  letter-spacing: -0.95px;
+  line-height: 1.13;
+}
+.vm-card .hover-actions {
+  gap: 3px;
+  flex: none;
+  align-self: flex-start;
+  margin-right: -5px;
+}
+.vm-card .pronunciation {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--vm-dim);
+}
+.vm-card .accent-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  color: var(--vm-dim);
+  background: light-dark(#eff4f1, var(--color-study-raised));
+  border-radius: 4px;
+}
+.vm-card :is(.card-tool, .close, .word-back, .saved-word-button),
+.vm-card .pronunciation button:not(.accent-chip) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 33px;
+  color: var(--vm-dim);
+  border-radius: 9px;
+}
+.vm-card .pronunciation button:not(.accent-chip) {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: light-dark(#edf7f2, var(--vm-pale));
+  color: var(--vm-green);
+}
+.vm-card .pronunciation svg {
+  width: 15px;
+  height: 15px;
+}
+.vm-card :is(.card-tool, .close, .word-back, .pronunciation button):is(:hover, [aria-pressed='true']) {
+  background: var(--vm-pale);
+  color: var(--vm-green);
+}
+.vm-card .vm-tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--vm-line);
+  padding: 0 11px;
+}
+.vm-card .vm-tabs button {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  min-height: 37px;
+  font-size: 13px;
+  color: var(--vm-dim);
+  letter-spacing: -0.15px;
+}
+.vm-card .vm-tabs button:hover {
+  color: var(--vm-green);
+  background: var(--vm-pale);
+  border-radius: 7px 7px 0 0;
+}
+.vm-card .vm-tabs button[aria-selected='true'] {
+  color: var(--vm-green);
+  font-weight: 710;
+}
+.vm-card .vm-tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 3px;
+  left: 10%;
+  right: 10%;
+  background: light-dark(#0d805d, var(--vm-green));
+}
+.vm-card .vm-panel {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  outline-offset: -3px;
+}
+.vm-word .vm-panel {
+  padding: 14px 17px 16px;
+  max-height: 340px;
+}
+.vm-card .vm-senses {
+  display: grid;
+  margin: 0;
+  gap: 8px;
+}
+.vm-card .vm-sense-group {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.vm-card .vm-sense-label {
+  flex: none;
+  display: inline-block;
+  align-self: center;
+  text-align: center;
+  max-width: 38%;
+  min-width: 37px;
+  font-size: 12px;
+  font-weight: 680;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--vm-pale);
+  color: var(--vm-green);
+}
+.vm-card [data-pos='n'] {
+  background: #eeebfc;
+  color: #5d45a2;
+}
+.vm-card [data-pos='v'] {
+  background: #e7f1ff;
+  color: #215a9b;
+}
+.vm-card [data-pos='adj'] {
+  background: #fff0d6;
+  color: #8a5309;
+}
+.vm-card [data-pos='adv'] {
+  background: #e0f4f2;
+  color: #166358;
+}
+.vm-card .vm-sense-list {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vm-card .vm-sense-chip {
+  font-size: 14px;
+  font-weight: 475;
+  line-height: 1.3;
+  border: 1px solid light-dark(#dbe5e1, var(--vm-line));
+  padding: 6px 10px;
+  border-radius: 9px;
+  min-height: 32px;
+  max-width: 100%;
+  color: inherit;
+  background: transparent;
+}
+.vm-card .vm-sense-chip:hover:not(:disabled) {
+  border-color: #74ad96;
+  background: var(--vm-pale);
+}
+.vm-card .vm-sense-chip[aria-pressed='true'] {
+  color: var(--vm-green);
+  background: var(--vm-pale);
+  border-color: light-dark(#268765, var(--vm-green));
+  font-weight: 630;
+}
+.vm-card .vm-sense-chip[aria-pressed='true']::before {
+  content: none;
+}
+.vm-card .word-context {
+  padding: 11px 12px;
+  background: light-dark(#f1f6f3, var(--color-study-raised));
+  border-radius: 10px;
+  font-size: 14px;
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  margin: 14px 0 0;
+}
+.vm-card .word-context mark {
+  background: none;
+  color: var(--vm-green);
+  font-weight: 700;
+  border-bottom: 1px solid #98c7b4;
+}
+.vm-card :is(.vm-sense-more, .word-detail-button, .word-retry, .context-translate) {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--vm-green);
+  font-size: 12px;
+  font-weight: 640;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 23px;
+}
+.vm-card .vm-sense-more {
+  margin-top: 6px;
+}
+.vm-card :is(.vm-sense-more, .word-detail-button, .word-retry, .context-translate):hover {
+  text-decoration: underline;
+}
+.vm-card .word-peek {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 15px;
+}
+.vm-card .word-detail-button {
+  margin-left: auto;
+}
+.vm-card :is(.word-detail-button, .context-translate) svg {
+  width: 14px;
+  height: 14px;
+}
+@container (max-width:320px) {
+  .vm-card .hover-header {
+    padding: 12px 12px 4px;
+  }
+  .vm-card .hover-actions {
+    gap: 0;
+  }
+  .vm-card .hover-word {
+    font-size: 23px;
+  }
+  .vm-card .vm-tabs {
+    padding: 0 4px;
+  }
+  .vm-card .vm-tabs button {
+    font-size: 12px;
+  }
+  .vm-word .vm-panel {
+    padding: 12px;
+  }
+  .vm-card .vm-sense-chip {
+    padding: 6px 8px;
+  }
+}
+@container (max-width:260px) {
+  .vm-card .hover-header {
+    flex-wrap: wrap;
+  }
+  .vm-card .hover-actions {
+    margin-left: auto;
+  }
+  .vm-card .vm-tabs button {
+    font-size: 11px;
+  }
+}
+@media (pointer: coarse) {
+  .vm-card :is(.vm-sense-chip, .card-tool, .close, .saved-word-button),
+  .vm-card .vm-tabs button {
+    min-height: 38px;
+  }
+}
+
+@container (max-width:243px) {
+  .vm-card .hover-header > div:first-of-type {
+    flex-basis: 100%;
+  }
+}
+
+.vm-card .vm-save {
+  display: flex;
+  flex-direction: row-reverse;
+  position: relative;
+  border-radius: 10px;
+  background: var(--vm-pale);
+  color: var(--vm-green);
+}
+.vm-card .vm-save button,
+.vm-card .vm-save select {
+  width: 35px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--vm-pale);
+  color: inherit;
+}
+.vm-card .vm-save select {
+  width: 26px;
+  border-radius: 0 10px 10px 0;
+  appearance: none;
+  text-indent: 100%;
+  cursor: pointer;
+}
+.vm-card .vm-save option {
+  background: var(--vm-surface);
+  color: var(--vm-ink);
+  text-indent: 0;
+}
+.vm-save::after,
+.vm-save::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.vm-save::before {
+  inset: 10px 25px 10px auto;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.25;
+}
+.vm-save::after {
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  top: calc(50% - 5px);
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.vm-card .vm-save button svg {
+  width: 19px;
+  height: 19px;
+}
+.vm-card .vm-save button:is([data-saved='true'], [aria-pressed='true']) svg {
+  fill: currentColor;
+}
+.vm-card .vm-save :is(button, select):enabled:hover {
+  color: var(--vm-green);
+  background: color-mix(in srgb, var(--vm-green) 10%, var(--vm-pale));
+}
+@media (pointer: coarse) {
+  .vm-card .vm-save button,
+  .vm-card .vm-save select {
+    min-height: 38px;
+  }
+}

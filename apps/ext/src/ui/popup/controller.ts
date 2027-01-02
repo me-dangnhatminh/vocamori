@@ -222,9 +222,8 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
 
         function renderResult() {
           if (revision !== lookupRevision) return;
-          const ipa = formatPhonetic(
-            selectPronunciation(res.pronunciations, speech.pronunciationAccent)?.phonetic || res.phonetic,
-          );
+          const pronunciation = selectPronunciation(res.pronunciations, speech.pronunciationAccent);
+          const ipa = formatPhonetic(pronunciation?.phonetic || res.phonetic);
           const phonetic =
             ipa ||
             (lookupSourceLanguage === 'en' && /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(query)
@@ -233,6 +232,16 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
                 : 'IPA unavailable'
               : '');
           setLookupResult({
+            word: query,
+            vi: uiLanguage === 'vi',
+            accent: pronunciation?.accent,
+            close: {
+              label: ui('Close lookup'),
+              onClose() {
+                resetLookup();
+                quickLookupInput.focus();
+              },
+            },
             picker: res.senses?.length
               ? {
                   senses: res.senses,
@@ -348,6 +357,7 @@ export function mountPopup(setLookupResult: (lookup: PopupLookupResultProps | nu
               invalidExample ? 'Use an example of up to 2000 characters.' : 'Enter a meaning of up to 500 characters.',
             );
             renderResult();
+            document.querySelector<HTMLButtonElement>('.vm-notes-tab')?.click();
             requestAnimationFrame(() => {
               if (revision === lookupRevision)
                 document.querySelectorAll<HTMLTextAreaElement>('.ql-editor textarea')[invalidExample ? 1 : 0]?.focus();

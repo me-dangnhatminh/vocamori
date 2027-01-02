@@ -996,6 +996,7 @@ async function checkGuestWorkspace() {
   }
   await zoom(1);
   await resize(320, 500);
+  await click('.vm-notes-tab');
   await click('.ql-edit');
   await visible('.ql-editor textarea');
   await setSearch(page, '.ql-editor textarea', '  ');
@@ -2683,9 +2684,8 @@ ${startupLog}`,
     await page.call('Page.bringToFront');
     await pressKey(page, 'Escape', 27);
     await waitFor(() => page.evaluate(`!!${bubbleHost}.querySelector('.bubble.long.open')`));
-    await page.evaluate(`${bubbleHost}.querySelector('.pin-card').click();document.dispatchEvent(new Event('scroll'))`);
-    assert.equal(await page.evaluate(`!!${bubbleHost}.querySelector('.bubble.long.open')`), true);
-    await pressKey(page, 'Escape', 27);
+    await page.evaluate("document.dispatchEvent(new Event('scroll'))");
+    assert.equal(await page.evaluate(`!!${bubbleHost}.querySelector('.bubble.long.open')`), false);
     await page.evaluate(`(() => {
       const text = document.querySelector('#reading-passage').firstChild;
       const start = text.textContent.indexOf('off');
@@ -2708,7 +2708,7 @@ ${startupLog}`,
     await pressKey(page, 'Escape', 27);
     console.log('PASS: Selection expands to adjacent word and sentence and Undo restores the selection.');
     await page.evaluate(`document.querySelector('#reading-passage').remove()`);
-    console.log('PASS: Narrow reading, nested word lookup, focus restoration and pinning.');
+    console.log('PASS: Narrow reading, nested word lookup, focus restoration and dismissal on page scroll.');
 
     await page.evaluate(`(() => {
       const prompt = document.querySelector("#bubble-fixture");
@@ -2725,7 +2725,7 @@ ${startupLog}`,
         `[...${bubbleHost}.querySelectorAll(".word-deck-select option")].some(option => option.value === "Bubble deck")`,
       ),
     );
-    await page.evaluate(`${bubbleHost}.querySelector('.deck-toggle').click()`);
+    await page.evaluate(`${bubbleHost}.querySelector('.word-deck-select').focus()`);
     assert.equal(await page.evaluate(`${bubbleHost}.querySelector('.word-deck-select').offsetWidth>0`), true);
     assert.equal(await page.evaluate(`${bubbleHost}.querySelector(".word-deck-select").value`), 'Browser deck');
     await page.evaluate(`(() => {

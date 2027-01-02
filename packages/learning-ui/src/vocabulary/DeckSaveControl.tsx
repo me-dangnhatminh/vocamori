@@ -40,6 +40,7 @@ export function DeckSaveControl({
       size="sm"
       className={selectClassName}
       aria-label={deckLabel}
+      title={deckLabel + ' · ' + deck}
       value={deck}
       options={decks.map((value) => ({ value, label: value }))}
       disabled={busy || saved}
@@ -63,6 +64,7 @@ export function DeckSaveControl({
         loading={busy}
         disabled={saved}
         data-saved={saved || undefined}
+        title={saveLabel + ' · ' + deck}
         leftIcon={icon}
         onClick={onSave}
       >

@@ -30,6 +30,10 @@ Trong hồ sơ lịch sử, v1, v2, v3 lần lượt chỉ đợt đo ban đầu
 
 [Kết quả theo mệnh đề](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-evaluation.md) chỉ đo trên dữ liệu phát triển đã mở.
 
+## Dùng chung từ điển Anh–Việt
+
+[So sánh bốn phương pháp](experiments/clause-competition/dictionary/README.md) dùng `grammar:dictionary:export`, `grammar:dictionary:run` và `grammar:dictionary:bench` để xuất chỉ mục, chấm điểm và đo chi phí. [Báo cáo phát triển](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-dictionary-evaluation.md) tách kết quả trên câu, đoạn tự nhiên và lượt chỉ bổ sung động từ. Chưa tích hợp vào ứng dụng.
+
 ## Xem thử
 
 Chạy từ thư mục gốc của repo.

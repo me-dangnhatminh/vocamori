@@ -1,10 +1,10 @@
 ---
 id: PLAN-002-CLAUSE-COMPETITION
-title: POC Clause phân biệt các cách hiểu cạnh tranh
+title: POC Clause Competition và so sánh bốn phương pháp với cùng dictionary
 type: feature-plan
 status: draft
 owner: backend
-version: 1.0.1
+version: 1.0.4
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: proposed
@@ -19,13 +19,15 @@ related_docs:
   - ADR-011
 ---
 
-# Kế hoạch POC Clause phân biệt các cách hiểu cạnh tranh
+# POC Clause Competition và so sánh bốn phương pháp với cùng dictionary
 
 > Khi triển khai, dùng `superpowers:subagent-driven-development` hoặc `superpowers:executing-plans` để thực hiện theo từng nhiệm vụ. Các ô bên dưới theo dõi tiến độ.
 
 **Tiến độ ngày 02-01-2027.** Đã có [mã và hướng dẫn chạy](../../../packages/grammar/experiments/clause-competition/README.md) và [báo cáo phát triển](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-competition-evaluation.md). Chưa phân xử nhãn cũ hoặc chạy đề xác nhận. Các ngưỡng dưới đây giữ nguyên.
 
-**Mục tiêu.** Kiểm tra xem việc xét các nghĩa có thể có tại cùng một vị trí có giúp Passage Card giải thích đúng hơn mà vẫn giữ được các ghi chú hữu ích khi gặp từ mới hay không.
+**Cập nhật ngày 02-01-2027.** Đã [so sánh bốn phương pháp với cùng dictionary](#so-sánh-bốn-phương-pháp-với-cùng-dictionary) trên đề đã mở. Xem [kết quả và các ca sai](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-dictionary-evaluation.md) cùng [hướng dẫn tái hiện](../../../packages/grammar/experiments/clause-competition/dictionary/README.md). Chưa chạy bước xác nhận độc lập ở việc 8.
+
+**Mục tiêu của đợt Clause Competition ban đầu.** Kiểm tra xem việc xét các nghĩa có thể có tại cùng một vị trí có giúp Passage Card giải thích đúng hơn mà vẫn giữ được các ghi chú hữu ích khi gặp từ mới hay không.
 
 **Kiến trúc.** Giữ Clause làm đối chứng. Tách bước bổ sung bằng chứng từ loại khỏi bước chọn nghĩa. Chỉ dựng vùng tô và lời giải thích sau khi đã chọn được nghĩa. Khi chưa đủ căn cứ, bỏ qua riêng vị trí đó và lưu lý do.
 
@@ -145,3 +147,72 @@ Với mỗi việc có mã, viết kiểm thử trước và chạy `bun test --
 **Điều kiện đề xuất DM.** Giữ [ngưỡng Clause](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-poc-clause.md#5-phép-đo-và-quyết-định) sau rà nghĩa. Precision ≥ 95% và recall ≥ 70% trên từng tập, recall không thấp hơn A quá 2 điểm. Mỗi cấu trúc đạt ít nhất 14/20 ca dương, không báo nhầm nhãn đích ở 20 ca loại trừ, không đảo nghĩa. So riêng với L, R và A trên đoạn tự nhiên. Với mỗi đối chứng, cần tăng ≥ 2 điểm precision hoặc ≥ 5 điểm recall, cận dưới 95% của mức tăng trên 0 và chỉ số còn lại giảm tối đa 2 điểm trên mỗi tập. Giữ kiểm tra hai giả thuyết Clause cũ làm kiểm tra hồi quy. Chỉ đề xuất DM nếu đồng thời đạt câu hỏi chính và các điều kiện trên. Không ghép kết quả theo nhóm hoặc chuyển sang ứng viên khác sau khi xem điểm.
 
 **Độ tin cậy.** Dùng 10.000 lượt lấy mẫu lại ghép cặp cùng seed `20270102`, giữ nguyên họ câu trong nhóm và cụm nguồn trong loại văn bản. Báo số lượt hợp lệ. Với từng nhóm trên đoạn đọc, dưới 20 lần xuất hiện hoặc 10 cụm dương thì ghi thiếu bằng chứng cho nhóm đó. Không lấy thêm đoạn theo lỗi. Đếm riêng sửa đúng, làm sai, ghi chú biến mất, từ chối, lỗi vai trò, lỗi vùng tô và lỗi giải thích. Chỉ kết luận lời giải thích tốt hơn nếu cận dưới 95% của tỷ lệ sửa đúng trừ làm sai trên các vị trí chung lớn hơn 0. Khi chưa đạt hoặc chưa đủ bằng chứng, giữ thử nghiệm cục bộ và công bố nguyên nhân.
+
+## So sánh bốn phương pháp với cùng dictionary
+
+**Ba câu hỏi của POC.** Khi bổ sung cùng một nguồn từ loại, mỗi phương pháp lấy lại được bao nhiêu ghi chú đúng và phát sinh bao nhiêu báo nhầm? Trên đoạn tự nhiên, phương pháp nào giữ được nhiều ghi chú đúng nhất ở mức precision yêu cầu? Riêng bước phân xử nghĩa của Clause Competition có đem lại lợi ích đủ lớn so với Clause để bù chi phí xử lý?
+
+### Vì sao thử dữ liệu trước
+
+Trên 480 câu và 180 đoạn đã mở, [báo cáo phát triển](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-competition-evaluation.md) cho thấy M trùng L và DM trùng D từng ghi chú. Trên đoạn tự nhiên, DM khớp 90/115 vị trí, ít hơn L bốn vị trí và vẫn báo nhầm ba lần. [Bộ hình thái hiện tại](../../../packages/grammar/experiments/clause-competition/morphology.md) kết hợp các danh sách nhỏ của grammar với 64 dạng bất quy tắc và 22 thân từ lấy từ dictionary. Phép đo cũ chưa thử toàn bộ mục từ Anh–Việt.
+
+**Kiểm tra thăm dò ngày 02-01-2027.** Với 19 từ chọn từ các ca bỏ sót, [`evidenceFor`](../../../packages/grammar/experiments/clause-competition/engine/morphology.ts) trả về rỗng cho cả 19. Tra trực tiếp mục từ trong `en-vi.db` bản `2.0.0` tìm thấy nhóm cần kiểm tra ở cả 19. Để tái hiện, dùng [`createReader`](../../../packages/dictionary/src/snapshot.ts), gọi `lookup('en-vi', word)` và chỉ tính kết quả có `lemma === word` cùng nhóm tương ứng.
+
+| Nhóm cần kiểm tra | Từ đã đối chiếu                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| Động từ (`v`)     | grind, unload, rehearse, shade, polish, stamp, house, summon, fear, whistle, snore, own, camp |
+| Tính từ (`adj`)   | cynical, stubborn, hoarse, firm, opaque                                                       |
+| Danh từ (`n`)     | applause                                                                                      |
+
+Riêng `firm` có cả danh từ, tính từ, trạng từ và động từ. Từ điển cho biết những khả năng này. Vai trò trong câu còn phụ thuộc vào ngữ cảnh.
+
+Mẫu đã chọn theo lỗi chỉ giúp kiểm tra đường đọc dữ liệu. Chưa biết mức tăng recall hay nguyên nhân của từng ghi chú bị mất. Không dùng 19 từ để tạo danh sách bổ sung, chọn luật hoặc tính tỷ lệ bao phủ chung.
+
+### Thiết kế so sánh
+
+Chạy **bốn phương pháp, mỗi phương pháp hai cấu hình** trên cùng 12 cấu trúc. Dùng [tên và mã hiện có](../../../packages/grammar/README.md#phương-pháp-nhận-diện). Trong bảng, dấu `+` chỉ bật dữ liệu bổ sung của dictionary. Cả hai cột đều giữ dữ liệu vốn có của từng phương pháp.
+
+| Phương pháp        | Đối chứng | Bật dictionary | Cách nhận thông tin mới                                             |
+| ------------------ | --------- | -------------- | ------------------------------------------------------------------- |
+| Pattern            | A         | A+             | Thêm động từ nguyên mẫu vào bản sao của `lexicon.base`              |
+| Contextual         | R         | R+             | Cung cấp từ loại theo từng token, để trống quan hệ cú pháp          |
+| Clause             | M         | M+             | Gộp ứng viên với dữ liệu hình thái rồi chuyển thành nhãn cho Clause |
+| Clause Competition | DM        | DM+            | Dùng cùng tập ứng viên như M+ và giữ bước phân xử nghĩa             |
+
+Dùng M và DM để giữ cố định phần hình thái có sẵn khi bật dictionary. L và D vẫn chạy để kiểm tra hồi quy. Giữ kết quả spaCy làm tham chiếu riêng. Không đưa nhãn từ mô hình vào tám cấu hình.
+
+1. **Tác dụng của dữ liệu.** So từng hàng trước và sau khi bật dictionary. Đây là bốn phép so sánh ghép cặp trên cùng văn bản.
+2. **Tác dụng của cách xử lý.** So cả sáu cặp giữa A+, R+, M+, DM+. Ưu tiên DM+ so với M+ vì hai cấu hình dùng chung dữ liệu hình thái và chỉ khác bước phân xử. Đối chiếu mức chênh này với DM so với M để biết việc thêm dictionary ảnh hưởng thế nào đến lợi ích của bước phân xử.
+3. **Kiểm tra độ nhạy.** Mỗi phương pháp tận dụng được các nhóm từ loại khác nhau. Chạy thêm một lượt chỉ bổ sung các động từ nguyên mẫu mà cả bốn cùng nhận được theo định dạng của Pattern. Giữ nguyên mọi dữ liệu cũ. Kiểm tra danh sách bổ sung trùng nhau trước khi gộp với dữ liệu từng phương pháp. A+ phải cho cùng kết quả như ở bảng chính. Báo riêng lượt này để thấy ảnh hưởng của việc nhận thêm danh từ và tính từ. Không chọn lượt có điểm cao hơn để thay bảng chính.
+
+Đo chính trên 180 đoạn tự nhiên, báo riêng 480 câu. Với từng phương pháp, báo thay đổi recall trên đoạn kèm precision và số báo nhầm mới trên cả hai tập. Chấm đủ 12 cấu trúc và tách tám cấu trúc mà M và DM có thể thay đổi theo việc 6. Giữ nguyên cách tách từ, luật, vùng tô, lời giải thích, nhãn và ngưỡng. Phép so sánh giữa bốn phương pháp phản ánh cả thuật toán lẫn khả năng dùng tín hiệu của từng phương pháp. Chưa dùng bảng `forms` trong đợt này.
+
+### Việc 9 · Xuất dữ liệu từ bản từ điển đã xác minh
+
+- [x] Dùng [bản phát hành đã khóa](../../../scripts/dictionary-mode.ts) theo [ADR-011](../../architecture/decisions/ADR-011-read-only-bilingual-dictionary.md), tag `dictionary-v2.0.0`, schema `4`. Đối chiếu kích thước và SHA-256 của cả bốn tệp, rồi chạy [`verifySnapshot`](../../../packages/dictionary/src/snapshot.ts) trong thư mục chỉ chứa bốn tệp đó. Nếu thiếu hoặc sai bản, dừng phép so sánh và báo lỗi. Giữ nguyên cấu hình phát hành.
+- [x] Khi tạo dữ liệu, dùng Node mở SQLite ở chế độ chỉ đọc. Duyệt toàn bộ 123.709 mục của `en-vi.db` bằng `decodeBlock`. Chỉ lấy khóa và nhóm `v`, `adj`, `n` khớp đúng một token theo [bộ tách từ grammar](../../../packages/grammar/src/tokens.ts). Giữ nhiều nhóm cho cùng khóa. Đếm mục được giữ, trùng sau chuẩn hóa và bị loại theo lý do. Không đọc câu kiểm thử khi xuất.
+- [x] Ghi chỉ mục tra cứu cục bộ vào thư mục tạm riêng, kèm phiên bản nguồn, mã kiểm tra, quy tắc ánh xạ, số mục, dung lượng và nguồn ghi công theo `NOTICE.txt`. Xuất hai lần phải trùng SHA-256 của chỉ mục. Không lưu bản dịch, duy trì danh sách từ bằng tay hay đưa SQLite vào ứng dụng. Rà quyền sử dụng trước khi phân phối dữ liệu dẫn xuất.
+- Khi dictionary đổi phiên bản, tạo lại chỉ mục và so sánh chênh lệch độ phủ, ghi chú và chi phí trước khi chọn bản mới cho grammar. Có thể quay về chỉ mục cũ hoặc tắt phần bổ sung để chạy lại cả bốn đối chứng. Việc thay luật grammar không yêu cầu phát hành lại dictionary.
+
+### Việc 10 · Nối một chỉ mục vào bốn phương pháp
+
+- [x] Đặt mã thử trong `packages/grammar/experiments/clause-competition/dictionary/` và `dictionary.test.ts` cạnh `morphology.test.ts`. Cả bốn dùng cùng tệp, SHA-256, cách chuẩn hóa và quy tắc ánh xạ đã khóa trước khi chấm. Dùng chung một hàm tra cứu để xác định tập ứng viên theo token, độc lập với phương pháp và nhãn của đề. Ghi riêng nhóm có trong nguồn, ứng viên đủ điều kiện, tín hiệu từng phương pháp nhận và tín hiệu bị bỏ qua.
+- [x] Chỉ thêm ứng viên `VB`, `JJ`, `NN` khi mục từ và dạng chữ phù hợp với nhãn. Không suy ra thì, phân từ hay số của danh từ chỉ từ nhóm từ điển. Giữ các khả năng đồng thời, loại trùng theo `lemma` và `pos`, giữ thứ tự cũ rồi thêm theo thứ tự cố định. Đếm những lần [`lexicalAnnotation`](../../../packages/grammar/experiments/clause-competition/engine/morphology.ts) phải thu hẹp nhiều khả năng.
+- [x] **Pattern.** Dùng [`createAnalyzer`](../../../packages/grammar/src/index.ts) với bản sao dữ liệu. Hợp nhất ứng viên `VB` hợp lệ theo [định dạng lexicon](../../../packages/grammar/src/data.ts) vào `base` trước khi chạy. Đếm từ không biểu diễn được. Giữ nguyên các nhóm có vai trò cụ thể như `state`, `predicateAdjective` và `existentialNoun`. Biết một từ là tính từ chưa đủ để kết luận nó chỉ trạng thái sau `turn`.
+- [x] **Contextual.** Truyền `lexicalAnnotation` của riêng phần bổ sung qua [`analyze(p, annotations)`](../../../packages/grammar/experiments/contextual/engine/index.ts), dùng `dep: '_'` làm giá trị trống. Không tạo quan hệ cú pháp. Ghi nguồn dictionary trong báo cáo riêng, tránh nhầm với [nhãn spaCy trong dấu vết cũ](../../../packages/grammar/experiments/contextual/engine/context.ts).
+- [x] **Clause và Clause Competition.** Gộp cùng ứng viên với `evidenceFor` cũ rồi truyền cùng hàm cho [`analyze(p, arm, { evidenceFor })`](../../../packages/grammar/experiments/clause-competition/engine/index.ts) với `arm` lần lượt là M và DM. Kiểm tra hai bên nhận cùng dữ liệu từng token. Bốn cấu trúc ngoài phạm vi phải trùng L, riêng `turn-change` phải trùng giữa M+ và DM+.
+- [x] Kiểm thử từ đa loại, từ trùng dạng bất quy tắc, từ lạ, cụm nhiều từ, lệch token và dữ liệu không hợp lệ. Tắt bổ sung hoặc không có ứng viên phù hợp phải khôi phục từng trường của đối chứng tương ứng. Đổi thứ tự chạy, bật tắt dấu vết và chạy không có Python phải cho cùng ghi chú. Không sửa dữ liệu toàn cục, đọc SQLite hay gọi mạng khi phân tích.
+
+### Việc 11 · Đo chất lượng, chi phí và quyết định bước sau
+
+- [x] Tái hiện từng trường của A, R, L, D, M, DM theo [kết quả đã khóa](../../../packages/grammar/experiments/clause-competition/development.sha256) trước khi so sánh. Chỉ đưa `{id,text}` vào suy luận. Giữ nhãn gốc, kể cả [ca tranh chấp](../../../packages/grammar/experiments/clause-competition/annotation-guide.md) `t17-3`. Chạy hồi quy 1.630 mẫu có nhãn, tách 217 lượt thăm dò khỏi điểm.
+- [x] Lưu dự đoán, dấu vết, chi phí và mã kiểm tra riêng theo phương pháp và cấu hình. Giữ [sáu khóa cũ](../../../packages/grammar/experiments/clause-competition/evaluation/protocol.ts) và mọi tệp đã khóa. Dừng phép so sánh nếu thiếu một cấu hình, khác đầu vào, sai phiên bản chỉ mục hoặc đối chứng không khớp.
+- [x] Công bố bảng tám cấu hình, bảng chênh lệch ghép cặp và lượt chỉ thêm động từ. Báo precision, recall, số đúng, báo nhầm, bỏ sót theo tập, loại văn bản và cấu trúc. Dùng cùng 10.000 lượt lấy mẫu theo cụm, seed `20270102`, cho khoảng 95% của các chênh lệch. Báo tỷ lệ đạt trên 140 cặp trọng tâm và toàn bộ 240 cặp. Các khoảng trên đề đã mở chỉ có giá trị mô tả.
+- [x] Đối chiếu từng vị trí thay đổi, gồm bốn ghi chú đúng DM từng làm mất so với M trên đoạn. Đếm ghi chú đúng mới, đúng bị mất, báo nhầm mới và báo nhầm đã loại. Tách lỗi thiếu mục từ, không nhận được nhãn, chọn sai nghĩa và lỗi vùng tô. Thiếu nhãn từ loại độc lập thì để chỉ số đúng theo từ loại là `null`.
+- [x] Đo từng cấu hình trong tiến trình riêng trên cùng máy. Tách chi phí xuất và nạp chỉ mục khỏi p50/p95 phân tích, CPU và RSS. Báo byte thô và nén của dữ liệu chung một lần, kèm chi phí riêng từng phương pháp. Lưu báo cáo phát triển cạnh báo cáo cũ, kèm lệnh tái hiện, phiên bản và kết quả kiểm thử ở việc 8.
+
+**Cách đọc kết quả.** Đối chiếu chất lượng trên cả hai tập với [ngưỡng đã đặt](#quy-tắc-kết-luận-đặt-trước) trước khi cân nhắc chi phí. Nếu nhiều phương pháp cùng đạt và chất lượng tương đương theo biên đã đăng ký trước khi xác nhận, ưu tiên phương pháp đơn giản, ít tốn tài nguyên hơn. Khoảng ước lượng rộng hoặc chênh lệch chưa rõ thì ghi thiếu bằng chứng. Không ghép phương pháp theo từng cấu trúc để nâng điểm.
+
+Nếu lỗi chủ yếu do thiếu dạng biến đổi, thử riêng các liên kết `forms` ở lượt sau, tuân thủ `pos_mask` và chỉ dùng `priority` cho thứ tự tra cứu. Nếu đã có đúng từ loại mà vẫn bỏ sót hoặc chọn sai, rà quan hệ trong mệnh đề và quy tắc chọn nghĩa trước khi mở rộng dữ liệu.
+
+**Giới hạn kết luận.** Giữ `decision: null` trên đề phát triển. Giao thức cũ chỉ xác nhận DM. Trước khi mở đề độc lập ở việc 8, đăng ký riêng ứng viên, đối chứng, giả thuyết chính, cách xử lý nhiều phép so sánh và ngưỡng cho đợt mới. Khóa mã, chỉ mục, phiên bản dictionary và cách chấm. Giữ các yêu cầu chất lượng, hai người rà độc lập và quy trình chạy một lần. Không thay ứng viên sau khi xem điểm xác nhận.

@@ -1,0 +1,57 @@
+.vm-card .vm-save .lg-btn > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.vm-card .vm-save-feedback,
+.vm-card > [role='status'] {
+  padding: 7px 16px;
+  font-size: 12px;
+  color: var(--vm-green);
+  background: var(--vm-pale);
+  border-radius: 0 0 17px 17px;
+}
+.vm-card .ql-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 19px;
+}
+.vm-card .ql-head > span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--vm-dim);
+}
+.vm-card .ql-head:has(+ .vm-senses:not([data-single]) [aria-pressed='true']),
+.vm-card .ql-head + .vm-senses[data-single] .vm-sense-group:has([aria-pressed='true']) {
+  display: none;
+}
+.vm-card .ql-def {
+  display: grid;
+  gap: 6px;
+}
+.vm-card .ql-def + .ql-def {
+  border-top: 1px solid var(--vm-line);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+.vm-card .ql-def > div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.vm-card .ql-def .vm-sense-label {
+  align-self: baseline;
+}
+.vm-card .ql-def p {
+  font-size: 15px;
+  font-weight: 560;
+  margin: 0;
+}
+.vm-card .ql-def small {
+  font-size: 13px;
+  color: var(--vm-dim);
+}

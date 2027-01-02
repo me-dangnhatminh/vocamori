@@ -274,7 +274,18 @@ test('caption hover reads the word only on request and releases its audio on exi
       this.text = text;
     }
   };
+  world.document.createTextNode = (text) => ({ textContent: text });
   world.document.createElement = () => ({
+    dataset: {},
+    prepend(item) {
+      this.children.unshift(item);
+    },
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    setAttribute(name, value) {
+      this[name] = value;
+    },
     style: {},
     children: [],
     append(...items) {
@@ -293,8 +304,10 @@ test('caption hover reads the word only on request and releases its audio on exi
   advance(400);
   calls[0].respond({ translation: 'ánh sáng' });
   assert.equal(spoken.length, 0);
-  const listen = hover.tip.children[0].children[1];
-  assert.equal(listen.textContent, 'Listen');
+  assert.equal(hover.tip.children[0].className, 'hover-header');
+  assert.equal(hover.tip.children[1].className, 'word-peek');
+  const listen = hover.tip.children[0].children[0].children[1].children[1];
+  assert.equal(listen['aria-label'], 'Listen');
   listen.onclick({ stopPropagation() {} });
   assert.equal(spoken[0].text, 'light');
   assert.equal(spoken[0].lang, 'en-GB');

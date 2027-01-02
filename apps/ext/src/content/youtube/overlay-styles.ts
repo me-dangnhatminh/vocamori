@@ -1,3 +1,4 @@
+import cardStyles from '@vocamori/learning-ui/card.css?inline';
 import tokens from '@vocamori/ui/tokens.css?inline';
 import { lucideIcon } from '../../ui/icons';
 import controls from './learning-controls.css?inline';
@@ -44,4 +45,5 @@ const icons = Object.entries(glyphs)
       `:is([data-control="${control}"],[data-icon="${control}"])::before{content:"";mask:url("data:image/svg+xml,${encodeURIComponent(lucideIcon(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}") center/contain no-repeat}`,
   )
   .join('');
-export const YOUTUBE_OVERLAY_STYLES = tokens + styles + lessonStyles + practiceStyles + deckStyles + controls + icons;
+export const YOUTUBE_OVERLAY_STYLES =
+  tokens + styles + lessonStyles + practiceStyles + deckStyles + controls + icons + cardStyles;

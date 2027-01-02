@@ -4,7 +4,7 @@ title: VocaMori Requirement-to-Test Traceability Matrix
 type: traceability
 status: draft
 owner: architecture-governance
-version: 1.0.8
+version: 1.0.9
 last_reviewed: 2027-01-02
 implementation_state: existing
 evidence_level: observed
@@ -209,7 +209,14 @@ The entrypoints below exercise the shared rules through the installed Extension 
 
 ## Verification history
 
+### Lookup cards
+
+- `REQ-006`, `REQ-017`, `AC-002-13` and `AC-002-16` — [Popup tests](../../apps/ext/tests/popup-accessibility.test.ts) and [Studio tests](../../apps/web/src/features/learning-center/__tests__/YouTubeStudio.test.tsx) check the shared Word Card, tabs, pronunciation controls and Deck saves.
+- `REQ-018`, `REQ-020`, `AC-005-44`, `AC-006-10` and `AC-006-14` — [Caption hover](../../apps/ext/tests/youtube-captions.test.ts) checks the brief card and speech cleanup. [Reader tests](../../apps/ext/tests/extension.test.ts) cover tab focus, context, recording lookups without showing counts, saving without changing Known status, dismissal on page scroll, hover expansion, passage comparison, empty grammar and return to the originating vocabulary tab.
+
 ### Offline Passage Card grammar experiment
+
+For `AC-002-30`, `REQ-007` and `REQ-020`, [dictionary tests](../../packages/grammar/experiments/clause-competition/dictionary.test.ts) cover verified export, repeatability, invalid input, shared verb candidates and adapter parity. [Comparison tests](../../packages/grammar/experiments/clause-competition/dictionary-report.test.ts) cover paired sampling, missing inputs, duplicates, undefined rates and sensitivity to individual word classes. The [development report](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-dictionary-evaluation.md) and [output checksums](../../packages/grammar/experiments/clause-competition/dictionary/development.sha256) record eight primary configurations and four verb-only runs. Confirmation remains pending.
 
 For `AC-002-30`, [Clause Competition](../../packages/grammar/experiments/clause-competition/README.md) checks [candidate resolution and spans](../../packages/grammar/experiments/clause-competition/engine.test.ts), [habit and familiarity](../../packages/grammar/experiments/clause-competition/used.test.ts), [perfect readings](../../packages/grammar/experiments/clause-competition/perfect.test.ts), [discourse](../../packages/grammar/experiments/clause-competition/discourse.test.ts) and [local morphology](../../packages/grammar/experiments/clause-competition/morphology.test.ts). The [input tests](../../packages/grammar/experiments/clause-competition/inference.test.ts), [label audit](../../packages/grammar/experiments/clause-competition/corpus.test.ts), [confirmation safeguards](../../packages/grammar/experiments/clause-competition/confirmation.test.ts), [paired comparisons](../../packages/grammar/experiments/clause-competition/evaluation/statistics.test.ts) and [decision tests](../../packages/grammar/experiments/clause-competition/evaluation/report.test.ts) cover offline controls, duplicate and missing notes, review and abstention. [Chromium](../../packages/grammar/scripts/browser.ts) exercised replay with and without traces at 320 and 1,280 px. [Development evidence](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-competition-evaluation.md) covers 1,630 labelled rows and 217 unscored probes. Human confirmation remains pending.
 

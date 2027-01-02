@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.13
+version: 1.0.15
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -136,7 +136,7 @@ Ensure fast, resilient translation and word lookup without requiring end users t
 - **`AC-002-10` (`observed`)** Dictionary lookup returns an empty entry after confirmed upstream misses. If an upstream failure prevented a definitive result, it returns HTTP 503.
 - **`AC-002-11` (`observed`)** Popup navigation controls meet the WCAG AA 4.5:1 text contrast threshold in both themes. The dictionary attribution link is underlined.
 - **`AC-002-12`** Given the Popup language controls or the landing caption example, when the learner opens a language list, the selectable options are English and Vietnamese. A saved Popup language outside this pair remains the current value until the learner chooses a replacement.
-- **`AC-002-13`** Given a Popup lookup, the learner can listen and choose a save destination above the definitions. English playback prefers the configured accent when dictionary audio is available. Saved rows use the browser voice for the saved source language without making another lookup.
+- **`AC-002-13`** Popup and Web Studio render the same [Word Card](../../../packages/learning-ui/src/lookup/WordCard.tsx) with Translation and Definitions tabs. The Popup Notes tab edits the meaning and example used for the next save. Given a Popup lookup, the learner can listen and choose a save destination above the definitions. English playback prefers the configured accent when dictionary audio is available. Saved rows use the browser voice for the saved source language without making another lookup.
 
 - **`AC-002-14`** Repeated selections share identical in-flight results. Successful, complete results without explicit keys or comparison remain eligible for reuse in worker memory for five minutes (100 entries), scoped by tab, hostname, account, text, context, language pair, engine and model. A newer selection supersedes older work, independently of hover. Site and owner changes invalidate work. Canceled calls must not start network fallbacks.
 - **`AC-002-15`** A supported context-aware request can include up to 400 nearby characters for SiliconFlow or explicit comparison with credentials. Other provider requests send the selection alone. Missing context is preferable to unrelated text.
@@ -172,6 +172,8 @@ The [contextual comparison](grammar-poc-v3.md) tests context-sensitive explanati
 The [method catalog](../../../packages/grammar/README.md#phương-pháp-nhận-diện) maps the historical prediction keys to method names. The [clause experiment](grammar-poc-clause.md) separates clause roles from highlight boundaries and explanations for purpose and present perfect. The [local replay](../../../packages/grammar/experiments/clause/README.md) compares six methods. [Development results](grammar-clause-evaluation.md) use previously opened inputs. Independent annotation, semantic review and confirmation remain pending.
 
 The [Clause competing readings experiment](../../superpowers/plans/2027-01-02-grammar-clause-competition.md) isolates sense selection from lexical coverage for the same 12 concepts. The [six-method local replay](../../../packages/grammar/experiments/clause-competition/README.md) and [development evaluation](grammar-clause-competition-evaluation.md) show fewer false positives in sentence pairs and lower recall on passages. The thresholds stand. The disputed contrast label, independent lexical annotations, semantic review and confirmation remain open.
+
+The [four-method dictionary comparison](grammar-dictionary-evaluation.md) tested Pattern, Contextual, Clause and Clause Competition on the same 12 concepts with and without a shared index derived from dictionary v2.0.0. The [offline evaluation](../../../packages/grammar/experiments/clause-competition/dictionary/README.md) found two additional matching notes on 180 passages for Clause Competition. One depended on interpreting the article “a” as a verb. The experiment remains local pending independent review and confirmation.
 
 - **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
 

@@ -1,7 +1,6 @@
 import {
   isSupportedLanguageCode,
   senseFields,
-  senseGroups,
   mergeSenses,
   classifySelection,
   readingForms,
@@ -28,8 +27,9 @@ import {
   saveContentPreferences,
 } from '../../features/preferences/client';
 import { nearbyContext, markContext, readSelection, selectionNavigation, type ReadingSelection } from './selection';
+import { renderDefinitions, wordHeader, wordPeek, wordPanels, renderMeanings, wordContext } from './word-card';
 import { passageCard } from './passage-card';
-import { pinButton, cardButton, comparisonTools } from './card-tools';
+import { cardButton, comparisonTools } from './card-tools';
 import { placeSelectionCard, type Anchor } from './selection-position';
 import { makeDraggableCard } from './drag-card';
 import { clearHighlights, discoverCandidates, highlightTree, isInEditableRegion } from './scan';
@@ -135,13 +135,9 @@ export function startWebContent({
     captionBox = box;
     if (box) measure?.observe(box);
   }
-  let pinned = false;
   let moved = false;
   let passage: ReturnType<typeof passageCard> | undefined;
   const trail: Array<() => void> = [];
-  const pin = (value: boolean) => {
-    pinned = value;
-  };
   makeDraggableCard(
     bubble,
     () => ({ width: innerWidth, height: innerHeight }),
@@ -161,7 +157,7 @@ export function startWebContent({
   const refreshWordCard = new WeakMap<object, () => void>();
   const savedButtonRequests = new WeakMap<HTMLButtonElement, number>();
   const hoverTip = document.createElement('aside');
-  hoverTip.className = 'hover-tip word-card';
+  hoverTip.className = 'hover-tip word-card vm-card vm-word';
   measure?.observe(bubble);
   measure?.observe(hoverTip);
   hoverTip.setAttribute('aria-live', 'polite');
@@ -377,12 +373,6 @@ export function startWebContent({
       highlightColor = settings.highlightColor ?? highlightColor;
       if (settings.knownWords) {
         knownWords = new Set(settings.knownWords.map((word) => word.toLocaleLowerCase()));
-        for (const button of [
-          ...hoverTip.querySelectorAll<HTMLButtonElement>('.known-status'),
-          ...bubble.querySelectorAll<HTMLButtonElement>('.known-status'),
-        ]) {
-          updateKnownButton(button, button.dataset.word || '');
-        }
       }
       if (
         ['newWordsEnabled', 'siteMode', 'siteRules', 'highlightStyle', 'highlightColor', 'knownWords'].some(
@@ -543,10 +533,7 @@ export function startWebContent({
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
       // Consume Escape once so a second listener cannot also dismiss a lesson.
       if (bubble.classList.contains('open')) event.preventDefault?.();
-      if (bubble.classList.contains('word-detail-open')) {
-        bubble.querySelector<HTMLButtonElement>('.word-back')?.click();
-        bubble.querySelector<HTMLButtonElement>('.word-detail-button')?.focus();
-      } else if (bubble.classList.contains('open') && trail.length) trail.pop()?.();
+      if (bubble.classList.contains('open') && trail.length) trail.pop()?.();
       else closeBubble();
     },
     eventOptions,
@@ -565,11 +552,6 @@ export function startWebContent({
     'scroll',
     (event) => {
       if (event.composedPath?.().includes(host)) return;
-      if (pinned && bubble.classList.contains('open')) {
-        moved = true;
-        hideHoverTip();
-        return;
-      }
       closeBubble();
     },
     { ...eventOptions, capture: true },
@@ -867,37 +849,20 @@ export function startWebContent({
     });
     if (recordLookup && result?.translation && container === bubble) reading.record(studyItem());
     refreshWordCard.set(container, () => renderWordCard(container, word, context, result, error, false, detail));
-    const header = document.createElement('div');
-    header.className = 'hover-header';
-    header.title = ui('Drag to move this card');
-    if (!detail && container === bubble && trail.length)
-      header.append(cardButton(t(uiLanguage, 'back'), 'back', () => trail.pop()?.()));
+    const preview = container === hoverTip && !detail;
+    if (recordLookup && result && !phrase && !preview) sendRuntimeMessage({ type: 'record-word-lookup', word });
+    let back: HTMLButtonElement | undefined;
+    if (container === bubble && trail.length) back = cardButton(t(uiLanguage, 'back'), 'back', () => trail.pop()?.());
     if (detail) {
-      const back = document.createElement('button');
-      back.type = 'button';
-      back.className = 'word-back';
-      back.innerHTML = wordIcon('back');
-      back.title = t(uiLanguage, 'back');
-      back.setAttribute('aria-label', t(uiLanguage, 'back'));
-      back.addEventListener('click', () => {
-        const wasFocused = shadow.activeElement === back;
+      back = cardButton(t(uiLanguage, 'back'), 'back', () => {
+        const focused = shadow.activeElement === back;
         renderWordCard(container, word, context, result);
-        if (wasFocused) container.querySelector('.word-detail-button')?.focus();
+        if (focused) container.querySelector('.word-detail-button')?.focus();
       });
-      header.append(back);
+      back.classList.add('word-back');
     }
-    const label = document.createElement('strong');
-    label.className = 'hover-word';
-    label.textContent = detail
-      ? phrase
-        ? vi
-          ? 'Chi tiết cụm từ'
-          : 'Phrase details'
-        : t(uiLanguage, 'wordDetails')
-      : word;
-    const actions = document.createElement('div');
-    actions.className = 'hover-actions';
-    const known = makeKnownButton(word);
+    const { header, title, actions } = wordHeader(word, back);
+    if (container === bubble) header.title = ui('Drag to move this card');
     let expectedOwnerId = cardOwnerId;
     const saved = makeSavedButton(container, word, context, result, () => ({
       deck: deckSelect.value || activeDeck,
@@ -918,23 +883,18 @@ export function startWebContent({
     initialOption.value = activeDeck;
     initialOption.textContent = activeDeck;
     deckSelect.append(initialOption);
-    const revealDeck = cardButton(ui('Save to Deck'), 'arrow', () => {
-      const opened = saveGroup.classList.toggle('selecting', !saveGroup.classList.contains('selecting'));
-      revealDeck.setAttribute('aria-expanded', String(opened));
-      if (opened) deckSelect.focus();
-    });
-    revealDeck.classList.add('deck-toggle');
-    revealDeck.setAttribute('aria-expanded', 'false');
-    saveGroup.append(saved);
-    if (container !== hoverTip || detail) saveGroup.append(revealDeck, deckSelect);
+    if (!preview) {
+      saveGroup.classList.add('vm-save');
+      saveGroup.append(deckSelect, saved);
+      deckSelect.addEventListener('pointerenter', () => {
+        deckSelect.title = ui('Save to Deck') + ' · ' + deckSelect.value;
+      });
+    }
     actions.append(saveGroup);
-    if (container === bubble) actions.append(pinButton(uiLanguage, pinned, pin));
     actions.append(close);
-    header.append(label, actions);
     container.replaceChildren(header);
-    if (container !== hoverTip || detail) updateSavedButton(saved, word);
+    if (!preview) updateSavedButton(saved, word);
     else {
-      saved.hidden = true;
       const manage = cardButton(vi ? 'Mở thẻ để quản lý' : 'Open to manage', 'arrow', () => {
         if (!hoveredMark) return;
         expansion.capture(hoveredMark);
@@ -983,7 +943,7 @@ export function startWebContent({
       });
     };
     reloadCardDecks.set(deckSelect, loadCardDecks);
-    if (container !== hoverTip || detail) loadCardDecks();
+    if (!preview) loadCardDecks();
     deckSelect.addEventListener('change', () => {
       const chosen = deckSelect.value;
       const previous = deckSelect.dataset.savedDeck ?? activeDeck;
@@ -1125,124 +1085,86 @@ export function startWebContent({
         },
       );
     });
-    if (detail) {
-      const heading = document.createElement('h2');
-      heading.className = 'word-detail-heading';
-      heading.textContent = word;
-      container.append(heading);
-    }
-
     if (phrase) {
       const type = document.createElement('div');
       type.className = 'phrase-kind';
       type.textContent = vi ? 'Cụm từ' : 'Phrase';
       const play = cardButton(ui('Read selected text'), 'speaker', () => audio.play(play, word, sourceLanguage, vi));
       type.append(play);
-      container.append(type);
+      title.append(type);
     } else if (result || error !== 'Translating…') {
-      renderPronunciation(word, result ?? {}, container);
+      renderPronunciation(word, result ?? {}, title);
     }
-    if (result?.translation) {
-      const row = document.createElement('div');
-      row.className = 'translation-row';
-      const language = document.createElement('span');
-      language.className = 'translation-label';
-      language.textContent = targetLanguage.toUpperCase();
-      const translation = document.createElement('p');
-      translation.className = 'hover-translation';
-      translation.textContent = result.translation;
-      row.append(language, translation);
-      container.append(row);
-      if (result.senses?.length) {
-        const options = document.createElement('div');
-        options.className = 'vm-senses';
-        const renderChoices = () => {
-          options.replaceChildren();
-          for (const [label, items] of senseGroups(result.senses)) {
-            const group = document.createElement('div');
-            group.className = 'vm-sense-group';
-            group.setAttribute('role', 'group');
-            group.setAttribute('aria-label', label);
-            const heading = document.createElement('span');
-            heading.className = 'vm-sense-label';
-            heading.textContent = label;
-            const list = document.createElement('div');
-            list.className = 'vm-sense-list';
-            for (const sense of items) {
-              const button = document.createElement('button');
-              button.type = 'button';
-              button.className = 'vm-sense-chip';
-              button.textContent = sense.text;
-              button.lang = targetLanguage;
-              button.title = sense.sources.join(', ');
-              const fields = senseFields(sense, word);
-              button.setAttribute(
-                'aria-pressed',
-                String(
-                  fields.translation === result.translation &&
-                    fields.lemma === result.lemma &&
-                    fields.partOfSpeech === result.partOfSpeech,
-                ),
-              );
-              button.onclick = () => {
-                Object.assign(result, fields, { chosen: sense.text });
-                translation.textContent = sense.text;
-                container.querySelector('.reading-study')?.replaceWith(reading.panel(studyItem()));
-                options.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
-                button.setAttribute('aria-pressed', 'true');
-              };
-              list.append(button);
-            }
-            group.append(heading, list);
-            options.append(group);
-          }
+    const full = !preview && !!result;
+    const panels = wordPanels(vi, (panel) => {
+      if (panel.childElementCount) return;
+      if (result?.translation) panel.append(reading.panel(studyItem(), true));
+      else panel.textContent = vi ? 'Cần bản dịch để lưu ghi chú.' : 'A translation is required to save notes.';
+    });
+    const main = panels.translation;
+    const definitionsPanel = panels.definitions;
+    if (full) container.append(...panels.elements);
+    if (preview && result?.translation) {
+      const peek = wordPeek(result, vi, () => {
+        const focused = shadow.activeElement === peek.querySelector('.word-detail-button');
+        renderWordCard(container, word, context, result, '', false, true);
+        if (focused) container.querySelector('.word-back')?.focus();
+      });
+      container.append(peek);
+    } else if (result?.translation) {
+      const options = document.createElement('div');
+      options.className = 'vm-senses';
+      const renderChoices = () =>
+        renderMeanings(options, word, result, targetLanguage, (sense) => {
+          Object.assign(result, senseFields(sense, word), { chosen: sense.text });
+          saved.dataset.lemma = result.lemma;
+          container.querySelector('.reading-study')?.remove();
+        });
+      renderChoices();
+      main.append(options);
+      if (result.senses?.length && !result.withTranslationLoaded) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'vm-sense-more';
+        more.textContent = vi ? 'Xem bản dịch' : 'Show translation';
+        more.onclick = () => {
+          const isBubble = container === bubble;
+          const ticket = isBubble ? requestId : hoverRequestId;
+          more.disabled = true;
+          sendRuntimeMessage(
+            {
+              type: 'translate-selection',
+              text: word,
+              sourceLanguage,
+              language: targetLanguage,
+              engine: translationEngine,
+              mode: 'withTranslation',
+              hover: !isBubble,
+            },
+            (response) => {
+              if ((isBubble ? ticket !== requestId : ticket !== hoverRequestId) || !more.isConnected) return;
+              if (!Array.isArray(response.senses) || response.partial) {
+                more.textContent = vi ? 'Thử lại' : 'Retry';
+                more.disabled = false;
+                return;
+              }
+              result.senses = mergeSenses(result.senses, response.senses).senses;
+              result.withTranslationLoaded = true;
+              renderChoices();
+              more.remove();
+              if (isBubble) positionBubble();
+            },
+          );
         };
-        renderChoices();
-        container.append(options);
-        if (!result.withTranslationLoaded) {
-          const more = document.createElement('button');
-          more.type = 'button';
-          more.className = 'vm-sense-more';
-          more.textContent = vi ? 'Xem bản dịch' : 'Show translation';
-          more.onclick = () => {
-            const isBubble = container === bubble;
-            const ticket = isBubble ? requestId : hoverRequestId;
-            more.disabled = true;
-            sendRuntimeMessage(
-              {
-                type: 'translate-selection',
-                text: word,
-                sourceLanguage,
-                language: targetLanguage,
-                engine: translationEngine,
-                mode: 'withTranslation',
-                hover: !isBubble,
-              },
-              (response) => {
-                if ((isBubble ? ticket !== requestId : ticket !== hoverRequestId) || !more.isConnected) return;
-                if (!Array.isArray(response.senses) || response.partial) {
-                  more.textContent = vi ? 'Thử lại' : 'Retry';
-                  more.disabled = false;
-                  return;
-                }
-                result.senses = mergeSenses(result.senses, response.senses).senses;
-                result.withTranslationLoaded = true;
-                renderChoices();
-                more.remove();
-                if (isBubble) positionBubble();
-              },
-            );
-          };
-          container.append(more);
-        }
+        main.append(more);
       }
     } else if (error) {
       const message = document.createElement('p');
       message.className = 'hover-error';
       message.textContent = ui(error);
-      container.append(message);
+      (full ? main : container).append(message);
     }
-    if (result?.translation) {
+    if (full && result?.translation) {
       const meta = [
         result.offline ? (vi ? 'Đã lưu trên máy' : 'Saved on device') : '',
         !result.senses?.length && !phrase && result.partOfSpeech ? abbreviatePartOfSpeech(result.partOfSpeech) : '',
@@ -1251,99 +1173,19 @@ export function startWebContent({
         const caption = document.createElement('p');
         caption.className = 'reading-meta';
         caption.textContent = meta.join(' · ');
-        container.append(caption);
-      }
-      if (container === bubble && detail) container.append(reading.panel(studyItem()));
-    }
-    const definitions = result?.definitions || [];
-    const hasContext = Boolean(context && context.toLocaleLowerCase() !== word.toLocaleLowerCase());
-    if (detail) {
-      if (result?.lemma || (result?.synonyms && result.synonyms.length)) {
-        const morphRow = document.createElement('div');
-        morphRow.className = 'word-morphology';
-        if (result.lemma && result.lemma.toLocaleLowerCase() !== word.toLocaleLowerCase()) {
-          const lemmaTag = document.createElement('span');
-          lemmaTag.className = 'morph-tag';
-          lemmaTag.textContent = t(uiLanguage, 'wordRoot', { word: result.lemma });
-          morphRow.append(lemmaTag);
-        }
-        for (const syn of (result.synonyms || []).slice(0, 3)) {
-          const synTag = document.createElement('span');
-          synTag.className = 'morph-tag';
-          synTag.textContent = `≈ ${syn}`;
-          morphRow.append(synTag);
-        }
-        if (morphRow.children.length) container.append(morphRow);
-      }
-
-      if (!phrase && sourceLanguage === 'en') {
-        const sectionTitle = document.createElement('h3');
-        sectionTitle.className = 'word-detail-section-title';
-        sectionTitle.textContent = t(uiLanguage, 'englishDefinitions');
-        container.append(sectionTitle);
-        if (!definitions.length) {
-          const empty = document.createElement('p');
-          empty.className = 'word-detail-empty';
-          empty.textContent = result?.dictionaryUnavailable
-            ? vi
-              ? 'Tạm thời không kết nối được từ điển.'
-              : 'Dictionary temporarily unavailable.'
-            : t(uiLanguage, 'noDefinitions');
-          container.append(empty);
-        }
-        for (const definition of definitions) {
-          const sense = document.createElement('div');
-          sense.className = 'hover-sense';
-          const part = document.createElement('span');
-          part.className = 'hover-pos';
-          part.textContent = abbreviatePartOfSpeech(definition.partOfSpeech);
-          const meaning = document.createElement('span');
-          meaning.textContent = definition.definition;
-          meaning.className = 'hover-definition';
-          sense.append(part, meaning);
-          container.append(sense);
-          if (definition.example) {
-            const example = document.createElement('p');
-            example.className = 'word-detail-example';
-            example.textContent = `“${definition.example}”`;
-            container.append(example);
-          }
-        }
-        if (definitions.length) {
-          const source = document.createElement('small');
-          source.className = 'hover-source';
-          source.textContent =
-            result?.dictionarySource === 'google'
-              ? ui('Definitions · Google Translate')
-              : ui('Definitions · Free Dictionary API');
-          container.append(source);
-        }
-      }
-      if (hasContext) {
-        const sentence = document.createElement('p');
-        sentence.className = 'word-context';
-        sentence.textContent = `“${context.length > 500 ? context.slice(0, 500).trimEnd() + '…' : context}”`;
-        container.append(sentence);
+        main.append(caption);
       }
     }
-    const footer = document.createElement('div');
-    footer.className = 'lookup-footer';
-    const queryCount = document.createElement('span');
-    queryCount.className = 'query-count';
-    const countIcon = document.createElement('span');
-    countIcon.innerHTML = wordIcon('history');
-    const countValue = document.createElement('span');
-    countValue.textContent = '…';
-    queryCount.append(countIcon, countValue);
-    queryCount.title = t(uiLanguage, 'lookupCount');
-    queryCount.setAttribute('aria-label', t(uiLanguage, 'lookupCount'));
-    if (!phrase) {
-      queryCount.hidden = !detail;
-      footer.append(queryCount);
-      if (word.length <= 60) footer.append(known);
+    if (full) {
+      renderDefinitions(definitionsPanel, word, result, uiLanguage);
+      const hasContext = Boolean(context && context.toLocaleLowerCase() !== word.toLocaleLowerCase());
+      if (hasContext)
+        main.append(
+          wordContext({ text: word, context, sourceLanguage, language: targetLanguage, engine: translationEngine }, vi),
+        );
     }
-    if (detail && result)
-      container.append(
+    if (full)
+      definitionsPanel.append(
         comparisonTools(
           { text: word, context, sourceLanguage, language: targetLanguage, engine: translationEngine },
           uiLanguage,
@@ -1386,53 +1228,16 @@ export function startWebContent({
           },
         );
       });
-      footer.append(retry);
-    }
-    if (result && !detail) {
-      const openDetail = document.createElement('button');
-      openDetail.type = 'button';
-      openDetail.className = 'word-detail-button';
-      openDetail.innerHTML = `${t(uiLanguage, 'details')} ${wordIcon('arrow')}`;
-      openDetail.setAttribute('aria-label', t(uiLanguage, 'detailsFor', { word }));
-      openDetail.addEventListener('click', () => {
-        const wasFocused = shadow.activeElement === openDetail;
-        renderWordCard(container, word, context, result, '', false, true);
-        if (wasFocused) container.querySelector('.word-back')?.focus();
-      });
-      footer.append(openDetail);
+      (full ? main : container).append(retry);
     }
     const saveStatus = document.createElement('p');
     saveStatus.className = 'word-save-status';
     saveStatus.setAttribute('role', 'status');
-    container.append(footer, saveStatus);
+    container.append(saveStatus);
     if (container === bubble && !trail.length && !detail && result) expansion.mount(bubble, uiLanguage);
-    setWordDetailMode(container, detail);
-    if (result && !phrase) {
-      sendRuntimeMessage({ type: recordLookup ? 'record-word-lookup' : 'get-word-lookup-count', word }, (response) => {
-        if (!response?.error && Number.isInteger(response?.count)) {
-          countValue.textContent = String(response.count);
-        }
-      });
-    }
-  }
-
-  function setWordDetailMode(container: any, detail: any) {
-    if (detail) {
-      if (!container.classList.contains('word-detail-open')) {
-        container.dataset.compactLeft = container.style.left || '';
-        container.dataset.compactTop = container.style.top || '';
-      }
-      container.classList.add('word-detail-open');
-    } else if (container.classList.contains('word-detail-open')) {
-      container.classList.remove('word-detail-open');
-      container.style.left = container.dataset.compactLeft || '';
-      container.style.top = container.dataset.compactTop || '';
-      delete container.dataset.compactLeft;
-      delete container.dataset.compactTop;
-    }
+    container.classList.toggle('word-detail-open', detail);
     if (container === bubble) positionBubble();
     else if (hoveredMark) placeSelectionCard(hoverTip, hoveredMark.getBoundingClientRect());
-    else keepCardInViewport(container);
   }
 
   function keepCardInViewport(card: HTMLElement) {
@@ -1484,26 +1289,6 @@ export function startWebContent({
     update();
     row.append(accent, phonetic, speak);
     parent.append(row);
-  }
-
-  function makeKnownButton(word: any) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'known-status';
-    button.addEventListener('click', () => toggleKnownWord(word));
-    updateKnownButton(button, word);
-    return button;
-  }
-
-  function updateKnownButton(button: any, word: any) {
-    const known = knownWords.has(word.toLocaleLowerCase());
-    button.dataset.word = word.toLocaleLowerCase();
-    button.classList.toggle('active', known);
-    button.innerHTML = wordIcon(known ? 'known-active' : 'known');
-    button.title = t(uiLanguage, known ? 'known' : 'markKnown');
-    button.append(document.createTextNode(uiLanguage === 'vi' ? 'Đã biết' : 'Known'));
-    button.setAttribute('aria-label', button.title);
-    button.setAttribute('aria-pressed', String(known));
   }
 
   function makeSavedButton(
@@ -1605,21 +1390,6 @@ export function startWebContent({
         select.value = value;
       },
     );
-  }
-
-  function toggleKnownWord(word: any) {
-    const key = word.toLocaleLowerCase();
-    if (knownWords.has(key)) knownWords.delete(key);
-    else knownWords.add(key);
-    const next = [...knownWords].slice(-500);
-    knownWords = new Set(next);
-    void saveContentPreferences({ knownWords: next }).catch(() => {});
-    for (const button of [
-      ...hoverTip.querySelectorAll<HTMLButtonElement>('.known-status'),
-      ...bubble.querySelectorAll<HTMLButtonElement>('.known-status'),
-    ]) {
-      if (button.dataset.word === key) updateKnownButton(button, word);
-    }
   }
 
   function toggleSavedWord(
@@ -1857,7 +1627,7 @@ export function startWebContent({
   }
 
   function positionBubble() {
-    if (anchor && !moved && !pinned && bubble.isConnected) placeSelectionCard(bubble, anchor, captionBox);
+    if (anchor && !moved && bubble.isConnected) placeSelectionCard(bubble, anchor, captionBox);
     else keepCardInViewport(bubble);
   }
 
@@ -1869,6 +1639,10 @@ export function startWebContent({
     const previousPassage = passage;
     const previousRefresh = refreshWordCard.get(bubble);
     const scroll = bubble.scrollTop;
+    const scrollAreas = [...bubble.querySelectorAll<HTMLElement>('.vm-panel, .long-source')].map((node) => ({
+      node,
+      top: node.scrollTop,
+    }));
     trail.push(() => {
       audio.stop();
       requestId++;
@@ -1877,11 +1651,10 @@ export function startWebContent({
       bubble.replaceChildren(...nodes);
       if (previousRefresh) refreshWordCard.set(bubble, previousRefresh);
       else refreshWordCard.delete(bubble);
-      const backPin = bubble.querySelector('.pin-card');
-      backPin?.replaceWith(pinButton(uiLanguage, pinned, pin));
       refreshVisibleSaveButtons();
       positionBubble();
       bubble.scrollTop = scroll;
+      for (const { node, top } of scrollAreas) node.scrollTop = top;
       trigger.focus({ preventScroll: true });
     });
     const offset = Number(trigger.dataset.offset ?? context.indexOf(term));
@@ -1913,7 +1686,6 @@ export function startWebContent({
     text = readingSurface(text, sourceLanguage);
     if (!nested) {
       trail.length = 0;
-      pinned = false;
       moved = false;
       watchCaption(caption);
       anchor = rect;
@@ -1923,7 +1695,7 @@ export function startWebContent({
     selectionButton.classList.remove('open');
     bubble.replaceChildren();
     const sentence = classifySelection(text, sourceLanguage) === 'sentence';
-    bubble.className = sentence ? 'bubble long open' : 'bubble word-card open';
+    bubble.className = sentence ? 'bubble long open vm-card' : 'bubble word-card open vm-card vm-word';
     bubble.scrollTop = 0;
     passage = undefined;
     if (sentence) {
@@ -1933,8 +1705,6 @@ export function startWebContent({
         { text, context, sourceLanguage, language: targetLanguage, engine: translationEngine },
         {
           lang: uiLanguage,
-          pinned,
-          pin,
           close: closeBubble,
           speak: (button) => audio.play(button, text, sourceLanguage, uiLanguage === 'vi'),
           study: (translation) => {
@@ -2019,7 +1789,6 @@ export function startWebContent({
     cancelSelectionLookup();
     selectionLimit.textContent = '';
     openedSelection = undefined;
-    pinned = false;
     moved = false;
     trail.length = 0;
     passage = undefined;

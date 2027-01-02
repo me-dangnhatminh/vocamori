@@ -45,6 +45,7 @@ export function WebSenses({
   const items = more ?? senses;
   return (
     <SensePicker
+      word={options.word}
       senses={items}
       selected={items.find(
         (s) => s.group === selected?.group && s.lemma === selected?.lemma && s.text === selected?.text,

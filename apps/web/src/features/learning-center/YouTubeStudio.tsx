@@ -30,8 +30,7 @@ import type {
   ShadowingEvaluationResult,
   SubtitleLanguageMode,
 } from '@vocamori/shared';
-import { DeckSaveControl } from '@vocamori/learning-ui/vocabulary';
-import { LookupMeaning, LookupDefinition } from '@vocamori/learning-ui/lookup';
+import { WordCard } from '@vocamori/learning-ui/lookup';
 import '@vocamori/ui/styles.css';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -63,7 +62,6 @@ import {
   Trash2,
   Video,
   Volume2,
-  X,
 } from 'lucide-react';
 import { useLearningCenter } from './LearningCenterContext';
 import { useStudySpeech } from './useStudySpeech';
@@ -2873,7 +2871,8 @@ function YouTubeLearningPageContent() {
       </dialog>
       {lookup &&
         createPortal(
-          <section
+          <WordCard
+            key={lookup.word}
             ref={lookupPopup}
             className="lc-word-popover"
             role="dialog"
@@ -2883,92 +2882,73 @@ function YouTubeLearningPageContent() {
                 ? { left: lookupPosition.left, top: lookupPosition.top, maxHeight: lookupPosition.maxHeight }
                 : { left: 0, top: 0, visibility: 'hidden' }
             }
-          >
-            <header className="lc-word-popover-head">
-              <div>
-                <small>{ui('WORD LOOKUP')}</small>
-                <strong>{lookup.word}</strong>
-              </div>
-              <button
-                type="button"
-                aria-label={ui('Close word lookup')}
-                onClick={() => {
-                  lookupRequest.current?.abort();
-                  setLookup(null);
-                  lookupTrigger.current?.focus();
-                }}
-              >
-                <X aria-hidden="true" size={17} />
-              </button>
-            </header>
-            <div className="lc-word-phonetic">
-              {lookupPhonetic && <span>{lookupPhonetic}</span>}
-              <button
-                type="button"
-                aria-label={t(uiLanguage, 'pronunciationFor', { word: lookup.word })}
-                onClick={() => {
-                  const request = lookupRequest.current;
-                  if (!request) return;
-                  play({
-                    text: lookup.word,
-                    language: lookup.sourceLanguage,
-                    audioUrl: lookupPronunciation?.audio || lookup.audioUrl,
-                    isCurrent: () => !request.signal.aborted && lookupRequest.current === request,
-                    onError: () =>
-                      setLookup((current) =>
-                        current?.word === lookup.word
-                          ? { ...current, error: t(uiLanguage, 'speechUnavailable') }
-                          : current,
-                      ),
-                  });
-                }}
-              >
-                <Volume2 aria-hidden="true" size={16} />
-              </button>
-            </div>
-            {lookup.loading ? (
-              <p className="lc-word-loading" role="status">
-                {ui('Looking up this word…')}
-              </p>
-            ) : (
+            word={lookup.word}
+            vi={uiLanguage === 'vi'}
+            meaning={lookup.translation}
+            language={lookup.targetLanguage}
+            context={lookup.context}
+            phonetic={lookupPhonetic}
+            accent={lookupPronunciation?.accent}
+            close={{
+              label: ui('Close word lookup'),
+              onClose() {
+                lookupRequest.current?.abort();
+                setLookup(null);
+                lookupTrigger.current?.focus();
+              },
+            }}
+            audio={{
+              label: t(uiLanguage, 'pronunciationFor', { word: lookup.word }),
+              onListen() {
+                const request = lookupRequest.current;
+                if (!request) return;
+                play({
+                  text: lookup.word,
+                  language: lookup.sourceLanguage,
+                  audioUrl: lookupPronunciation?.audio || lookup.audioUrl,
+                  isCurrent: () => !request.signal.aborted && lookupRequest.current === request,
+                  onError: () =>
+                    setLookup((current) =>
+                      current?.word === lookup.word
+                        ? { ...current, error: t(uiLanguage, 'speechUnavailable') }
+                        : current,
+                    ),
+                });
+              },
+            }}
+            loadingMessage={lookup.loading ? ui('Looking up this word…') : undefined}
+            emptyMessage={!lookup.error ? ui('No translation found for this word.') : undefined}
+            senses={
+              !!lookup.senses?.length && (
+                <WebSenses
+                  key={`${lookup.word}:${lookup.sourceLanguage}:${lookup.targetLanguage}`}
+                  senses={lookup.senses}
+                  selected={lookup.selected}
+                  disabled={lookup.saving || lookup.saved}
+                  vi={uiLanguage === 'vi'}
+                  getAccessToken={getAccessToken}
+                  options={{
+                    word: lookup.word,
+                    sourceLanguage: lookup.sourceLanguage,
+                    targetLanguage: lookup.targetLanguage,
+                    owner: user?.id,
+                    engine: preferences.translationEngine,
+                    ...translationModel(preferences.translationEngine, preferences.siliconflowModel),
+                  }}
+                  onSelect={(sense) =>
+                    setLookup({
+                      ...lookup,
+                      ...senseFields(sense, lookup.word),
+                      selected: sense,
+                      deletionId: undefined,
+                      error: '',
+                    })
+                  }
+                />
+              )
+            }
+            feedback={
               <>
-                {lookup.translation ? (
-                  <LookupMeaning
-                    className="lc-word-translation-row"
-                    meaning={lookup.translation}
-                    language={lookup.targetLanguage}
-                    badge={lookup.targetLanguage.toUpperCase()}
-                  />
-                ) : (
-                  !lookup.error && <p className="lc-word-empty">{ui('No translation found for this word.')}</p>
-                )}
-                {!!lookup.senses?.length && (
-                  <WebSenses
-                    key={`${lookup.word}:${lookup.sourceLanguage}:${lookup.targetLanguage}`}
-                    senses={lookup.senses}
-                    selected={lookup.selected}
-                    disabled={lookup.saving || lookup.saved}
-                    vi={uiLanguage === 'vi'}
-                    getAccessToken={getAccessToken}
-                    options={{
-                      word: lookup.word,
-                      sourceLanguage: lookup.sourceLanguage,
-                      targetLanguage: lookup.targetLanguage,
-                      owner: user?.id,
-                      engine: preferences.translationEngine,
-                      ...translationModel(preferences.translationEngine, preferences.siliconflowModel),
-                    }}
-                    onSelect={(sense) =>
-                      setLookup({
-                        ...lookup,
-                        ...senseFields(sense, lookup.word),
-                        selected: sense,
-                        deletionId: undefined,
-                        error: '',
-                      })
-                    }
-                  />
-                )}
                 {lookup.error && (
                   <p className="lc-word-error" role="alert">
                     {ui(lookup.error)}
@@ -2979,62 +2959,45 @@ function YouTubeLearningPageContent() {
                     {t(uiLanguage, 'tryAgain')}
                   </button>
                 )}
-                {(lookup.definition || lookup.example || lookup.context) && (
-                  <details key={lookup.word} className="lc-word-details">
-                    <summary>
-                      {ui('Details')} <ChevronDown aria-hidden="true" size={16} />
-                    </summary>
-                    <div>
-                      {lookup.definition && (
-                        <LookupDefinition
-                          className="lc-word-definition"
-                          definition={{
-                            definition: lookup.definition,
-                            partOfSpeech: lookup.partOfSpeech,
-                            example: lookup.example,
-                          }}
-                        />
-                      )}
-                      {lookup.example && <blockquote>“{lookup.example}”</blockquote>}
-                      {lookup.context && (
-                        <p className="lc-word-context">
-                          <small>{ui('IN THIS LESSON')}</small>“{lookup.context}”
-                        </p>
-                      )}
-                    </div>
-                  </details>
-                )}
                 {lookup.deletionId && (
                   <p className="lc-word-error" role="alert">
                     {ui(deletedWordNotice)}
                   </p>
                 )}
-                <DeckSaveControl
-                  className="lc-word-popover-actions"
-                  buttonClassName="lc-word-save"
-                  decks={lookupDecks}
-                  deck={activeDeck}
-                  deckLabel={ui('Save to Deck')}
-                  saveLabel={
-                    lookup.saving
+              </>
+            }
+            definitions={
+              lookup.definition || lookup.example
+                ? [
+                    {
+                      definition: lookup.definition,
+                      partOfSpeech: lookup.partOfSpeech,
+                      example: lookup.example,
+                    },
+                  ]
+                : []
+            }
+            actions={
+              lookup.loading
+                ? undefined
+                : {
+                    buttonClassName: 'lc-word-save',
+                    decks: lookupDecks,
+                    deck: activeDeck,
+                    deckLabel: ui('Save to Deck'),
+                    saveLabel: lookup.saving
                       ? t(uiLanguage, 'saving')
                       : lookup.saved
                         ? ui('Saved')
                         : lookup.deletionId
                           ? ui('Save again')
-                          : ui('Save word')
+                          : ui('Save word'),
+                    state: lookup.saving ? 'saving' : lookup.saved ? 'saved' : 'idle',
+                    onDeckChange: selectLookupDeck,
+                    onSave: saveLookupWord,
                   }
-                  state={lookup.saving ? 'saving' : lookup.saved ? 'saved' : 'idle'}
-                  showDeckLabel
-                  icon={
-                    lookup.saved ? <Check aria-hidden="true" size={15} /> : <Bookmark aria-hidden="true" size={15} />
-                  }
-                  onDeckChange={selectLookupDeck}
-                  onSave={saveLookupWord}
-                />
-              </>
-            )}
-          </section>,
+            }
+          />,
           document.body,
         )}
     </main>

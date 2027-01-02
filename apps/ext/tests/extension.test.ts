@@ -847,10 +847,13 @@ test('web selection does not throw when extension context was invalidated', () =
   const { bubble, invalidate, documentListeners } = readingHarness();
   invalidate();
   assert.doesNotThrow(() => documentListeners.mouseup());
-  assert.equal(bubble.children[1].children[1].textContent, 'The extension was updated. Reload this page to continue.');
+  assert.equal(
+    bubble.children.find((child) => child.classList.contains('long-status')).textContent,
+    'The extension was updated. Reload this page to continue.',
+  );
 });
 
-test('selected word card saves with the heart and toggles known status separately', () => {
+test('selected word card records a lookup without displaying its count and saves without changing known words', () => {
   class Element {
     [key: string]: any;
     constructor() {
@@ -888,7 +891,7 @@ test('selected word card saves with the heart and toggles known status separatel
       return this.shadowRoot;
     }
     replaceChildren(...children) {
-      this.children = [];
+      this.textContent = '';
       this.append(...children);
     }
     prepend(child) {
@@ -933,7 +936,7 @@ test('selected word card saves with the heart and toggles known status separatel
       this.children = [];
     }
     get textContent() {
-      return this._text ?? this.children.map((child) => child.textContent || '').join('');
+      return (this._text ?? '') + this.children.map((child) => child.textContent || '').join('');
     }
   }
 
@@ -998,6 +1001,13 @@ test('selected word card saves with the heart and toggles known status separatel
       sendMessage: (message, callback) => {
         messages.push(message);
         if (message.type === 'get-highlight-words') callback({ words: highlightWords });
+        else if (message.type === 'reading-tools' && message.action === 'load')
+          callback({
+            enabled: true,
+            ownerId: null,
+            notes: [],
+            items: [{ word: 'minutes', sourceLanguage: 'en', targetLanguage: 'vi', count: 7, saved: true }],
+          });
         else if (message.type === 'reading-tools') callback?.({ result: null });
         else if (message.type === 'translate-selection')
           callback({
@@ -1076,7 +1086,8 @@ test('selected word card saves with the heart and toggles known status separatel
   trigger.listeners.click();
   const recordedLookups = messages.filter((message) => message.type === 'record-word-lookup').length;
   onStorageChanged({ uiLanguage: { newValue: 'en' } }, 'sync');
-  assert.equal(bubble.querySelector('.known-status').title, 'Mark as known');
+  assert.equal(recordedLookups, 1);
+  assert.equal(bubble.querySelector('.saved-word-button').title, 'Save word');
   assert.equal(
     bubble.querySelector('.hover-translation').textContent,
     'phút',
@@ -1088,28 +1099,61 @@ test('selected word card saves with the heart and toggles known status separatel
     'language change must not count another lookup',
   );
   onStorageChanged({ uiLanguage: { newValue: 'vi' } }, 'sync');
-  let known = bubble.querySelector('.known-status');
-  let saved = bubble.querySelector('.saved-word-button');
-  assert.equal(known.title, 'Đánh dấu là đã biết');
+  const saved = bubble.querySelector('.saved-word-button');
   assert.equal(saved.title, 'Lưu từ');
-  assert.equal(bubble.querySelector('.query-count').textContent, '1');
-  assert.equal(bubble.querySelector('.hover-sense'), null, 'compact card omits definitions');
-  assert.equal(bubble.querySelector('.word-context'), null, 'compact card omits context');
-  assert.equal(bubble.querySelector('.translation-label').textContent, 'VI');
-  const details = bubble.querySelector('.word-detail-button');
-  details.focus();
-  details.listeners.click();
-  assert.equal(bubble.classList.contains('word-detail-open'), true);
-  assert.equal(bubble.querySelector('.hover-sense').textContent, 'n.A period of sixty seconds.');
+  for (const selector of ['.known-status', '.query-count', '.lookup-footer', '.pin-card']) {
+    assert.equal(bubble.querySelector(selector), null, selector);
+  }
+  assert.equal(
+    messages.some((message) => message.type === 'get-word-lookup-count'),
+    false,
+  );
+  const tabs = bubble.querySelector('.vm-tabs').children;
+  assert.deepEqual(
+    tabs.map((tab) => tab.textContent),
+    ['Bản dịch', 'Định nghĩa', 'Ghi chú'],
+  );
   assert.match(bubble.querySelector('.word-context').textContent, /Take three minutes/);
-  const back = bubble.querySelector('.word-back');
-  assert.equal(shadow.activeElement, back, 'opening details moves focus to the back button');
-  back.listeners.click();
-  assert.equal(bubble.classList.contains('word-detail-open'), false);
-  assert.equal(bubble.querySelector('.hover-sense'), null);
-  assert.equal(shadow.activeElement, bubble.querySelector('.word-detail-button'), 'going back restores focus');
-  known = bubble.querySelector('.known-status');
-  saved = bubble.querySelector('.saved-word-button');
+  assert.equal(bubble.querySelector('.hover-translation').lang, 'vi');
+  const panels = bubble.querySelectorAll('.vm-panel');
+  assert.deepEqual(
+    panels.map((panel) => panel.hidden),
+    [false, true, true],
+  );
+  const sentence = bubble.querySelector('.context-translate');
+  const before = messages.length;
+  sentence.listeners.click({ isTrusted: false });
+  assert.equal(messages.length, before);
+  sentence.listeners.click({ isTrusted: true });
+  assert.equal(messages.at(-1).type, 'translate-selection');
+  assert.match(messages.at(-1).text, /Take three minutes/);
+  assert.equal(sentence.hidden, true);
+  const key = (index, key) => tabs[index].listeners.keydown({ key, preventDefault() {} });
+  key(0, 'ArrowRight');
+  assert.equal(shadow.activeElement, tabs[1]);
+  assert.equal(tabs[1]['aria-controls'], panels[1].id);
+  assert.equal(panels[1]['aria-labelledby'], tabs[1].id);
+  assert.deepEqual(
+    panels.map((panel) => panel.hidden),
+    [true, false, true],
+  );
+  assert.equal(panels[1].querySelector('.hover-sense').textContent, 'n.A period of sixty seconds.');
+  key(1, 'End');
+  assert.equal(tabs[2]['aria-selected'], 'true');
+  assert.equal(panels[2].querySelector('.reading-study'), null);
+  tabs[2].listeners.click({ isTrusted: true });
+  const notes = panels[2].querySelector('.reading-study');
+  assert.ok(notes);
+  assert.equal(messages.at(-1).action, 'load');
+  const review = notes.shadowRoot.querySelector('.notes-tab').textContent;
+  assert.match(review, /1 đã lưu · 0 cụm từ/);
+  assert.doesNotMatch(review, /lượt tra|mục tra lại/);
+  key(2, 'Home');
+  assert.equal(panels[2].querySelector('.reading-study'), notes);
+  assert.equal(shadow.activeElement, tabs[0]);
+  assert.equal(tabs[0].tabIndex, 0);
+  assert.equal(tabs[1].tabIndex, -1);
+  assert.equal(messages.filter((message) => message.type === 'record-word-lookup').length, recordedLookups);
   const pronunciation = bubble.querySelector('.pronunciation');
   const accent = pronunciation.children[0];
   const phonetic = pronunciation.children[1];
@@ -1129,9 +1173,6 @@ test('selected word card saves with the heart and toggles known status separatel
   assert.equal(playedAudio.length, 1);
   assert.equal(playedAudio[0], 'https://ssl.gstatic.com/dictionary/static/sounds/minutes--_gb_1.mp3');
 
-  known.listeners.click();
-  assert.equal(storageChanges.at(-1).knownWords[0], 'minutes');
-  assert.equal(known.title, 'Đã biết');
   const deckSelect = bubble.querySelector('.word-deck-select');
   documentListeners.keyup({ key: 'ArrowRight', composedPath: () => [deckSelect, bubble, shadow, root.children[0]] });
   assert.equal(bubble.classList.contains('open'), true, 'keyboard interaction inside the card keeps it open');
@@ -1156,6 +1197,10 @@ test('selected word card saves with the heart and toggles known status separatel
   assert.equal(messages.filter((message) => message.type === 'save-word').at(-1).item.context, 'Take three minutes.');
   assert.equal(messages.filter((message) => message.type === 'save-word').at(-1).item.deck, 'Travel');
   assert.equal(saved.title, 'Xóa từ');
+  assert.equal(
+    storageChanges.some((change) => 'knownWords' in change),
+    false,
+  );
   assert.equal(deckSelect.value, 'Travel', 'saved word displays its actual deck');
   onStorageChanged({ activeDeck: { newValue: 'My words' } }, 'sync');
   assert.equal(deckSelect.value, 'Travel', "changing default deck must not replace the saved word's deck");
@@ -1293,13 +1338,27 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
     }
     append(...children) {
       this.children.push(...children);
+      for (const child of children) child.parent = this;
+    }
+    get isConnected() {
+      return true;
+    }
+    get childNodes() {
+      return this.children;
+    }
+    prepend(child) {
+      this.children.unshift(child);
+    }
+    focus() {
+      root.children[0].shadowRoot.activeElement = this;
     }
     attachShadow() {
       this.shadowRoot = new Element();
       return this.shadowRoot;
     }
     replaceChildren(...children) {
-      this.children = children;
+      this.children = [];
+      this.append(...children);
     }
     addEventListener(name, callback) {
       this.listeners[name] = callback;
@@ -1319,7 +1378,7 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
       const visit = (element) => {
         for (const child of element.children || []) {
           if (!(child instanceof Element)) continue;
-          if (child.classList.contains(className)) found.push(child);
+          if (child.classList?.contains(className)) found.push(child);
           visit(child);
         }
       };
@@ -1401,6 +1460,8 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
         else if (message.type === 'translate-selection')
           callback({
             translation: 'tinh tế',
+            analysis: { keyTerms: [{ word: 'subtle', role: 'Adjective' }], grammarPatterns: [] },
+            comparisons: message.compare ? [{ translation: 'alternative', engine: 'google' }] : [],
             definitions: [{ partOfSpeech: 'adjective', definition: 'Not obvious or easy to notice.' }],
           });
         else if (message.type === 'record-word-lookup') callback({ count: 1 });
@@ -1490,13 +1551,24 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
     messages.some((message) => message.type === 'translate-selection' && message.text === 'subtle'),
     true,
   );
-  assert.equal(bubble.querySelector('.hover-sense'), null);
+  assert.equal(bubble.querySelectorAll('.vm-panel')[1].hidden, true);
   assert.ok(bubble.querySelector('.word-save-group').querySelector('.word-deck-select'));
   assert.ok(bubble.querySelector('.word-save-group').querySelector('.saved-word-button'));
-  bubble.querySelector('.word-detail-button').listeners.click();
+  bubble.querySelector('.vm-tabs').children[1].listeners.click({});
   assert.equal(bubble.querySelector('.hover-sense').textContent, 'adj.Not obvious or easy to notice.');
-  bubble.querySelector('.word-back').listeners.click();
+  bubble.querySelector('.vm-tabs').children[0].listeners.click({});
   bubble.getBoundingClientRect = () => ({ left: 940, top: 580, width: 380, height: 300 });
+  // A dragged card stays at its current position, clamped to the resized viewport.
+  bubble.listeners.pointerdown({
+    button: 0,
+    pointerId: 1,
+    clientX: 950,
+    clientY: 600,
+    target: { closest: (selector) => selector.includes('.hover-header') },
+    preventDefault() {},
+  });
+  bubble.listeners.pointermove({ pointerId: 1, clientX: 951, clientY: 600, preventDefault() {} });
+  bubble.listeners.pointerup({ pointerId: 1 });
   windowListeners.resize();
   assert.equal(bubble.style.left, '808px', 'resize keeps the card inside the right margin');
   assert.equal(bubble.style.top, '488px', 'resize keeps the card inside the bottom margin');
@@ -1513,10 +1585,14 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   documentListeners.pointerover({ target: mark });
   assert.equal(hoverCard.querySelector('.hover-word').textContent, bubble.querySelector('.hover-word').textContent);
   assert.equal(hoverCard.querySelector('.hover-sense'), null);
-  assert.equal(hoverCard.querySelector('.query-count').textContent, bubble.querySelector('.query-count').textContent);
-  assert.ok(hoverCard.querySelector('.known-status') && hoverCard.querySelector('.saved-word-button'));
-  assert.equal(hoverCard.querySelector('.deck-toggle'), null, 'Tab skips unloaded deck controls in compact hover');
-  hoverCard.querySelector('.word-detail-button').listeners.click();
+  assert.equal(hoverCard.querySelector('.vm-tabs'), null);
+  assert.match(hoverCard.querySelector('.word-peek').textContent, /tinh tế/);
+  const expand = hoverCard.querySelector('.word-detail-button');
+  expand.focus();
+  assert.equal(hoverCard.querySelector('.word-deck-select'), null, 'Tab skips unloaded deck controls in compact hover');
+  expand.listeners.click();
+  assert.equal(shadow.activeElement, hoverCard.querySelector('.word-back'));
+  assert.equal(hoverCard.querySelector('.vm-tabs').children.length, 3);
   assert.equal(hoverCard.classList.contains('word-detail-open'), true);
   assert.equal(hoverCard.querySelector('.hover-sense').textContent, 'adj.Not obvious or easy to notice.');
   documentListeners.scroll({ composedPath: () => [hoverCard, shadow, host] });
@@ -1524,13 +1600,14 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   hoverCard.listeners.pointerleave();
   assert.equal(hoverCard.classList.contains('open'), true, 'detail view stays open after pointer leaves hover card');
   hoverCard.querySelector('.word-back').listeners.click();
+  assert.equal(shadow.activeElement, hoverCard.querySelector('.word-detail-button'));
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   trigger.listeners.click();
 
-  const known = bubble.querySelector('.known-status');
-  known.listeners.click();
+  const definitionTab = bubble.querySelector('.vm-tabs').children[1];
+  definitionTab.listeners.click({});
   selectedText = '';
-  documentListeners.mouseup({ composedPath: () => [known, bubble, shadow, host] });
+  documentListeners.mouseup({ composedPath: () => [definitionTab, bubble, shadow, host] });
   assert.equal(bubble.classList.contains('open'), true, 'interacting inside the card should keep it open');
 
   documentListeners.mousedown({ composedPath: () => [paragraph, document] });
@@ -1577,12 +1654,36 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   assert.equal(messages.at(-1).type, 'save-word');
   assert.equal(messages.at(-1).item.word, 'put off');
   assert.equal(messages.at(-1).item.partOfSpeech, 'phrase');
-  bubble.querySelector('.word-detail-button').listeners.click();
-  assert.equal(bubble.classList.contains('word-detail-open'), true);
+  bubble.querySelector('.vm-tabs').children[1].listeners.click({});
+  assert.equal(bubble.querySelectorAll('.vm-panel')[1].hidden, false);
   selectedText = 'A subtle difference matters.';
   documentListeners.mouseup({ composedPath: () => [paragraph] });
   trigger.listeners.click();
   assert.equal(bubble.classList.contains('long'), true, 'a full sentence opens the passage card');
+  assert.equal(bubble.querySelector('.pin-card'), null);
+  const tabs = bubble.querySelector('.vm-tabs').children;
+  assert.deepEqual(
+    tabs.map((tab) => tab.textContent),
+    ['Translation', 'Vocabulary', 'Grammar'],
+  );
+  tabs[2].listeners.click({});
+  assert.match(bubble.querySelector('.passage-grammar').textContent, /No grammar notes/);
+  tabs[1].listeners.click({});
+  const term = bubble.querySelector('.term-chip');
+  assert.match(term.textContent, /subtleAdjective/);
+  term.listeners.click();
+  assert.equal(bubble.querySelector('.hover-word').textContent, 'subtle');
+  documentListeners.keydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(bubble.querySelector('.passage-vocabulary').hidden, false);
+  assert.equal(shadow.activeElement, term);
+  tabs[0].listeners.click({});
+  const compare = bubble.querySelector('.comparison').children[0];
+  assert.equal(compare['aria-expanded'], 'false');
+  compare.listeners.click();
+  assert.equal(compare['aria-expanded'], 'true');
+  compare.listeners.click();
+  assert.equal(compare['aria-expanded'], 'false');
+  assert.equal(messages.filter((message) => message.compare).length, 1);
   const translate = bubble.querySelector('.long-tool');
   assert.equal(translate['aria-label'], 'Translate selected text');
   assert.match(translate.innerHTML, /<svg/, 'translation tool has its own SVG icon');
@@ -1614,6 +1715,11 @@ test('manual selection mode shows a VocaMori button before opening the lookup ca
   translate.listeners.click();
   assert.equal(bubble.querySelector('.long-status')?.textContent, '');
   assert.equal(bubble.querySelectorAll('.long-status').length, 1);
+
+  documentListeners.scroll({ composedPath: () => [bubble, shadow, host] });
+  assert.equal(bubble.classList.contains('open'), true, 'scrolling inside the passage keeps it open');
+  documentListeners.scroll({ composedPath: () => [document] });
+  assert.equal(bubble.classList.contains('open'), false, 'scrolling the page closes the passage');
 
   selectedText = 'This longer sentence keeps every selected sentence on the same translation card style.';
   documentListeners.mouseup({ composedPath: () => [paragraph] });

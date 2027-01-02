@@ -1,6 +1,9 @@
 import { senseGroups, type DictionarySense } from '@vocamori/shared/linguistics';
 
+import { senseLabel } from './card-model';
+
 export interface SensePickerProps {
+  word?: string;
   senses: DictionarySense[];
   selected?: DictionarySense;
   language: string;
@@ -10,12 +13,23 @@ export interface SensePickerProps {
   onMore?: () => void;
 }
 
-export function SensePicker({ senses, selected, language, disabled, onSelect, moreLabel, onMore }: SensePickerProps) {
+export function SensePicker({
+  word,
+  senses,
+  selected,
+  language,
+  disabled,
+  onSelect,
+  moreLabel,
+  onMore,
+}: SensePickerProps) {
   return (
-    <div className="vm-senses">
+    <div className="vm-senses" data-single={senses.length === 1 || undefined}>
       {senseGroups(senses).map(([label, items]) => (
         <div key={label} role="group" aria-label={label} className="vm-sense-group">
-          <span className="vm-sense-label">{label}</span>
+          <span className="vm-sense-label" data-pos={items[0]?.group}>
+            {senseLabel(word, label, items[0]!)}
+          </span>
           <div className="vm-sense-list">
             {items.map((sense) => (
               <button

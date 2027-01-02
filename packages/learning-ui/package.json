@@ -10,6 +10,8 @@
     ".": "./src/index.ts",
     "./vocabulary": "./src/vocabulary/index.ts",
     "./lookup": "./src/lookup/index.ts",
+    "./card-model": "./src/lookup/card-model.ts",
+    "./card.css": "./src/lookup/card.css",
     "./voice-settings": "./src/VoiceSettings.tsx",
     "./speech": "./src/speech.ts",
     "./practice": "./src/practice/index.tsx",

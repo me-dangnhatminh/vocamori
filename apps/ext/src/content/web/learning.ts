@@ -116,7 +116,7 @@ export function createReadingTools(reader: Reader) {
       if (generation === revision) done?.(response);
     });
   }
-  function panel(item: StudyItem) {
+  function panel(item: StudyItem, inNotesTab = false) {
     const vi = reader.language() === 'vi';
     // Keep notes and quiz answers out of the outer, page-inspectable card.
     const host = element('div');
@@ -169,8 +169,8 @@ export function createReadingTools(reader: Reader) {
           content.append(
             element('strong', vi ? 'Lưu thêm nghĩa trên thiết bị' : 'Save another meaning on this device'),
           );
-          const input = element('input');
-          input.type = 'text';
+          const input = element('textarea');
+          input.rows = 3;
           input.maxLength = 2000;
           input.value = item.translation;
           input.setAttribute('aria-label', vi ? 'Nghĩa cần lưu' : 'Meaning to save');
@@ -212,17 +212,10 @@ export function createReadingTools(reader: Reader) {
         );
         if (items.length) {
           const pool = items.filter((e) => classifySelection(e.word, e.sourceLanguage) !== 'sentence');
-          const total = items.reduce((sum, e) => sum + e.count, 0);
           const saved = items.filter((e) => e.saved).length;
           const phrases = pool.filter((e) => classifySelection(e.word, e.sourceLanguage) === 'phrase').length;
-          const repeated = items.filter((e) => e.count > 1).length;
           content.append(
-            element(
-              'p',
-              vi
-                ? `${total} lượt tra · ${saved} đã lưu · ${phrases} cụm từ · ${repeated} mục tra lại`
-                : `${total} lookups · ${saved} saved · ${phrases} phrases · ${repeated} revisited`,
-            ),
+            element('p', vi ? `${saved} đã lưu · ${phrases} cụm từ` : `${saved} saved · ${phrases} phrases`),
           );
           if (pool.length)
             content.append(
@@ -244,7 +237,10 @@ export function createReadingTools(reader: Reader) {
               confirm.focus();
             }),
           );
-        if (actionName !== 'load') summary.focus({ preventScroll: true });
+        if (actionName !== 'load')
+          (inNotesTab ? content.querySelector<HTMLElement>('textarea,button') : summary)?.focus({
+            preventScroll: true,
+          });
       });
     };
     summary.addEventListener('click', (event) => {
@@ -254,6 +250,12 @@ export function createReadingTools(reader: Reader) {
       if (section.open) refresh('load');
       else content.replaceChildren();
     });
+    if (inNotesTab) {
+      section.className = 'notes-tab';
+      summary.hidden = true;
+      section.open = true;
+      refresh('load');
+    }
     return host;
   }
   return {
