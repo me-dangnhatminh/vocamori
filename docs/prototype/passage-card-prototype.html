@@ -12,12 +12,12 @@
         color:var(--ink); background:#f7faf8;
       }
       body,p,h1,h2 {margin:0}
-      button,summary {color:inherit;font:inherit;cursor:pointer}
+      button {color:inherit;font:inherit;cursor:pointer}
       button {background:none;border:0;padding:0}
       [hidden] {display:none!important}
       button:focus-visible,summary:focus-visible,.content:focus-visible {outline:3px solid #289679;outline-offset:2px}
       svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
-      .bar,.brand,.switch,header,.pair,.tools,.icon,summary,.terms,.back,.compare,.pron,.label,.hint {display:flex;align-items:center}
+      .bar,.brand,.switch,header,.pair,.tools,.icon,.back,.compare,.pron,.label,.hint {display:flex;align-items:center}
       .bar {padding:16px clamp(14px,4vw,52px);justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff}
       .brand {gap:9px;color:#095740;letter-spacing:-.6px;font-size:19px;font-weight:750}
       .brand svg {width:30px;height:30px}
@@ -26,13 +26,13 @@
       .switch button {padding:7px 16px;color:var(--dim);font-weight:600;font-size:13px;border-radius:9px}
       .switch button:hover {color:var(--green)}
       .switch [aria-pressed=true] {color:var(--green);background:#fff;box-shadow:0 1px 4px #142c2326}
-      main {position:relative;isolation:isolate;min-height:calc(100svh - 74px);display:grid;grid-template-columns:minmax(0,1fr);place-items:center;
-        padding:24px 14px 32px;background:linear-gradient(#a1c6c1,#fff0cf 58%,#6c9991 59%,#153e3e)}
+      main {position:relative;isolation:isolate;min-height:calc(100svh - 74px);display:grid;grid-template-columns:minmax(0,1fr);place-items:start center;
+        padding:clamp(24px,50svh - 300px,26svh) 14px 32px;background:linear-gradient(#a1c6c1,#fff0cf 58%,#6c9991 59%,#153e3e)}
       #landscape {position:absolute;inset:0;width:100%;height:100%;stroke:none;z-index:-1}
-      .stage {width:min(488px,100%);min-width:0;container-type:inline-size}
+      .stage {--gutter:21px;width:min(488px,100%);min-width:0;container-type:inline-size}
       article {background:white;border-radius:18px;box-shadow:0 18px 48px #102d2940,0 2px 5px #142d2921;position:relative}
       article:after {content:"";position:absolute;background:white;width:16px;height:16px;bottom:-7px;left:calc(50% - 8px);transform:rotate(45deg);border-radius:3px;z-index:-1}
-      header {justify-content:space-between;padding:12px 15px 12px 21px;gap:5px;border-bottom:1px solid var(--line)}
+      header {justify-content:space-between;padding:11px 14px 6px 21px;gap:5px}
       .pair,.back {gap:9px;font-weight:710;color:var(--green);font-size:14px}
       .pair svg {width:17px;color:#709389}
       .tools {gap:4px}
@@ -41,37 +41,42 @@
       .icon.save:hover {background:#d4ebdf}
       .save[aria-pressed=true] svg {fill:currentColor}
       .save svg {width:20px;height:20px}
-      .content {max-height:min(540px,calc(100svh - 308px));min-height:200px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bdd5cc transparent;border-radius:0 0 18px 18px}
+      #passage {display:flex;flex-direction:column;max-height:clamp(270px,100svh - 298px,462px)}
+      #source,.content {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a5c4b8 transparent}
+      #source {margin:4px var(--gutter) 9px;flex:none;color:#41554f;font:400 15px/1.6 "Segoe UI",system-ui,sans-serif;
+        max-height:4lh;text-wrap:pretty}
+      #source button {display:inline;font:inherit;border-radius:3px}
+      #source button:focus-visible {outline-offset:-2px}
+      #source .related {text-decoration:underline;text-decoration-color:#70b39d;text-underline-offset:3px}
+      #source .highlight,#source button:hover,#source button:focus-visible {background:#d6f3e5;color:#005a42}
+      #source .highlight {box-shadow:0.15em 0 #d6f3e5,-0.15em 0 #d6f3e5}
+      #tabs {display:flex;flex:none;margin:0 calc(var(--gutter) - 6px);border-bottom:1px solid var(--line)}
+      #tabs button {position:relative;flex:1;min-height:40px;font-size:14px;font-weight:550;color:var(--dim);border-radius:7px 7px 0 0}
+      #tabs button:hover {background:#f2f8f5;color:var(--green)}
+      #tabs button[aria-selected=true] {color:var(--green);font-weight:700}
+      #tabs button[aria-selected=true]:after {content:"";position:absolute;inset:auto 12% -1px;height:2.5px;background:#0d805d;border-radius:3px}
+      .content {min-height:0;border-radius:0 0 18px 18px;padding:16px var(--gutter) 18px}
       .content:focus-visible {outline-offset:-3px}
-      .reading {padding:17px 21px 9px}
-      #source {font-size:19px;font-weight:560;line-height:1.58;letter-spacing:-.3px;text-wrap:pretty}
-      #source button {display:inline;font:inherit;letter-spacing:inherit;border-radius:4px}
-      #source button:hover,#source button:focus-visible {background:#dcf4e8;color:var(--green)}
-      #translation {background:#eef7f2;color:#144e3e;padding:12px 15px;font-size:17px;font-weight:520;line-height:1.56;border-radius:12px;margin-top:13px}
-      #passage.paragraph #source {font-size:16px;font-weight:500;letter-spacing:0}
-      #passage.paragraph #translation {font-size:16px}
-      .compare {gap:7px;color:var(--green);font-size:13px;font-weight:640;margin:6px 0 0;min-height:34px}
+      #translation,#second {font-size:16px;line-height:1.55;font-weight:550;text-wrap:pretty}
+      .compare {gap:7px;color:var(--green);font-size:13px;font-weight:620;margin:9px 0 -5px;min-height:32px}
       .compare:hover,.back:hover {text-decoration:underline}
       .compare svg {width:16px}
-      .chevron {margin-left:auto;color:#607b73;transition:transform .15s}
-      [open]>summary .chevron,[aria-expanded=true] .chevron {transform:rotate(180deg)}
-      #versions {display:grid;gap:9px;padding:9px 0 4px}
-      #versions div {padding:10px 13px;border:1px solid var(--line);border-radius:10px}
-      #versions small {color:var(--dim)}
-      #versions strong {display:block;font-size:12px;color:var(--dim);margin-bottom:2px}
-      details {border-top:1px solid var(--line);margin:0 21px}
-      summary {list-style:none;min-height:49px;gap:9px;font-size:14px;font-weight:650}
-      summary::-webkit-details-marker {display:none}
-      summary:hover,summary>svg:first-child {color:var(--green)}
-      #count {font-size:12px;color:#3e6458;background:#edf4f0;border-radius:6px;min-width:21px;text-align:center}
-      .terms {flex-wrap:wrap;gap:7px;padding-bottom:15px}
-      .terms button {font-weight:540;font-size:14px;color:var(--green);background:#f8fcf9;border:1px solid #cddfd6;border-radius:9px;padding:6px 11px}
-      .terms button:hover {background:var(--pale);border-color:#74ad96}
-      .explanation {padding-bottom:17px;color:var(--dim)}
-      .explanation strong {color:var(--ink);display:block;margin-bottom:4px}
-      .explanation p+p {margin-top:12px}
+      .chevron {color:#607b73;transition:transform .15s}
+      [aria-expanded=true] .chevron {transform:rotate(180deg)}
+      .engine {display:block;font-size:12px;color:var(--dim);margin-bottom:3px}
+      #versions {margin-top:14px}
+      #versions small {display:block;margin-top:8px;color:var(--dim)}
+      #vocabulary,#grammar {padding-block:6px 10px}
+      .study {display:grid;gap:10px;width:100%;padding:11px 6px;text-align:left;align-items:center;
+        border-radius:8px;color:var(--dim);line-height:1.5;overflow-wrap:anywhere}
+      .study strong {font-weight:640;font-size:15px;color:var(--ink)}
+      .study.current {background:#eff8f3}
+      .study.current strong {color:var(--green)}
+      #vocabulary .study {grid-template-columns:37% 1fr auto;min-height:46px}
+      .study svg {width:16px;color:#66877c}
+      #grammar .study {gap:4px}
+      #lookup {padding-top:12px;max-height:clamp(220px,100svh - 280px,500px)}
       .back {min-height:36px}
-      #lookup {padding:18px 21px 22px}
       h2 {font-size:26px;letter-spacing:-.8px;line-height:1.25}
       .pron {color:var(--dim);gap:7px;margin:4px 0 14px}
       .pron small {padding:1px 5px;border-radius:4px;background:#edf4f0;font-weight:650}
@@ -92,10 +97,9 @@
         .pair,.back {gap:5px;font-size:13px}
         .tools {gap:1px}
         .icon {width:34px}
-        .reading,#lookup {padding:13px 14px}
-        details {margin:0 14px}
-        #source {font-size:17px}
-        #translation {font-size:16px;padding:10px 12px}
+        article {--gutter:14px}
+        #tabs button {font-size:13px}
+        #vocabulary .study {grid-template-columns:38% 1fr auto;gap:6px;padding-inline:2px}
         #selection {font-size:14px}
       }
       @media(max-width:510px) {
@@ -104,9 +108,14 @@
         .switch {width:100%}
         .switch button {flex:1}
         main {min-height:calc(100svh - 100px);padding:23px 12px 32px}
-        .content {max-height:clamp(210px,calc(100svh - 258px),500px)}
+        #passage {max-height:clamp(255px,100svh - 306px,460px)}
       }
-      @media(pointer:coarse){.icon,.terms button,.compare {min-height:40px}}
+      @container(max-width:275px) {
+        #tabs button {font-size:12px}
+        #vocabulary .study {grid-template-columns:1fr auto;gap:1px 6px}
+        #vocabulary .study svg {grid-column:2;grid-row:1/3}
+      }
+      @media(pointer:coarse){.icon,#tabs button,.compare {min-height:40px}}
       @media(prefers-reduced-motion:reduce){.chevron {transition:none}}
     </style>
   </head>
@@ -212,38 +221,32 @@
               <button id="close" class="icon" data-icon="close" aria-label="Đóng" title="Đóng"></button>
             </div>
           </header>
-          <div class="content" id="passage">
-            <div class="reading">
-              <p id="source" lang="en"></p>
-              <p id="translation"></p>
-              <div id="comparison">
-                <button id="compare" class="compare" aria-expanded="false" aria-controls="versions">
-                  <span data-icon="compare"></span>So sánh bản dịch<span class="chevron" data-icon="down"></span>
-                </button>
-                <div id="versions" hidden>
-                  <small>Kết quả minh họa, dùng dữ liệu mẫu.</small>
-                  <div>
-                    <strong>Google</strong>
-                    <p id="first"></p>
-                  </div>
-                  <div>
-                    <strong>MyMemory</strong>
-                    <p id="second"></p>
-                  </div>
-                </div>
-              </div>
+          <div id="passage">
+            <p id="source" lang="en"></p>
+            <div id="tabs" role="tablist" aria-label="Nội dung thẻ dịch">
+              <button role="tab" id="tab-translation" aria-controls="reading" aria-selected="true">Bản dịch</button>
+              <button role="tab" id="tab-vocabulary" aria-controls="vocabulary" aria-selected="false" tabindex="-1">
+                Từ vựng
+              </button>
+              <button role="tab" id="tab-grammar" aria-controls="grammar" aria-selected="false" tabindex="-1">
+                Ngữ pháp
+              </button>
             </div>
-            <details id="vocabulary" open>
-              <summary>
-                <span data-icon="book"></span>Từ và cụm từ <span id="count"></span
-                ><span class="chevron" data-icon="down"></span>
-              </summary>
-              <div class="terms" id="terms" lang="en"></div>
-            </details>
-            <details id="grammar">
-              <summary><span data-icon="grammar"></span>Ngữ pháp<span class="chevron" data-icon="down"></span></summary>
-              <div class="explanation" id="explanation"></div>
-            </details>
+            <div id="reading" class="content" role="tabpanel" aria-labelledby="tab-translation" tabindex="0">
+              <strong class="engine" id="primary" hidden>Google</strong>
+              <p id="translation"></p>
+              <div id="versions" hidden>
+                <strong class="engine">MyMemory</strong>
+                <p id="second"></p>
+                <small>Kết quả minh họa từ dữ liệu mẫu.</small>
+              </div>
+              <button id="compare" class="compare" aria-expanded="false" aria-controls="versions">
+                <span data-icon="compare"></span><span id="compareLabel">So sánh bản dịch</span>
+                <span class="chevron" data-icon="down"></span>
+              </button>
+            </div>
+            <div id="vocabulary" class="content" role="tabpanel" aria-labelledby="tab-vocabulary" hidden></div>
+            <div id="grammar" class="content" role="tabpanel" aria-labelledby="tab-grammar" hidden></div>
           </div>
           <div id="lookup" class="content" hidden>
             <h2 id="term" lang="en"></h2>
@@ -269,8 +272,7 @@
         heart:'M12 21 3.4 12.4C-2 5.5 6.4 0 12 6.5 17.6 0 26 5.5 20.6 12.4Z',
         close:'M5 5l14 14M5 19L19 5', down:'M6 9l6 6 6-6',
         compare:'M3 7h17l-4-4M21 17H4l4 4',
-        book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
-        grammar:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+        right:'M9 6l6 6-6 6',
         pointer:'M4 3l5 17 3-7 7-3zM13 13l7 7'
       }
       function icon(name) {
@@ -382,9 +384,9 @@
         {label:'đoạn văn',lines:sentences,terms:['set off','a thin layer of mist','turned gold','stood still']}
       ]
       const notes = [
-        ['to + động từ nguyên mẫu','“To catch the first light” cho biết mục đích của việc lên đường sớm. Có thể dịch là “để đón những tia nắng đầu tiên”.'],
-        ['As + mệnh đề','Trong “As the sun rose”, từ “as” mang nghĩa “khi”. Mặt nước đổi màu trong lúc mặt trời mọc.'],
-        ['turn + tính từ','“Turned gold” diễn tả sự thay đổi màu sắc của mặt nước.']
+        ['to catch the first light','to + động từ nguyên mẫu','“To catch the first light” cho biết mục đích của việc lên đường sớm. Có thể dịch là “để đón những tia nắng đầu tiên”.'],
+        ['As the sun rose','As + mệnh đề','Trong “As the sun rose”, từ “as” mang nghĩa “khi”. Mặt nước đổi màu trong lúc mặt trời mọc.'],
+        ['turned gold','turn + tính từ','“Turned gold” diễn tả sự thay đổi màu sắc của mặt nước.']
       ]
       let sample, lookup, noticeTimer, speech
       const saved = new Set()
@@ -445,6 +447,7 @@
           notify('Đã sao chép bản dịch')
         } catch {
           if(lookup || $('card').hidden || translation!==$('translation').textContent) return
+          activateTab(tabs[0])
           const range=document.createRange()
           range.selectNodeContents($('translation'))
           const selection=window.getSelection()
@@ -485,15 +488,16 @@
         mark.textContent=line.en.slice(index,index+term.length)
         $('example').replaceChildren(line.en.slice(0,index),mark,line.en.slice(index+term.length))
         $('meaning').textContent=line.vi
-        showView({term,trigger,scroll:$('passage').scrollTop})
+        showView({term,trigger,scroll:activePanel.scrollTop,sourceScroll:$('source').scrollTop})
         $('lookup').scrollTop=0
         $('back').focus({preventScroll:true})
       }
       $('back').onclick=()=>{
-        const {trigger,scroll}=lookup
+        const {trigger,scroll,sourceScroll}=lookup
         showView(null)
-        $('passage').scrollTop=scroll
         trigger.focus({preventScroll:true})
+        activePanel.scrollTop=scroll
+        $('source').scrollTop=sourceScroll
       }
       $('close').onclick=()=>{
         stopSpeech()
@@ -513,21 +517,104 @@
       })
       function compare(open) {
         $('compare').setAttribute('aria-expanded',open)
-        $('versions').hidden=!open
-      }
-      function revealSection(element) {
-        const container=$('passage')
-        const area=container.getBoundingClientRect()
-        const section=element.getBoundingClientRect()
-        if(section.bottom>area.bottom) container.scrollTop+=Math.min(section.top-area.top,section.bottom-area.bottom)
+        $('versions').hidden=$('primary').hidden=!open
+        $('compareLabel').textContent=open ? 'Thu gọn' : 'So sánh bản dịch'
+        $('reading').scrollTop=0
       }
       $('compare').onclick=()=>{
         compare($('versions').hidden)
-        if(!$('versions').hidden) revealSection($('comparison'))
+        const panel=$('reading')
+        if(!$('versions').hidden && panel.scrollHeight>panel.clientHeight) {
+          // Start the second translation at its label when both versions cannot fit.
+          panel.scrollTop=$('versions').getBoundingClientRect().top-panel.getBoundingClientRect().top-12
+        }
       }
-      for(const details of document.querySelectorAll('details')) {
-        details.ontoggle=()=>{
-          if(details.open && details.contains(document.activeElement)) revealSection(details)
+
+      const tabs=Array.from($('tabs').children)
+      let activePanel=$('reading')
+      const sourcePositions=new Map()
+      function activateTab(tab) {
+        const panel=$(tab.getAttribute('aria-controls'))
+        sourcePositions.set(activePanel,$('source').scrollTop)
+        for(const item of tabs) {
+          item.setAttribute('aria-selected',item===tab)
+          item.tabIndex=item===tab ? 0 : -1
+        }
+        activePanel.hidden=true
+        activePanel=panel
+        panel.hidden=false
+        $('source').scrollTop=sourcePositions.get(panel) || 0
+        highlight(panel.querySelector('[aria-pressed="true"]'),true)
+      }
+      tabs.forEach((tab,index)=>{
+        tab.onclick=()=>activateTab(tab)
+        tab.onkeydown=event=>{
+          const next={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key]
+          if(next===undefined) return
+          event.preventDefault()
+          activateTab(tabs[next])
+          tabs[next].focus({preventScroll:true})
+        }
+      })
+
+      // Each row maps to a span of buttons in the original text.
+      const groups=new Map()
+      function highlight(row, reveal=false) {
+        for(const word of $('source').children) word.classList.remove('related','highlight')
+        for(const item of activePanel.querySelectorAll('.study')) {
+          item.classList.toggle('current',item===row)
+          for(const word of groups.get(item)) word.classList.add(item===row ? 'highlight' : 'related')
+        }
+        if(!row || !reveal) return
+        const words=groups.get(row)
+        const source=$('source')
+        const bounds=source.getBoundingClientRect()
+        const top=words[0].getBoundingClientRect().top
+        const bottom=words.at(-1).getBoundingClientRect().bottom
+        if(top<bounds.top || bottom>bounds.bottom) source.scrollTop+=(top+bottom-bounds.top-bounds.bottom)/2
+      }
+      function studyRow(panel,phrase,title,description) {
+        const row=document.createElement('button')
+        row.className='study'
+        const heading=document.createElement('strong')
+        heading.textContent=title
+        const body=document.createElement('span')
+        body.textContent=description
+        row.append(heading,body)
+        panel.append(row)
+        const start=$('source').textContent.toLowerCase().indexOf(phrase.toLowerCase())
+        const words=Array.from($('source').children).filter(word=>{
+          const offset=Number(word.dataset.offset)
+          return offset>=start && offset<start+phrase.length
+        })
+        groups.set(row,words)
+        row.onfocus=row.onpointerenter=()=>highlight(row,true)
+        row.onblur=row.onpointerleave=()=>{
+          if(panel===activePanel) highlight(panel.querySelector(':focus') || panel.querySelector('[aria-pressed="true"]'))
+        }
+        return row
+      }
+      function renderStudy() {
+        groups.clear()
+        const vocabulary=$('vocabulary')
+        const grammar=$('grammar')
+        vocabulary.replaceChildren()
+        grammar.replaceChildren()
+        for(const term of sample.terms) {
+          const line=sample.lines.find(item=>item.en.toLowerCase().includes(term))
+          const row=studyRow(vocabulary,term,term,dictionary[term][2])
+          row.firstElementChild.lang='en'
+          row.append(icon('right'))
+          row.onclick=()=>openWord(term,line,line.en.toLowerCase().indexOf(term),row)
+        }
+        for(const [phrase,pattern,note] of notes) {
+          if(!$('source').textContent.toLowerCase().includes(phrase.toLowerCase())) continue
+          const row=studyRow(grammar,phrase,pattern,note)
+          row.setAttribute('aria-pressed',row===grammar.firstElementChild)
+          row.onclick=()=>{
+            for(const item of grammar.children) item.setAttribute('aria-pressed',item===row)
+            highlight(row,true)
+          }
         }
       }
 
@@ -537,9 +624,11 @@
         const buttons=[]
         for(const line of sample.lines) {
           if(buttons.length) source.append(' ')
+          const start=source.textContent.length
           let offset=0
           for(const match of line.en.matchAll(/[a-z]+/gi)) {
             const word=document.createElement('button')
+            word.dataset.offset=start+match.index
             word.textContent=match[0]
             word.title='Tra từ '+match[0]
             word.tabIndex=buttons.length ? -1 : 0
@@ -563,36 +652,19 @@
       }
       function renderSample(index) {
         sample=samples[index]
-        $('passage').classList.toggle('paragraph',index===1)
         $('short').setAttribute('aria-pressed',index===0)
         $('long').setAttribute('aria-pressed',index===1)
         renderWords()
         $('selection').textContent=sentences[0].en+(index===0 ? '' : ' […]')
         $('translation').textContent=sample.lines.map(line=>line.vi).join(' ')
-        $('first').textContent=$('translation').textContent
         $('second').textContent=sample.lines.map(line=>line.alternative).join(' ')
         compare(false)
-        $('terms').replaceChildren()
-        $('count').textContent=sample.terms.length
-        for(const term of sample.terms) {
-          const line=sample.lines.find(item=>item.en.toLowerCase().includes(term))
-          const button=document.createElement('button')
-          button.textContent=term
-          button.onclick=()=>openWord(term,line,line.en.toLowerCase().indexOf(term),button)
-          $('terms').append(button)
-        }
-        $('explanation').replaceChildren()
-        for(const [pattern,note] of notes.slice(0,index===0 ? 1 : notes.length)) {
-          const block=document.createElement('p')
-          const title=document.createElement('strong')
-          title.textContent=pattern
-          block.append(title,note)
-          $('explanation').append(block)
-        }
-        $('vocabulary').open=true
-        $('grammar').open=false
+        renderStudy()
         showView(null)
-        $('passage').scrollTop=0
+        sourcePositions.clear()
+        $('source').scrollTop=0
+        activateTab(tabs[0])
+        for(const panel of document.querySelectorAll('[role="tabpanel"]')) panel.scrollTop=0
       }
       $('short').onclick=()=>renderSample(0)
       $('long').onclick=()=>renderSample(1)
