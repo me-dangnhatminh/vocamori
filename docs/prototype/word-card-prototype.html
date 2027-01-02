@@ -46,11 +46,11 @@ textarea{margin:10px 0 6px;border:1px solid #d1dfda;padding:10px;border-radius:1
 #sub button{display:inline;font:inherit;color:#a1f6cd;font-weight:650;border-bottom:1px solid currentColor}
 #feedback{font-size:12px;background:#f0f7f3;color:#096147;padding:7px 16px;border-radius:0 0 17px 17px}
 #info{color:var(--muted-foreground,#566560);font-size:13px;line-height:1.5;margin-top:10px}.actions .ico:focus-visible{outline-offset:0}
-@container(max-width:320px){.head{padding:12px 12px 4px}.actions{gap:0}.word{font-size:23px}.sound{height:26px;width:26px}.ico{width:30px}#tabs{padding:0 4px}#tabs button{font-size:12px}#main{padding:12px}#picker{right:-48px;width:min(209px,92cqw)}.chip{padding:6px 8px}.head .row{gap:4px}}
-@container(max-width:265px){.head{flex-wrap:wrap}#tabs button{font-size:11px;white-space:normal}.actions{margin-left:auto}#picker{right:-40px}}
+@container(max-width:320px){.head{padding:12px 12px 4px}.actions{gap:0}.word{font-size:23px}.sound{height:26px;width:26px}.ico{width:30px}#tabs{padding:0 4px}#tabs button{font-size:12px}#main{padding:12px}#picker{right:-30px;width:min(209px,92cqw)}.chip{padding:6px 8px}.head .row{gap:4px}}
+@container(max-width:265px){.head{flex-wrap:wrap}#tabs button{font-size:11px;white-space:normal}.actions{margin-left:auto}}
 @media(max-width:425px){.seg,select{width:100%}.seg button{flex:1}#scene{padding:20px 16px 16px}}
 @media(pointer:coarse){.chip,#tabs button,.ico,#saveBox .ico{min-height:38px}.actions{gap:3px}#saveBox #down{width:30px}}
-.pron .sound svg{width:15px;height:15px}@container(max-width:320px){.pron{gap:4px}.pron .sound{width:26px}}@container(max-width:290px){.head{position:relative;display:block}.head .actions{position:absolute;right:14px;top:10px}.head .row{padding-right:125px}.head .word{font-size:21px}}@container(max-width:243px){.head .actions{position:static;justify-content:flex-end}.head .row{padding-right:0}}</style></head>
+.pron .sound svg{width:15px;height:15px}@container(max-width:320px){.pron{gap:4px}.pron .sound{width:26px}}@container(max-width:290px){.head{position:relative;display:block}.head .actions{position:absolute;right:14px;top:10px}.head .row{padding-right:100px}.head .word{font-size:21px}}@container(max-width:243px){.head .actions{position:static;justify-content:flex-end}.head .row{padding-right:0}}</style></head>
 <body>
 <div class="controls"><div class="seg" aria-label="Thử thao tác"><button id="full" aria-pressed="true">Bấm vào từ</button><button id="brief" aria-pressed="false">Rê chuột</button></div>
 <select id="sample" aria-label="Từ mẫu"><option>light · 6 nghĩa</option><option>approach · 1 nghĩa</option><option>fast · Cùng chữ, khác từ loại</option></select></div>
@@ -59,7 +59,7 @@ textarea{margin:10px 0 6px;border:1px solid #d1dfda;padding:10px;border-radius:1
 <div id="wrap"><article id="card">
 <div class="head"><div><div class="row"><span id="word" class="word"></span></div><div class="pron"><span class="us">US</span><span id="ipa"></span><button class="ico sound" id="sound" aria-label="Phát âm" title="Phát âm"></button></div></div>
 <div class="actions"><div id="saveBox"><button class="ico" id="heart" aria-label="Lưu vào My words" title="Lưu vào My words"></button><button class="ico" id="down" aria-label="Chọn bộ từ" aria-expanded="false" aria-controls="picker"></button><div id="picker" hidden></div></div>
-<button class="ico" id="pin" title="Ghim thẻ" aria-label="Ghim thẻ" aria-pressed="false"></button><button class="ico" id="close" title="Đóng" aria-label="Đóng"></button></div></div>
+<button class="ico" id="close" title="Đóng" aria-label="Đóng"></button></div></div>
 <div id="peek" hidden></div><div id="tabs" role="tablist" aria-label="Word Card"></div>
 <div id="main" role="tabpanel"></div>
 <div id="feedback" role="status" hidden></div>
@@ -67,9 +67,9 @@ textarea{margin:10px 0 6px;border:1px solid #d1dfda;padding:10px;border-radius:1
 <div id="sub"></div></div><div id="info"></div>
 <script>
 const $=id=>document.getElementById(id)
-const paths={sound:'M3 9h4l5-4v14l-5-4H3zM15 8q4 4 0 8M18 5q7 7 0 14',down:'M6 9l6 6 6-6',pin:'M8 3h8l-1 7 4 4v1H5v-1l4-4zM12 15v6',close:'M5 5l14 14M5 19L19 5',check:'M4 12l5 5L20 6',heart:'M12 21 3.4 12.4C-2 5.5 6.4 0 12 6.5 17.6 0 26 5.5 20.6 12.4Z',lang:'M2 6h12M8 3v3m3 0q-1 8-8 11M5 9q2 4 6 6m1 6 5-12 5 12m-8-4h6',right:'M9 6l6 6-6 6'}
+const paths={sound:'M3 9h4l5-4v14l-5-4H3zM15 8q4 4 0 8M18 5q7 7 0 14',down:'M6 9l6 6 6-6',close:'M5 5l14 14M5 19L19 5',check:'M4 12l5 5L20 6',heart:'M12 21 3.4 12.4C-2 5.5 6.4 0 12 6.5 17.6 0 26 5.5 20.6 12.4Z',lang:'M2 6h12M8 3v3m3 0q-1 8-8 11M5 9q2 4 6 6m1 6 5-12 5 12m-8-4h6',right:'M9 6l6 6-6 6'}
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
-for(const k of ['heart','sound','down','pin','close'])$(k).innerHTML=icon(k)
+for(const k of ['heart','sound','down','close'])$(k).innerHTML=icon(k)
 const data=[
 ['light','/laɪt/','This bag is surprisingly ',' .','Chiếc túi này nhẹ đến bất ngờ.','Cái túi này nhẹ một cách đáng ngạc nhiên.',4,[
 ['n.','ánh sáng','Energy that makes things visible.','Light came through the window.'],
@@ -82,7 +82,7 @@ const data=[
 ['fast','/fæst/','She learns ','.','Cô ấy học rất nhanh.','Cô ấy tiếp thu nhanh.',1,[['adj.','nhanh','Moving at high speed.','It was a fast train.'],['adv.','nhanh','At high speed.','Time goes by fast.']]]]
 const labels=['Bản dịch','Định nghĩa','Ghi chú']
 const store=data.map(d=>({choice:d[6],deck:'',draft:'',note:'',translated:false,compare:false}))
-let index=0,tab=0,mini=false,closed=false,pinned=false,delay,feedback,hoverTimer,leaveTimer
+let index=0,tab=0,mini=false,closed=false,delay,feedback,hoverTimer,leaveTimer
 const D=()=>data[index],S=()=>store[index],senses=()=>D()[7],chosen=()=>senses()[S().choice??0]
 const sentence=()=>D()[2]+D()[0]+D()[3].trimStart().replace(/^([a-z])/,' $1')
 function htmlSentence(){
@@ -114,7 +114,6 @@ $('saveBox').onpointerenter=e=>{if(e.pointerType==='mouse'){clearTimeout(delay);
 $('saveBox').onpointerleave=e=>{if(e.pointerType==='mouse'){clearTimeout(delay);delay=setTimeout(()=>{if(!$('picker').contains(document.activeElement))hide()},260)}}
 $('saveBox').onfocusout=e=>{if(!$('saveBox').contains(e.relatedTarget))hide()}
 document.addEventListener('pointerdown',e=>{if(!$('saveBox').contains(e.target))hide()})
-$('pin').onclick=()=>{pinned=!pinned;$('pin').setAttribute('aria-pressed',pinned);$('pin').title=pinned?'Bỏ ghim':'Ghim thẻ';announce(pinned?'Đã ghim thẻ':'Đã bỏ ghim')}
 $('sound').onclick=()=>{
  try{const a=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.startsWith('en'))
  if(a){let u=new SpeechSynthesisUtterance(D()[0]);u.voice=a;u.lang=a.lang;speechSynthesis.cancel();speechSynthesis.speak(u);return}}catch{}
@@ -168,14 +167,14 @@ function display(brief,reset=false){
  $('open').onclick=()=>display(false,true)
  $('sub').innerHTML='<span lang="en">'+d[2]+'<button id="anchor">'+d[0]+'</button>'+(d[3]===' .'?'.':d[3])+'</span>'
  $('anchor').onclick=()=>display(false,true)
- $('anchor').onpointerenter=e=>{if(e.pointerType==='mouse'&&closed&&!pinned)hoverTimer=setTimeout(()=>display(true),240)}
+ $('anchor').onpointerenter=e=>{if(e.pointerType==='mouse'&&closed)hoverTimer=setTimeout(()=>display(true),240)}
  $('anchor').onpointerleave=()=>clearTimeout(hoverTimer)
  $('info').textContent=mini?'Bản xem nhanh chỉ hiện nghĩa trong câu. Bấm vào từ được gạch chân hoặc số nghĩa để mở thẻ.':'Thử chọn “Định nghĩa” để so sánh bản dịch, hoặc chuyển sang “Ghi chú” rồi quay lại. Dữ liệu mẫu chỉ lưu trong phiên.'
  if(!mini)go(reset?0:tab,false)
 }
 $('brief').onclick=()=>display(true);$('full').onclick=()=>display(false,true)
 $('sample').onchange=()=>{index=$('sample').selectedIndex;display(mini,true)}
-$('close').onclick=()=>{hide();closed=true;pinned=false;$('pin').setAttribute('aria-pressed','false');$('pin').title='Ghim thẻ';$('card').hidden=true;$('info').textContent='Rê chuột lên từ được gạch chân để xem nhanh, hoặc bấm để mở ba tab.'}
+$('close').onclick=()=>{hide();closed=true;$('card').hidden=true;$('info').textContent='Rê chuột lên từ được gạch chân để xem nhanh, hoặc bấm để mở ba tab.'}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('picker').hidden){hide();$('down').focus()}else{$('close').click();$('anchor').focus()}}})
 display(false,true)
 </script>
