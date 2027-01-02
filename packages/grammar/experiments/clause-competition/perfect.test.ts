@@ -39,6 +39,9 @@ for (const arm of ['D', 'DM'] as const) {
       assert.equal(choices.length, 1);
       assert.ok([simple, ongoing].every((id) => choices[0].readings.some((r) => r.conceptId === id)));
     }
+    const fragment = run('subjectless', arm);
+    assert.deepEqual(fragment.highlights, []);
+    assert.equal(fragment.choices[0].selected, null);
     const ambiguous = run('unclear', arm);
     assert.deepEqual(ambiguous.highlights, []);
     assert.equal(ambiguous.choices[0].selected, null);

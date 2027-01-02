@@ -17,6 +17,7 @@
   { "id": "dev-discourse-fixed", "text": "She spoke as though she knew us." },
   { "id": "dev-discourse-adjectives", "text": "The talk was short but useful." },
   { "id": "dev-discourse-quantity", "text": "It lasted but a minute." },
+  { "id": "dev-discourse-measure", "text": "It was but a short walk." },
   { "id": "dev-discourse-pair-but", "text": "We had but an hour, but we finished." },
   { "id": "dev-discourse-pair-though", "text": "Though they laughed, they looked as though they were worried." },
   { "id": "dev-discourse-exception", "text": "Everyone but the captain left." },
@@ -34,5 +35,7 @@
   { "id": "dev-discourse-coordination", "text": "They ran to the gate, but stopped there." },
   { "id": "dev-discourse-role", "text": "She trained as a pilot." },
   { "id": "dev-discourse-article", "text": "As a plane landed, we waved." },
-  { "id": "dev-discourse-morphology", "text": "We admired the way they quilt." }
+  { "id": "dev-discourse-morphology", "text": "We admired the way they quilt." },
+  { "id": "dev-discourse-bags", "text": "As we were packing the blue bags, the bell rang." },
+  { "id": "dev-discourse-bags-fragment", "text": "As we were packing the blue bags." }
 ]

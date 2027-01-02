@@ -15,5 +15,8 @@
   { "id": "dev-used-modal", "text": "The crane can be used to lift crates." },
   { "id": "dev-used-morphology", "text": "The engineers used to calibrate cranes." },
   { "id": "dev-used-morphology-inverted", "text": "Are these tools used to calibrate cranes?" },
-  { "id": "dev-used-multiple", "text": "She used to lift crates and is now used to lifting them." }
+  { "id": "dev-used-multiple", "text": "She used to lift crates and is now used to lifting them." },
+  { "id": "dev-used-she", "text": "She’s used to lifting crates." },
+  { "id": "dev-used-they", "text": "They're used to lifting crates." },
+  { "id": "dev-used-i", "text": "I’m used to lifting crates." }
 ]

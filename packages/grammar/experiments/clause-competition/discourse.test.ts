@@ -40,6 +40,8 @@ for (const arm of ['D', 'DM'] as const) {
 
   test(arm + ' distinguishes overlap from reason, attribution and insufficient evidence', () => {
     check('same-time', ['simultaneous'], ['As we were packing']);
+    check('bags', ['simultaneous'], ['As we were packing the blue bags']);
+    check('bags-fragment', [null]);
     check('time-tail', ['simultaneous'], ['as the train arrived']);
     check('cause', ['cause']);
     check('cause-tail', ['cause']);
@@ -58,6 +60,7 @@ for (const arm of ['D', 'DM'] as const) {
     check('lone-but', [null]);
     check('fixed', ['comparison', 'comparison']);
     check('quantity', ['restriction']);
+    check('measure', ['restriction']);
     check('exception', ['exception']);
     check('adjectives', ['opposition'], ['but']);
     check('phrase', ['opposition'], ['but']);

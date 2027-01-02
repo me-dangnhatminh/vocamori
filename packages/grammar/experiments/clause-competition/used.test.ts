@@ -41,6 +41,9 @@ for (const arm of ['D', 'DM'] as const) {
   });
 
   test(arm + ' retains nominal or gerund complements of prepositional to across inversion', () => {
+    check('she', 'familiarity', 'be-used-to', ['’s used to lifting']);
+    check('they', 'familiarity', 'be-used-to', ["'re used to lifting"]);
+    check('i', 'familiarity', 'be-used-to', ['’m used to lifting']);
     check('familiar', 'familiarity', 'be-used-to', ['is used to lifting']);
     const [question] = check('inverted', 'familiarity', 'be-used-to', ['Is', 'used to lifting']);
     assert.match(question.explanation, /hỏi/);

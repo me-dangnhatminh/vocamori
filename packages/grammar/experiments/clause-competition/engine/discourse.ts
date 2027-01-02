@@ -19,7 +19,7 @@ function alternatives(
   }));
 }
 
-function verb(c: Sentence, i: number, evidence: Evidence[][]) {
+function verb(c: Sentence, i: number, evidence: Evidence[][], allowSuffix = true) {
   const word = c.at(i);
   return (
     isBe(word) ||
@@ -30,18 +30,18 @@ function verb(c: Sentence, i: number, evidence: Evidence[][]) {
     c.has('report', i) ||
     c.has('events', i) ||
     words.timeVerb.has(word) ||
-    (/^[a-z]{3,}s$/.test(word) && !words.boundary.has(word)) ||
+    (allowSuffix && /^[a-z]{3,}s$/.test(word) && !words.boundary.has(word)) ||
     evidence[i]?.some((x) => /^VB(D|P|Z)?$/.test(x.pos))
   );
 }
 
 // Inspect the predicate slot of a short subject, never an arbitrary verb later in the sentence.
-function predicate(c: Sentence, start: number, evidence: Evidence[][]) {
+function predicate(c: Sentence, start: number, evidence: Evidence[][], allowSuffix = true) {
   if (c.boundary(start) || words.boundary.has(c.at(start)) || isBe(c.at(start))) return;
   const subject = start + Number(determiner(c.at(start)));
   if (c.boundary(subject)) return;
   const v = c.skipModifiers(subject + 1);
-  if (verb(c, v, evidence)) return v;
+  if (verb(c, v, evidence, allowSuffix)) return v;
 }
 
 function relativePredicate(c: Sentence, start: number, evidence: Evidence[][]) {
@@ -113,11 +113,19 @@ function temporal(c: Sentence, i: number, evidence: Evidence[][]) {
     const left = c.left(i);
     const leading = left === i;
     let stop = v + 1;
+    let inferred: number | undefined;
     while (stop <= i + 24 && !c.boundary(stop) && !/^(but|as)$/.test(c.at(stop))) {
-      if (leading && (pronoun(c.at(stop)) || determiner(c.at(stop))) && predicate(c, stop, evidence) !== undefined)
-        break;
+      // A plural object alone cannot establish an unpunctuated main clause.
+      if (
+        leading &&
+        inferred === undefined &&
+        (pronoun(c.at(stop)) || determiner(c.at(stop))) &&
+        predicate(c, stop, evidence, false) !== undefined
+      )
+        inferred = stop;
       stop++;
     }
+    if (c.at(stop) !== ',' && inferred !== undefined) stop = inferred;
     const main = predicate(c, leading ? stop + Number(c.at(stop) === ',') : left, evidence);
     if (report) source = 'predicate: as introduces an attributed statement';
     else if (main !== undefined && reason) cause = 'predicate: state or lack supplies a reason for the main clause';
@@ -154,7 +162,16 @@ function contrast(c: Sentence, i: number, evidence: Evidence[][], previous?: Sen
   let exception, restriction, opposition;
   if (words.exceptiveBut.has(prev)) exception = 'construction: exceptive but after a quantifier or negator';
   else if (!c.boundary(i + 1)) {
-    const clause = predicate(c, i + 1, evidence) !== undefined;
+    const v = predicate(c, i + 1, evidence);
+    // After an indefinite singular subject, a bare base such as "walk"
+    // cannot by itself establish a finite predicate.
+    const clause =
+      v !== undefined &&
+      (!/^(a|an)$/.test(next) ||
+        !c.base(v) ||
+        c.has('pastOnly', v) ||
+        c.has('finite', v) ||
+        evidence[v]?.some((e) => e.pos === 'VBD'));
     // Punctuation can separate coordinated phrases with a shared subject.
     // The tokenizer also puts a semicolon at the end of the previous sentence.
     const continuation = i === 0 || (i === 1 && c.boundary(0));

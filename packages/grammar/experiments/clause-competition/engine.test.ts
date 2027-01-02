@@ -165,3 +165,9 @@ test('a split cannot hide the required construction and punctuation cannot compl
   assert.deepEqual(r.notes, []);
   assert.ok(r.choices[0].spanError);
 });
+
+test('a perfect highlight cannot include the subject of a contraction', () => {
+  const p = passage('She’s left.');
+  const choice = resolve(collect(p)[0], [{ ...habit, conceptId: 'present-perfect', form: { start: 0, end: 2 } }]);
+  assert.equal(render(p, choice), null);
+});

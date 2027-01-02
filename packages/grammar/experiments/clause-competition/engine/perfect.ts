@@ -37,7 +37,7 @@ export function perfect(p: Passage, cue: Cue, evidence: Evidence[][]): Reading[]
   const x = new ClauseCue(c, i, 'present-perfect', sentence, false);
   const accepted = selectPerfect(x, false);
   const { subject, verb, predicate, inverted, question, negative, wh, governor } = x.roles;
-  if (governor !== null || subject === null) return [];
+  if (governor !== null) return [];
 
   const simple: Reading = { sense: 'perfect', conceptId: 'present-perfect', support: [], against: [] };
   const continuous: Reading = {
@@ -47,6 +47,11 @@ export function perfect(p: Passage, cue: Cue, evidence: Evidence[][]): Reading[]
     against: [],
   };
   const readings = [simple, continuous];
+  if (subject === null) {
+    if (c.at(skip(c, i + 1)) !== 'been') return [];
+    for (const reading of readings) reading.against.push('subject: missing subject for perfect auxiliary');
+    return readings;
+  }
   if (verb === null || predicate === null) {
     if (!/^ha(?:s|ve)$/.test(c.at(i)) || !determiner(c.at(i + 1)) || c.boundary(i + 2)) return [];
     const reason = 'complement: lexical have takes a determined noun phrase';

@@ -21,5 +21,6 @@
   { "id": "dev-perfect-activity-duration", "text": "The sport has been growing for years." },
   { "id": "dev-perfect-pronoun", "text": "It has been nothing this year." },
   { "id": "dev-perfect-meeting", "text": "The children have been meeting the coach." },
-  { "id": "dev-perfect-nominal-object", "text": "Their job has been cleaning the rooms." }
+  { "id": "dev-perfect-nominal-object", "text": "Their job has been cleaning the rooms." },
+  { "id": "dev-perfect-subjectless", "text": "Has been fencing." }
 ]

@@ -80,6 +80,8 @@ export function used(p: Passage, cue: Cue, evidence: Evidence[][]): Reading[] {
   // Sentence.left stops after relative pronouns, including a question-initial which or who.
   let left = c.left(i);
   if (c.boundary(left - 2) && /^(?:which|who)$/.test(c.at(left - 1))) left--;
+  // A split clitic is punctuation to Sentence.left but can still govern used.
+  if (/^'(m|s|re)$/.test(c.at(left - 1))) left--;
   const aux = auxiliary(c, i, left);
   const base = evidence[first]?.find((e) => e.pos === 'VB');
   const infinitive = c.base(first) || !!base;

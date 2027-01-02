@@ -46,6 +46,7 @@ export function render(p: Passage, choice: Choice): Note | null {
   const trigger = tokens[cue.i];
   if (trigger.start !== cue.trigger.start || trigger.end !== cue.trigger.end) return null;
   const { start, end, resume } = form;
+  if (conceptId !== 'be-used-to' && start !== cue.i) return null;
   if (!tokens[start] || !tokens[end] || start > cue.i || end < cue.i) return null;
   if (
     resume !== undefined &&
