@@ -43,7 +43,7 @@
       .save svg {width:20px;height:20px}
       #passage {display:flex;flex-direction:column;max-height:clamp(270px,100svh - 298px,462px)}
       #source,.content {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a5c4b8 transparent}
-      #source {margin:4px var(--gutter) 9px;flex:none;color:#41554f;font:400 15px/1.6 "Segoe UI",system-ui,sans-serif;
+      #source {margin:4px var(--gutter) 6px;flex:none;color:#41554f;font:400 15px/1.6 "Segoe UI",system-ui,sans-serif;
         max-height:4lh;text-wrap:pretty}
       #source button {display:inline;font:inherit;border-radius:3px}
       #source button:focus-visible {outline-offset:-2px}
@@ -51,11 +51,11 @@
       #source .highlight,#source button:hover,#source button:focus-visible {background:#d6f3e5;color:#005a42}
       #source .highlight {box-shadow:0.15em 0 #d6f3e5,-0.15em 0 #d6f3e5}
       #tabs {display:flex;flex:none;margin:0 calc(var(--gutter) - 6px);border-bottom:1px solid var(--line)}
-      #tabs button {position:relative;flex:1;min-height:40px;font-size:14px;font-weight:550;color:var(--dim);border-radius:7px 7px 0 0}
+      #tabs button {position:relative;flex:1;min-height:32px;font-size:13px;font-weight:500;color:var(--dim);border-radius:7px 7px 0 0}
       #tabs button:hover {background:#f2f8f5;color:var(--green)}
-      #tabs button[aria-selected=true] {color:var(--green);font-weight:700}
-      #tabs button[aria-selected=true]:after {content:"";position:absolute;inset:auto 12% -1px;height:2.5px;background:#0d805d;border-radius:3px}
-      .content {min-height:0;border-radius:0 0 18px 18px;padding:16px var(--gutter) 18px}
+      #tabs button[aria-selected=true] {color:var(--green);font-weight:650}
+      #tabs button[aria-selected=true]:after {content:"";position:absolute;inset:auto 0 -1px;margin:auto;width:min(5em,80%);height:2px;background:#0d805d;border-radius:3px}
+      .content {min-height:0;border-radius:0 0 18px 18px;padding:12px var(--gutter) 18px}
       .content:focus-visible {outline-offset:-3px}
       #translation,#second {font-size:16px;line-height:1.55;font-weight:550;text-wrap:pretty}
       .compare {gap:7px;color:var(--green);font-size:13px;font-weight:620;margin:9px 0 -5px;min-height:32px}
@@ -98,7 +98,6 @@
         .tools {gap:1px}
         .icon {width:34px}
         article {--gutter:14px}
-        #tabs button {font-size:13px}
         #vocabulary .study {grid-template-columns:38% 1fr auto;gap:6px;padding-inline:2px}
         #selection {font-size:14px}
       }
