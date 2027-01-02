@@ -82,3 +82,12 @@ test('allows an auxiliary suffix on a noun only from its apostrophe', () => {
   );
   assert.equal(auditLabels([item(text, [{ ...label, spans: [span(10, 16)] }])])[0].reason, 'token-boundary');
 });
+
+test('rejects a subject inside a contracted auxiliary highlight with or without an annotated trigger', () => {
+  for (const text of ['Our pilot’s left.', "Our pilot's left."]) {
+    const label = { conceptId: 'present-perfect', spans: [span(4, 16)] };
+    const issue = { id: 'example', span: span(4, 16), reason: 'unexpected-highlight' };
+    assert.deepEqual(auditLabels([item(text, [{ ...label, trigger: span(9, 11) }])]), [issue]);
+    assert.deepEqual(auditLabels([item(text, [label])]), [{ ...issue, reason: 'missing-trigger' }, issue]);
+  }
+});

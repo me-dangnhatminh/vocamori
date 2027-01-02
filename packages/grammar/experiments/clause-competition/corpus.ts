@@ -63,14 +63,16 @@ export function auditLabels(rows: Item[]): Issue[] {
       }
       const inside = (s: Span) => spans.some(({ start, end }) => start <= s.start && s.end <= end);
       const matches = ({ start, end }: Span) => words?.has(text.slice(start, end).toLowerCase().replaceAll('’', "'"));
+      const correctStart = (s: Span) => !/^['’]/.test(text.slice(s.start, s.end)) || spans[0]?.start === s.start;
       if (!trigger) {
         flag(spans[0] ?? whole, 'missing-trigger');
         // Legacy labels have no independent trigger. Check the extract without inventing one.
-        if (valid && !candidates.some((token) => inside(token) && matches(token)))
+        if (valid && !candidates.some((token) => inside(token) && matches(token) && correctStart(token)))
           flag(spans[0], 'unexpected-highlight');
       } else if (starts.get(trigger.start) !== trigger.end || !matches(trigger)) {
         flag(trigger, 'invalid-trigger');
       } else if (valid && !inside(trigger)) flag(trigger, 'trigger-outside-highlight');
+      else if (valid && !correctStart(trigger)) flag(spans[0], 'unexpected-highlight');
     }
   }
   return issues;
