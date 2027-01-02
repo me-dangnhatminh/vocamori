@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VocaMori · Rà nghĩa</title>
+  <style>
+    body {
+      font:
+        16px/1.55 system-ui,
+        sans-serif;
+      color: #19342d;
+      background: #f0f5f1;
+      margin: 4vh auto;
+      padding: 0 16px;
+      max-width: 700px;
+    }
+    article {
+      border: 1px solid #dbe7df;
+      padding: 20px;
+      background: white;
+      border-radius: 18px;
+    }
+    h1 {
+      font-size: 21px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    p {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    mark {
+      background: #b5f2d8;
+    }
+    textarea {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      border: 1px solid #78998a;
+      border-radius: 8px;
+      padding: 8px;
+    }
+    button,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+      border: 0;
+      background: #ddefe6;
+      padding: 8px 12px;
+      border-radius: 10px;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    footer,
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    #save {
+      background: #065640;
+      color: white;
+    }
+    small {
+      color: #3e5e54;
+    }
+  </style>
+  <h1>VocaMori · Rà nghĩa tiếng Việt</h1>
+  <small
+    >Đối chiếu phần tô sáng và lời giải thích với ngữ cảnh. Đánh giá nghĩa, kể cả phủ định và câu hỏi. Tải kết quả trước
+    khi đóng trang.</small
+  >
+  <nav>
+    <button id="prev">Trước</button><button id="next">Sau</button><button id="skip">Chưa chấm</button
+    ><span id="count"></span>
+  </nav>
+  <article>
+    <p lang="en" id="source"></p>
+    <h2 id="label"></h2>
+    <p id="explanation"></p>
+    <select id="decision" aria-label="Đánh giá">
+      <option value="">Chưa chấm</option>
+      <option value="ok">Đúng nghĩa</option>
+      <option value="wrong">Sai nghĩa</option>
+      <option value="reversed">Đảo nghĩa</option>
+    </select>
+    <p>
+      <label>Lý do nếu sai<textarea id="reason" rows="2"></textarea></label>
+    </p>
+    <small id="key"></small>
+  </article>
+  <footer>
+    <button id="save">Tải kết quả JSON</button><label>Đọc lại <input type="file" id="restore" accept=".json" /></label>
+  </footer>
+  <script>
+    const bank = /*REVIEW*/ [];
+    const el = (id) => document.getElementById(id);
+    let pos = 0,
+      answers = {};
+    const done = ({ key }) => answers[key]?.verdict === 'ok' || !!answers[key]?.reason?.trim();
+    function count() {
+      el('count').textContent = pos + 1 + ' / ' + bank.length + ' · Đã chấm ' + bank.filter(done).length;
+    }
+    function render() {
+      const { text, note, key } = bank[pos];
+      el('source').replaceChildren();
+      let start = 0;
+      for (const s of note.spans) {
+        const mark = document.createElement('mark');
+        mark.textContent = text.slice(s.start, s.end);
+        el('source').append(text.slice(start, s.start), mark);
+        start = s.end;
+      }
+      el('source').append(text.slice(start));
+      el('label').textContent = note.pattern;
+      el('key').textContent = key;
+      el('explanation').textContent = note.explanation;
+      el('decision').value = answers[key]?.verdict || '';
+      el('reason').value = answers[key]?.reason || '';
+      el('prev').disabled = pos === 0;
+      el('next').disabled = pos === bank.length - 1;
+      count();
+    }
+    el('prev').onclick = () => {
+      pos--;
+      render();
+    };
+    el('next').onclick = () => {
+      pos++;
+      render();
+    };
+    el('skip').onclick = () => {
+      let i = bank.findIndex((r) => !done(r));
+      if (i >= 0) {
+        pos = i;
+        render();
+      }
+    };
+    el('decision').onchange = el('reason').oninput = () => {
+      const key = bank[pos].key,
+        verdict = el('decision').value,
+        reason = el('reason').value;
+      if (verdict) answers[key] = { verdict, reason };
+      else delete answers[key];
+      count();
+    };
+    el('save').onclick = () => {
+      const a = document.createElement('a');
+      a.download = 'review.json';
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(answers, null, 2)], { type: 'application/json' }));
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    el('restore').onchange = async (e) => {
+      try {
+        const saved = JSON.parse(await e.target.files[0].text());
+        if (
+          !Object.keys(saved).every(
+            (k) =>
+              bank.some((r) => r.key === k) &&
+              ['ok', 'wrong', 'reversed'].includes(saved[k]?.verdict) &&
+              typeof saved[k].reason === 'string',
+          )
+        )
+          throw Error();
+        answers = saved;
+        render();
+      } catch {
+        alert('Tệp không phù hợp với bộ câu này.');
+      }
+    };
+    if (bank.length) render();
+    else document.body.textContent = 'Không có ghi chú để rà.';
+  </script>
+</html>

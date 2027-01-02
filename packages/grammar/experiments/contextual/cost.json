@@ -1,0 +1,589 @@
+{
+  "methods": {
+    "A": "pattern",
+    "C": "pattern-syntax",
+    "R": "contextual",
+    "S": "contextual-syntax"
+  },
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "11th Gen Intel(R) Core(TM) i7-1185G7 @ 3.00GHz",
+  "bun": "1.4.5",
+  "jsonBytes": 15835,
+  "contextualBytes": 10569,
+  "concurrency": 1,
+  "warmup": 40,
+  "samples": 300,
+  "cold": [
+    {
+      "variant": "A",
+      "p50Ms": 23.139,
+      "p95Ms": 28.604,
+      "timesMs": [23.914, 23.139, 23.034, 24.123, 23.25, 22.727, 22.122, 28.604, 23.124, 24.363]
+    },
+    {
+      "variant": "C",
+      "p50Ms": 740.607,
+      "p95Ms": 804.571,
+      "timesMs": [804.571, 727.249, 785.846, 724.011, 734.808, 777.259, 740.607, 767.093, 786.499, 714.813]
+    },
+    {
+      "variant": "R",
+      "p50Ms": 27.157,
+      "p95Ms": 64.941,
+      "timesMs": [25.082, 25.86, 28.065, 28.642, 64.941, 29.222, 27.157, 25.071, 27.159, 26.087]
+    },
+    {
+      "variant": "S",
+      "p50Ms": 728.969,
+      "p95Ms": 835.009,
+      "timesMs": [722.141, 729.906, 737.166, 711.216, 835.009, 742.937, 728.969, 720.716, 734.575, 699.393]
+    }
+  ],
+  "results": [
+    {
+      "kind": "passage",
+      "length": 100,
+      "variant": "S",
+      "p50Ms": 4.39,
+      "p95Ms": 6.423,
+      "cpuSecondsPer1000": 4.73,
+      "mainKiB": 55624,
+      "pythonKiB": 127344,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "passage",
+      "length": 100,
+      "variant": "A",
+      "p50Ms": 0.355,
+      "p95Ms": 0.514,
+      "cpuSecondsPer1000": 0.353,
+      "mainKiB": 48852,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "passage",
+      "length": 100,
+      "variant": "C",
+      "p50Ms": 4.323,
+      "p95Ms": 6.258,
+      "cpuSecondsPer1000": 4.696,
+      "mainKiB": 54220,
+      "pythonKiB": 127604,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "passage",
+      "length": 100,
+      "variant": "R",
+      "p50Ms": 0.405,
+      "p95Ms": 0.598,
+      "cpuSecondsPer1000": 0.405,
+      "mainKiB": 50416,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "passage",
+      "length": 500,
+      "variant": "S",
+      "p50Ms": 10.205,
+      "p95Ms": 15.258,
+      "cpuSecondsPer1000": 10.973,
+      "mainKiB": 59432,
+      "pythonKiB": 127472,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "passage",
+      "length": 500,
+      "variant": "A",
+      "p50Ms": 0.542,
+      "p95Ms": 0.728,
+      "cpuSecondsPer1000": 0.644,
+      "mainKiB": 51656,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "passage",
+      "length": 500,
+      "variant": "C",
+      "p50Ms": 10.309,
+      "p95Ms": 14.859,
+      "cpuSecondsPer1000": 11.038,
+      "mainKiB": 58648,
+      "pythonKiB": 127732,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "passage",
+      "length": 500,
+      "variant": "R",
+      "p50Ms": 0.576,
+      "p95Ms": 0.804,
+      "cpuSecondsPer1000": 0.793,
+      "mainKiB": 55640,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "passage",
+      "length": 2000,
+      "variant": "S",
+      "p50Ms": 30.726,
+      "p95Ms": 49.453,
+      "cpuSecondsPer1000": 33.093,
+      "mainKiB": 68844,
+      "pythonKiB": 127984,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "passage",
+      "length": 2000,
+      "variant": "A",
+      "p50Ms": 0.865,
+      "p95Ms": 1.268,
+      "cpuSecondsPer1000": 1.296,
+      "mainKiB": 53780,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "passage",
+      "length": 2000,
+      "variant": "C",
+      "p50Ms": 30.98,
+      "p95Ms": 52.819,
+      "cpuSecondsPer1000": 33.792,
+      "mainKiB": 70212,
+      "pythonKiB": 128244,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "passage",
+      "length": 2000,
+      "variant": "R",
+      "p50Ms": 0.888,
+      "p95Ms": 1.477,
+      "cpuSecondsPer1000": 1.531,
+      "mainKiB": 60428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "punctuation",
+      "length": 100,
+      "variant": "S",
+      "p50Ms": 10.772,
+      "p95Ms": 15.033,
+      "cpuSecondsPer1000": 11.518,
+      "mainKiB": 68844,
+      "pythonKiB": 127984,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "punctuation",
+      "length": 100,
+      "variant": "A",
+      "p50Ms": 0.296,
+      "p95Ms": 0.471,
+      "cpuSecondsPer1000": 0.304,
+      "mainKiB": 53780,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "punctuation",
+      "length": 100,
+      "variant": "C",
+      "p50Ms": 10.702,
+      "p95Ms": 14.676,
+      "cpuSecondsPer1000": 11.061,
+      "mainKiB": 70212,
+      "pythonKiB": 128372,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "punctuation",
+      "length": 100,
+      "variant": "R",
+      "p50Ms": 0.306,
+      "p95Ms": 0.438,
+      "cpuSecondsPer1000": 0.326,
+      "mainKiB": 60428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "punctuation",
+      "length": 500,
+      "variant": "S",
+      "p50Ms": 34.743,
+      "p95Ms": 43.951,
+      "cpuSecondsPer1000": 36.254,
+      "mainKiB": 68844,
+      "pythonKiB": 128368,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "punctuation",
+      "length": 500,
+      "variant": "A",
+      "p50Ms": 0.358,
+      "p95Ms": 0.544,
+      "cpuSecondsPer1000": 0.516,
+      "mainKiB": 53780,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "punctuation",
+      "length": 500,
+      "variant": "C",
+      "p50Ms": 34.687,
+      "p95Ms": 44.044,
+      "cpuSecondsPer1000": 36.413,
+      "mainKiB": 70212,
+      "pythonKiB": 128756,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "punctuation",
+      "length": 500,
+      "variant": "R",
+      "p50Ms": 0.386,
+      "p95Ms": 0.579,
+      "cpuSecondsPer1000": 0.558,
+      "mainKiB": 60428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "punctuation",
+      "length": 2000,
+      "variant": "S",
+      "p50Ms": 120.341,
+      "p95Ms": 157.76,
+      "cpuSecondsPer1000": 127.184,
+      "mainKiB": 68844,
+      "pythonKiB": 132720,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "punctuation",
+      "length": 2000,
+      "variant": "A",
+      "p50Ms": 0.518,
+      "p95Ms": 0.781,
+      "cpuSecondsPer1000": 1.193,
+      "mainKiB": 59820,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "punctuation",
+      "length": 2000,
+      "variant": "C",
+      "p50Ms": 118.694,
+      "p95Ms": 152.039,
+      "cpuSecondsPer1000": 126.303,
+      "mainKiB": 75320,
+      "pythonKiB": 133108,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "punctuation",
+      "length": 2000,
+      "variant": "R",
+      "p50Ms": 0.657,
+      "p95Ms": 1.099,
+      "cpuSecondsPer1000": 1.397,
+      "mainKiB": 63428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "repeated",
+      "length": 100,
+      "variant": "S",
+      "p50Ms": 4.19,
+      "p95Ms": 6.459,
+      "cpuSecondsPer1000": 4.727,
+      "mainKiB": 68844,
+      "pythonKiB": 132720,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "repeated",
+      "length": 100,
+      "variant": "A",
+      "p50Ms": 0.252,
+      "p95Ms": 0.413,
+      "cpuSecondsPer1000": 0.202,
+      "mainKiB": 59820,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "repeated",
+      "length": 100,
+      "variant": "C",
+      "p50Ms": 4.008,
+      "p95Ms": 6.516,
+      "cpuSecondsPer1000": 4.58,
+      "mainKiB": 75320,
+      "pythonKiB": 133108,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "repeated",
+      "length": 100,
+      "variant": "R",
+      "p50Ms": 0.337,
+      "p95Ms": 0.532,
+      "cpuSecondsPer1000": 0.345,
+      "mainKiB": 63428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "repeated",
+      "length": 500,
+      "variant": "S",
+      "p50Ms": 9.625,
+      "p95Ms": 11.488,
+      "cpuSecondsPer1000": 9.815,
+      "mainKiB": 68844,
+      "pythonKiB": 132720,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "repeated",
+      "length": 500,
+      "variant": "A",
+      "p50Ms": 0.317,
+      "p95Ms": 0.469,
+      "cpuSecondsPer1000": 0.356,
+      "mainKiB": 59820,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "repeated",
+      "length": 500,
+      "variant": "C",
+      "p50Ms": 8.834,
+      "p95Ms": 10.387,
+      "cpuSecondsPer1000": 8.989,
+      "mainKiB": 75320,
+      "pythonKiB": 133108,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "repeated",
+      "length": 500,
+      "variant": "R",
+      "p50Ms": 0.906,
+      "p95Ms": 1.426,
+      "cpuSecondsPer1000": 1.095,
+      "mainKiB": 63428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "repeated",
+      "length": 2000,
+      "variant": "S",
+      "p50Ms": 30.491,
+      "p95Ms": 38.519,
+      "cpuSecondsPer1000": 31.918,
+      "mainKiB": 68844,
+      "pythonKiB": 132720,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "repeated",
+      "length": 2000,
+      "variant": "A",
+      "p50Ms": 0.541,
+      "p95Ms": 0.946,
+      "cpuSecondsPer1000": 0.873,
+      "mainKiB": 59820,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "repeated",
+      "length": 2000,
+      "variant": "C",
+      "p50Ms": 27.777,
+      "p95Ms": 35.181,
+      "cpuSecondsPer1000": 29.478,
+      "mainKiB": 75320,
+      "pythonKiB": 133108,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "repeated",
+      "length": 2000,
+      "variant": "R",
+      "p50Ms": 3.066,
+      "p95Ms": 4.571,
+      "cpuSecondsPer1000": 3.426,
+      "mainKiB": 63428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "natural",
+      "length": 100,
+      "variant": "S",
+      "p50Ms": 4.222,
+      "p95Ms": 5.641,
+      "cpuSecondsPer1000": 4.383,
+      "mainKiB": 68844,
+      "pythonKiB": 132720,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "natural",
+      "length": 100,
+      "variant": "A",
+      "p50Ms": 0.27,
+      "p95Ms": 0.375,
+      "cpuSecondsPer1000": 0.227,
+      "mainKiB": 59820,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "natural",
+      "length": 100,
+      "variant": "C",
+      "p50Ms": 4.286,
+      "p95Ms": 5.432,
+      "cpuSecondsPer1000": 4.371,
+      "mainKiB": 75320,
+      "pythonKiB": 133108,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "natural",
+      "length": 100,
+      "variant": "R",
+      "p50Ms": 0.287,
+      "p95Ms": 0.389,
+      "cpuSecondsPer1000": 0.271,
+      "mainKiB": 63428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "natural",
+      "length": 500,
+      "variant": "S",
+      "p50Ms": 9.181,
+      "p95Ms": 11.099,
+      "cpuSecondsPer1000": 9.492,
+      "mainKiB": 68844,
+      "pythonKiB": 132720,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "natural",
+      "length": 500,
+      "variant": "A",
+      "p50Ms": 0.443,
+      "p95Ms": 0.585,
+      "cpuSecondsPer1000": 0.447,
+      "mainKiB": 59820,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "natural",
+      "length": 500,
+      "variant": "C",
+      "p50Ms": 9.103,
+      "p95Ms": 10.971,
+      "cpuSecondsPer1000": 9.451,
+      "mainKiB": 75320,
+      "pythonKiB": 133108,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "natural",
+      "length": 500,
+      "variant": "R",
+      "p50Ms": 0.512,
+      "p95Ms": 0.689,
+      "cpuSecondsPer1000": 0.588,
+      "mainKiB": 63428,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "natural-traced",
+      "variant": "R",
+      "length": 500,
+      "p50Ms": 0.363,
+      "p95Ms": 0.597,
+      "traceBytes": 9591
+    },
+    {
+      "kind": "natural-traced",
+      "variant": "S",
+      "length": 500,
+      "p50Ms": 8.848,
+      "p95Ms": 11.279,
+      "traceBytes": 11356
+    },
+    {
+      "kind": "natural",
+      "length": 2000,
+      "variant": "S",
+      "p50Ms": 27.761,
+      "p95Ms": 32.682,
+      "cpuSecondsPer1000": 28.785,
+      "mainKiB": 68844,
+      "pythonKiB": 132720,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "natural",
+      "length": 2000,
+      "variant": "A",
+      "p50Ms": 0.857,
+      "p95Ms": 1.188,
+      "cpuSecondsPer1000": 1.115,
+      "mainKiB": 59820,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    },
+    {
+      "kind": "natural",
+      "length": 2000,
+      "variant": "C",
+      "p50Ms": 27.83,
+      "p95Ms": 32.281,
+      "cpuSecondsPer1000": 28.873,
+      "mainKiB": 75320,
+      "pythonKiB": 133108,
+      "modelBytes": 15231350
+    },
+    {
+      "kind": "natural",
+      "length": 2000,
+      "variant": "R",
+      "p50Ms": 0.932,
+      "p95Ms": 1.284,
+      "cpuSecondsPer1000": 1.317,
+      "mainKiB": 66728,
+      "pythonKiB": 0,
+      "modelBytes": 0
+    }
+  ]
+}

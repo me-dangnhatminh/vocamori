@@ -1,0 +1,63 @@
+#cases .status {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#subset {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+#subset,
+#sibling {
+  color: var(--green);
+  background: var(--pale);
+  border: 0;
+  font: inherit;
+  padding: 7px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#sibling {
+  background: white;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#counter {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#cases button:focus-visible,
+#cases select:focus-visible {
+  outline: 2px solid var(--green);
+}
+#audit {
+  margin-top: 12px;
+  background: white;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+#audit summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--green);
+}
+#audit section {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 9px;
+  line-height: 1.6;
+}
+#audit p {
+  color: var(--dim);
+}
+@media (max-width: 420px) {
+  #cases .status {
+    font-size: 12px;
+  }
+  #subset,
+  #sibling {
+    padding: 6px 2px;
+  }
+}

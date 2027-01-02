@@ -6,5 +6,5 @@
     "types": ["node"],
     "resolveJsonModule": true
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "preview/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "preview/**/*.ts", "tests/**/*.ts", "experiments/**/*.ts"]
 }

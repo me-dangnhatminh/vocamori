@@ -4,7 +4,7 @@ title: VocaMori Requirement-to-Test Traceability Matrix
 type: traceability
 status: draft
 owner: architecture-governance
-version: 1.0.3
+version: 1.0.6
 last_reviewed: 2027-01-02
 implementation_state: existing
 evidence_level: observed
@@ -210,6 +210,10 @@ The entrypoints below exercise the shared rules through the installed Extension 
 ## Verification history
 
 ### Offline Passage Card grammar experiment
+
+For `AC-002-30`, the [pattern inference suite](../../packages/grammar/experiments/pattern/inference.test.ts) covers token alignment, fallback, isolated signals and regression on 430 inputs. The [comparison tests](../../packages/grammar/tests/pattern.test.ts) check dataset separation, paired scoring, hidden variant names and semantic rejection. The [Chromium suite](../../packages/grammar/scripts/browser.ts) also accepts a saved comparison and checks variant switching, filtering, highlighting, keyboard interaction and empty results at 320 and 1,280 px. See the [reproduction steps](../../packages/grammar/experiments/pattern/evaluation/README.md) and [automatic comparison](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-v2-evaluation.md). Independent semantic review is pending.
+
+For the same local criterion, [contextual inference tests](../../packages/grammar/experiments/contextual/inference.test.ts) cover contextual readings, spans and fallback. [Regression](../../packages/grammar/experiments/contextual/regression.ts) tests whether disabling model signals recovers the rule-only output. [Corpus checks](../../packages/grammar/tests/contextual.test.ts) verify sample counts and separation. [Evaluation tests](../../packages/grammar/experiments/contextual/evaluation/evaluation.test.ts) cover exact matching, paired intervals, blinded review and decision gates. The Chromium suite checks [method names](../../packages/grammar/experiments/methods.ts), switching between four variants and both members of a pair. The pattern and contextual scoring tests verify the report keys and method names. The [clause experiment](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-poc-clause.md) is planned and has no results yet. See the [run instructions](../../packages/grammar/experiments/contextual/README.md) and [provisional results](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-v3-evaluation.md) for limitations on semantic claims.
 
 For `REQ-007`, `REQ-020`, `BR-ARCH-001` and [AC-002-30](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#offline-grammar-experiment), the [analysis suite](../../packages/grammar/tests/analysis.test.ts) checks all 160 development cases, normalized offsets, repeat handling, data validation, rollback and one-to-one scoring. The [evaluation suite](../../packages/grammar/tests/evaluation.test.ts) checks corpus integrity. [Workspace boundaries](../../apps/ext/tests/workspace-boundaries.test.ts) isolate the detector from production. [Chromium checks](../../packages/grammar/scripts/browser.ts) cover the three prototype highlights, keyboard and pointer selection, tab state, user text and empty results at 320 and 1,280 px. See [reproduction commands](../../packages/grammar/README.md) and [evaluation results](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-evaluation.md).
 

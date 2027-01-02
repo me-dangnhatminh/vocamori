@@ -1,0 +1,422 @@
+[
+  {
+    "domain": "prose",
+    "cluster": "p01",
+    "url": "https://raw.githubusercontent.com/standardebooks/bram-stoker_dracula/45bbbc3466015628763242845ce16c76287c19d1/src/epub/text/chapter-1.xhtml",
+    "sha256": "1845c6809542ca397b6c1df3651ee614af8097cd14127b7479b5f88dbc2c1503",
+    "source": "https://github.com/standardebooks/bram-stoker_dracula"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p02",
+    "url": "https://raw.githubusercontent.com/standardebooks/charlotte-bronte_jane-eyre/8e36b10da4d17b3fad2ee7a12b647f05c3daa27a/src/epub/text/chapter-1.xhtml",
+    "sha256": "9085c026986d81a71de7df65452286607a44c533f54202b638c923cb8376b197",
+    "source": "https://github.com/standardebooks/charlotte-bronte_jane-eyre"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p03",
+    "url": "https://raw.githubusercontent.com/standardebooks/emily-bronte_wuthering-heights/eef92e19ac95d89b0e5c845e927d49061fc95092/src/epub/text/chapter-1.xhtml",
+    "sha256": "57d1f33e6a6c67bef1dd4880fadee363ee0776ec1587d274c17b129cd0b4f907",
+    "source": "https://github.com/standardebooks/emily-bronte_wuthering-heights"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p04",
+    "url": "https://raw.githubusercontent.com/standardebooks/mark-twain_the-adventures-of-tom-sawyer/b48454d615cace07f183a04aacfffb56f5f144fe/src/epub/text/chapter-1.xhtml",
+    "sha256": "6bb50d99dab67d832bd63510d2b532968606ec1368f73e0feafd81868cf21536",
+    "source": "https://github.com/standardebooks/mark-twain_the-adventures-of-tom-sawyer"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p05",
+    "url": "https://raw.githubusercontent.com/standardebooks/louisa-may-alcott_little-women/045b59cd1b56f0824b79e1174522ce4ff9a5f6dc/src/epub/text/chapter-1.xhtml",
+    "sha256": "f5560a6769bb77cc876e7b5ccc663199ae9eb11d6fb599bf569f3801de107097",
+    "source": "https://github.com/standardebooks/louisa-may-alcott_little-women"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p06",
+    "url": "https://raw.githubusercontent.com/standardebooks/frances-hodgson-burnett_the-secret-garden/bc3c886db01bc5aef5b12078494d5caf6a8bc64c/src/epub/text/chapter-1.xhtml",
+    "sha256": "5211fd83fb917dc635734fadaf3d9843602675912c18b7bbb3ef7102f6ce9397",
+    "source": "https://github.com/standardebooks/frances-hodgson-burnett_the-secret-garden"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p07",
+    "url": "https://raw.githubusercontent.com/standardebooks/kate-chopin_the-awakening/f639bbe9a18efd74f91f9fd7f2dd7e72310e658b/src/epub/text/chapter-1.xhtml",
+    "sha256": "d7dd688b46c7f33aad8039a16ae8328318ebbabcd7792edd781b60f0245ff940",
+    "source": "https://github.com/standardebooks/kate-chopin_the-awakening"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p08",
+    "url": "https://raw.githubusercontent.com/standardebooks/jack-london_the-call-of-the-wild/9c1ac595c5945a063011b7469cf2d28fe6d9aa9f/src/epub/text/chapter-1.xhtml",
+    "sha256": "0d399eb5d990d17ee2123576f5383bfd8829cb6667c8d5db0697335082f4626e",
+    "source": "https://github.com/standardebooks/jack-london_the-call-of-the-wild"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p09",
+    "url": "https://raw.githubusercontent.com/standardebooks/kenneth-grahame_the-wind-in-the-willows/cd13e00cd8b7b2e2ca8505f2f6353f59e65c37dc/src/epub/text/chapter-1.xhtml",
+    "sha256": "e934899ba4bb3de43a2df1df3a3e9266b129a6b2b341d302adb38a956794a88d",
+    "source": "https://github.com/standardebooks/kenneth-grahame_the-wind-in-the-willows"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p10",
+    "url": "https://raw.githubusercontent.com/standardebooks/edith-wharton_the-age-of-innocence/c8acc54bcdaf3a266cf37695c79a9927ccde26ee/src/epub/text/chapter-1.xhtml",
+    "sha256": "f5360115d50926f936ce3b12bd4f3abc25412f52319e32dd56237e797488cbe8",
+    "source": "https://github.com/standardebooks/edith-wharton_the-age-of-innocence"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p11",
+    "url": "https://raw.githubusercontent.com/standardebooks/f-scott-fitzgerald_the-great-gatsby/b7ad12dc701264ed94f540b222c7ab4a421b902b/src/epub/text/chapter-1.xhtml",
+    "sha256": "7e46ac1dcf4d16f62101a0b87de645f86f967d661f5697beec7e77e9713e2fcd",
+    "source": "https://github.com/standardebooks/f-scott-fitzgerald_the-great-gatsby"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p12",
+    "url": "https://raw.githubusercontent.com/standardebooks/agatha-christie_the-mysterious-affair-at-styles/ab1890f91f4857df1393f1b2191d374fa86d4b2a/src/epub/text/chapter-1.xhtml",
+    "sha256": "6a4317a526ffa5e26f54e529c28c40851db95dc4f11ad8d45b9d77a3fa80462f",
+    "source": "https://github.com/standardebooks/agatha-christie_the-mysterious-affair-at-styles"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p13",
+    "url": "https://raw.githubusercontent.com/standardebooks/nathaniel-hawthorne_the-scarlet-letter/7decf7f6c583ab4d9a496bdefdebfeb9817fdbb5/src/epub/text/chapter-1.xhtml",
+    "sha256": "16c3db1fb9ec3d61364d3f95418ff0ac45c25e724f1b52e10e4bb1cbe5f8b38f",
+    "source": "https://github.com/standardebooks/nathaniel-hawthorne_the-scarlet-letter"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p14",
+    "url": "https://raw.githubusercontent.com/standardebooks/elizabeth-gaskell_north-and-south/4d32749d01dfb54e5fba5702eb13acf4e38763c6/src/epub/text/chapter-1.xhtml",
+    "sha256": "6cf297b0c623c3baf2e592305509f4f694832af270ebd3ad502ed0a0b3cb97c1",
+    "source": "https://github.com/standardebooks/elizabeth-gaskell_north-and-south"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p15",
+    "url": "https://raw.githubusercontent.com/standardebooks/jerome-k-jerome_three-men-in-a-boat/cc16bfac781a7251d30be9406be18e19ae6b4542/src/epub/text/chapter-1.xhtml",
+    "sha256": "6ff85aa5cf212527da4a503a36fe4d2bb6907e2b9a5261e05aaa0872cbb000b0",
+    "source": "https://github.com/standardebooks/jerome-k-jerome_three-men-in-a-boat"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p16",
+    "url": "https://raw.githubusercontent.com/standardebooks/arthur-conan-doyle_the-hound-of-the-baskervilles/b5101f99c0079b6ded801b2d290cd13211d842d7/src/epub/text/chapter-1.xhtml",
+    "sha256": "eb77aee61774b51d4e0f78244f92fdf474b0cf8bd70899e394716b55a6e11f5a",
+    "source": "https://github.com/standardebooks/arthur-conan-doyle_the-hound-of-the-baskervilles"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p17",
+    "url": "https://raw.githubusercontent.com/standardebooks/e-m-forster_a-room-with-a-view/3734331ff912560b709d91f49452a993f0f3a350/src/epub/text/chapter-1.xhtml",
+    "sha256": "44778f2e40a8243da31091d6ad5dad18e1d11d5e077463e58adb243797c5e95c",
+    "source": "https://github.com/standardebooks/e-m-forster_a-room-with-a-view"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p18",
+    "url": "https://raw.githubusercontent.com/standardebooks/edgar-rice-burroughs_tarzan-of-the-apes/16948ca62f1160dcb14820ab791d42c59366ff7c/src/epub/text/chapter-1.xhtml",
+    "sha256": "abafb65996639382f8ea9668ff87a82fb7648b822d38f9b60ca168cc5a68a699",
+    "source": "https://github.com/standardebooks/edgar-rice-burroughs_tarzan-of-the-apes"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p19",
+    "url": "https://raw.githubusercontent.com/standardebooks/henry-james_the-turn-of-the-screw/1cc765b44189a5d8345ff4ba967cd4641a742d69/src/epub/text/chapter-1.xhtml",
+    "sha256": "a497bcc29d62587bf84733c08e839700cdc35856f23d85c0e7f662d4174f358c",
+    "source": "https://github.com/standardebooks/henry-james_the-turn-of-the-screw"
+  },
+  {
+    "domain": "prose",
+    "cluster": "p20",
+    "url": "https://raw.githubusercontent.com/standardebooks/george-macdonald_the-princess-and-the-goblin/03ffa56c8f64e4acd2b482f94d93ceb926126031/src/epub/text/chapter-1.xhtml",
+    "sha256": "ce6e4b2b1049f3a7271563b27a476dcea55497b26def57e626b97f085bb8eb05",
+    "source": "https://github.com/standardebooks/george-macdonald_the-princess-and-the-goblin"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s01",
+    "url": "https://images-assets.nasa.gov/video/GRC-2017-CM-0147.4/GRC-2017-CM-0147.4.vtt",
+    "sha256": "58bbb8c188a9279fc678db3a6adcd34eb7bd4ba35b9b436a1797e3279d09bc51",
+    "source": "https://images.nasa.gov/details/GRC-2017-CM-0147.4"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s02",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20141210_MMS_m11251_Mysteries/GSFC_20141210_MMS_m11251_Mysteries.vtt",
+    "sha256": "5a655a92e8aecaeab595421c2a9796e29ed750161a8ff029376477ad3be6ffc5",
+    "source": "https://images.nasa.gov/details/GSFC_20141210_MMS_m11251_Mysteries"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s03",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20140730_GPM_m11619_Water/GSFC_20140730_GPM_m11619_Water.vtt",
+    "sha256": "571338ac7967ad5a2b6ded1ce3c3790830aa9716e8bf7e17240d0eccb3bed265",
+    "source": "https://images.nasa.gov/details/GSFC_20140730_GPM_m11619_Water"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s04",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20150107_ATLAS_m11726_Receiver/GSFC_20150107_ATLAS_m11726_Receiver.vtt",
+    "sha256": "dfeda001d989ad68edcd822ae50debcd6a4d9bf506dfaa62b61d862c2b84bae4",
+    "source": "https://images.nasa.gov/details/GSFC_20150107_ATLAS_m11726_Receiver"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s05",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20150727_LRO_m11949_Lunar/GSFC_20150727_LRO_m11949_Lunar.vtt",
+    "sha256": "91616f59c997613c1e0f7bd056b21a52aab0c6c5ddf42c3679c9ac92c1d7dd40",
+    "source": "https://images.nasa.gov/details/GSFC_20150727_LRO_m11949_Lunar"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s06",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20150831_Supermoon_m11981_Eclipse/GSFC_20150831_Supermoon_m11981_Eclipse.vtt",
+    "sha256": "cf05eef7a5eab7613e0002f63510dea482cc012ba5165c12d92ee08b74c16082",
+    "source": "https://images.nasa.gov/details/GSFC_20150831_Supermoon_m11981_Eclipse"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s07",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20170721_LRO_m12648_SolarEclipse/GSFC_20170721_LRO_m12648_SolarEclipse.vtt",
+    "sha256": "7ee7c18927270d065e0fd04b3990956e175dc09c34d514b09dff5d79f8773557",
+    "source": "https://images.nasa.gov/details/GSFC_20170721_LRO_m12648_SolarEclipse"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s08",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20140911_Venus_m11440_Ionospheric/GSFC_20140911_Venus_m11440_Ionospheric.vtt",
+    "sha256": "539c5aa1948b19710281820782c5e528a292b9735ddd4b6ec9378932fd06e185",
+    "source": "https://images.nasa.gov/details/GSFC_20140911_Venus_m11440_Ionospheric"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s09",
+    "url": "https://images-assets.nasa.gov/video/GRC-2017-CM-0147.2/GRC-2017-CM-0147.2.vtt",
+    "sha256": "fc380c9357735be2c364548eea6cb1a011d787161aabe0fcf45aff5a2d9dfe68",
+    "source": "https://images.nasa.gov/details/GRC-2017-CM-0147.2"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s10",
+    "url": "https://images-assets.nasa.gov/video/ksc_071007_lsp_rockets_a/ksc_071007_lsp_rockets_a.vtt",
+    "sha256": "25742ee45a97587bcf9cd99e70518d1b2923fa855bd0294c646b9e2b4a7251a9",
+    "source": "https://images.nasa.gov/details/ksc_071007_lsp_rockets_a"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s11",
+    "url": "https://images-assets.nasa.gov/video/ksc_071306_htw_launch_wx/ksc_071306_htw_launch_wx.vtt",
+    "sha256": "c562861667b85baa8eed8e2c8f5ce53343108391869a3d6188a35f70b145a174",
+    "source": "https://images.nasa.gov/details/ksc_071306_htw_launch_wx"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s12",
+    "url": "https://images-assets.nasa.gov/video/ksc_020405_alligators/ksc_020405_alligators.vtt",
+    "sha256": "12cf58d6d20fbbce7e9dab57365354c4ce97f6c619c5b0984c1cea03da9800f2",
+    "source": "https://images.nasa.gov/details/ksc_020405_alligators"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s13",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20140324_LROC_m11494_JGarvin/GSFC_20140324_LROC_m11494_JGarvin.vtt",
+    "sha256": "6da9974702fb2e71e5f8b8a586d268dbb9422e0323b915c98693a07cf7dd970f",
+    "source": "https://images.nasa.gov/details/GSFC_20140324_LROC_m11494_JGarvin"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s14",
+    "url": "https://images-assets.nasa.gov/video/GRC-2016-CM-0129.4/GRC-2016-CM-0129.4.vtt",
+    "sha256": "ea5bc36d5c0810a5bd8ccaa5a0bde945a1342b3299eebeea41fa1ac17341fece",
+    "source": "https://images.nasa.gov/details/GRC-2016-CM-0129.4"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s15",
+    "url": "https://images-assets.nasa.gov/video/JPL-20211018-M2020f-0001-1080/JPL-20211018-M2020f-0001-1080.vtt",
+    "sha256": "3694dd5449830094bbd02d9711fe36534ab817eac3ec89ee74cbe60b979bd706",
+    "source": "https://images.nasa.gov/details/JPL-20211018-M2020f-0001-1080"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s16",
+    "url": "https://images-assets.nasa.gov/video/vafb_042507_aim_omar/vafb_042507_aim_omar.vtt",
+    "sha256": "ea4190703f130da7a377150b03c8ef9513b4b0d362882b134767ff43dace060b",
+    "source": "https://images.nasa.gov/details/vafb_042507_aim_omar"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s17",
+    "url": "https://images-assets.nasa.gov/video/van_041906_cc_bedell/van_041906_cc_bedell.vtt",
+    "sha256": "62b5c3af23cce453a053091a6d1a3c0d33eaa1e2b04d1cbda8cf6f73010fa5ef",
+    "source": "https://images.nasa.gov/details/van_041906_cc_bedell"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s18",
+    "url": "https://images-assets.nasa.gov/video/ksc_030911_sts133_kicktires/ksc_030911_sts133_kicktires.vtt",
+    "sha256": "fc860d4d48a3a7b0354d6b8b09a9ce8e2d04ecc240e8fef2d8e30150ec8713d6",
+    "source": "https://images.nasa.gov/details/ksc_030911_sts133_kicktires"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s19",
+    "url": "https://images-assets.nasa.gov/video/GSFC_20170728_Titan_m12467_Discovery_4k/GSFC_20170728_Titan_m12467_Discovery_4k.vtt",
+    "sha256": "5f3fcd8dd9905f314bf25fc5625b0466dd593e0d4355f911141f990155f93552",
+    "source": "https://images.nasa.gov/details/GSFC_20170728_Titan_m12467_Discovery_4k"
+  },
+  {
+    "domain": "subtitles",
+    "cluster": "s20",
+    "url": "https://images-assets.nasa.gov/video/ksc_082809_sts128_launch/ksc_082809_sts128_launch.vtt",
+    "sha256": "651e4406aff41a9f930d80a885f857fd588a3ed4d5219f8f8f7006098beeec7a",
+    "source": "https://images.nasa.gov/details/ksc_082809_sts128_launch"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t01",
+    "url": "https://raw.githubusercontent.com/BurntSushi/ripgrep/ec5b085980a704c78b66e2bee88bd943c51db6c7/README.md",
+    "sha256": "d447f5df7240510e16d4c2d539bcc1d4c74441a33fd0fd2f6d9704691ee31264",
+    "source": "https://github.com/BurntSushi/ripgrep"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t02",
+    "url": "https://raw.githubusercontent.com/sharkdp/fd/5c8c8050820e7d52294023dacbf1b93b8be119ca/README.md",
+    "sha256": "b83690a8913a00eda8515bf33cb10b478a1eaa57e5fceafb3e4a6267e90f7067",
+    "source": "https://github.com/sharkdp/fd"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t03",
+    "url": "https://raw.githubusercontent.com/junegunn/fzf/f344eab223f217f3ab2bad8005c4eedb19a96634/README.md",
+    "sha256": "97dd38235ac6fbd678b4dd9083d3746657a005a7fe1e917e29657a3ec03d2972",
+    "source": "https://github.com/junegunn/fzf"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t04",
+    "url": "https://raw.githubusercontent.com/cli/cli/46395a5b6f2a381f863c3bb98c2685e20de54fae/README.md",
+    "sha256": "840224f6be5a70cae5bf32739de3e5995d8898e8d0ecd03ff53d281058493791",
+    "source": "https://github.com/cli/cli"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t05",
+    "url": "https://raw.githubusercontent.com/astral-sh/uv/6fb60d87fb39b3e0e83f1083058817d4584d3c11/README.md",
+    "sha256": "57a84a5a635f30e3a26541ebc16ca690944a7750f05713b1af92d3170b58f704",
+    "source": "https://github.com/astral-sh/uv"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t06",
+    "url": "https://raw.githubusercontent.com/docker/compose/2849ded8090afcfe0f5912bf59d7c71dad21f4ad/README.md",
+    "sha256": "02d853bbccd7d847c65eaea8c07bb14135b3f7904a48abf5898de90d5c75cb8e",
+    "source": "https://github.com/docker/compose"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t07",
+    "url": "https://raw.githubusercontent.com/nodejs/node/6be178e8d960bfc556d6737b005f1ce6ed0448ee/README.md",
+    "sha256": "94c79c8de817413eeee002d32f54742452869addf073373390966f57f2a1e751",
+    "source": "https://github.com/nodejs/node"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t08",
+    "url": "https://raw.githubusercontent.com/denoland/deno/d32108f8e9ca3f291ade38c2b027b86d51389359/README.md",
+    "sha256": "83a959d62dea940f94ce1b50024928e34afb447de35197b7ea1d944fd6dbbcf7",
+    "source": "https://github.com/denoland/deno"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t09",
+    "url": "https://raw.githubusercontent.com/rust-lang/rust/f0f849d96ff7c1ea57eca1de63a966e8f832baf5/README.md",
+    "sha256": "b3f6ef2fef88b98cb9ec013a5c86213095e53e40eb228679574e4d06517f33c8",
+    "source": "https://github.com/rust-lang/rust"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t10",
+    "url": "https://raw.githubusercontent.com/git/git/fc1bac6b57a99cefe2c0febbe57bd19bd3e03ab9/README.md",
+    "sha256": "da0bd9ed3f4ef6046ba391493911a36284db2515f9ee1771d4f02adeb2de8b05",
+    "source": "https://github.com/git/git"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t11",
+    "url": "https://raw.githubusercontent.com/neovim/neovim/dcbe5bdd96749a47098904224ceb09bfafd87ae7/README.md",
+    "sha256": "f2ba237ad135e894ab734620638c9f123da49981511e228c31054f2f2296f0b2",
+    "source": "https://github.com/neovim/neovim"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t12",
+    "url": "https://raw.githubusercontent.com/pnpm/pnpm/a302241add19b8e18309474278b293b246de991f/README.md",
+    "sha256": "d5c8eb6b25e59314b83cff8e3458d24a9c39a457f9cab7f745c3941d42cfc0ee",
+    "source": "https://github.com/pnpm/pnpm"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t13",
+    "url": "https://raw.githubusercontent.com/eslint/eslint/0b3462a3bb82eeb06ef03a03a55a378d22cc2791/README.md",
+    "sha256": "b21b00778c7b58c95398fdbe2c3167b946c25473cab62919b3bc90d9907c6905",
+    "source": "https://github.com/eslint/eslint"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t14",
+    "url": "https://raw.githubusercontent.com/microsoft/TypeScript/1623a1991a9d669557235274316294ec1df25709/README.md",
+    "sha256": "2b0c6b9a289d72ce11bce498cc7b21c9dad32e8f7d3a28211225d433f2686d89",
+    "source": "https://github.com/microsoft/TypeScript"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t15",
+    "url": "https://raw.githubusercontent.com/facebook/react/e8738f0c628b4c321c5ce8077390ba48a8208341/README.md",
+    "sha256": "9b6ac13cb03c06ae5643376cebd8d0e6cbae7ec0dd30a5cdc443a93160c348eb",
+    "source": "https://github.com/facebook/react"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t16",
+    "url": "https://raw.githubusercontent.com/vuejs/core/65eae178383289b6a9f93505ab85017460f72395/README.md",
+    "sha256": "ee86575a4126eb9e9e40f94679f85b9b2f090230924cf984153e1a15563e7ffd",
+    "source": "https://github.com/vuejs/core"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t17",
+    "url": "https://raw.githubusercontent.com/sveltejs/svelte/60b22c0b5fc17bf0062d08ad16dc2ba60af12971/README.md",
+    "sha256": "f58cdd71cf9dfac9397cc683e5116cd100e685c329db534cca6781ff16894b73",
+    "source": "https://github.com/sveltejs/svelte"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t18",
+    "url": "https://raw.githubusercontent.com/reduxjs/redux/1e0bf5645258dd05c54c5a55cb71179378156e44/README.md",
+    "sha256": "a8378b85d48ddde1735008db98b6bdb1e614405e0e2c886f79cf18ea60db3a76",
+    "source": "https://github.com/reduxjs/redux"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t19",
+    "url": "https://raw.githubusercontent.com/lodash/lodash/0add4cd5e8fd897b03071f50d0b78567e57a86e0/README.md",
+    "sha256": "882ff84de79568af63234100cfc6497f091195c358cb27b91dc2c4b27692be03",
+    "source": "https://github.com/lodash/lodash"
+  },
+  {
+    "domain": "technical",
+    "cluster": "t20",
+    "url": "https://raw.githubusercontent.com/axios/axios/bb112d566d832d54f7df7b3444dc9418846811c0/README.md",
+    "sha256": "211949407e7af1490385caee47a762fcd6fbc414a1103cd771c49bc71f291a02",
+    "source": "https://github.com/axios/axios"
+  }
+]

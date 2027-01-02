@@ -2,6 +2,27 @@
 
 Bộ nhận diện này chạy trên máy, tách khỏi luồng dịch và từ điển SQLite. Xem [12 cấu trúc](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/plan.md) và [kết quả đánh giá](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-evaluation.md).
 
+## Phương pháp nhận diện
+
+[Tên phương pháp](experiments/methods.ts) dùng chung cho thẻ so sánh và báo cáo. Mã một chữ là khóa trong dự đoán đã lưu và các phép so sánh theo cặp. Giữ các khóa này để đọc được tệp cũ. Phiếu rà nghĩa ẩn cả tên và mã.
+
+| Tên                 | Mã  | Cách ra quyết định                                                  | Tín hiệu bổ sung         |
+| ------------------- | --- | ------------------------------------------------------------------- | ------------------------ |
+| `pattern`           | A   | [Khớp mẫu](src/index.ts)                                            | Không                    |
+| `pattern-pos`       | B   | [Khớp mẫu](experiments/pattern/signals.ts)                          | Nhãn từ loại (POS)       |
+| `pattern-syntax`    | C   | [Khớp mẫu](experiments/pattern/signals.ts)                          | POS và quan hệ phụ thuộc |
+| `contextual`        | R   | [Chọn nghĩa theo ngữ cảnh](experiments/contextual/engine/README.md) | Không                    |
+| `contextual-syntax` | S   | [Chọn nghĩa theo ngữ cảnh](experiments/contextual/engine/README.md) | POS và quan hệ phụ thuộc |
+
+Lệnh `grammar:preview` chạy riêng `pattern`. Hai nhóm lệnh sau chạy đối chứng trên cùng đầu vào. Cả hai đều có `infer`, `score`, `review`, `replay`, `regression` và `bench`.
+
+- [Khớp mẫu](experiments/pattern/evaluation/README.md) dùng `grammar:pattern:*` để so A/B/C.
+- [Chọn nghĩa theo ngữ cảnh](experiments/contextual/README.md) dùng `grammar:contextual:*` để so A/C/R/S và xem lý do chọn hoặc bỏ qua ứng viên.
+
+Trong hồ sơ lịch sử, v1, v2, v3 lần lượt chỉ đợt đo ban đầu, đợt so tín hiệu và đợt so kiến trúc. Lệnh cũ `grammar:v2:*` và `grammar:v3:*` đổi tiền tố tương ứng thành `grammar:pattern:*` và `grammar:contextual:*`. Có thể truyền lại đường dẫn tệp cũ mà không đổi dữ liệu. Báo cáo mới thêm `methods` ánh xạ mã sang tên. Khi đủ điều kiện chấm, `decision.selected` ghi tên phương pháp. Tên `contextualBytes` thay cho `extraV3Bytes` trong bảng chi phí. Đường dẫn mặc định của hai trang so sánh là `dist/pattern.html` và `dist/contextual.html`.
+
+[Kế hoạch kiểm tra vai trò mệnh đề](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-poc-clause.md) mô tả hai phương pháp đề xuất chưa triển khai.
+
 ## Xem thử
 
 Chạy từ thư mục gốc của repo.

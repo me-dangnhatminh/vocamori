@@ -1,0 +1,480 @@
+{"id":"q01-01","target":"existential","cluster":"existential","text":"There was hardly any room in the van.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":9}]}]}
+{"id":"q01-02","target":"existential","cluster":"existential","text":"By midnight there were at least fifty names on the list.","expected":[{"conceptId":"existential","spans":[{"start":12,"end":22}]}]}
+{"id":"q01-03","target":"existential","cluster":"existential","text":"Is there another route across the moor?","expected":[{"conceptId":"existential","spans":[{"start":0,"end":8}]}]}
+{"id":"q01-04","target":"existential","cluster":"existential","text":"She whispered that there was someone downstairs.","expected":[{"conceptId":"existential","spans":[{"start":19,"end":28}]}]}
+{"id":"q01-05","target":"existential","cluster":"existential","text":"There’s a crack running along the ceiling.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":7}]}]}
+{"id":"q01-06","target":"existential","cluster":"existential","text":"If there are no volunteers, draw lots.","expected":[{"conceptId":"existential","spans":[{"start":3,"end":12}]}]}
+{"id":"q01-07","target":"existential","cluster":"existential","text":"Were there witnesses at the crossroads?","expected":[{"conceptId":"existential","spans":[{"start":0,"end":10}]}]}
+{"id":"q01-08","target":"existential","cluster":"existential","text":"There is nothing quite like fresh figs.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":8}]}]}
+{"id":"q01-09","target":"existential","cluster":"existential","text":"Downstairs, there are spare sheets in the drawer.","expected":[{"conceptId":"existential","spans":[{"start":12,"end":21}]}]}
+{"id":"q01-10","target":"existential","cluster":"existential","text":"There wasn't a soul within earshot.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":12}]}]}
+{"id":"q01-11","target":"existential","cluster":"existential","text":"How many planets are there in this system?","expected":[{"conceptId":"existential","spans":[{"start":17,"end":26}]}]}
+{"id":"q01-12","target":"existential","cluster":"existential","text":"There is plenty of time before boarding.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":8}]}]}
+{"id":"q01-13","target":"existential","cluster":"existential","text":"On the other side of the fence there was silence.","expected":[{"conceptId":"existential","spans":[{"start":31,"end":40}]}]}
+{"id":"q01-14","target":"existential","cluster":"existential","text":"There were no signs of forced entry.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":10}]}]}
+{"id":"q01-15","target":"existential","cluster":"existential","text":"Do you suppose there is a way around this?","expected":[{"conceptId":"existential","spans":[{"start":15,"end":23}]}]}
+{"id":"q01-16","target":"existential","cluster":"existential","text":"There's only one place left on the course.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":7}]}]}
+{"id":"q01-17","target":"existential","cluster":"existential","text":"There aren't any clean bowls left.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":12}]}]}
+{"id":"q01-18","target":"existential","cluster":"existential","text":"In those years there were fewer cars.","expected":[{"conceptId":"existential","spans":[{"start":15,"end":25}]}]}
+{"id":"q01-19","target":"existential","cluster":"existential","text":"Why is there smoke on the horizon?","expected":[{"conceptId":"existential","spans":[{"start":4,"end":12}]}]}
+{"id":"q01-20","target":"existential","cluster":"existential","text":"There is an error in row nine.","expected":[{"conceptId":"existential","spans":[{"start":0,"end":8}]}]}
+{"id":"q01-21","target":"existential","cluster":"existential","text":"Everything in there was soaked.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-22","target":"existential","cluster":"existential","text":"Just getting there was an adventure.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-23","target":"existential","cluster":"existential","text":"The relatives who stayed there were kind.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-24","target":"existential","cluster":"existential","text":"Down there is where the river bends.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-25","target":"existential","cluster":"existential","text":"Look over there at the flags.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-26","target":"existential","cluster":"existential","text":"Is anyone there at this hour?","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-27","target":"existential","cluster":"existential","text":"Those steps over there are icy.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-28","target":"existential","cluster":"existential","text":"Once there, we unpacked the crate.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-29","target":"existential","cluster":"existential","text":"We arrived there by canoe.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-30","target":"existential","cluster":"existential","text":"There she goes again, singing at full volume.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-31","target":"existential","cluster":"existential","text":"Their appointment there is on Tuesday.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-32","target":"existential","cluster":"existential","text":"What we found there was a shock.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-33","target":"existential","cluster":"existential","text":"Stay there until the bell rings.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-34","target":"existential","cluster":"existential","text":"There they were at last.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-35","target":"existential","cluster":"existential","text":"Living there is surprisingly cheap.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-36","target":"existential","cluster":"existential","text":"The only meal available there was soup.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-37","target":"existential","cluster":"existential","text":"That road there is private.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-38","target":"existential","cluster":"existential","text":"There he stands in his best suit.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-39","target":"existential","cluster":"existential","text":"Were the others there as well?","expected":[],"exclude":"locative or deictic there"}
+{"id":"q01-40","target":"existential","cluster":"existential","text":"From there it's a short climb.","expected":[],"exclude":"locative or deictic there"}
+{"id":"q02-01","target":"present-perfect","cluster":"present-perfect","text":"Someone has scratched my lens.","expected":[{"conceptId":"present-perfect","spans":[{"start":8,"end":21}]}]}
+{"id":"q02-02","target":"present-perfect","cluster":"present-perfect","text":"We’ve lost contact with the crew.","expected":[{"conceptId":"present-perfect","spans":[{"start":2,"end":10}]}]}
+{"id":"q02-03","target":"present-perfect","cluster":"present-perfect","text":"Have you ever tried pickled peaches?","expected":[{"conceptId":"present-perfect","spans":[{"start":0,"end":4},{"start":9,"end":19}]}]}
+{"id":"q02-04","target":"present-perfect","cluster":"present-perfect","text":"The tide has risen since dawn.","expected":[{"conceptId":"present-perfect","spans":[{"start":9,"end":18}]}]}
+{"id":"q02-05","target":"present-perfect","cluster":"present-perfect","text":"Our mayor has never driven a car.","expected":[{"conceptId":"present-perfect","spans":[{"start":10,"end":26}]}]}
+{"id":"q02-06","target":"present-perfect","cluster":"present-perfect","text":"Has the rent increased this spring?","expected":[{"conceptId":"present-perfect","spans":[{"start":0,"end":3},{"start":13,"end":22}]}]}
+{"id":"q02-07","target":"present-perfect","cluster":"present-perfect","text":"Both reservoirs have dried up.","expected":[{"conceptId":"present-perfect","spans":[{"start":16,"end":26}]}]}
+{"id":"q02-08","target":"present-perfect","cluster":"present-perfect","text":"This bell has rung for generations.","expected":[{"conceptId":"present-perfect","spans":[{"start":10,"end":18}]}]}
+{"id":"q02-09","target":"present-perfect","cluster":"present-perfect","text":"My ankle has been sore all week.","expected":[{"conceptId":"present-perfect","spans":[{"start":9,"end":17}]}]}
+{"id":"q02-10","target":"present-perfect","cluster":"present-perfect","text":"Have we missed our stop?","expected":[{"conceptId":"present-perfect","spans":[{"start":0,"end":4},{"start":8,"end":14}]}]}
+{"id":"q02-11","target":"present-perfect","cluster":"present-perfect","text":"The deadline has been extended twice.","expected":[{"conceptId":"present-perfect","spans":[{"start":13,"end":30}]}]}
+{"id":"q02-12","target":"present-perfect","cluster":"present-perfect","text":"You haven't changed a bit.","expected":[{"conceptId":"present-perfect","spans":[{"start":4,"end":19}]}]}
+{"id":"q02-13","target":"present-perfect","cluster":"present-perfect","text":"Three families have moved away.","expected":[{"conceptId":"present-perfect","spans":[{"start":15,"end":25}]}]}
+{"id":"q02-14","target":"present-perfect","cluster":"present-perfect","text":"I’ve just spoken with reception.","expected":[{"conceptId":"present-perfect","spans":[{"start":1,"end":16}]}]}
+{"id":"q02-15","target":"present-perfect","cluster":"present-perfect","text":"Has the mail come already?","expected":[{"conceptId":"present-perfect","spans":[{"start":0,"end":3},{"start":13,"end":17}]}]}
+{"id":"q02-16","target":"present-perfect","cluster":"present-perfect","text":"They have built an observatory here.","expected":[{"conceptId":"present-perfect","spans":[{"start":5,"end":15}]}]}
+{"id":"q02-17","target":"present-perfect","cluster":"present-perfect","text":"Our teacher hasn't marked the essays.","expected":[{"conceptId":"present-perfect","spans":[{"start":12,"end":25}]}]}
+{"id":"q02-18","target":"present-perfect","cluster":"present-perfect","text":"The samples have already been tested.","expected":[{"conceptId":"present-perfect","spans":[{"start":12,"end":36}]}]}
+{"id":"q02-19","target":"present-perfect","cluster":"present-perfect","text":"She’s forgotten her umbrella again.","expected":[{"conceptId":"present-perfect","spans":[{"start":3,"end":15}]}]}
+{"id":"q02-20","target":"present-perfect","cluster":"present-perfect","text":"How far have the runners travelled?","expected":[{"conceptId":"present-perfect","spans":[{"start":8,"end":12},{"start":25,"end":34}]}]}
+{"id":"q02-21","target":"present-perfect","cluster":"present-perfect","text":"The windows have frosted glass.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-22","target":"present-perfect","cluster":"present-perfect","text":"We have striped towels in stock.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-23","target":"present-perfect","cluster":"present-perfect","text":"Both plans have hidden costs.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-24","target":"present-perfect","cluster":"present-perfect","text":"He has curly hair.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-25","target":"present-perfect","cluster":"present-perfect","text":"The clinic has trained nurses on duty.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-26","target":"present-perfect","cluster":"present-perfect","text":"I had seen that mural once before.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-27","target":"present-perfect","cluster":"present-perfect","text":"We must have crossed the river at night.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-28","target":"present-perfect","cluster":"present-perfect","text":"You should have told me earlier.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-29","target":"present-perfect","cluster":"present-perfect","text":"Most visitors have digital passes.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-30","target":"present-perfect","cluster":"present-perfect","text":"Those houses have tiled roofs.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-31","target":"present-perfect","cluster":"present-perfect","text":"I have my coat pressed every week.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-32","target":"present-perfect","cluster":"present-perfect","text":"Have a pleasant trip.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-33","target":"present-perfect","cluster":"present-perfect","text":"She has to file the claim today.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-34","target":"present-perfect","cluster":"present-perfect","text":"These biscuits have burnt edges.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-35","target":"present-perfect","cluster":"present-perfect","text":"The kitten has soft fur.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-36","target":"present-perfect","cluster":"present-perfect","text":"He had already escaped at dawn.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-37","target":"present-perfect","cluster":"present-perfect","text":"She would have chosen the larger size.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-38","target":"present-perfect","cluster":"present-perfect","text":"All the seats have padded backs.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-39","target":"present-perfect","cluster":"present-perfect","text":"They will have arrived by lunchtime.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q02-40","target":"present-perfect","cluster":"present-perfect","text":"You have permission to enter.","expected":[],"exclude":"possession, modifier or different tense"}
+{"id":"q03-01","target":"as-time","cluster":"as-time","text":"As the fog lifted, the coastline appeared.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":17}]}]}
+{"id":"q03-02","target":"as-time","cluster":"as-time","text":"A siren sounded as our bus left the station.","expected":[{"conceptId":"as-time","spans":[{"start":16,"end":43}]}]}
+{"id":"q03-03","target":"as-time","cluster":"as-time","text":"As the tide came in, the beach disappeared.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":19}]}]}
+{"id":"q03-04","target":"as-time","cluster":"as-time","text":"As I reached for the handle, it broke off.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":27}]}]}
+{"id":"q03-05","target":"as-time","cluster":"as-time","text":"As dawn broke, the tents came into view.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":13}]}]}
+{"id":"q03-06","target":"as-time","cluster":"as-time","text":"The platform shook as the express passed.","expected":[{"conceptId":"as-time","spans":[{"start":19,"end":40}]}]}
+{"id":"q03-07","target":"as-time","cluster":"as-time","text":"As she was reading the letter, the lights flickered.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":29}]}]}
+{"id":"q03-08","target":"as-time","cluster":"as-time","text":"As the ferry approached the island, gulls circled overhead.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":34}]}]}
+{"id":"q03-09","target":"as-time","cluster":"as-time","text":"He dropped the tray as he turned around.","expected":[{"conceptId":"as-time","spans":[{"start":20,"end":39}]}]}
+{"id":"q03-10","target":"as-time","cluster":"as-time","text":"As the years passed, the town grew busier.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":19}]}]}
+{"id":"q03-11","target":"as-time","cluster":"as-time","text":"As the credits rolled, the crowd cheered.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":21}]}]}
+{"id":"q03-12","target":"as-time","cluster":"as-time","text":"I waved as the doors closed.","expected":[{"conceptId":"as-time","spans":[{"start":8,"end":27}]}]}
+{"id":"q03-13","target":"as-time","cluster":"as-time","text":"As we rode through the valley, the rain stopped.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":29}]}]}
+{"id":"q03-14","target":"as-time","cluster":"as-time","text":"As the soup cooled, a skin formed on top.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":18}]}]}
+{"id":"q03-15","target":"as-time","cluster":"as-time","text":"One strap snapped as I lifted the bag.","expected":[{"conceptId":"as-time","spans":[{"start":18,"end":37}]}]}
+{"id":"q03-16","target":"as-time","cluster":"as-time","text":"As they climbed higher, the air grew thinner.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":22}]}]}
+{"id":"q03-17","target":"as-time","cluster":"as-time","text":"As evening fell, the vendors lit their lamps.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":15}]}]}
+{"id":"q03-18","target":"as-time","cluster":"as-time","text":"We met as I was leaving work.","expected":[{"conceptId":"as-time","spans":[{"start":7,"end":28}]}]}
+{"id":"q03-19","target":"as-time","cluster":"as-time","text":"As the orchestra played, children danced in the aisle.","expected":[{"conceptId":"as-time","spans":[{"start":0,"end":23}]}]}
+{"id":"q03-20","target":"as-time","cluster":"as-time","text":"A camera flashed as the president stepped down from the plane.","expected":[{"conceptId":"as-time","spans":[{"start":17,"end":61}]}]}
+{"id":"q03-21","target":"as-time","cluster":"as-time","text":"As the museum is under repair, entry is free.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-22","target":"as-time","cluster":"as-time","text":"As you can imagine, the delay was costly.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-23","target":"as-time","cluster":"as-time","text":"She qualified as an interpreter.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-24","target":"as-time","cluster":"as-time","text":"The meal was as good as I remembered.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-25","target":"as-time","cluster":"as-time","text":"As I mentioned earlier, we close at six.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-26","target":"as-time","cluster":"as-time","text":"As no one objected, the motion passed.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-27","target":"as-time","cluster":"as-time","text":"Please leave things as you found them.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-28","target":"as-time","cluster":"as-time","text":"As a rule, horses prefer company.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-29","target":"as-time","cluster":"as-time","text":"As per your request, the reservation is cancelled.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-30","target":"as-time","cluster":"as-time","text":"As I am allergic to nuts, please omit them.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-31","target":"as-time","cluster":"as-time","text":"Take as long as you need.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-32","target":"as-time","cluster":"as-time","text":"He nodded as though he understood.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-33","target":"as-time","cluster":"as-time","text":"As soon as dawn breaks, ring the bell.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-34","target":"as-time","cluster":"as-time","text":"As the recipe suggests, use cold butter.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-35","target":"as-time","cluster":"as-time","text":"She appeared as a guest on the show.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-36","target":"as-time","cluster":"as-time","text":"As your permit expired last month, this pass is invalid.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-37","target":"as-time","cluster":"as-time","text":"This behaves as expected.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-38","target":"as-time","cluster":"as-time","text":"Keep your receipt as proof of payment.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-39","target":"as-time","cluster":"as-time","text":"It looked as if the sky were falling.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q03-40","target":"as-time","cluster":"as-time","text":"As previously agreed, payment is due today.","expected":[],"exclude":"cause, comparison or role, not time"}
+{"id":"q04-01","target":"turn-change","cluster":"turn-change","text":"The ink turned purple on contact.","expected":[{"conceptId":"turn-change","spans":[{"start":8,"end":21}]}]}
+{"id":"q04-02","target":"turn-change","cluster":"turn-change","text":"One seedling turned brown within hours.","expected":[{"conceptId":"turn-change","spans":[{"start":13,"end":25}]}]}
+{"id":"q04-03","target":"turn-change","cluster":"turn-change","text":"The crowd turned hostile after the announcement.","expected":[{"conceptId":"turn-change","spans":[{"start":10,"end":24}]}]}
+{"id":"q04-04","target":"turn-change","cluster":"turn-change","text":"Watch the solution turn clear.","expected":[{"conceptId":"turn-change","spans":[{"start":19,"end":29}]}]}
+{"id":"q04-05","target":"turn-change","cluster":"turn-change","text":"The pond turns black at dusk.","expected":[{"conceptId":"turn-change","spans":[{"start":9,"end":20}]}]}
+{"id":"q04-06","target":"turn-change","cluster":"turn-change","text":"The milk began to turn sour.","expected":[{"conceptId":"turn-change","spans":[{"start":18,"end":27}]}]}
+{"id":"q04-07","target":"turn-change","cluster":"turn-change","text":"Our picnic turned unpleasant very quickly.","expected":[{"conceptId":"turn-change","spans":[{"start":11,"end":28}]}]}
+{"id":"q04-08","target":"turn-change","cluster":"turn-change","text":"The clouds turned deep pink.","expected":[{"conceptId":"turn-change","spans":[{"start":11,"end":27}]}]}
+{"id":"q04-09","target":"turn-change","cluster":"turn-change","text":"The old photograph is turning yellow.","expected":[{"conceptId":"turn-change","spans":[{"start":22,"end":36}]}]}
+{"id":"q04-10","target":"turn-change","cluster":"turn-change","text":"His voice turned icy at my suggestion.","expected":[{"conceptId":"turn-change","spans":[{"start":10,"end":20}]}]}
+{"id":"q04-11","target":"turn-change","cluster":"turn-change","text":"That winter the roads turned slippery.","expected":[{"conceptId":"turn-change","spans":[{"start":22,"end":37}]}]}
+{"id":"q04-12","target":"turn-change","cluster":"turn-change","text":"The screen turns blank every morning.","expected":[{"conceptId":"turn-change","spans":[{"start":11,"end":22}]}]}
+{"id":"q04-13","target":"turn-change","cluster":"turn-change","text":"I felt my ears turn hot.","expected":[{"conceptId":"turn-change","spans":[{"start":15,"end":23}]}]}
+{"id":"q04-14","target":"turn-change","cluster":"turn-change","text":"After the news the room turned quiet.","expected":[{"conceptId":"turn-change","spans":[{"start":24,"end":36}]}]}
+{"id":"q04-15","target":"turn-change","cluster":"turn-change","text":"The cheese turned soft in the heat.","expected":[{"conceptId":"turn-change","spans":[{"start":11,"end":22}]}]}
+{"id":"q04-16","target":"turn-change","cluster":"turn-change","text":"When frost arrives the leaves turn crimson.","expected":[{"conceptId":"turn-change","spans":[{"start":30,"end":42}]}]}
+{"id":"q04-17","target":"turn-change","cluster":"turn-change","text":"The child turned very pale and sat down.","expected":[{"conceptId":"turn-change","spans":[{"start":10,"end":26}]}]}
+{"id":"q04-18","target":"turn-change","cluster":"turn-change","text":"The distant peaks were turning white.","expected":[{"conceptId":"turn-change","spans":[{"start":23,"end":36}]}]}
+{"id":"q04-19","target":"turn-change","cluster":"turn-change","text":"The sauce turned thick during cooling.","expected":[{"conceptId":"turn-change","spans":[{"start":10,"end":22}]}]}
+{"id":"q04-20","target":"turn-change","cluster":"turn-change","text":"The sea turned dull green before the storm.","expected":[{"conceptId":"turn-change","spans":[{"start":8,"end":25}]}]}
+{"id":"q04-21","target":"turn-change","cluster":"turn-change","text":"Please turn left after the clock tower.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-22","target":"turn-change","cluster":"turn-change","text":"The guard turned his back on us.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-23","target":"turn-change","cluster":"turn-change","text":"Turn the dial clockwise.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-24","target":"turn-change","cluster":"turn-change","text":"He turned up late again.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-25","target":"turn-change","cluster":"turn-change","text":"They turned away angry customers.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-26","target":"turn-change","cluster":"turn-change","text":"Can you turn this into a table?","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-27","target":"turn-change","cluster":"turn-change","text":"The boat turned sharply toward shore.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-28","target":"turn-change","cluster":"turn-change","text":"Turn right by the tall oak tree.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-29","target":"turn-change","cluster":"turn-change","text":"His sister turned eighteen yesterday.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-30","target":"turn-change","cluster":"turn-change","text":"They turned over the soil.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-31","target":"turn-change","cluster":"turn-change","text":"She turned green apples into jam.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-32","target":"turn-change","cluster":"turn-change","text":"Wait for your turn at the counter.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-33","target":"turn-change","cluster":"turn-change","text":"I turned out the light.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-34","target":"turn-change","cluster":"turn-change","text":"The driver took a wrong turn.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-35","target":"turn-change","cluster":"turn-change","text":"She turned blue cloth into a uniform.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-36","target":"turn-change","cluster":"turn-change","text":"The wheel turns freely now.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-37","target":"turn-change","cluster":"turn-change","text":"He turned red pages with care.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-38","target":"turn-change","cluster":"turn-change","text":"Our talk turned to astronomy.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-39","target":"turn-change","cluster":"turn-change","text":"The visitor turned down my invitation.","expected":[],"exclude":"direction, object or age"}
+{"id":"q04-40","target":"turn-change","cluster":"turn-change","text":"Clouds of dust rose with every turn.","expected":[],"exclude":"direction, object or age"}
+{"id":"q05-01","target":"purpose","cluster":"purpose","text":"He ducked to avoid the beam.","expected":[{"conceptId":"purpose","spans":[{"start":10,"end":27}]}]}
+{"id":"q05-02","target":"purpose","cluster":"purpose","text":"To save space, fold the map twice.","expected":[{"conceptId":"purpose","spans":[{"start":0,"end":13}]}]}
+{"id":"q05-03","target":"purpose","cluster":"purpose","text":"I opened the window to let in some air.","expected":[{"conceptId":"purpose","spans":[{"start":20,"end":38}]}]}
+{"id":"q05-04","target":"purpose","cluster":"purpose","text":"Our guests rose to greet the bride.","expected":[{"conceptId":"purpose","spans":[{"start":16,"end":34}]}]}
+{"id":"q05-05","target":"purpose","cluster":"purpose","text":"In order to meet the deadline, we worked on Saturday.","expected":[{"conceptId":"purpose","spans":[{"start":0,"end":29}]}]}
+{"id":"q05-06","target":"purpose","cluster":"purpose","text":"She borrowed a torch to inspect the cellar.","expected":[{"conceptId":"purpose","spans":[{"start":21,"end":42}]}]}
+{"id":"q05-07","target":"purpose","cluster":"purpose","text":"We gathered to celebrate the harvest.","expected":[{"conceptId":"purpose","spans":[{"start":12,"end":36}]}]}
+{"id":"q05-08","target":"purpose","cluster":"purpose","text":"I hid behind the shed to surprise them.","expected":[{"conceptId":"purpose","spans":[{"start":22,"end":38}]}]}
+{"id":"q05-09","target":"purpose","cluster":"purpose","text":"Bring a pen to fill out the form.","expected":[{"conceptId":"purpose","spans":[{"start":12,"end":32}]}]}
+{"id":"q05-10","target":"purpose","cluster":"purpose","text":"Sam locked the gate to keep the goats out.","expected":[{"conceptId":"purpose","spans":[{"start":20,"end":41}]}]}
+{"id":"q05-11","target":"purpose","cluster":"purpose","text":"The family moved abroad to escape the war.","expected":[{"conceptId":"purpose","spans":[{"start":24,"end":41}]}]}
+{"id":"q05-12","target":"purpose","cluster":"purpose","text":"She leaned forward to read my badge.","expected":[{"conceptId":"purpose","spans":[{"start":19,"end":35}]}]}
+{"id":"q05-13","target":"purpose","cluster":"purpose","text":"I climbed the fence to retrieve our ball.","expected":[{"conceptId":"purpose","spans":[{"start":20,"end":40}]}]}
+{"id":"q05-14","target":"purpose","cluster":"purpose","text":"They hired a van to transport the piano.","expected":[{"conceptId":"purpose","spans":[{"start":17,"end":39}]}]}
+{"id":"q05-15","target":"purpose","cluster":"purpose","text":"He paused to breathe.","expected":[{"conceptId":"purpose","spans":[{"start":10,"end":20}]}]}
+{"id":"q05-16","target":"purpose","cluster":"purpose","text":"To unlock the screen, swipe right.","expected":[{"conceptId":"purpose","spans":[{"start":0,"end":20}]}]}
+{"id":"q05-17","target":"purpose","cluster":"purpose","text":"The nurses wore masks to reduce the risk of infection.","expected":[{"conceptId":"purpose","spans":[{"start":22,"end":40}]}]}
+{"id":"q05-18","target":"purpose","cluster":"purpose","text":"Mia left a note to explain the delay.","expected":[{"conceptId":"purpose","spans":[{"start":16,"end":36}]}]}
+{"id":"q05-19","target":"purpose","cluster":"purpose","text":"He bent down to tie his shoes.","expected":[{"conceptId":"purpose","spans":[{"start":13,"end":29}]}]}
+{"id":"q05-20","target":"purpose","cluster":"purpose","text":"I took a detour in order to miss the crowds.","expected":[{"conceptId":"purpose","spans":[{"start":16,"end":43}]}]}
+{"id":"q05-21","target":"purpose","cluster":"purpose","text":"We hope to arrive by sunset.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-22","target":"purpose","cluster":"purpose","text":"Her plan is to study ceramics.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-23","target":"purpose","cluster":"purpose","text":"They failed to notice the warning.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-24","target":"purpose","cluster":"purpose","text":"I need somebody to hold this.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-25","target":"purpose","cluster":"purpose","text":"Our host offered to cook dinner.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-26","target":"purpose","cluster":"purpose","text":"The first athlete to finish wins a prize.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-27","target":"purpose","cluster":"purpose","text":"It hurts to laugh.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-28","target":"purpose","cluster":"purpose","text":"The train is due to depart at nine.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-29","target":"purpose","cluster":"purpose","text":"She wants to teach mathematics.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-30","target":"purpose","cluster":"purpose","text":"We agreed to share the rent.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-31","target":"purpose","cluster":"purpose","text":"The decision to expand was unanimous.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-32","target":"purpose","cluster":"purpose","text":"It takes courage to admit defeat.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-33","target":"purpose","cluster":"purpose","text":"The child learned to tie a knot.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-34","target":"purpose","cluster":"purpose","text":"They seem to understand the rules.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-35","target":"purpose","cluster":"purpose","text":"What a lovely place to live!","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-36","target":"purpose","cluster":"purpose","text":"He managed to unlock the door.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-37","target":"purpose","cluster":"purpose","text":"Don't forget to feed the rabbit.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-38","target":"purpose","cluster":"purpose","text":"I was relieved to hear the news.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-39","target":"purpose","cluster":"purpose","text":"The ability to swim is essential.","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q05-40","target":"purpose","cluster":"purpose","text":"Which key am I supposed to press?","expected":[],"exclude":"complement, modifier or obligation"}
+{"id":"q06-01","target":"contrast","cluster":"contrast","text":"Although the path was steep, we made good time.","expected":[{"conceptId":"contrast","spans":[{"start":0,"end":8}]}]}
+{"id":"q06-02","target":"contrast","cluster":"contrast","text":"The coat is expensive but warm.","expected":[{"conceptId":"contrast","spans":[{"start":22,"end":25}]}]}
+{"id":"q06-03","target":"contrast","cluster":"contrast","text":"Despite an injury, she ran the race.","expected":[{"conceptId":"contrast","spans":[{"start":0,"end":7}]}]}
+{"id":"q06-04","target":"contrast","cluster":"contrast","text":"The east wing was empty, whereas the west wing was full.","expected":[{"conceptId":"contrast","spans":[{"start":25,"end":32}]}]}
+{"id":"q06-05","target":"contrast","cluster":"contrast","text":"The alarm was loud, yet the guard slept on.","expected":[{"conceptId":"contrast","spans":[{"start":20,"end":23}]}]}
+{"id":"q06-06","target":"contrast","cluster":"contrast","text":"Even though the kettle was cold, the tea was hot.","expected":[{"conceptId":"contrast","spans":[{"start":0,"end":11}]}]}
+{"id":"q06-07","target":"contrast","cluster":"contrast","text":"The town is remote. Nevertheless, it attracts visitors.","expected":[{"conceptId":"contrast","spans":[{"start":20,"end":32}]}]}
+{"id":"q06-08","target":"contrast","cluster":"contrast","text":"In spite of repeated delays, the team finished early.","expected":[{"conceptId":"contrast","spans":[{"start":0,"end":11}]}]}
+{"id":"q06-09","target":"contrast","cluster":"contrast","text":"Though he knew the answer, he stayed silent.","expected":[{"conceptId":"contrast","spans":[{"start":0,"end":6}]}]}
+{"id":"q06-10","target":"contrast","cluster":"contrast","text":"The instructions looked clear. However, I got lost.","expected":[{"conceptId":"contrast","spans":[{"start":31,"end":38}]}]}
+{"id":"q06-11","target":"contrast","cluster":"contrast","text":"I prefer the mountains while my sister prefers the sea.","expected":[{"conceptId":"contrast","spans":[{"start":23,"end":28}]}]}
+{"id":"q06-12","target":"contrast","cluster":"contrast","text":"They tried again, but the lock held.","expected":[{"conceptId":"contrast","spans":[{"start":18,"end":21}]}]}
+{"id":"q06-13","target":"contrast","cluster":"contrast","text":"He smiled despite the pain.","expected":[{"conceptId":"contrast","spans":[{"start":10,"end":17}]}]}
+{"id":"q06-14","target":"contrast","cluster":"contrast","text":"Whereas oil floats, iron sinks.","expected":[{"conceptId":"contrast","spans":[{"start":0,"end":7}]}]}
+{"id":"q06-15","target":"contrast","cluster":"contrast","text":"We called twice. Still, nobody came.","expected":[{"conceptId":"contrast","spans":[{"start":17,"end":22}]}]}
+{"id":"q06-16","target":"contrast","cluster":"contrast","text":"Although disappointed, Ellen congratulated him.","expected":[{"conceptId":"contrast","spans":[{"start":0,"end":8}]}]}
+{"id":"q06-17","target":"contrast","cluster":"contrast","text":"The gate was open, yet no one entered.","expected":[{"conceptId":"contrast","spans":[{"start":19,"end":22}]}]}
+{"id":"q06-18","target":"contrast","cluster":"contrast","text":"It was a short film. Nonetheless, the ending dragged.","expected":[{"conceptId":"contrast","spans":[{"start":21,"end":32}]}]}
+{"id":"q06-19","target":"contrast","cluster":"contrast","text":"The rescue succeeded in spite of poor visibility.","expected":[{"conceptId":"contrast","spans":[{"start":21,"end":32}]}]}
+{"id":"q06-20","target":"contrast","cluster":"contrast","text":"We finished the walk though our boots leaked.","expected":[{"conceptId":"contrast","spans":[{"start":21,"end":27}]}]}
+{"id":"q06-21","target":"contrast","cluster":"contrast","text":"The guest list is not final yet.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-22","target":"contrast","cluster":"contrast","text":"He does nothing but complain.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-23","target":"contrast","cluster":"contrast","text":"Take however many seats you require.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-24","target":"contrast","cluster":"contrast","text":"Grandpa rested while we packed.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-25","target":"contrast","cluster":"contrast","text":"I still remember that summer.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-26","target":"contrast","cluster":"contrast","text":"They are yet to announce the date.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-27","target":"contrast","cluster":"contrast","text":"Everyone but the driver wore a hat.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-28","target":"contrast","cluster":"contrast","text":"Paint it however you wish.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-29","target":"contrast","cluster":"contrast","text":"The best is yet to come.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-30","target":"contrast","cluster":"contrast","text":"For a little while the radio worked.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-31","target":"contrast","cluster":"contrast","text":"We need yet another signature.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-32","target":"contrast","cluster":"contrast","text":"This bag contains nothing but sand.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-33","target":"contrast","cluster":"contrast","text":"Still water reflects the sky.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-34","target":"contrast","cluster":"contrast","text":"The bus isn't here yet.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-35","target":"contrast","cluster":"contrast","text":"We waited in the shade for a while.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-36","target":"contrast","cluster":"contrast","text":"All but three tickets were sold.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-37","target":"contrast","cluster":"contrast","text":"How long will this take, I wonder?","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-38","target":"contrast","cluster":"contrast","text":"They followed the trail while it was light.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-39","target":"contrast","cluster":"contrast","text":"I couldn't help but smile.","expected":[],"exclude":"time, exception or degree"}
+{"id":"q06-40","target":"contrast","cluster":"contrast","text":"However did you find that address?","expected":[],"exclude":"time, exception or degree"}
+{"id":"q07-01","target":"manner","cluster":"manner","text":"Study the way a spider spins its web.","expected":[{"conceptId":"manner","spans":[{"start":6,"end":13}]}]}
+{"id":"q07-02","target":"manner","cluster":"manner","text":"I like the way that he listens.","expected":[{"conceptId":"manner","spans":[{"start":7,"end":19}]}]}
+{"id":"q07-03","target":"manner","cluster":"manner","text":"The way you tell that story makes me laugh.","expected":[{"conceptId":"manner","spans":[{"start":0,"end":7}]}]}
+{"id":"q07-04","target":"manner","cluster":"manner","text":"They admired the way the choir blended its voices.","expected":[{"conceptId":"manner","spans":[{"start":13,"end":20}]}]}
+{"id":"q07-05","target":"manner","cluster":"manner","text":"She copied the way in which her coach moved.","expected":[{"conceptId":"manner","spans":[{"start":11,"end":27}]}]}
+{"id":"q07-06","target":"manner","cluster":"manner","text":"Notice the way the shadows shift.","expected":[{"conceptId":"manner","spans":[{"start":7,"end":14}]}]}
+{"id":"q07-07","target":"manner","cluster":"manner","text":"We questioned the way the votes were counted.","expected":[{"conceptId":"manner","spans":[{"start":14,"end":21}]}]}
+{"id":"q07-08","target":"manner","cluster":"manner","text":"He hates the way this fabric feels.","expected":[{"conceptId":"manner","spans":[{"start":9,"end":16}]}]}
+{"id":"q07-09","target":"manner","cluster":"manner","text":"Try it the way that I suggested.","expected":[{"conceptId":"manner","spans":[{"start":7,"end":19}]}]}
+{"id":"q07-10","target":"manner","cluster":"manner","text":"The way they treat visitors matters.","expected":[{"conceptId":"manner","spans":[{"start":0,"end":7}]}]}
+{"id":"q07-11","target":"manner","cluster":"manner","text":"Our survey changed the way managers allocate funds.","expected":[{"conceptId":"manner","spans":[{"start":19,"end":26}]}]}
+{"id":"q07-12","target":"manner","cluster":"manner","text":"He imitated the way I spoke.","expected":[{"conceptId":"manner","spans":[{"start":12,"end":19}]}]}
+{"id":"q07-13","target":"manner","cluster":"manner","text":"I remember the way that you danced.","expected":[{"conceptId":"manner","spans":[{"start":11,"end":23}]}]}
+{"id":"q07-14","target":"manner","cluster":"manner","text":"Look at the way those swallows dive.","expected":[{"conceptId":"manner","spans":[{"start":8,"end":15}]}]}
+{"id":"q07-15","target":"manner","cluster":"manner","text":"We adapted the way in which we record expenses.","expected":[{"conceptId":"manner","spans":[{"start":11,"end":27}]}]}
+{"id":"q07-16","target":"manner","cluster":"manner","text":"Tell it the way it happened.","expected":[{"conceptId":"manner","spans":[{"start":8,"end":15}]}]}
+{"id":"q07-17","target":"manner","cluster":"manner","text":"She smiled at the way her son bowed.","expected":[{"conceptId":"manner","spans":[{"start":14,"end":21}]}]}
+{"id":"q07-18","target":"manner","cluster":"manner","text":"The way Mia solved it impressed us.","expected":[{"conceptId":"manner","spans":[{"start":0,"end":7}]}]}
+{"id":"q07-19","target":"manner","cluster":"manner","text":"Write your name the way it appears on your passport.","expected":[{"conceptId":"manner","spans":[{"start":16,"end":23}]}]}
+{"id":"q07-20","target":"manner","cluster":"manner","text":"They discussed the way that the system works.","expected":[{"conceptId":"manner","spans":[{"start":15,"end":27}]}]}
+{"id":"q07-21","target":"manner","cluster":"manner","text":"Please show me the way to reception.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-22","target":"manner","cluster":"manner","text":"He blocked the way with a ladder.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-23","target":"manner","cluster":"manner","text":"We talked on the way back.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-24","target":"manner","cluster":"manner","text":"Let's clear the way for the ambulance.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-25","target":"manner","cluster":"manner","text":"The way ahead is narrow.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-26","target":"manner","cluster":"manner","text":"By the way, your parcel arrived.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-27","target":"manner","cluster":"manner","text":"I met her halfway along the way.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-28","target":"manner","cluster":"manner","text":"This arrow points the way north.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-29","target":"manner","cluster":"manner","text":"Who knows the way around town?","expected":[],"exclude":"route or quantity"}
+{"id":"q07-30","target":"manner","cluster":"manner","text":"My umbrella got in the way.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-31","target":"manner","cluster":"manner","text":"Can you lead the way this time?","expected":[],"exclude":"route or quantity"}
+{"id":"q07-32","target":"manner","cluster":"manner","text":"They shouted all the way up the hill.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-33","target":"manner","cluster":"manner","text":"The way forward remains unclear.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-34","target":"manner","cluster":"manner","text":"We lost our way near the pond.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-35","target":"manner","cluster":"manner","text":"She found the way out of the cave.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-36","target":"manner","cluster":"manner","text":"It was snowing on the way to work.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-37","target":"manner","cluster":"manner","text":"The river marks the way through the woods.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-38","target":"manner","cluster":"manner","text":"How often do trains run?","expected":[],"exclude":"route or quantity"}
+{"id":"q07-39","target":"manner","cluster":"manner","text":"I saw a sign pointing the way.","expected":[],"exclude":"route or quantity"}
+{"id":"q07-40","target":"manner","cluster":"manner","text":"The way home took an hour.","expected":[],"exclude":"route or quantity"}
+{"id":"q08-01","target":"used-to","cluster":"used-to","text":"Our neighbors used to own a bakery.","expected":[{"conceptId":"used-to","spans":[{"start":14,"end":25}]}]}
+{"id":"q08-02","target":"used-to","cluster":"used-to","text":"You used to wear glasses in college.","expected":[{"conceptId":"used-to","spans":[{"start":4,"end":16}]}]}
+{"id":"q08-03","target":"used-to","cluster":"used-to","text":"Did they use to rent that flat?","expected":[{"conceptId":"used-to","spans":[{"start":9,"end":20}]}]}
+{"id":"q08-04","target":"used-to","cluster":"used-to","text":"As a boy Joe used to collect shells.","expected":[{"conceptId":"used-to","spans":[{"start":13,"end":28}]}]}
+{"id":"q08-05","target":"used-to","cluster":"used-to","text":"This stream used to freeze solid each winter.","expected":[{"conceptId":"used-to","spans":[{"start":12,"end":26}]}]}
+{"id":"q08-06","target":"used-to","cluster":"used-to","text":"We didn't use to celebrate birthdays.","expected":[{"conceptId":"used-to","spans":[{"start":10,"end":26}]}]}
+{"id":"q08-07","target":"used-to","cluster":"used-to","text":"I used to believe every word.","expected":[{"conceptId":"used-to","spans":[{"start":2,"end":17}]}]}
+{"id":"q08-08","target":"used-to","cluster":"used-to","text":"People here used to weave their own cloth.","expected":[{"conceptId":"used-to","spans":[{"start":12,"end":25}]}]}
+{"id":"q08-09","target":"used-to","cluster":"used-to","text":"There used to be a ferry crossing.","expected":[{"conceptId":"used-to","spans":[{"start":6,"end":16}]}]}
+{"id":"q08-10","target":"used-to","cluster":"used-to","text":"Our youngest used to wake before dawn.","expected":[{"conceptId":"used-to","spans":[{"start":13,"end":25}]}]}
+{"id":"q08-11","target":"used-to","cluster":"used-to","text":"Where did you use to shop?","expected":[{"conceptId":"used-to","spans":[{"start":14,"end":25}]}]}
+{"id":"q08-12","target":"used-to","cluster":"used-to","text":"She used to draw horses in the margins.","expected":[{"conceptId":"used-to","spans":[{"start":4,"end":16}]}]}
+{"id":"q08-13","target":"used-to","cluster":"used-to","text":"My old car used to stall on hills.","expected":[{"conceptId":"used-to","spans":[{"start":11,"end":24}]}]}
+{"id":"q08-14","target":"used-to","cluster":"used-to","text":"The children used to call him Professor.","expected":[{"conceptId":"used-to","spans":[{"start":13,"end":25}]}]}
+{"id":"q08-15","target":"used-to","cluster":"used-to","text":"Before retirement I used to drive a truck.","expected":[{"conceptId":"used-to","spans":[{"start":20,"end":33}]}]}
+{"id":"q08-16","target":"used-to","cluster":"used-to","text":"Did your grandmother use to bake bread?","expected":[{"conceptId":"used-to","spans":[{"start":21,"end":32}]}]}
+{"id":"q08-17","target":"used-to","cluster":"used-to","text":"No one used to lock the front door.","expected":[{"conceptId":"used-to","spans":[{"start":7,"end":19}]}]}
+{"id":"q08-18","target":"used-to","cluster":"used-to","text":"I never used to drink coffee.","expected":[{"conceptId":"used-to","spans":[{"start":8,"end":21}]}]}
+{"id":"q08-19","target":"used-to","cluster":"used-to","text":"We used to picnic under those pines.","expected":[{"conceptId":"used-to","spans":[{"start":3,"end":17}]}]}
+{"id":"q08-20","target":"used-to","cluster":"used-to","text":"The library used to close at noon.","expected":[{"conceptId":"used-to","spans":[{"start":12,"end":25}]}]}
+{"id":"q08-21","target":"used-to","cluster":"used-to","text":"A thermometer is used to measure temperature.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-22","target":"used-to","cluster":"used-to","text":"The fabric used to cover the chairs tore.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-23","target":"used-to","cluster":"used-to","text":"She used scissors on the envelope.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-24","target":"used-to","cluster":"used-to","text":"What did he use to scrape the paint?","expected":[],"exclude":"instrument or function"}
+{"id":"q08-25","target":"used-to","cluster":"used-to","text":"The magnets were used to lift scrap metal.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-26","target":"used-to","cluster":"used-to","text":"This code is used to confirm your booking.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-27","target":"used-to","cluster":"used-to","text":"The dye used to color these rugs faded.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-28","target":"used-to","cluster":"used-to","text":"Which brush should I use to paint the door?","expected":[],"exclude":"instrument or function"}
+{"id":"q08-29","target":"used-to","cluster":"used-to","text":"His name was used to open a false account.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-30","target":"used-to","cluster":"used-to","text":"Is copper used to make coins?","expected":[],"exclude":"instrument or function"}
+{"id":"q08-31","target":"used-to","cluster":"used-to","text":"This rope is usually used to secure luggage.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-32","target":"used-to","cluster":"used-to","text":"The lens used to photograph insects was cracked.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-33","target":"used-to","cluster":"used-to","text":"They use too much butter.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-34","target":"used-to","cluster":"used-to","text":"What can we use to weigh the fruit?","expected":[],"exclude":"instrument or function"}
+{"id":"q08-35","target":"used-to","cluster":"used-to","text":"The bowls are used to serve soup.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-36","target":"used-to","cluster":"used-to","text":"The knife used to slice bread is missing.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-37","target":"used-to","cluster":"used-to","text":"A guide was used to align the drill.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-38","target":"used-to","cluster":"used-to","text":"This is the key you used to enter the vault last night.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-39","target":"used-to","cluster":"used-to","text":"The verb is used to express regret.","expected":[],"exclude":"instrument or function"}
+{"id":"q08-40","target":"used-to","cluster":"used-to","text":"That paint was once used to mark paths.","expected":[],"exclude":"instrument or function"}
+{"id":"q09-01","target":"be-used-to","cluster":"be-used-to","text":"I am used to the traffic now.","expected":[{"conceptId":"be-used-to","spans":[{"start":2,"end":24}]}]}
+{"id":"q09-02","target":"be-used-to","cluster":"be-used-to","text":"The hikers were used to climbing in the dark.","expected":[{"conceptId":"be-used-to","spans":[{"start":11,"end":32}]}]}
+{"id":"q09-03","target":"be-used-to","cluster":"be-used-to","text":"Are you used to spicy food?","expected":[{"conceptId":"be-used-to","spans":[{"start":0,"end":3},{"start":8,"end":26}]}]}
+{"id":"q09-04","target":"be-used-to","cluster":"be-used-to","text":"She is used to speaking in public.","expected":[{"conceptId":"be-used-to","spans":[{"start":4,"end":23}]}]}
+{"id":"q09-05","target":"be-used-to","cluster":"be-used-to","text":"We’re used to bad weather.","expected":[{"conceptId":"be-used-to","spans":[{"start":2,"end":25}]}]}
+{"id":"q09-06","target":"be-used-to","cluster":"be-used-to","text":"The baby isn't used to strangers.","expected":[{"conceptId":"be-used-to","spans":[{"start":9,"end":32}]}]}
+{"id":"q09-07","target":"be-used-to","cluster":"be-used-to","text":"Our staff are used to handling fragile objects.","expected":[{"conceptId":"be-used-to","spans":[{"start":10,"end":30}]}]}
+{"id":"q09-08","target":"be-used-to","cluster":"be-used-to","text":"Were the guards used to checking passports?","expected":[{"conceptId":"be-used-to","spans":[{"start":0,"end":4},{"start":16,"end":32}]}]}
+{"id":"q09-09","target":"be-used-to","cluster":"be-used-to","text":"He was used to the smell of salt.","expected":[{"conceptId":"be-used-to","spans":[{"start":3,"end":24}]}]}
+{"id":"q09-10","target":"be-used-to","cluster":"be-used-to","text":"By spring I was used to it.","expected":[{"conceptId":"be-used-to","spans":[{"start":12,"end":26}]}]}
+{"id":"q09-11","target":"be-used-to","cluster":"be-used-to","text":"They are used to noisy streets.","expected":[{"conceptId":"be-used-to","spans":[{"start":5,"end":30}]}]}
+{"id":"q09-12","target":"be-used-to","cluster":"be-used-to","text":"By then we were already used to waiting.","expected":[{"conceptId":"be-used-to","spans":[{"start":11,"end":39}]}]}
+{"id":"q09-13","target":"be-used-to","cluster":"be-used-to","text":"The cat is used to dogs.","expected":[{"conceptId":"be-used-to","spans":[{"start":8,"end":23}]}]}
+{"id":"q09-14","target":"be-used-to","cluster":"be-used-to","text":"Is your son used to wearing a uniform?","expected":[{"conceptId":"be-used-to","spans":[{"start":0,"end":2},{"start":12,"end":27}]}]}
+{"id":"q09-15","target":"be-used-to","cluster":"be-used-to","text":"The team is used to pressure.","expected":[{"conceptId":"be-used-to","spans":[{"start":9,"end":28}]}]}
+{"id":"q09-16","target":"be-used-to","cluster":"be-used-to","text":"You aren't used to sitting still.","expected":[{"conceptId":"be-used-to","spans":[{"start":4,"end":26}]}]}
+{"id":"q09-17","target":"be-used-to","cluster":"be-used-to","text":"She’s used to criticism.","expected":[{"conceptId":"be-used-to","spans":[{"start":3,"end":23}]}]}
+{"id":"q09-18","target":"be-used-to","cluster":"be-used-to","text":"The dancers were used to performing outdoors.","expected":[{"conceptId":"be-used-to","spans":[{"start":12,"end":35}]}]}
+{"id":"q09-19","target":"be-used-to","cluster":"be-used-to","text":"We are not used to such heat.","expected":[{"conceptId":"be-used-to","spans":[{"start":3,"end":28}]}]}
+{"id":"q09-20","target":"be-used-to","cluster":"be-used-to","text":"I was never used to it.","expected":[{"conceptId":"be-used-to","spans":[{"start":2,"end":22}]}]}
+{"id":"q09-21","target":"be-used-to","cluster":"be-used-to","text":"The scanner is used to read labels.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-22","target":"be-used-to","cluster":"be-used-to","text":"Large fans are used to cool the hall.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-23","target":"be-used-to","cluster":"be-used-to","text":"The driver soon got used to the steep roads.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-24","target":"be-used-to","cluster":"be-used-to","text":"The basin was used to wash clothes.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-25","target":"be-used-to","cluster":"be-used-to","text":"I am accustomed to cold showers.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-26","target":"be-used-to","cluster":"be-used-to","text":"This badge is used to enter the office.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-27","target":"be-used-to","cluster":"be-used-to","text":"They became used to the accent.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-28","target":"be-used-to","cluster":"be-used-to","text":"Small pegs were used to fasten the tent.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-29","target":"be-used-to","cluster":"be-used-to","text":"Our van is used to deliver meals.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-30","target":"be-used-to","cluster":"be-used-to","text":"A pump is used to drain the tank.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-31","target":"be-used-to","cluster":"be-used-to","text":"New tools are used to shape metal.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-32","target":"be-used-to","cluster":"be-used-to","text":"A sponge was used to apply the dye.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-33","target":"be-used-to","cluster":"be-used-to","text":"These buttons are used to adjust the volume.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-34","target":"be-used-to","cluster":"be-used-to","text":"The stencil is being used to print letters.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-35","target":"be-used-to","cluster":"be-used-to","text":"This plant is used to treat stains.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-36","target":"be-used-to","cluster":"be-used-to","text":"These ropes were used to tow boats.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-37","target":"be-used-to","cluster":"be-used-to","text":"The training room is used today.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-38","target":"be-used-to","cluster":"be-used-to","text":"He grew used to their jokes.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-39","target":"be-used-to","cluster":"be-used-to","text":"The dotted line is used to indicate a boundary.","expected":[],"exclude":"function or change of habit"}
+{"id":"q09-40","target":"be-used-to","cluster":"be-used-to","text":"An oven was used to dry the samples.","expected":[],"exclude":"function or change of habit"}
+{"id":"q10-01","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"She has been practicing since lunch.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":4,"end":23}]}]}
+{"id":"q10-02","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"We have been saving for a canoe.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":3,"end":19}]}]}
+{"id":"q10-03","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Have you been following the debate?","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":0,"end":4},{"start":9,"end":23}]}]}
+{"id":"q10-04","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"The climate has been changing rapidly.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":12,"end":29}]}]}
+{"id":"q10-05","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"My brother hasn't been feeling well.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":11,"end":30}]}]}
+{"id":"q10-06","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"I’ve been learning to juggle.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":1,"end":18}]}]}
+{"id":"q10-07","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Our guide has been teaching us local customs.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":10,"end":27}]}]}
+{"id":"q10-08","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Has the dog been barking all night?","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":0,"end":3},{"start":12,"end":24}]}]}
+{"id":"q10-09","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Your hands are dirty. Have you been gardening?","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":22,"end":26},{"start":31,"end":45}]}]}
+{"id":"q10-10","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Someone has been using my desk.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":8,"end":22}]}]}
+{"id":"q10-11","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"How long has he been repairing clocks?","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":9,"end":12},{"start":16,"end":30}]}]}
+{"id":"q10-12","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"The twins have been arguing over a toy.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":10,"end":27}]}]}
+{"id":"q10-13","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"It’s been snowing for hours.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":2,"end":17}]}]}
+{"id":"q10-14","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"They’ve been trying to contact you.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":4,"end":19}]}]}
+{"id":"q10-15","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"I have not been paying attention.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":2,"end":22}]}]}
+{"id":"q10-16","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"The bridge has been shaking all morning.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":11,"end":27}]}]}
+{"id":"q10-17","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Prices have been falling since June.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":7,"end":24}]}]}
+{"id":"q10-18","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"We have been swimming in the bay.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":3,"end":21}]}]}
+{"id":"q10-19","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Our engineers have been testing new sensors.","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":14,"end":31}]}]}
+{"id":"q10-20","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Has anybody been looking for a wallet?","expected":[{"conceptId":"present-perfect-continuous","spans":[{"start":0,"end":3},{"start":12,"end":24}]}]}
+{"id":"q10-21","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"We were preparing dinner at six.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-22","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"He had been painting all winter.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-23","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Tomorrow we will be sailing home.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-24","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"She may have been waiting outside.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-25","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"I keep thinking about the trip.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-26","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"They are being assessed today.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-27","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"His main hobby is cooking.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-28","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Surely he cannot have been listening.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-29","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"A running tap flooded the room.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-30","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"The children will have been skating for hours by then.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-31","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"I had been hoping for a discount.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-32","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"The storm appears to have been moving east.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-33","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"How long were you standing outside?","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-34","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Many students enjoy learning in groups.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-35","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"It must have been raining earlier.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-36","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"Do you remember being here before?","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-37","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"The neighbors were still sleeping at noon.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-38","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"We need a new sleeping bag.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-39","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"She would have been working today.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q10-40","target":"present-perfect-continuous","cluster":"present-perfect-continuous","text":"There might have been a misunderstanding.","expected":[],"exclude":"other tense or nominal -ing"}
+{"id":"q11-01","target":"modal-passive","cluster":"modal-passive","text":"All visitors must be accompanied by a guide.","expected":[{"conceptId":"modal-passive","spans":[{"start":13,"end":32}]}]}
+{"id":"q11-02","target":"modal-passive","cluster":"modal-passive","text":"The shipment may be delayed by snow.","expected":[{"conceptId":"modal-passive","spans":[{"start":13,"end":27}]}]}
+{"id":"q11-03","target":"modal-passive","cluster":"modal-passive","text":"Could the meeting be rescheduled?","expected":[{"conceptId":"modal-passive","spans":[{"start":0,"end":5},{"start":18,"end":32}]}]}
+{"id":"q11-04","target":"modal-passive","cluster":"modal-passive","text":"Each lens should be cleaned separately.","expected":[{"conceptId":"modal-passive","spans":[{"start":10,"end":27}]}]}
+{"id":"q11-05","target":"modal-passive","cluster":"modal-passive","text":"The new wing will be opened next spring.","expected":[{"conceptId":"modal-passive","spans":[{"start":13,"end":27}]}]}
+{"id":"q11-06","target":"modal-passive","cluster":"modal-passive","text":"These frames can be folded flat.","expected":[{"conceptId":"modal-passive","spans":[{"start":13,"end":26}]}]}
+{"id":"q11-07","target":"modal-passive","cluster":"modal-passive","text":"The contract must be signed today.","expected":[{"conceptId":"modal-passive","spans":[{"start":13,"end":27}]}]}
+{"id":"q11-08","target":"modal-passive","cluster":"modal-passive","text":"Names should not be printed on the envelope.","expected":[{"conceptId":"modal-passive","spans":[{"start":6,"end":27}]}]}
+{"id":"q11-09","target":"modal-passive","cluster":"modal-passive","text":"The old tunnel might be reopened soon.","expected":[{"conceptId":"modal-passive","spans":[{"start":15,"end":32}]}]}
+{"id":"q11-10","target":"modal-passive","cluster":"modal-passive","text":"Refunds will be issued automatically.","expected":[{"conceptId":"modal-passive","spans":[{"start":8,"end":22}]}]}
+{"id":"q11-11","target":"modal-passive","cluster":"modal-passive","text":"Can these seats be moved?","expected":[{"conceptId":"modal-passive","spans":[{"start":0,"end":3},{"start":16,"end":24}]}]}
+{"id":"q11-12","target":"modal-passive","cluster":"modal-passive","text":"Any damage must be reported immediately.","expected":[{"conceptId":"modal-passive","spans":[{"start":11,"end":27}]}]}
+{"id":"q11-13","target":"modal-passive","cluster":"modal-passive","text":"The prize would be divided equally.","expected":[{"conceptId":"modal-passive","spans":[{"start":10,"end":26}]}]}
+{"id":"q11-14","target":"modal-passive","cluster":"modal-passive","text":"Should the results be published now?","expected":[{"conceptId":"modal-passive","spans":[{"start":0,"end":6},{"start":19,"end":31}]}]}
+{"id":"q11-15","target":"modal-passive","cluster":"modal-passive","text":"No equipment may be taken outside.","expected":[{"conceptId":"modal-passive","spans":[{"start":13,"end":25}]}]}
+{"id":"q11-16","target":"modal-passive","cluster":"modal-passive","text":"All samples must be kept dry.","expected":[{"conceptId":"modal-passive","spans":[{"start":12,"end":24}]}]}
+{"id":"q11-17","target":"modal-passive","cluster":"modal-passive","text":"You will be asked for identification.","expected":[{"conceptId":"modal-passive","spans":[{"start":4,"end":17}]}]}
+{"id":"q11-18","target":"modal-passive","cluster":"modal-passive","text":"The lock could be picked in seconds.","expected":[{"conceptId":"modal-passive","spans":[{"start":9,"end":24}]}]}
+{"id":"q11-19","target":"modal-passive","cluster":"modal-passive","text":"This offer cannot be combined with other discounts.","expected":[{"conceptId":"modal-passive","spans":[{"start":11,"end":29}]}]}
+{"id":"q11-20","target":"modal-passive","cluster":"modal-passive","text":"The files must be permanently deleted.","expected":[{"conceptId":"modal-passive","spans":[{"start":10,"end":37}]}]}
+{"id":"q11-21","target":"modal-passive","cluster":"modal-passive","text":"She must be exhausted after that climb.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-22","target":"modal-passive","cluster":"modal-passive","text":"I should be ready by noon.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-23","target":"modal-passive","cluster":"modal-passive","text":"You may be wondering why.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-24","target":"modal-passive","cluster":"modal-passive","text":"We could be wrong about him.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-25","target":"modal-passive","cluster":"modal-passive","text":"It will be dark soon.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-26","target":"modal-passive","cluster":"modal-passive","text":"Can the sky be that bright?","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-27","target":"modal-passive","cluster":"modal-passive","text":"The fence was painted yesterday.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-28","target":"modal-passive","cluster":"modal-passive","text":"The guide must carry a radio.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-29","target":"modal-passive","cluster":"modal-passive","text":"The file may have been damaged.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-30","target":"modal-passive","cluster":"modal-passive","text":"The actor might be nervous.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-31","target":"modal-passive","cluster":"modal-passive","text":"We should be grateful for shelter.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-32","target":"modal-passive","cluster":"modal-passive","text":"Payment is required on entry.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-33","target":"modal-passive","cluster":"modal-passive","text":"This will be a long meeting.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-34","target":"modal-passive","cluster":"modal-passive","text":"My uncle would be delighted to join us.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-35","target":"modal-passive","cluster":"modal-passive","text":"The stove must be hot.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-36","target":"modal-passive","cluster":"modal-passive","text":"Students can be very creative.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-37","target":"modal-passive","cluster":"modal-passive","text":"The roads could be icy tonight.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-38","target":"modal-passive","cluster":"modal-passive","text":"She must be running late.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-39","target":"modal-passive","cluster":"modal-passive","text":"That might be our train.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q11-40","target":"modal-passive","cluster":"modal-passive","text":"Your phone should be fully functional.","expected":[],"exclude":"adjective, active or different passive form"}
+{"id":"q12-01","target":"too-to","cluster":"too-to","text":"This wire is too short to reach the socket.","expected":[{"conceptId":"too-to","spans":[{"start":13,"end":31}]}]}
+{"id":"q12-02","target":"too-to","cluster":"too-to","text":"The kitten was too weak to stand.","expected":[{"conceptId":"too-to","spans":[{"start":15,"end":32}]}]}
+{"id":"q12-03","target":"too-to","cluster":"too-to","text":"It’s too early to judge the outcome.","expected":[{"conceptId":"too-to","spans":[{"start":5,"end":23}]}]}
+{"id":"q12-04","target":"too-to","cluster":"too-to","text":"Her boots were too tight to wear.","expected":[{"conceptId":"too-to","spans":[{"start":15,"end":32}]}]}
+{"id":"q12-05","target":"too-to","cluster":"too-to","text":"The ceiling is too low for him to stand upright.","expected":[{"conceptId":"too-to","spans":[{"start":15,"end":39}]}]}
+{"id":"q12-06","target":"too-to","cluster":"too-to","text":"The mirror was too dirty to reflect anything.","expected":[{"conceptId":"too-to","spans":[{"start":15,"end":35}]}]}
+{"id":"q12-07","target":"too-to","cluster":"too-to","text":"The festival is too far to walk to.","expected":[{"conceptId":"too-to","spans":[{"start":16,"end":31}]}]}
+{"id":"q12-08","target":"too-to","cluster":"too-to","text":"She ran too quickly for us to catch her.","expected":[{"conceptId":"too-to","spans":[{"start":8,"end":35}]}]}
+{"id":"q12-09","target":"too-to","cluster":"too-to","text":"The child was too frightened to speak.","expected":[{"conceptId":"too-to","spans":[{"start":14,"end":37}]}]}
+{"id":"q12-10","target":"too-to","cluster":"too-to","text":"The ice looks too thin to skate on.","expected":[{"conceptId":"too-to","spans":[{"start":14,"end":31}]}]}
+{"id":"q12-11","target":"too-to","cluster":"too-to","text":"The hill was too steep to cycle up.","expected":[{"conceptId":"too-to","spans":[{"start":13,"end":31}]}]}
+{"id":"q12-12","target":"too-to","cluster":"too-to","text":"I am too busy to visit today.","expected":[{"conceptId":"too-to","spans":[{"start":5,"end":22}]}]}
+{"id":"q12-13","target":"too-to","cluster":"too-to","text":"This wine is too sweet for me to enjoy.","expected":[{"conceptId":"too-to","spans":[{"start":13,"end":38}]}]}
+{"id":"q12-14","target":"too-to","cluster":"too-to","text":"We arrived too late to board.","expected":[{"conceptId":"too-to","spans":[{"start":11,"end":28}]}]}
+{"id":"q12-15","target":"too-to","cluster":"too-to","text":"The sofa is too wide to fit through the door.","expected":[{"conceptId":"too-to","spans":[{"start":12,"end":27}]}]}
+{"id":"q12-16","target":"too-to","cluster":"too-to","text":"The coffee seems too bitter to drink.","expected":[{"conceptId":"too-to","spans":[{"start":17,"end":36}]}]}
+{"id":"q12-17","target":"too-to","cluster":"too-to","text":"Your suitcase is too big to store here.","expected":[{"conceptId":"too-to","spans":[{"start":17,"end":33}]}]}
+{"id":"q12-18","target":"too-to","cluster":"too-to","text":"The attic was too dark to see anything.","expected":[{"conceptId":"too-to","spans":[{"start":14,"end":29}]}]}
+{"id":"q12-19","target":"too-to","cluster":"too-to","text":"That story is too strange to believe.","expected":[{"conceptId":"too-to","spans":[{"start":14,"end":36}]}]}
+{"id":"q12-20","target":"too-to","cluster":"too-to","text":"He was too proud to apologize.","expected":[{"conceptId":"too-to","spans":[{"start":7,"end":29}]}]}
+{"id":"q12-21","target":"too-to","cluster":"too-to","text":"We were only too glad to assist.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-22","target":"too-to","cluster":"too-to","text":"I sent a letter to her too.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-23","target":"too-to","cluster":"too-to","text":"This ticket costs too much.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-24","target":"too-to","cluster":"too-to","text":"The apartment is small enough to clean quickly.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-25","target":"too-to","cluster":"too-to","text":"The suspect had too many excuses.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-26","target":"too-to","cluster":"too-to","text":"Our guide came to the party too.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-27","target":"too-to","cluster":"too-to","text":"She was too far from the microphone.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-28","target":"too-to","cluster":"too-to","text":"The children were old enough to stay alone.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-29","target":"too-to","cluster":"too-to","text":"I was only too pleased to accept.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-30","target":"too-to","cluster":"too-to","text":"That sounds too good for a weekday.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-31","target":"too-to","cluster":"too-to","text":"It is too soon for lunch.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-32","target":"too-to","cluster":"too-to","text":"The train goes to Oxford too.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-33","target":"too-to","cluster":"too-to","text":"My neighbor has two dogs to feed.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-34","target":"too-to","cluster":"too-to","text":"Only too willing to oblige, he signed the form.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-35","target":"too-to","cluster":"too-to","text":"They spent too little time on the task.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-36","target":"too-to","cluster":"too-to","text":"I think so too.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-37","target":"too-to","cluster":"too-to","text":"The room is large enough to dance in.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-38","target":"too-to","cluster":"too-to","text":"He bought a ticket to Paris too.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-39","target":"too-to","cluster":"too-to","text":"This place is too loud for conversation.","expected":[],"exclude":"addition, quantity or idiom"}
+{"id":"q12-40","target":"too-to","cluster":"too-to","text":"We had two weeks to prepare.","expected":[],"exclude":"addition, quantity or idiom"}

@@ -4,9 +4,9 @@ title: So sánh ba phương án nhận diện ngữ pháp cho Passage Card
 type: feature-plan
 status: draft
 owner: backend
-version: 1.0.0
+version: 1.0.2
 last_reviewed: 2027-01-02
-implementation_state: planned
+implementation_state: partial
 evidence_level: proposed
 depends_on:
   - FEAT-002
@@ -18,21 +18,23 @@ related_docs:
   - ADR-007
 ---
 
-# POC ngữ pháp v2 cho Passage Card
+# POC khớp mẫu trên Passage Card · Đợt 2
+
+**Tiến độ ngày 02/01/2027.** Đã có [kết quả tự động, chi phí và quyết định tạm thời](grammar-v2-evaluation.md) cùng [bản phát lại ba phương án](../../../packages/grammar/experiments/pattern/evaluation/README.md). P3 còn thiếu hai lượt rà nghĩa độc lập và phân xử bất đồng. Các ngưỡng dưới đây được giữ nguyên.
 
 **Quyết định cần đưa ra** — Giữ bộ nhận diện TypeScript, bổ sung nhãn từ loại (POS), hay dùng thêm quan hệ phụ thuộc cú pháp? Chỉ đề xuất phương án phức tạp hơn khi người đọc nhận được ít ghi chú sai hơn hoặc nhiều ghi chú đúng hơn với chi phí chấp nhận được.
 
-Phạm vi là [thử nghiệm cục bộ AC-002-30](spec.md#offline-grammar-experiment) cho [REQ-007 và REQ-020](../../product/requirements.md). Giữ [12 cấu trúc của v1](plan.md), dữ liệu JSON tách khỏi SQLite, lời giải thích tiếng Việt và [quy ước tô sáng](../../../packages/grammar/README.md). V2 chưa thay đổi Web, Extension, API, lưu trữ hay quy trình phát hành.
+Phạm vi là [thử nghiệm cục bộ AC-002-30](spec.md#offline-grammar-experiment) cho [REQ-007 và REQ-020](../../product/requirements.md). Giữ [12 cấu trúc của v1](plan.md), dữ liệu JSON tách khỏi SQLite, lời giải thích tiếng Việt và [quy ước tô sáng](../../../packages/grammar/README.md). Thử nghiệm chưa thay đổi Web, Extension, API, lưu trữ hay quy trình phát hành.
 
 ## 1. Mốc đối chứng và giả thuyết
 
 **Đã quan sát.** Chạy lại [bộ chấm](../../../packages/grammar/scripts/score.ts) tại `411859c` với dữ liệu 0.1.0 cho kết quả trùng [báo cáo v1](grammar-evaluation.md). Trên 240 câu, có 115 lần khớp, 10 báo nhầm và 16 bỏ sót. Precision đạt 92,0% và recall đạt 87,8% theo ID và vị trí. Trên 30 đoạn tự soạn, bộ nhận diện khớp 38/46 lần và không báo nhầm. Chưa có thẩm định độc lập từng lời giải thích. Điểm đối chứng cho v2 sẽ được đo lại trên cùng văn bản mới với B và C.
 
-| Phương án                 | Thông tin bộ nhận diện được dùng                                                   | Câu hỏi cần kiểm chứng                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| A · TypeScript hiện tại   | [Bộ nhận diện v1](../../../packages/grammar/src/index.ts) nguyên trạng ở `411859c` | Bộ đơn giản nhất đạt đến đâu trên câu chưa thấy?                                    |
-| B · A + POS               | Thêm nhãn từ loại tổng quát và chi tiết cho từng từ                                | Nhận ra động từ ngoài danh sách và phân biệt phân từ với tính từ tốt hơn bao nhiêu? |
-| C · B + quan hệ phụ thuộc | Giữ nguyên nhãn của B, thêm từ chi phối và loại quan hệ cú pháp                    | Xác định được vai trò của trợ động từ, bổ ngữ và ranh giới cụm tốt hơn B bao nhiêu? |
+| Phương án            | Thông tin bộ nhận diện được dùng                                                        | Câu hỏi cần kiểm chứng                                                              |
+| -------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A · `pattern`        | [Bộ nhận diện pattern](../../../packages/grammar/src/index.ts) nguyên trạng ở `411859c` | Bộ đơn giản nhất đạt đến đâu trên câu chưa thấy?                                    |
+| B · `pattern-pos`    | Thêm nhãn từ loại tổng quát và chi tiết cho từng từ                                     | Nhận ra động từ ngoài danh sách và phân biệt phân từ với tính từ tốt hơn bao nhiêu? |
+| C · `pattern-syntax` | Giữ nguyên nhãn của B, thêm từ chi phối và loại quan hệ cú pháp                         | Xác định được vai trò của trợ động từ, bổ ngữ và ranh giới cụm tốt hơn B bao nhiêu? |
 
 ### Trường hợp cần phân biệt
 
@@ -51,7 +53,7 @@ Các ví dụ trên chỉ dùng để phát triển và phân tích lỗi. Khôn
 - **Một mô hình cho B và C.** Thử trước một mô hình tiếng Anh chạy cục bộ có thể tách bước POS và phân tích phụ thuộc. Ứng viên đầu tiên để thử tính khả thi là spaCy chạy trong môi trường Python cục bộ riêng. Chốt công cụ, phiên bản, trọng số, mã kiểm tra, giấy phép và cấu hình trên tập phát triển. B phải chạy được khi tắt phần phân tích phụ thuộc. Với cùng đầu vào, token và POS của B và C phải trùng nhau. Loại công cụ khỏi phép so sánh nếu không cô lập được hai tín hiệu.
 - **Ánh xạ theo vị trí.** Giữ chỉ số đầu và cuối của từng token. Nếu công cụ đếm theo điểm mã Unicode, chuyển sang UTF-16 trước khi ghép. Kiểm tra bằng cách cắt chuỗi gốc, gồm emoji, dấu tổ hợp, dạng rút gọn, từ lặp, câu hỏi và phụ đề xuống dòng. Khi không ghép được, quay về A cho câu đó ở cả B và C và ghi số lần. Lỗi mô hình, hết thời gian hoặc mất kết quả phải được đếm riêng, không bỏ đơn vị thử ra khỏi mẫu số.
 - **Cho phép cả thêm và loại dự đoán.** B có thể mở rộng ứng viên động từ khi POS cho phép. C có thể sửa vùng tô theo quan hệ cú pháp. Mỗi thay đổi phải có lý do tổng quát và cặp kiểm thử đúng/sai. Ghi lại tín hiệu nào đã thay đổi kết quả. Không cho B đọc quan hệ phụ thuộc, không dùng thêm từ điển, LLM hay quy tắc ngữ nghĩa riêng cho C.
-- **Giữ thử nghiệm độc lập.** Đề xuất đặt mã thử ở `packages/grammar/experiments/v2/`, mô hình và môi trường thực thi bên ngoài gói phát hành. Trao đổi dữ liệu cục bộ theo ID qua JSON, tách đáp án khỏi đầu vào. Không gửi văn bản ra mạng, không thêm phụ thuộc runtime vào package. Tuân thủ [ranh giới workspace](../../architecture/decisions/ADR-001-workspace-boundaries.md) và [quy trình thay đổi phụ thuộc](../../governance/ai-workflow.md#5-autonomy-matrix-autonomous-vs-approval-required-changes).
+- **Giữ thử nghiệm độc lập.** Đề xuất đặt mã thử ở `packages/grammar/experiments/pattern/`, mô hình và môi trường thực thi bên ngoài gói phát hành. Trao đổi dữ liệu cục bộ theo ID qua JSON, tách đáp án khỏi đầu vào. Không gửi văn bản ra mạng, không thêm phụ thuộc runtime vào package. Tuân thủ [ranh giới workspace](../../architecture/decisions/ADR-001-workspace-boundaries.md) và [quy trình thay đổi phụ thuộc](../../governance/ai-workflow.md#5-autonomy-matrix-autonomous-vs-approval-required-changes).
 
 ## 3. Dữ liệu và cách chấm
 
@@ -84,7 +86,7 @@ Các ngưỡng dưới đây là đề xuất cho thử nghiệm. Chốt chúng 
 1. **Điều kiện tối thiểu.** Trên từng tập mới sau rà nghĩa, precision ≥ 95% và recall ≥ 70%. Trên 480 câu, một nhóm đạt tiêu chí riêng khi nhận đúng ít nhất 14/20 ca dương và không báo nhầm nhãn đích trong 20 ca loại trừ. Giữ cả 12 nhóm khi tính điểm tổng. Nhóm còn lỗi đảo nghĩa hoặc chưa đạt tiêu chí riêng cần được xử lý trước khi đề xuất sử dụng cho người học.
 2. **Giới hạn số ghi chú đúng bị mất.** B hoặc C chỉ được đề xuất nếu recall trên mỗi tập giảm tối đa 2 điểm phần trăm so với A và không phát sinh lỗi đảo nghĩa mới. Xem riêng số ghi chú đúng bị loại. Tập quá ít dự đoán để tính điểm thì chưa đủ bằng chứng.
 3. **Giá trị tăng thêm.** Bắt đầu từ phương án đơn giản nhất đạt điều kiện. Chỉ nâng lên phương án phức tạp hơn nếu trên 60 đoạn, precision tăng ít nhất 2 điểm phần trăm hoặc recall tăng ít nhất 5 điểm phần trăm so với phương án đang chọn. Khoảng tin cậy của mức tăng phải nằm trên 0 và chỉ số còn lại giảm tối đa 2 điểm phần trăm trên mỗi tập. Nếu A chưa đạt, so phương án đầu tiên đủ điều kiện với A theo cùng quy tắc. Nếu B không đạt, vẫn xét C trực tiếp với A.
-4. **Kết luận.** Loại phương án chậm hơn, tốn RAM hơn và không cải thiện chất lượng. Khi nhiều phương án đạt và lợi ích của bước tiếp theo nhỏ hơn ngưỡng, giữ phương án đơn giản hơn. Nếu chưa có phương án đạt, giữ nguyên v1 ở mức thử nghiệm. Nếu chênh lệch chưa rõ, lấy thêm tài liệu độc lập. Không hạ ngưỡng, bỏ nhóm khó hay ghép kết quả tốt nhất của từng nhóm sau khi xem điểm. Một hướng kết hợp cần thử nghiệm mới. Chỉ xem xét mở rộng lên 50 cấu trúc sau khi xử lý các nhóm chưa đạt và đánh giá riêng chi phí tích hợp.
+4. **Kết luận.** Loại phương án chậm hơn, tốn RAM hơn và không cải thiện chất lượng. Khi nhiều phương án đạt và lợi ích của bước tiếp theo nhỏ hơn ngưỡng, giữ phương án đơn giản hơn. Nếu chưa có phương án đạt, giữ nguyên `pattern` ở mức thử nghiệm. Nếu chênh lệch chưa rõ, lấy thêm tài liệu độc lập. Không hạ ngưỡng, bỏ nhóm khó hay ghép kết quả tốt nhất của từng nhóm sau khi xem điểm. Một hướng kết hợp cần thử nghiệm mới. Chỉ xem xét mở rộng lên 50 cấu trúc sau khi xử lý các nhóm chưa đạt và đánh giá riêng chi phí tích hợp.
 
 ## 6. Thứ tự triển khai và đầu ra
 
@@ -96,4 +98,4 @@ Các ngưỡng dưới đây là đề xuất cho thử nghiệm. Chốt chúng 
 | P3   | Chạy hai tập mới, rà nghĩa ẩn tên, đo chi phí và đối chiếu từng cặp                              | Lưu dự đoán thô, lý do bác ghi chú, kết quả chấm và bảng chi phí cho A/B/C                                                                  |
 | P4   | Phát lại kết quả từng phương án trên cùng Passage Card và viết báo cáo quyết định                | Kiểm tra chuột, bàn phím, đổi tab, câu không có ghi chú, vùng tô ở 320 và 1.280 px. Báo cáo nêu phương án đề xuất hoặc bằng chứng còn thiếu |
 
-Khi triển khai, dùng [kiểm thử ngữ pháp](../../../packages/grammar/tests/), [kiểm tra ranh giới workspace](../../../apps/ext/tests/workspace-boundaries.test.ts) và [quy trình xác minh](../../operations/runbook.md#workspace-verification). Giữ đường chạy v1 sẵn có để quay lại bằng cách ngừng dùng bộ thử v2. Mọi đề xuất tích hợp vào sản phẩm sẽ có đánh giá kiến trúc, chi phí và hợp đồng riêng.
+Khi triển khai, dùng [kiểm thử ngữ pháp](../../../packages/grammar/tests/), [kiểm tra ranh giới workspace](../../../apps/ext/tests/workspace-boundaries.test.ts) và [quy trình xác minh](../../operations/runbook.md#workspace-verification). Giữ lệnh `grammar:preview` sẵn có để quay lại bằng cách ngừng dùng bộ so sánh khớp mẫu. Mọi đề xuất tích hợp vào sản phẩm sẽ có đánh giá kiến trúc, chi phí và hợp đồng riêng.

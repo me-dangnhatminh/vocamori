@@ -1,0 +1,100 @@
+main {
+  padding-top: clamp(16px, 5vh, 46px);
+}
+#cases {
+  margin-bottom: 12px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px #142c231a;
+}
+#navigation,
+.status,
+.status label,
+.switch button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.switch button {
+  justify-content: center;
+  white-space: nowrap;
+  padding: 8px 12px;
+}
+.switch button span {
+  min-width: 20px;
+  background: #d8ebe3;
+  border-radius: 6px;
+  font-size: 12px;
+}
+#navigation button {
+  width: 34px;
+  height: 36px;
+  font-size: 24px;
+  line-height: 1;
+  border-radius: 9px;
+  background: var(--pale);
+  color: var(--green);
+}
+#examples {
+  min-width: 0;
+  flex: 1;
+  border-radius: 8px;
+  border: 1px solid #cddcd6;
+  padding: 7px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.status {
+  justify-content: space-between;
+  color: var(--dim);
+  font-size: 13px;
+  margin-top: 9px;
+}
+.status input {
+  accent-color: var(--green);
+}
+#selection:not([hidden]) {
+  display: none;
+}
+.hint {
+  margin: 18px auto 0;
+  background: #102e2bce;
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+@media (max-width: 940px) {
+  .bar {
+    justify-content: center;
+  }
+  .switch {
+    width: 100%;
+    justify-content: center;
+  }
+  .switch button {
+    flex: 1;
+  }
+}
+@media (max-width: 680px) {
+  .switch {
+    display: grid;
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  }
+  .switch:has([data-variant='B']) button:last-child {
+    grid-column: 1/-1;
+  }
+  .switch button {
+    font-size: 12px;
+    padding-inline: 2px;
+    gap: 3px;
+  }
+}
+@media (max-width: 520px) {
+  .switch button span {
+    min-width: 15px;
+  }
+}
+.stage:has(#card[hidden]) #selection:not([hidden]) {
+  display: block;
+}

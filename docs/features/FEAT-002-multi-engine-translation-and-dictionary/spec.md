@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.7
+version: 1.0.10
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -17,6 +17,7 @@ related_docs:
   - PLAN-002
   - PLAN-002-V2
   - PLAN-002-V3
+  - PLAN-002-CLAUSE
   - ADR-011
   - DOC-CONTRACT-001
   - DOC-CONFLICTS-001
@@ -163,9 +164,11 @@ Web and the Extension request `format: "vocamori"` for eligible English ↔ Viet
 
 ### Offline grammar experiment
 
-The [v2 comparison plan](grammar-poc-v2.md) proposes measuring the added value of part-of-speech tags and dependency relations against the frozen offline detector.
+The [pattern comparison](grammar-poc-v2.md) compares the frozen offline detector with POS tagging and dependency parsing. The [automatic results](grammar-v2-evaluation.md) cover 480 new cases and 60 passages. The [local replay](../../../packages/grammar/experiments/pattern/evaluation/README.md) switches between recorded predictions for the same source.
 
-The [v3 plan](grammar-poc-v3.md) proposes testing context-sensitive explanations with and without spaCy against two frozen baselines. The new evaluation and implementation are pending.
+The [contextual comparison](grammar-poc-v3.md) tests context-sensitive explanations with and without spaCy against two frozen baselines. The [local comparison](../../../packages/grammar/experiments/contextual/README.md) replays all four variants with optional decision traces. The [provisional evaluation](grammar-v3-evaluation.md) covers 240 pairs and 180 passages.
+
+The [method catalog](../../../packages/grammar/README.md#phương-pháp-nhận-diện) maps the historical prediction keys to method names. The [clause experiment](grammar-poc-clause.md) proposes separating clause roles from highlights and explanations. It is planned only.
 
 - **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
 
@@ -247,6 +250,10 @@ The [Web client](../../../apps/web/src/features/dictionary/client.ts) and [worke
 
 ## 19. Known Gaps
 
+- All three pattern methods fall short of 95% precision on both new sets. Two independent readers still need to review the Vietnamese explanations and resolve disagreements before a final comparison.
+
+- Both contextual methods fall short of 95% precision in the provisional comparison. Independent input annotation, source separation checks and semantic adjudication remain open. Retire the exposed examples from any future confirmation set.
+
 - The production analyzer returns labels and explanations without source ranges. The offline detector uses a bounded vocabulary and context rules. It can miss a question after a line break without punctuation, for example a subtitle beginning with “Has she eaten yet?” after an unpunctuated line. See the [evaluation](grammar-evaluation.md) for limits on interpreting scores.
 
 Google definitions depend on provider availability and response format. The server lexicon covers General American entries only. Multiple readings can occur for one spelling. No contextual pronunciation is inferred.
@@ -260,6 +267,8 @@ Google definitions depend on provider availability and response format. The serv
 - Some headwords are inaccessible to bilingual lookup. The [selection classifier](../../../packages/shared/src/linguistics/phrases.ts) treats short expressions like `bạn bè` and `can opener` as sentences. The current translation path still handles sentences.
 
 ## 20. Open Questions
+
+- For purpose clauses, which complements and modifiers belong in the teaching span? Do ambiguous purpose and instrument readings warrant a note? Resolve in the annotation guide before the next confirmation run.
 
 - Which grammar explanations and ambiguous usages can an independent reader confirm before any expansion or integration?
 

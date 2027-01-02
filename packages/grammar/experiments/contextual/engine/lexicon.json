@@ -1,0 +1,39 @@
+{
+  "version": "3.0.0",
+  "alternatives": {
+    "existential": ["existence", "location"],
+    "present-perfect": ["perfect", "possession", "modal", "progressive", "state"],
+    "present-perfect-continuous": ["progressive", "perfect", "modal", "nominal"],
+    "turn-change": ["change", "direction", "object"],
+    "as-time": ["simultaneous", "cause", "comparison", "role"],
+    "purpose": ["goal", "complement", "relative", "destination"],
+    "contrast": ["opposition", "concession", "time", "exception"],
+    "manner": ["method", "route", "idiom"],
+    "used-to": ["habit", "instrument", "relative", "familiarity"],
+    "be-used-to": ["familiarity", "instrument", "habit"],
+    "modal-passive": ["passive", "state", "active"],
+    "too-to": ["excess", "willingness", "addition", "quantity"]
+  },
+  "terms": {
+    "infinitive": "adapt admire advise analyze argue assist attract bend breathe cancel chat climb concentrate configure cook cope cycle debug delete demonstrate deploy describe design detect download drain edit enable enter examine execute expand experiment explain express feed fish fit float focus gather greet guess guide hike hunt hurry inspect introduce investigate lift listen locate maintain manufacture mark measure monitor navigate operate organize paint parse participate pause perform photograph predict react recognize record relax repeat rescue resolve restart retrieve review sail scan serve share shout signal skate ski smoke sort speak spell spot squeeze stretch succeed survive swallow switch tackle taste teach throw tolerate trace translate transport unlock verify vote warn weigh whisper zip",
+    "motion": "approached bent booked returned entered fetched hurried joined knelt leaned looked moved paused raised rented rushed sailed sent shouted stood stopped travelled turned waited waved drove flew hired packed ran reached rode rose saved stepped walked washed withdrew worked",
+    "nonGoal": "about afraid allowed arranged attempts attempted believed bothered brave cannot chose choices convinced demanded deserve determined encouraged enjoy expected forced forgot instructed invited knows likely managed meant necessary obliged ordered persuaded prepared pretend promised refused reminded required said seem seems supposed taught told unable unlikely wants",
+    "stative": "appreciate believe be feel know understand realize realise recognize recognise resemble love hate like mean",
+    "quality": "content delighted depressed exhausted frightened injured offended prepared puzzled relieved shocked stressed terrified thrilled upset worried",
+    "nominalSubject": "activity ambition challenge concern duty focus goal hobby intention issue job mission objective pastime passion plan priority problem responsibility role task trouble",
+    "properties": "cracked decorated faded fitted heated patterned polished printed striped tiled wired woven",
+    "conditions": "rough altitude attention changes chaos criticism darkness danger delays demands discomfort dust failure feedback fog food humidity interruptions light music pain people pollution scrutiny shifts snow solitude traffic uncertainty weather winters",
+    "report": "advised agreed believed claimed expected imagined mentioned planned predicted reported requested said stated suggested suspected thought",
+    "willing": "delighted eager glad happy keen pleased willing",
+    "particles": "apart away back down in off on out over through up",
+    "particleVerb": "bring call carry check clear cut fill find get give hand hold keep leave let log look make move open pick pull push put send set shut sort switch take throw turn wake work",
+    "colors": "aquamarine beige bronze chartreuse copper cyan emerald hazy lavender maroon olive peach rose violet",
+    "change": "anxious awkward beautiful bleak breezy chilly cloudy cruel deadly desperate fierce friendly frosty gloomy grim hostile nasty peaceful pleasant political poisonous rancid restless rough severe sour tense toxic tragic unpleasant unstable vicious",
+    "events": "advanced blinked bloomed boiled burned burst climbed dissolved drifted drove escaped exploded flickered gathered glowed landed marched nodded passed raced rang rushed sailed sank screamed shook shone slid smiled spun sprang spread swayed swept swung vanished waited woke",
+    "finite": "begins began broke breaks costs cost failed fails fell grew hangs has have is lies looks needs remains requires seems stood tore was went were will works",
+    "verbs": "fought overcome ridden rung risen sewn shaken shone spun struck swum torn withdrawn woven",
+    "questionWords": "how what when where which who whom whose why",
+    "pastOnly": "began broke came chose did drank drove fell flew forgot gave grew knew ran rang rode rose sang saw shook spoke stole swam took went woke wrote",
+    "instrument": "blade brush cable cloth drill hammer knife lens lever pen pencil saw scissors switch tool wire"
+  }
+}
