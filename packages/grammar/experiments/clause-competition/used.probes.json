@@ -1,0 +1,19 @@
+[
+  { "id": "dev-used-habit", "text": "The crane used to lift crates." },
+  { "id": "dev-used-relative", "text": "The crane used to lift crates broke down." },
+  { "id": "dev-used-function", "text": "Is the crane used to lift crates?" },
+  { "id": "dev-used-fragment", "text": "Used to lift crates." },
+  { "id": "dev-used-passive", "text": "The crane is used to lift crates." },
+  { "id": "dev-used-familiar", "text": "She is used to lifting crates." },
+  { "id": "dev-used-inverted", "text": "Is she used to lifting crates?" },
+  { "id": "dev-used-noun", "text": "She isn't used to the heavy equipment." },
+  { "id": "dev-used-negative", "text": "She didn't use to lift crates." },
+  { "id": "dev-used-question", "text": "Did she use to lift crates?" },
+  { "id": "dev-used-fronted", "text": "Which crane did she use to lift crates?" },
+  { "id": "dev-used-object", "text": "What did she use to lift the crates?" },
+  { "id": "dev-used-tool", "text": "She used a crane to lift crates." },
+  { "id": "dev-used-modal", "text": "The crane can be used to lift crates." },
+  { "id": "dev-used-morphology", "text": "The engineers used to calibrate cranes." },
+  { "id": "dev-used-morphology-inverted", "text": "Are these tools used to calibrate cranes?" },
+  { "id": "dev-used-multiple", "text": "She used to lift crates and is now used to lifting them." }
+]

@@ -5,8 +5,9 @@ import { collect, families } from './candidates.ts';
 import { render } from './render.ts';
 import { resolve } from './resolve.ts';
 import type { Arm, Cue, Evidence, Rules, Run } from './types.ts';
+import { used } from './used.ts';
 
-const competition: Rules = {};
+const competition: Rules = { used };
 type Options = {
   rules?: Rules;
   evidenceFor?: (p: Passage, sentence: number) => Evidence[][];
