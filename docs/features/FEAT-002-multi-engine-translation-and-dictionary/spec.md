@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.5
+version: 1.0.6
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -15,6 +15,7 @@ depends_on:
   - ADR-007
 related_docs:
   - PLAN-002
+  - PLAN-002-V2
   - ADR-011
   - DOC-CONTRACT-001
   - DOC-CONFLICTS-001
@@ -160,6 +161,8 @@ Web and the Extension request `format: "vocamori"` for eligible English ↔ Viet
 - **`AC-002-29` (observed in local tests)** With no snapshot configured, `format: "vocamori"` delegates to translation providers with `datasetVersion: null` and supplies exact-spelling US IPA fallback from the server lexicon when available. Both clients accept complete results with a null version, evict prior snapshot entries and skip caching these responses. Requesting another translation preserves existing senses and merges additional provider meanings.
 
 ### Offline grammar experiment
+
+The [v2 comparison plan](grammar-poc-v2.md) proposes measuring the added value of part-of-speech tags and dependency relations against the frozen offline detector. The three-way comparison is pending.
 
 - **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
 
