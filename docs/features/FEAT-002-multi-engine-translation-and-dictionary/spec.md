@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.16
+version: 1.0.17
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -19,6 +19,7 @@ related_docs:
   - PLAN-002-V3
   - PLAN-002-CLAUSE
   - PLAN-002-CLAUSE-COMPETITION
+  - PLAN-002-SELECTIVE-COMPETITION
   - ADR-011
   - DOC-CONTRACT-001
   - DOC-CONFLICTS-001
@@ -176,6 +177,8 @@ The [Clause competing readings experiment](../../superpowers/plans/2027-01-02-gr
 The [offline package](../../../packages/grammar/README.md#tổ-chức-mã-nguồn) shares input preparation, scoring helpers and replay tooling across experiments. Its only package entry point remains [src/index.ts](../../../packages/grammar/src/index.ts).
 
 The [four-method dictionary comparison](grammar-dictionary-evaluation.md) tested Pattern, Contextual, Clause and Clause Competition on the same 12 concepts with and without a shared index derived from dictionary v2.0.0. The [offline evaluation](../../../packages/grammar/experiments/dictionary/README.md) found two additional matching notes on 180 passages for Clause Competition. One depended on interpreting the article “a” as a verb. The experiment remains local pending independent review and confirmation.
+
+The [Selective Competition plan](../../superpowers/plans/2027-01-02-grammar-selective-competition.md) proposes testing when to accept dictionary evidence, when to compare competing readings and when to keep a Clause note after an inconclusive comparison. This offline experiment is planned. The existing results and release criteria remain unchanged.
 
 - **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
 
