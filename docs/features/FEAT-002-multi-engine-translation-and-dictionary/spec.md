@@ -4,8 +4,8 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.3
-last_reviewed: 2026-12-23
+version: 1.0.4
+last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
 depends_on:
@@ -14,6 +14,7 @@ depends_on:
   - ADR-004
   - ADR-007
 related_docs:
+  - PLAN-002
   - ADR-011
   - DOC-CONTRACT-001
   - DOC-CONFLICTS-001
@@ -231,6 +232,8 @@ The [Web client](../../../apps/web/src/features/dictionary/client.ts) and [worke
 - The [full snapshot test](../../../apps/web/scripts/hybrid-dictionary.test.ts) checks every key and form, including decomposed input, handler eligibility, sense order and the fields available for saving. See [observed counts](../../operations/traceability.md#hybrid-dictionary-verification).
 
 ## 19. Known Gaps
+
+- The [English grammar analyzer](../../../packages/dictionary/src/analysis.ts) returns labels and explanations without source ranges. The [Passage Card prototype](../../prototype/passage-card-prototype.html) uses hand-authored examples. The [grammar POC plan](plan.md) proposes an offline evaluation of twelve concepts before any client or API changes.
 
 Google definitions depend on provider availability and response format. The server lexicon covers General American entries only. Multiple readings can occur for one spelling. No contextual pronunciation is inferred.
 
