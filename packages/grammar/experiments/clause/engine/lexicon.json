@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "degreeAdverbs": ["quite", "rather", "slightly", "moderately", "somewhat", "deeply", "fairly", "utterly"],
+  "negativeAdverbs": ["never", "rarely", "seldom", "hardly"],
+  "clausalVerbs": [
+    "ensure",
+    "verify",
+    "confirm",
+    "check",
+    "demonstrate",
+    "show",
+    "understand",
+    "determine",
+    "explain",
+    "see",
+    "learn",
+    "know"
+  ],
+  "nominalGovernors": ["decision", "attempt", "ability", "obligation", "request", "effort"],
+  "resultGovernors": ["woke", "awoke", "awakened", "wakes", "awakes"]
+}

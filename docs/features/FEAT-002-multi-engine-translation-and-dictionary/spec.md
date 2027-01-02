@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.10
+version: 1.0.12
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -18,6 +18,7 @@ related_docs:
   - PLAN-002-V2
   - PLAN-002-V3
   - PLAN-002-CLAUSE
+  - PLAN-002-CLAUSE-COMPETITION
   - ADR-011
   - DOC-CONTRACT-001
   - DOC-CONFLICTS-001
@@ -168,7 +169,9 @@ The [pattern comparison](grammar-poc-v2.md) compares the frozen offline detector
 
 The [contextual comparison](grammar-poc-v3.md) tests context-sensitive explanations with and without spaCy against two frozen baselines. The [local comparison](../../../packages/grammar/experiments/contextual/README.md) replays all four variants with optional decision traces. The [provisional evaluation](grammar-v3-evaluation.md) covers 240 pairs and 180 passages.
 
-The [method catalog](../../../packages/grammar/README.md#phương-pháp-nhận-diện) maps the historical prediction keys to method names. The [clause experiment](grammar-poc-clause.md) proposes separating clause roles from highlights and explanations. It is planned only.
+The [method catalog](../../../packages/grammar/README.md#phương-pháp-nhận-diện) maps the historical prediction keys to method names. The [clause experiment](grammar-poc-clause.md) separates clause roles from highlight boundaries and explanations for purpose and present perfect. The [local replay](../../../packages/grammar/experiments/clause/README.md) compares six methods. [Development results](grammar-clause-evaluation.md) use previously opened inputs. Independent annotation, semantic review and confirmation remain pending.
+
+The proposed [Clause competing readings experiment](../../superpowers/plans/2027-01-02-grammar-clause-competition.md) isolates sense selection from lexical coverage. It keeps all 12 concepts and the current acceptance thresholds. The existing Clause results remain development evidence only.
 
 - **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
 
@@ -267,6 +270,10 @@ Google definitions depend on provider availability and response format. The serv
 - Some headwords are inaccessible to bilingual lookup. The [selection classifier](../../../packages/shared/src/linguistics/phrases.ts) treats short expressions like `bạn bè` and `can opener` as sentences. The current translation path still handles sentences.
 
 ## 20. Open Questions
+
+- When habit, familiarity, instrument, state, activity, route, manner, time or cause remain plausible, which readings warrant a note and when should the card stay silent? Agree on criteria and permitted overlaps before locking the independent evaluation.
+
+- Does the provisional `t17-3` contrast label refer to the standalone “but” rather than the substring inside “Contributing”? Preserve the [original labels](../../../packages/grammar/experiments/contextual/corpus/passages.jsonl) and record any adjudication separately.
 
 - For purpose clauses, which complements and modifiers belong in the teaching span? Do ambiguous purpose and instrument readings warrant a note? Resolve in the annotation guide before the next confirmation run.
 

@@ -6,6 +6,6 @@
   "exports": "./src/index.ts",
   "scripts": {
     "typecheck": "bun run --bun tsc --noEmit",
-    "test": "bun test tests/*.test.ts experiments/contextual/evaluation/*.test.ts experiments/contextual/*.test.ts --timeout 60000"
+    "test": "bun test tests/*.test.ts experiments/*/evaluation/*.test.ts experiments/*/*.test.ts --timeout 60000"
   }
 }

@@ -1,0 +1,270 @@
+[
+  {
+    "id": "additional-t1",
+    "text": "As the activity begins, everyone starts dancing."
+  },
+  {
+    "id": "additional-t2",
+    "text": "As the activity begins everyone starts dancing."
+  },
+  {
+    "id": "additional-t3",
+    "text": "We have lost contact with the crew."
+  },
+  {
+    "id": "additional-t4",
+    "text": "We have lost the map."
+  },
+  {
+    "id": "additional-t5",
+    "text": "We have lost contact."
+  },
+  {
+    "id": "additional-t6",
+    "text": "They hired a van to transport the piano."
+  },
+  {
+    "id": "additional-t7",
+    "text": "They borrowed a van to transport the piano."
+  },
+  {
+    "id": "additional-t8",
+    "text": "How far have the runners travelled?"
+  },
+  {
+    "id": "additional-t9",
+    "text": "Have the runners travelled?"
+  },
+  {
+    "id": "additional-t10",
+    "text": "The bench would be painted by noon."
+  },
+  {
+    "id": "additional-t11",
+    "text": "I walked to buy milk."
+  },
+  {
+    "id": "additional-t12",
+    "text": "I know how to buy milk."
+  },
+  {
+    "id": "additional-t13",
+    "text": "I walked him through how to buy milk."
+  },
+  {
+    "id": "diagnosis-dev0",
+    "text": "NASA videos have explored numerous aspects of the spacecraft."
+  },
+  {
+    "id": "diagnosis-dev1",
+    "text": "NASA videos have explored many aspects of the spacecraft."
+  },
+  {
+    "id": "diagnosis-dev2",
+    "text": "NASA videos have explored various aspects of the spacecraft."
+  },
+  {
+    "id": "diagnosis-dev3",
+    "text": "NASA videos have explored several aspects of the spacecraft."
+  },
+  {
+    "id": "diagnosis-dev4",
+    "text": "They have explored numerous islands."
+  },
+  {
+    "id": "diagnosis-dev5",
+    "text": "They have explored many islands."
+  },
+  {
+    "id": "diagnosis-dev6",
+    "text": "To disable all automatic filtering by default, use this option."
+  },
+  {
+    "id": "diagnosis-dev7",
+    "text": "To disable all automatic filtering, use this option."
+  },
+  {
+    "id": "diagnosis-dev8",
+    "text": "She was sent to the city to live with her uncle."
+  },
+  {
+    "id": "diagnosis-dev9",
+    "text": "She was sent there to live with her uncle."
+  },
+  {
+    "id": "diagnosis-dev10",
+    "text": "We left to measure a process called fusion."
+  },
+  {
+    "id": "diagnosis-dev11",
+    "text": "We left to measure a process."
+  },
+  {
+    "id": "diagnosis-dev12",
+    "text": "We left to ensure the vehicle is safe."
+  },
+  {
+    "id": "diagnosis-dev13",
+    "text": "We left to ensure the safety of the vehicle."
+  },
+  {
+    "id": "diagnosis-dev14",
+    "text": "The process has yet to be explained."
+  },
+  {
+    "id": "diagnosis-dev15",
+    "text": "The process has yet to really be explained."
+  },
+  {
+    "id": "diagnosis-dev16",
+    "text": "The phenomenon which has yet to be explained is rare."
+  },
+  {
+    "id": "diagnosis-dev17",
+    "text": "Has the phenomenon been explained?"
+  },
+  {
+    "id": "diagnosis-dev18",
+    "text": "The interest has now somewhat subsided."
+  },
+  {
+    "id": "diagnosis-dev19",
+    "text": "Has the interest now somewhat subsided?"
+  },
+  {
+    "id": "diagnosis-dev20",
+    "text": "Has a lockfile called yarn.lock."
+  },
+  {
+    "id": "diagnosis-dev21",
+    "text": "It has a lockfile called yarn.lock."
+  },
+  {
+    "id": "diagnosis-dev22",
+    "text": "The problem has been explained."
+  },
+  {
+    "id": "diagnosis-dev23",
+    "text": "We left to meet the visitors."
+  },
+  {
+    "id": "diagnosis-dev24",
+    "text": "We left to quietly meet the visitors."
+  },
+  {
+    "id": "diagnosis-dev25",
+    "text": "They have tiled roofs."
+  },
+  {
+    "id": "diagnosis-dev26",
+    "text": "They have tiled the roofs."
+  },
+  {
+    "id": "diagnosis-dev27",
+    "text": "This is a tool to turn shell scripts into applications."
+  },
+  {
+    "id": "diagnosis-dev28",
+    "text": "The sales team has reviewed numerous orders."
+  },
+  {
+    "id": "diagnosis-dev29",
+    "text": "The sales team has reviewed several orders."
+  },
+  {
+    "id": "control-dev0",
+    "text": "The process has yet to be explained."
+  },
+  {
+    "id": "control-dev1",
+    "text": "They discovered a process which has yet to be explained."
+  },
+  {
+    "id": "control-dev2",
+    "text": "They discovered a process that has yet to be explained."
+  },
+  {
+    "id": "control-dev3",
+    "text": "They discovered a process which has been explained."
+  },
+  {
+    "id": "control-dev4",
+    "text": "They discovered a process which has now been explained."
+  },
+  {
+    "id": "control-dev5",
+    "text": "The interest has now somewhat subsided."
+  },
+  {
+    "id": "control-dev6",
+    "text": "The interest has now subsided."
+  },
+  {
+    "id": "control-dev7",
+    "text": "The interest has somewhat subsided."
+  },
+  {
+    "id": "control-dev8",
+    "text": "Has the interest subsided?"
+  },
+  {
+    "id": "control-dev9",
+    "text": "The report “ABC” has now somewhat subsided."
+  },
+  {
+    "id": "control-dev10",
+    "text": "She was sent to London to live with her uncle."
+  },
+  {
+    "id": "control-dev11",
+    "text": "She was sent abroad to live with her uncle."
+  },
+  {
+    "id": "control-dev12",
+    "text": "To disable all automatic filtering by default, use this option."
+  },
+  {
+    "id": "control-dev13",
+    "text": "To disable all automatic filtering, use this option by default."
+  },
+  {
+    "id": "control-dev14",
+    "text": "To disable all automatic filtering by default, try this option."
+  },
+  {
+    "id": "control-dev15",
+    "text": "We went to measure a process called fusion."
+  },
+  {
+    "id": "control-dev16",
+    "text": "We went to measure a process."
+  },
+  {
+    "id": "control-dev17",
+    "text": "They arrived as soon as they could."
+  },
+  {
+    "id": "control-dev18",
+    "text": "They arrived as quickly as they could."
+  },
+  {
+    "id": "control-dev19",
+    "text": "They acted as swiftly as they crossed the river."
+  },
+  {
+    "id": "control-dev20",
+    "text": "They acted as swiftly as they ran."
+  },
+  {
+    "id": "control-dev21",
+    "text": "They worked as carefully as they marked the grave."
+  },
+  {
+    "id": "control-dev22",
+    "text": "They worked as they marked the grave."
+  },
+  {
+    "id": "control-dev23",
+    "text": "They worked as carefully as they marked out the first burial ground."
+  }
+]

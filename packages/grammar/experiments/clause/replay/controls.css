@@ -1,0 +1,104 @@
+main {
+  gap: 12px;
+  align-content: start;
+}
+aside {
+  width: min(488px, 100%);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#peers,
+#audit {
+  padding: 14px 16px;
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px #142c231a;
+  font-size: 13px;
+}
+#peers h2 {
+  font-size: 15px;
+  letter-spacing: 0;
+  padding-bottom: 6px;
+}
+#peers details {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: 6px;
+}
+#peers summary,
+#audit summary {
+  color: var(--green);
+  cursor: pointer;
+  font-weight: 650;
+}
+#peers summary span {
+  font-weight: 500;
+  float: right;
+  color: var(--dim);
+}
+#peers strong,
+#peers small {
+  display: block;
+}
+#peers strong,
+#audit details {
+  margin-top: 9px;
+}
+#peers small {
+  font-size: 12px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+#peers p,
+#audit p {
+  margin-top: 4px;
+}
+#audit dl {
+  margin: 8px 0;
+  padding: 10px;
+  background: var(--pale);
+  border-radius: 9px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+}
+#audit dt {
+  color: var(--dim);
+}
+#audit dd {
+  margin: 0;
+  font-weight: 600;
+}
+#subset {
+  max-width: min(100%, 260px);
+}
+#counter {
+  margin-left: auto;
+}
+.switch button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1180px) {
+  .bar {
+    justify-content: center;
+  }
+  .switch {
+    display: grid;
+    grid-template-columns: repeat(6, auto);
+  }
+}
+@media (max-width: 960px) {
+  .switch {
+    width: min(100%, 488px);
+    grid-template-columns: 0.88fr 1.12fr;
+  }
+}
+@media (min-width: 940px) {
+  main {
+    grid-template-columns: minmax(0, 488px) minmax(0, 400px);
+    justify-content: center;
+    gap: 20px;
+  }
+}

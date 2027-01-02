@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { methodNames as clauseMethods } from '../experiments/clause/methods.ts';
 import { methodNames } from '../experiments/methods.ts';
 import { buildPreview } from './build-preview.ts';
 
@@ -112,7 +113,11 @@ try {
       const labels = await evaluate(
         `Object.fromEntries(Array.from(document.querySelectorAll('[data-variant]'), b => [b.dataset.variant,b.firstChild.textContent]))`,
       );
-      assert.deepEqual(labels, methodNames(contextual ? ['A', 'C', 'R', 'S'] : ['A', 'B', 'C']));
+      const clause = await evaluate("!!$('peers')");
+      assert.deepEqual(
+        labels,
+        clause ? clauseMethods() : methodNames(contextual ? ['A', 'C', 'R', 'S'] : ['A', 'B', 'C']),
+      );
       if (contextual) await evaluate("subset.value='all';subset.onchange()");
       else if (await evaluate("$('different').checked")) await click('#different');
       const selectRun = async (condition: string) => {
@@ -170,7 +175,72 @@ try {
       await click('#next');
       await click('#prev');
       assert.equal(await source(), before);
-      console.log(`Passage Card ${contextual ? 'contextual' : 'pattern'} passed at ${width}px`);
+      if (clause) {
+        await evaluate("subset.value='all';subset.onchange()");
+        await selectRun(
+          "['L','Y'].every(key=>r.results[key].some(n=>n.conceptId==='present-perfect' && n.spans.length>1))",
+        );
+        const passage = await source();
+        for (const key of ['L', 'Y']) {
+          if (key === 'L') await click('[data-variant=L]');
+          else {
+            await evaluate("document.querySelector('[data-variant=Y]').focus()");
+            await press(' ', 32);
+          }
+          assert.equal(await evaluate('variant'), key);
+          assert.equal(await source(), passage);
+          assert.deepEqual(
+            await evaluate("[...$('peers').querySelectorAll('summary')].map(s=>s.firstChild.textContent)"),
+            key === 'L' ? ['pattern', 'contextual'] : ['pattern-syntax', 'contextual-syntax'],
+          );
+          const index = await evaluate<number>('selected.results[variant].findIndex(n=>n.spans.length>1)');
+          const selector = `#grammar button:nth-child(${index + 1})`;
+          if (key === 'L') await click(selector);
+          else {
+            await evaluate(`document.querySelector('${selector}').focus()`);
+            await press(' ', 32);
+          }
+          assert.equal(await evaluate(`document.querySelector('${selector}').getAttribute('aria-pressed')`), 'true');
+          const spans = await evaluate(
+            `selected.results[variant][${index}].spans.map(s=>selected.text.slice(s.start,s.end))`,
+          );
+          assert.deepEqual(await highlighted(), spans);
+          if (await evaluate('!!selected.traces')) {
+            if (!(await evaluate("$('audit').open"))) await click('#audit > summary');
+            const subject = await evaluate<string>(`(()=>{
+              const trace=selected.traces[variant].find(t=>t.roles);
+              return selected.words[trace.sentence][trace.roles.subject] ?? '—';
+            })()`);
+            assert.equal(await evaluate("$('audit').querySelector('dl dd').textContent"), subject);
+            assert.equal(
+              await evaluate("$('audit').querySelectorAll('section').length===selected.traces[variant].length"),
+              true,
+            );
+            await click('#audit section details summary');
+            assert.equal(await evaluate("!!$('audit').querySelector('section details[open] p')"), true);
+          } else assert.equal(await evaluate("$('audit').hidden"), true);
+          assert.equal(await fits(), true);
+        }
+        for (const [a, b] of ['LR', 'YS', 'LA', 'YC', 'YL']) {
+          const count = await evaluate<number>(`(()=>{
+            const output = notes => JSON.stringify(notes.map(n=>[n.conceptId,n.pattern,n.explanation,n.spans.map(s=>[s.start,s.end])]));
+            return runs.filter(r=>output(r.results.${a})!==output(r.results.${b})).length
+          })()`);
+          assert.equal(await evaluate(`subset.querySelector('[value=${a}${b}]').disabled`), !count);
+          if (count) {
+            await evaluate(`subset.value='${a}${b}';subset.onchange()`);
+            assert.equal(await evaluate('examples.length'), count);
+          }
+        }
+        await evaluate("subset.value='all';subset.onchange()");
+        await selectRun('!r.results.L.length && !r.results.Y.length');
+        for (const key of ['L', 'Y']) {
+          await click(`[data-variant=${key}]`);
+          assert.deepEqual(await highlighted(), []);
+          assert.equal(await evaluate("!!document.querySelector('#grammar p')"), true);
+        }
+      }
+      console.log(`Passage Card ${clause ? 'clause' : contextual ? 'contextual' : 'pattern'} passed at ${width}px`);
       continue;
     }
     while (!(await evaluate("document.readyState==='complete' && !!document.querySelector('#grammar .study')")))

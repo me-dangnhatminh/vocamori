@@ -4,9 +4,9 @@ title: Thử nghiệm nhận diện ngữ pháp theo vai trò trong mệnh đề
 type: feature-plan
 status: draft
 owner: backend
-version: 1.0.0
+version: 1.0.1
 last_reviewed: 2027-01-02
-implementation_state: planned
+implementation_state: partial
 evidence_level: proposed
 depends_on:
   - FEAT-002
@@ -20,6 +20,8 @@ related_docs:
 ---
 
 # POC nhận diện theo mệnh đề trên Passage Card
+
+**Tiến độ.** Đã triển khai [sáu phương pháp trên cùng thẻ](../../../packages/grammar/experiments/clause/README.md). [Báo cáo phát triển](grammar-clause-evaluation.md) ghi nhận các bước đã chạy và giới hạn của nhãn cũ. Chưa mở đề xác nhận.
 
 **Câu hỏi chính.** Xác định hành động chính, chủ ngữ và bổ ngữ trước khi chọn nghĩa có giúp người đọc nhận thêm ghi chú đúng trên đoạn tự nhiên mà vẫn đạt precision 95%? Sau đó đo riêng chi phí và lợi ích của spaCy.
 
@@ -40,12 +42,12 @@ Tất cả ví dụ trên chỉ dùng phát triển. Không thêm điều kiện
 
 ## 2. So sánh có đối chứng
 
-Giữ nguyên các [phương pháp hiện có](../../../packages/grammar/README.md#phương-pháp-nhận-diện). Hai tên dưới đây là đề xuất, chưa có lệnh chạy.
+Giữ nguyên các [phương pháp hiện có](../../../packages/grammar/README.md#phương-pháp-nhận-diện). Các lệnh `grammar:clause:*` chạy sáu phương pháp dưới đây.
 
-| Tín hiệu                      | Khớp mẫu         | Chọn nghĩa theo ngữ cảnh | Đề xuất theo mệnh đề |
-| ----------------------------- | ---------------- | ------------------------ | -------------------- |
-| TypeScript và JSON            | `pattern`        | `contextual`             | `clause`             |
-| Cùng POS và quan hệ phụ thuộc | `pattern-syntax` | `contextual-syntax`      | `clause-syntax`      |
+| Tín hiệu                      | Khớp mẫu         | Chọn nghĩa theo ngữ cảnh | Theo mệnh đề    |
+| ----------------------------- | ---------------- | ------------------------ | --------------- |
+| TypeScript và JSON            | `pattern`        | `contextual`             | `clause`        |
+| Cùng POS và quan hệ phụ thuộc | `pattern-syntax` | `contextual-syntax`      | `clause-syntax` |
 
 - So từng phương pháp mới với **cả hai đối chứng cùng hàng**. Đối chiếu với nhóm theo ngữ cảnh để xác định phần luật thay đổi. Đối chiếu với nhóm khớp mẫu để tránh chỉ sửa được phần đã suy giảm. Giữ `pattern-pos` cho chẩn đoán trên dữ liệu phát triển.
 - So `clause-syntax` với `clause` để đo giá trị tăng thêm của cú pháp. Hai bản dùng chung ứng viên, từ điển, xử lý mệnh đề, vùng tô và mẫu. Tắt tín hiệu phải trả từng trường giống `clause`. Khi thiếu Python, `clause` chạy độc lập. Khi lỗi mô hình, lệch token hoặc hết hạn, dùng `clause` cho câu lỗi và giữ câu trong mẫu số.

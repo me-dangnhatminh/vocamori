@@ -1,8 +1,12 @@
 import { methodNames, type methods } from './methods.ts';
 
-// Both offline pages embed the same labels and keep the original prediction keys.
+// Offline pages embed the same labels and keep the original prediction keys.
 export function methodControls(arms: readonly (keyof typeof methods)[]) {
-  return `const modes=${JSON.stringify(methodNames(arms))};
+  return namedControls(methodNames(arms));
+}
+
+export function namedControls(names: Record<string, string>) {
+  return `const modes=${JSON.stringify(names)};
 const mode = document.querySelector('.switch');
 mode.setAttribute('aria-label', 'Phương pháp nhận diện');
 function bindMethods(choose) {
