@@ -5,7 +5,7 @@ description: Learner outcomes, measurable limits and rules shared across VocaMor
 type: requirements
 status: draft
 owner: product
-version: 2.0.6
+version: 2.0.7
 last_reviewed: 2027-01-02
 implementation_state: existing
 evidence_level: observed
@@ -45,7 +45,7 @@ Use the [glossary](glossary.md) for terminology and [product vision](vision.md) 
 
 ### Translation and lookup
 
-The [offline grammar experiment](../features/FEAT-002-multi-engine-translation-and-dictionary/plan.md) evaluates English grammar notes for `REQ-007` and passage navigation for `REQ-020`. [AC-002-30](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#offline-grammar-experiment) applies only to the local preview. The [three-way evaluation](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-v2-evaluation.md) and [contextual comparison](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-v3-evaluation.md) record preliminary results for the same scope. The [clause experiment](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-poc-clause.md) tests the same scope on [previously opened examples](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-evaluation.md). Production contracts and limits stay unchanged.
+The [offline grammar experiment](../features/FEAT-002-multi-engine-translation-and-dictionary/plan.md) evaluates English grammar notes for `REQ-007` and passage navigation for `REQ-020`. [AC-002-30](../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#offline-grammar-experiment) applies only to the local preview. The [three-way evaluation](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-v2-evaluation.md) and [contextual comparison](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-v3-evaluation.md) record preliminary results for the same scope. The [clause experiment](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-poc-clause.md) tests the same scope on [previously opened examples](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-evaluation.md). The [competing readings evaluation](../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-competition-evaluation.md) separates sense selection from local morphology on those examples. Production contracts and limits stay unchanged.
 
 For `REQ-006` and `REQ-007`, changing a spelling link, lemma hint, or sense priority in the bilingual dictionary must require only rebuilding and publishing a new [versioned SQLite snapshot](../architecture/data-model.md#7-vocamori-dictionary-and-reading-data) without reader code changes. Keep lookup and sense selection consistent with the released dataset. Evaluation must exclude sample-only aliases.
 

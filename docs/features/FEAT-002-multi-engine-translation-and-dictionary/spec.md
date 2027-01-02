@@ -4,7 +4,7 @@ title: Multi-Engine Translation, Dictionary Lookup & Text Analysis
 type: feature-spec
 status: draft
 owner: backend
-version: 1.0.12
+version: 1.0.13
 last_reviewed: 2027-01-02
 implementation_state: partial
 evidence_level: observed
@@ -171,7 +171,7 @@ The [contextual comparison](grammar-poc-v3.md) tests context-sensitive explanati
 
 The [method catalog](../../../packages/grammar/README.md#phương-pháp-nhận-diện) maps the historical prediction keys to method names. The [clause experiment](grammar-poc-clause.md) separates clause roles from highlight boundaries and explanations for purpose and present perfect. The [local replay](../../../packages/grammar/experiments/clause/README.md) compares six methods. [Development results](grammar-clause-evaluation.md) use previously opened inputs. Independent annotation, semantic review and confirmation remain pending.
 
-The proposed [Clause competing readings experiment](../../superpowers/plans/2027-01-02-grammar-clause-competition.md) isolates sense selection from lexical coverage. It keeps all 12 concepts and the current acceptance thresholds. The existing Clause results remain development evidence only.
+The [Clause competing readings experiment](../../superpowers/plans/2027-01-02-grammar-clause-competition.md) isolates sense selection from lexical coverage for the same 12 concepts. The [six-method local replay](../../../packages/grammar/experiments/clause-competition/README.md) and [development evaluation](grammar-clause-competition-evaluation.md) show fewer false positives in sentence pairs and lower recall on passages. The thresholds stand. The disputed contrast label, independent lexical annotations, semantic review and confirmation remain open.
 
 - **`AC-002-30` (local experiment, `REQ-007`, `REQ-020`)** Given an English passage, when the local preview analyzes its trimmed NFC form, each supported occurrence has a concept ID, pattern, Vietnamese explanation and one or more half-open UTF-16 spans. The card keeps the source on tab changes, highlights the selected occurrence by mouse or keyboard at 320 px and displays an empty state when no notes match. Evaluate precision, recall, meaning and cost separately under the [experiment plan](plan.md). Keep the released translation path unchanged.
 

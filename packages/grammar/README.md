@@ -4,25 +4,29 @@ Bộ nhận diện này chạy trên máy, tách khỏi luồng dịch và từ 
 
 ## Phương pháp nhận diện
 
-[Tên phương pháp](experiments/clause/methods.ts) dùng chung cho thẻ so sánh và báo cáo. Mã một chữ là khóa trong dự đoán đã lưu và các phép so sánh theo cặp. Giữ các khóa này để đọc được tệp cũ. Phiếu rà nghĩa ẩn cả tên và mã.
+[Tên phương pháp](experiments/clause/methods.ts) dùng chung cho thẻ so sánh và báo cáo. Mã một hoặc hai chữ là khóa trong dự đoán đã lưu và các phép so sánh theo cặp. Giữ các khóa này để đọc được tệp cũ. Phiếu rà nghĩa ẩn cả tên và mã.
 
-| Tên                 | Mã  | Cách ra quyết định                                                    | Tín hiệu bổ sung         |
-| ------------------- | --- | --------------------------------------------------------------------- | ------------------------ |
-| `pattern`           | A   | [Khớp mẫu](src/index.ts)                                              | Không                    |
-| `pattern-pos`       | B   | [Khớp mẫu](experiments/pattern/signals.ts)                            | Nhãn từ loại (POS)       |
-| `pattern-syntax`    | C   | [Khớp mẫu](experiments/pattern/signals.ts)                            | POS và quan hệ phụ thuộc |
-| `contextual`        | R   | [Chọn nghĩa theo ngữ cảnh](experiments/contextual/engine/README.md)   | Không                    |
-| `contextual-syntax` | S   | [Chọn nghĩa theo ngữ cảnh](experiments/contextual/engine/README.md)   | POS và quan hệ phụ thuộc |
-| `clause`            | L   | [Xác định vai trò trong mệnh đề](experiments/clause/engine/README.md) | Không                    |
-| `clause-syntax`     | Y   | [Xác định vai trò trong mệnh đề](experiments/clause/engine/README.md) | POS và quan hệ phụ thuộc |
+| Tên                             | Mã  | Cách ra quyết định                                                                   | Tín hiệu bổ sung                                                 |
+| ------------------------------- | --- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `pattern`                       | A   | [Khớp mẫu](src/index.ts)                                                             | Không                                                            |
+| `pattern-pos`                   | B   | [Khớp mẫu](experiments/pattern/signals.ts)                                           | Nhãn từ loại (POS)                                               |
+| `pattern-syntax`                | C   | [Khớp mẫu](experiments/pattern/signals.ts)                                           | POS và quan hệ phụ thuộc                                         |
+| `contextual`                    | R   | [Chọn nghĩa theo ngữ cảnh](experiments/contextual/engine/README.md)                  | Không                                                            |
+| `contextual-syntax`             | S   | [Chọn nghĩa theo ngữ cảnh](experiments/contextual/engine/README.md)                  | POS và quan hệ phụ thuộc                                         |
+| `clause`                        | L   | [Xác định vai trò trong mệnh đề](experiments/clause/engine/README.md)                | Không                                                            |
+| `clause-syntax`                 | Y   | [Xác định vai trò trong mệnh đề](experiments/clause/engine/README.md)                | POS và quan hệ phụ thuộc                                         |
+| `clause-competition`            | D   | [Phân xử các cách hiểu cạnh tranh](experiments/clause-competition/engine/resolve.ts) | Không                                                            |
+| `clause-morphology`             | M   | [Clause](experiments/clause/engine/README.md)                                        | [Hình thái cục bộ](experiments/clause-competition/morphology.md) |
+| `clause-competition-morphology` | DM  | [Phân xử các cách hiểu cạnh tranh](experiments/clause-competition/engine/index.ts)   | Hình thái cục bộ                                                 |
 
-Lệnh `grammar:preview` chạy riêng `pattern`. Ba nhóm lệnh sau chạy đối chứng trên cùng đầu vào. Mỗi nhóm có `infer`, `score`, `review`, `replay`, `regression` và `bench`.
+Lệnh `grammar:preview` chạy riêng `pattern`. Bốn nhóm lệnh sau chạy đối chứng trên cùng đầu vào. Mỗi nhóm có `infer`, `score`, `review`, `replay`, `regression` và `bench`.
 
 - [Khớp mẫu](experiments/pattern/evaluation/README.md) dùng `grammar:pattern:*` để so A/B/C.
 - [Chọn nghĩa theo ngữ cảnh](experiments/contextual/README.md) dùng `grammar:contextual:*` để so A/C/R/S và xem lý do chọn hoặc bỏ qua ứng viên.
 - [Vai trò trong mệnh đề](experiments/clause/README.md) dùng `grammar:clause:*` để so A/C/R/S/L/Y. Lệnh `grammar:clause:corpus` dành cho người chuẩn bị đề xác nhận.
+- [Phân biệt nghĩa](experiments/clause-competition/README.md) dùng `grammar:competition:*` để so A/R/L/D/M/DM. [Kết quả phát triển](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-competition-evaluation.md) giữ riêng điểm theo cặp và trên đoạn đọc.
 
-Trong hồ sơ lịch sử, v1, v2, v3 lần lượt chỉ đợt đo ban đầu, đợt so tín hiệu và đợt so kiến trúc. Lệnh cũ `grammar:v2:*` và `grammar:v3:*` đổi tiền tố tương ứng thành `grammar:pattern:*` và `grammar:contextual:*`. Có thể truyền lại đường dẫn tệp cũ mà không đổi dữ liệu. Báo cáo mới thêm `methods` ánh xạ mã sang tên. Khi đủ điều kiện chấm, `decision.selected` ghi tên phương pháp. Tên `contextualBytes` thay cho `extraV3Bytes` trong bảng chi phí. Đường dẫn mặc định của ba trang so sánh là `dist/pattern.html`, `dist/contextual.html` và `dist/clause.html`.
+Trong hồ sơ lịch sử, v1, v2, v3 lần lượt chỉ đợt đo ban đầu, đợt so tín hiệu và đợt so kiến trúc. Lệnh cũ `grammar:v2:*` và `grammar:v3:*` đổi tiền tố tương ứng thành `grammar:pattern:*` và `grammar:contextual:*`. Có thể truyền lại đường dẫn tệp cũ mà không đổi dữ liệu. Báo cáo mới thêm `methods` ánh xạ mã sang tên. Khi đủ điều kiện chấm, `decision.selected` ghi tên phương pháp. Tên `contextualBytes` thay cho `extraV3Bytes` trong bảng chi phí. Đường dẫn mặc định của bốn trang so sánh là `dist/pattern.html`, `dist/contextual.html`, `dist/clause.html` và `dist/competition.html`.
 
 [Kết quả theo mệnh đề](../../docs/features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-evaluation.md) chỉ đo trên dữ liệu phát triển đã mở.
 

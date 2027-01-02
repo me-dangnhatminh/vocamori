@@ -4,9 +4,9 @@ title: POC Clause phân biệt các cách hiểu cạnh tranh
 type: feature-plan
 status: draft
 owner: backend
-version: 1.0.0
+version: 1.0.1
 last_reviewed: 2027-01-02
-implementation_state: planned
+implementation_state: partial
 evidence_level: proposed
 depends_on:
   - FEAT-002
@@ -22,6 +22,8 @@ related_docs:
 # Kế hoạch POC Clause phân biệt các cách hiểu cạnh tranh
 
 > Khi triển khai, dùng `superpowers:subagent-driven-development` hoặc `superpowers:executing-plans` để thực hiện theo từng nhiệm vụ. Các ô bên dưới theo dõi tiến độ.
+
+**Tiến độ ngày 02-01-2027.** Đã có [mã và hướng dẫn chạy](../../../packages/grammar/experiments/clause-competition/README.md) và [báo cáo phát triển](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-competition-evaluation.md). Chưa phân xử nhãn cũ hoặc chạy đề xác nhận. Các ngưỡng dưới đây giữ nguyên.
 
 **Mục tiêu.** Kiểm tra xem việc xét các nghĩa có thể có tại cùng một vị trí có giúp Passage Card giải thích đúng hơn mà vẫn giữ được các ghi chú hữu ích khi gặp từ mới hay không.
 
@@ -84,55 +86,55 @@ Với mỗi việc có mã, viết kiểm thử trước và chạy `bun test --
 
 ### Việc 1 · Kiểm tra nhãn và tái hiện đối chứng
 
-- [ ] Viết `corpus.test.ts`. `auditLabels(rows: Item[]): Issue[]` phải báo lỗi khi `but` nằm giữa `Contributing`, nhận đúng từ độc lập, giữ được khoảng rời sau emoji, dấu nháy và hai lần xuất hiện cùng từ. Dùng `Item` từ [giao thức Clause](../../../packages/grammar/experiments/clause/evaluation/protocol.ts). Mỗi `Issue` chứa ID, khoảng và lý do.
-- [ ] Tạo `corpus.ts` kiểm tra giới hạn UTF-16, điểm đầu và cuối theo token, ngoại lệ trợ động từ rút gọn, từ kích hoạt và phần văn bản được trích. Với nhãn cũ thiếu từ kích hoạt, báo thiếu riêng. Kiểm tra chéo mọi tập cũ và báo ca cần người đọc xác minh.
+- [x] Viết `corpus.test.ts`. `auditLabels(rows: Item[]): Issue[]` phải báo lỗi khi `but` nằm giữa `Contributing`, nhận đúng từ độc lập, giữ được khoảng rời sau emoji, dấu nháy và hai lần xuất hiện cùng từ. Dùng `Item` từ [giao thức Clause](../../../packages/grammar/experiments/clause/evaluation/protocol.ts). Mỗi `Issue` chứa ID, khoảng và lý do.
+- [x] Tạo `corpus.ts` kiểm tra giới hạn UTF-16, điểm đầu và cuối theo token, ngoại lệ trợ động từ rút gọn, từ kích hoạt và phần văn bản được trích. Với nhãn cũ thiếu từ kích hoạt, báo thiếu riêng. Kiểm tra chéo mọi tập cũ và báo ca cần người đọc xác minh.
 - [ ] Tái hiện [kết quả đã khóa](../../../packages/grammar/experiments/clause/README.md#chạy-lại-trên-dữ-liệu-đã-mở). Kiểm tra `t17-3` tại dòng 171 của [nhãn tạm](../../../packages/grammar/experiments/contextual/corpus/passages.jsonl). Khoảng `[100,103)` nằm trong một từ, sáu dự đoán cùng chọn `[193,196)`. Lưu biên bản riêng trong `annotation-guide.md`, gồm cả [các câu hỏi còn mở](../../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md#20-open-questions). Báo kết quả theo nhãn gốc và phân tích độ nhạy sau phân xử thành hai bảng.
-- [ ] Kiểm tra lại mã băm, chạy bộ kiểm thử của việc 1 và ghi trạng thái 280, 679 và 694 mục từng đợt. Các phiếu có thể trùng nhau. Chưa có người rà thì tiếp tục các việc độc lập trên dữ liệu đã mở.
+- [x] Kiểm tra lại mã băm, chạy bộ kiểm thử của việc 1 và ghi trạng thái 280, 679 và 694 mục từng đợt. Các phiếu có thể trùng nhau. Chưa có người rà thì tiếp tục các việc độc lập trên dữ liệu đã mở.
 
 ### Việc 2 · Tách ứng viên khỏi quyết định
 
-- [ ] Viết `engine.test.ts` kiểm tra L trùng từng trường với [Clause](../../../packages/grammar/experiments/clause/engine/index.ts), đổi thứ tự cách đọc vẫn cho cùng kết quả, hai tín hiệu mâu thuẫn không đủ phân xử thì bỏ qua đúng vị trí. Hai từ kích hoạt giống nhau trong một đoạn phải có khóa riêng.
-- [ ] Tạo `engine/types.ts`, `engine/candidates.ts` với `collect(p: Passage): Cue[]` và `engine/resolve.ts` với `resolve(cue: Cue, readings: Reading[]): Choice`. Thu thập từ token gốc trước khi bộ cũ loại ứng viên. Ghi cả cách hiểu cạnh tranh, bằng chứng thuận, nghịch và nguồn. Ưu tiên quan hệ chủ ngữ, trợ động từ, vị ngữ và bổ ngữ. Một hậu tố, một từ khóa hay thứ tự luật không đủ để thắng.
-- [ ] Nối `analyze(p: Passage, arm: Arm): Run` trong `engine/index.ts`. Dùng `Passage` từ [model.ts](../../../packages/grammar/experiments/pattern/model.ts). L gọi thẳng đối chứng. Với cấu hình khác, chỉ thay các quyết định thuộc phạm vi đang bật. Trong `engine/render.ts`, dùng `render(p: Passage, choice: Choice): Note | null` với các mẫu tiếng Việt hiện có. Nếu không thể dựng khoảng an toàn, ghi riêng lỗi dựng khoảng. Kiểm thử không thay nghĩa khi đổi vùng tô, không thay vùng tô khi đổi mẫu và giữ nguyên các ghi chú ngoài phạm vi.
+- [x] Viết `engine.test.ts` kiểm tra L trùng từng trường với [Clause](../../../packages/grammar/experiments/clause/engine/index.ts), đổi thứ tự cách đọc vẫn cho cùng kết quả, hai tín hiệu mâu thuẫn không đủ phân xử thì bỏ qua đúng vị trí. Hai từ kích hoạt giống nhau trong một đoạn phải có khóa riêng.
+- [x] Tạo `engine/types.ts`, `engine/candidates.ts` với `collect(p: Passage): Cue[]` và `engine/resolve.ts` với `resolve(cue: Cue, readings: Reading[]): Choice`. Thu thập từ token gốc trước khi bộ cũ loại ứng viên. Ghi cả cách hiểu cạnh tranh, bằng chứng thuận, nghịch và nguồn. Ưu tiên quan hệ chủ ngữ, trợ động từ, vị ngữ và bổ ngữ. Một hậu tố, một từ khóa hay thứ tự luật không đủ để thắng.
+- [x] Nối `analyze(p: Passage, arm: Arm): Run` trong `engine/index.ts`. Dùng `Passage` từ [model.ts](../../../packages/grammar/experiments/pattern/model.ts). L gọi thẳng đối chứng. Với cấu hình khác, chỉ thay các quyết định thuộc phạm vi đang bật. Trong `engine/render.ts`, dùng `render(p: Passage, choice: Choice): Note | null` với các mẫu tiếng Việt hiện có. Nếu không thể dựng khoảng an toàn, ghi riêng lỗi dựng khoảng. Kiểm thử không thay nghĩa khi đổi vùng tô, không thay vùng tô khi đổi mẫu và giữ nguyên các ghi chú ngoài phạm vi.
 
 ### Việc 3 · Thói quen, quen thuộc và công dụng
 
-- [ ] Viết `used.test.ts` cho các cặp đổi nghĩa và giữ nghĩa. So `The crane used to lift crates.` với `The crane used to lift crates broke down.` và `Is the crane used to lift crates?`. Kiểm tra thêm `She is used to lifting crates.`, câu phủ định với `didn't use to` và câu hỏi có công cụ đứng trước. Câu rút gọn mơ hồ phải có cặp bổ sung văn cảnh để xác định nghĩa.
-- [ ] Tạo `engine/used.ts`. Hàm `used(p: Passage, cue: Cue, evidence: Evidence[][]): Reading[]` xét động từ hữu hạn khác, chủ ngữ đảo, trợ động từ, tân ngữ và vai trò của `to`. Mỗi phần tử của `evidence` tương ứng một token trong câu của `cue`. Phân biệt thói quen, quen thuộc, công dụng, mệnh đề quan hệ rút gọn và động từ dùng công cụ.
-- [ ] Xác nhận không phát đồng thời `used-to` và `be-used-to` cho cùng cấu trúc. Giữ ghi chú bị động độc lập nếu có. Ghi riêng lỗi trong câu nhắm vào nhóm khác, như `Are these ponies used to pull carts?`.
+- [x] Viết `used.test.ts` cho các cặp đổi nghĩa và giữ nghĩa. So `The crane used to lift crates.` với `The crane used to lift crates broke down.` và `Is the crane used to lift crates?`. Kiểm tra thêm `She is used to lifting crates.`, câu phủ định với `didn't use to` và câu hỏi có công cụ đứng trước. Câu rút gọn mơ hồ phải có cặp bổ sung văn cảnh để xác định nghĩa.
+- [x] Tạo `engine/used.ts`. Hàm `used(p: Passage, cue: Cue, evidence: Evidence[][]): Reading[]` xét động từ hữu hạn khác, chủ ngữ đảo, trợ động từ, tân ngữ và vai trò của `to`. Mỗi phần tử của `evidence` tương ứng một token trong câu của `cue`. Phân biệt thói quen, quen thuộc, công dụng, mệnh đề quan hệ rút gọn và động từ dùng công cụ.
+- [x] Xác nhận không phát đồng thời `used-to` và `be-used-to` cho cùng cấu trúc. Giữ ghi chú bị động độc lập nếu có. Ghi riêng lỗi trong câu nhắm vào nhóm khác, như `Are these ponies used to pull carts?`.
 
 ### Việc 4 · Hoàn thành, tiếp diễn và trạng thái
 
-- [ ] Viết `perfect.test.ts` đối chiếu `Liz has been fencing.` và `Her favourite sport has been fencing.`. Thử `has been annoying the neighbours`, `has been very annoying`, câu hỏi, phủ định, sở hữu và bị động hoàn thành. Ca `has been annoying` thiếu văn cảnh cần được rà theo quy ước đã thống nhất.
-- [ ] Tạo `engine/perfect.ts` với `perfect(p, cue, evidence)` cùng kiểu hàm như việc 3. Đánh giá hai nhãn hoàn thành trong cùng quyết định trước khi tạo ghi chú. Đối chiếu chủ ngữ, tân ngữ, vị trí bổ ngữ danh từ, dấu hiệu mức độ và dấu hiệu hoạt động. Không để kết quả tiếp diễn cũ tự loại nghĩa hoàn thành.
-- [ ] Kiểm tra một trợ động từ chỉ tạo tối đa một ghi chú trong cặp này. Giữ đúng khoảng rời, phủ định và ý hỏi. Đếm riêng trường hợp câu kể bị diễn giải thành câu hỏi.
+- [x] Viết `perfect.test.ts` đối chiếu `Liz has been fencing.` và `Her favourite sport has been fencing.`. Thử `has been annoying the neighbours`, `has been very annoying`, câu hỏi, phủ định, sở hữu và bị động hoàn thành. Ca `has been annoying` thiếu văn cảnh cần được rà theo quy ước đã thống nhất.
+- [x] Tạo `engine/perfect.ts` với `perfect(p, cue, evidence)` cùng kiểu hàm như việc 3. Đánh giá hai nhãn hoàn thành trong cùng quyết định trước khi tạo ghi chú. Đối chiếu chủ ngữ, tân ngữ, vị trí bổ ngữ danh từ, dấu hiệu mức độ và dấu hiệu hoạt động. Không để kết quả tiếp diễn cũ tự loại nghĩa hoàn thành.
+- [x] Kiểm tra một trợ động từ chỉ tạo tối đa một ghi chú trong cặp này. Giữ đúng khoảng rời, phủ định và ý hỏi. Đếm riêng trường hợp câu kể bị diễn giải thành câu hỏi.
 
 ### Việc 5 · Cách thức, thời gian và tương phản
 
-- [ ] Viết `discourse.test.ts` cho `the way we took` chỉ đường đi và `the way we solved it` chỉ cách thức. Kiểm tra `as` chỉ thời gian, nguyên nhân hoặc dẫn nguồn. Đối chiếu `as though`, `but a minute` và `short but useful`, kể cả khi hai nghĩa cùng xuất hiện trong một câu.
-- [ ] Tạo `engine/discourse.ts` với `discourse(p, cue, evidence)` cùng kiểu hàm như việc 3. Xét cụm cố định trước, sau đó đối chiếu vai trò của `way` trong mệnh đề theo sau, hai sự kiện, quan hệ nguyên nhân và hai vế đối lập. Không suy ra thời gian chỉ vì có hai động từ.
-- [ ] Chạy lại cả ba bộ cặp với từ vựng, trật tự mệnh đề và chủ ngữ khác. Ghi đúng từng lỗi theo họ câu. Một cách đọc chưa được phân xử không được biến thành luật đặc biệt.
+- [x] Viết `discourse.test.ts` cho `the way we took` chỉ đường đi và `the way we solved it` chỉ cách thức. Kiểm tra `as` chỉ thời gian, nguyên nhân hoặc dẫn nguồn. Đối chiếu `as though`, `but a minute` và `short but useful`, kể cả khi hai nghĩa cùng xuất hiện trong một câu.
+- [x] Tạo `engine/discourse.ts` với `discourse(p, cue, evidence)` cùng kiểu hàm như việc 3. Xét cụm cố định trước, sau đó đối chiếu vai trò của `way` trong mệnh đề theo sau, hai sự kiện, quan hệ nguyên nhân và hai vế đối lập. Không suy ra thời gian chỉ vì có hai động từ.
+- [x] Chạy lại cả ba bộ cặp với từ vựng, trật tự mệnh đề và chủ ngữ khác. Ghi đúng từng lỗi theo họ câu. Một cách đọc chưa được phân xử không được biến thành luật đặc biệt.
 
 ### Việc 6 · Đo riêng phần từ loại
 
-- [ ] Viết `morphology.test.ts` cho từ đa loại như `work`, dạng bất quy tắc, từ chưa biết và tính từ sau `turn`. Giữ nhiều khả năng khi có đủ căn cứ. Từ lạ không mặc nhiên là động từ. Khi nguồn bổ sung rỗng, M phải khớp L và DM khớp D từng trường ghi chú.
-- [ ] Kiểm kê [dữ liệu hình thái hiện có](../../../packages/dictionary/src/morphology-data.ts) và [từ điển grammar](../../../packages/grammar/data/en/lexicon.json). Ghi phạm vi, quyền dùng và kích thước trong `README.md`. Chỉ dùng nguồn đã xác minh, xuất riêng dữ liệu bổ sung ở `data/morphology.json` có phiên bản, nguồn và SHA-256. Không phụ thuộc máy chủ hay đọc SQLite khi suy luận.
-- [ ] Tạo `engine/morphology.ts` với `evidenceFor(p: Passage, sentence: number): Evidence[][]`. Cung cấp cùng dữ liệu cho M và DM. Trong M, dùng lại chính sách quyết định của L qua bộ chuyển đổi cục bộ cho các nhóm được phép. Không sửa biến toàn cục của đối chứng. Nếu nguồn chưa đủ điều kiện, chỉ báo kết quả L và D, ghi rõ thiếu phép so từ loại.
-- [ ] Đối chiếu L và D, M và DM trên `turn-change` để bảo đảm chỉ thay đổi từ loại tác động đến nhóm này. Kiểm tra cả hướng di chuyển và động từ có tân ngữ. Báo riêng từ đã biết, từ mới và dạng biến đổi của cùng từ gốc.
+- [x] Viết `morphology.test.ts` cho từ đa loại như `work`, dạng bất quy tắc, từ chưa biết và tính từ sau `turn`. Giữ nhiều khả năng khi có đủ căn cứ. Từ lạ không mặc nhiên là động từ. Khi nguồn bổ sung rỗng, M phải khớp L và DM khớp D từng trường ghi chú.
+- [x] Kiểm kê [dữ liệu hình thái hiện có](../../../packages/dictionary/src/morphology-data.ts) và [từ điển grammar](../../../packages/grammar/data/en/lexicon.json). Ghi phạm vi, quyền dùng và kích thước trong `README.md`. Chỉ dùng nguồn đã xác minh, xuất riêng dữ liệu bổ sung ở `data/morphology.json` có phiên bản, nguồn và SHA-256. Không phụ thuộc máy chủ hay đọc SQLite khi suy luận.
+- [x] Tạo `engine/morphology.ts` với `evidenceFor(p: Passage, sentence: number): Evidence[][]`. Cung cấp cùng dữ liệu cho M và DM. Trong M, dùng lại chính sách quyết định của L qua bộ chuyển đổi cục bộ cho các nhóm được phép. Không sửa biến toàn cục của đối chứng. Nếu nguồn chưa đủ điều kiện, chỉ báo kết quả L và D, ghi rõ thiếu phép so từ loại.
+- [x] Đối chiếu L và D, M và DM trên `turn-change` để bảo đảm chỉ thay đổi từ loại tác động đến nhóm này. Kiểm tra cả hướng di chuyển và động từ có tân ngữ. Báo riêng từ đã biết, từ mới và dạng biến đổi của cùng từ gốc.
 
 ### Việc 7 · Chấm, rà nghĩa và phát lại
 
-- [ ] Viết `evaluation/report.test.ts` và `inference.test.ts`. Kiểm tra chấm trùng, sai nghĩa dù đúng vùng tô, bỏ sót, mất ghi chú đúng, từ chối toàn bộ, cụm nguồn liên quan, thiếu phiếu, nhãn tranh chấp và đề cũ. Mẫu số rỗng trả `null`. Các ca thiếu bằng chứng phải trả `decision: null`.
-- [ ] Tạo `infer.ts`, `evaluation/report.ts`, `evaluation/review.ts`, `regression.ts`. Suy luận chỉ nhận `{id,text}[]`, trả từng hàng `{id,A,R,L,D,M,DM}` với mảng `Note[]` cho từng phương pháp. Ghi dấu vết riêng, không chuyển nhãn, mục tiêu hay nguồn vào bộ nhận diện. Đối chiếu từng trường A, R, L với bản đã khóa. Chạy trên 1.630 mẫu có nhãn, 126 lượt thăm dò cũ và mọi cặp phát triển mới. Không cộng câu thăm dò vào điểm. Kiểm tra riêng khi không có Python và khi tắt ghi dấu vết, dự đoán phải giống từng trường.
-- [ ] Tạo `replay.ts` và `benchmark.ts`. Ở gốc repo, thêm nhóm lệnh đề xuất `grammar:competition:{corpus,infer,regression,score,review,replay,bench}` vào `package.json` theo [quy ước đối số Clause](../../../packages/grammar/experiments/clause/README.md). Mở rộng [bài kiểm tra Chromium](../../../packages/grammar/scripts/browser.ts) cho thẻ chuyển phương pháp, lọc trường hợp bất đồng, giữ nguồn, vùng tô, chuột, bàn phím và trạng thái rỗng ở 320 và 1.280 px.
-- [ ] Dùng [phép đo Clause](../../../packages/grammar/experiments/clause/benchmark.ts) trên cùng máy, báo p50/p95 khi khởi động và khi đã nóng, CPU, RSS, byte JSON và chi phí dấu vết. Tách kết quả có và không có dữ liệu bổ sung. Chạy lại cả các trang đối chứng.
+- [x] Viết `evaluation/report.test.ts` và `inference.test.ts`. Kiểm tra chấm trùng, sai nghĩa dù đúng vùng tô, bỏ sót, mất ghi chú đúng, từ chối toàn bộ, cụm nguồn liên quan, thiếu phiếu, nhãn tranh chấp và đề cũ. Mẫu số rỗng trả `null`. Các ca thiếu bằng chứng phải trả `decision: null`.
+- [x] Tạo `infer.ts`, `evaluation/report.ts`, `evaluation/review.ts`, `regression.ts`. Suy luận chỉ nhận `{id,text}[]`, trả từng hàng `{id,A,R,L,D,M,DM}` với mảng `Note[]` cho từng phương pháp. Ghi dấu vết riêng, không chuyển nhãn, mục tiêu hay nguồn vào bộ nhận diện. Đối chiếu từng trường A, R, L với bản đã khóa. Chạy trên 1.630 mẫu có nhãn, 126 lượt thăm dò cũ và mọi cặp phát triển mới. Không cộng câu thăm dò vào điểm. Kiểm tra riêng khi không có Python và khi tắt ghi dấu vết, dự đoán phải giống từng trường.
+- [x] Tạo `replay.ts` và `benchmark.ts`. Ở gốc repo, thêm nhóm lệnh đề xuất `grammar:competition:{corpus,infer,regression,score,review,replay,bench}` vào `package.json` theo [quy ước đối số Clause](../../../packages/grammar/experiments/clause/README.md). Mở rộng [bài kiểm tra Chromium](../../../packages/grammar/scripts/browser.ts) cho thẻ chuyển phương pháp, lọc trường hợp bất đồng, giữ nguồn, vùng tô, chuột, bàn phím và trạng thái rỗng ở 320 và 1.280 px.
+- [x] Dùng [phép đo Clause](../../../packages/grammar/experiments/clause/benchmark.ts) trên cùng máy, báo p50/p95 khi khởi động và khi đã nóng, CPU, RSS, byte JSON và chi phí dấu vết. Tách kết quả có và không có dữ liệu bổ sung. Chạy lại cả các trang đối chứng.
 
 ### Việc 8 · Xác nhận một lần trên dữ liệu độc lập
 
-- [ ] Mở rộng `corpus.test.ts` và `corpus.ts` để kiểm tra thay đổi tệp sau khóa, đề trùng và đủ phiếu. Tạo `frozen.sha256` và `protocol.sha256` riêng bao gồm mã, dữ liệu từ loại, các đối chứng, bộ chấm, seed và ngưỡng. Giao thức cũ chỉ nhận sáu khóa cũ nên không dùng nguyên xi để xác nhận DM.
+- [x] Mở rộng `corpus.test.ts` và `corpus.ts` để kiểm tra thay đổi tệp sau khóa, đề trùng và đủ phiếu. Tạo `frozen.sha256` và `protocol.sha256` riêng bao gồm mã, dữ liệu từ loại, các đối chứng, bộ chấm, seed và ngưỡng. Giao thức cũ chỉ nhận sáu khóa cũ nên không dùng nguyên xi để xác nhận DM.
 - [ ] Theo [quy trình lấy mẫu và phân xử](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-poc-clause.md#4-dữ-liệu-và-kiểm-soát-sai-lệch), người giữ đề chuẩn bị 240 cặp mới cho 12 nhóm và 360 đoạn liên tiếp từ 120 nguồn, chia đều ba loại. Tách họ câu, tác giả, dự án và loạt phụ đề khỏi mọi dữ liệu đã xem. Giữ đoạn trống. Mỗi nhóm có 10 cặp đổi nhãn, 5 cặp cùng dương và 5 cặp cùng loại trừ. Ghi các cách đọc cạnh tranh, lý do loại, vị trí kích hoạt, từ đích và từ loại trong phiếu riêng. Hai người gán nhãn độc lập và phân xử trước suy luận.
 - [ ] Chỉ khi đã chốt quy ước, xác minh quyền dùng, kiểm tra gần trùng và khóa đủ đầu vào mới chạy một lượt chung. Lưu dự đoán thô trước khi mở đáp án. Gộp ghi chú trùng trong cùng ngữ cảnh, xáo thứ tự và ẩn phương pháp. Hai người rà nghĩa độc lập, ghi mức đồng thuận trước phân xử và kiểm tra riêng các vị trí trống hoặc thiếu. Nếu chưa đủ điều kiện, dừng ở báo cáo phát triển và giữ kín đề.
-- [ ] Ghi báo cáo `grammar-clause-competition-evaluation.md` cạnh [báo cáo Clause](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-evaluation.md). Cập nhật [đặc tả](../../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md), [danh mục phương pháp](../../../packages/grammar/README.md) và [bằng chứng kiểm thử](../../operations/traceability.md#offline-passage-card-grammar-experiment) theo phần thực sự đã chạy. Từ gốc repo, chạy `bun run check:docs`, `bun run typecheck`, `bun run test` và kiểm thử grammar có và không có mô hình. Tất cả phải trả mã 0.
+- [x] Ghi báo cáo `grammar-clause-competition-evaluation.md` cạnh [báo cáo Clause](../../features/FEAT-002-multi-engine-translation-and-dictionary/grammar-clause-evaluation.md). Cập nhật [đặc tả](../../features/FEAT-002-multi-engine-translation-and-dictionary/spec.md), [danh mục phương pháp](../../../packages/grammar/README.md) và [bằng chứng kiểm thử](../../operations/traceability.md#offline-passage-card-grammar-experiment) theo phần thực sự đã chạy. Từ gốc repo, chạy `bun run check:docs`, `bun run typecheck`, `bun run test` và kiểm thử grammar có và không có mô hình. Tất cả phải trả mã 0.
 
 ## Quy tắc kết luận đặt trước
 
